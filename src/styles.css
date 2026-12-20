@@ -34,3 +34,40 @@
  .office-connect{position:absolute;right:12px;top:75px;padding:8px 10px;font-size:8px}
  .office-hint{bottom:10px;max-width:calc(100% - 24px);font-size:7px;letter-spacing:.5px;padding:8px 10px}
 }
+
+
+/* AVP focused workspace — office and AI are the only primary content */
+.office-only{
+  position:relative;
+  width:100vw;
+  height:100dvh;
+  min-height:420px;
+  overflow:hidden;
+  background:
+    radial-gradient(ellipse at 50% 48%,rgba(0,104,83,.24) 0%,rgba(4,33,34,.16) 32%,transparent 66%),
+    radial-gradient(ellipse at 82% 10%,rgba(10,100,78,.18),transparent 38%),
+    linear-gradient(145deg,#020b10 0%,#06171b 48%,#03100f 100%);
+  isolation:isolate;
+}
+.office-only:before{
+  content:"";
+  position:absolute;inset:0;z-index:-1;pointer-events:none;
+  background:
+    radial-gradient(1px 1px at 12% 22%,#b7ffe8aa 50%,transparent 100%),
+    radial-gradient(1px 1px at 83% 27%,#8effd788 50%,transparent 100%),
+    radial-gradient(1px 1px at 71% 78%,#b7ffe888 50%,transparent 100%),
+    radial-gradient(1px 1px at 25% 82%,#b7ffe866 50%,transparent 100%),
+    radial-gradient(ellipse at 50% 110%,rgba(16,196,137,.14),transparent 55%);
+}
+.office-only:after{
+  content:"";position:absolute;inset:8px;z-index:8;pointer-events:none;
+  border:1px solid rgba(91,224,181,.12);border-radius:15px;
+  box-shadow:inset 0 0 55px rgba(0,195,141,.035),0 0 30px rgba(0,195,141,.035);
+}
+.office-only canvas{z-index:1!important}
+.office-minimal-header{z-index:10}
+.office-hint{z-index:10}
+.connection-error{z-index:20}
+@media(max-width:700px){
+ .office-only:after{inset:3px;border-radius:9px}
+}
