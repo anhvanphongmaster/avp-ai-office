@@ -71,3 +71,45 @@
 @media(max-width:700px){
  .office-only:after{inset:3px;border-radius:9px}
 }
+
+
+/* Overlay windows: preserve the full-size 3D office underneath */
+.office-overlay-backdrop{
+ position:absolute;inset:0;z-index:30;display:flex;align-items:center;justify-content:flex-end;
+ padding:clamp(18px,4vw,64px);background:rgba(1,8,12,.48);
+ backdrop-filter:blur(7px) saturate(.72);-webkit-backdrop-filter:blur(7px) saturate(.72);
+ animation:office-backdrop-in .22s ease-out;
+}
+.office-agent-panel{
+ --panel-accent:#5ce4bd;width:min(440px,100%);max-height:min(690px,calc(100dvh - 48px));overflow:auto;
+ border:1px solid color-mix(in srgb,var(--panel-accent) 42%,transparent);border-radius:22px;
+ padding:25px;background:linear-gradient(155deg,rgba(10,35,39,.97),rgba(3,17,23,.97) 72%);
+ box-shadow:0 28px 90px #0009,0 0 45px color-mix(in srgb,var(--panel-accent) 13%,transparent),inset 0 1px #ffffff12;
+ color:#edf9f4;animation:office-panel-in .28s cubic-bezier(.2,.8,.2,1);
+}
+.agent-panel-topline,.agent-panel-footer{display:flex;align-items:center;justify-content:space-between;gap:14px}
+.agent-panel-topline>span,.agent-panel-footer>span{font-size:9px;letter-spacing:1.45px;color:#91b7aa}
+.agent-panel-topline>span i,.agent-panel-footer>span i{display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:8px;background:var(--panel-accent);box-shadow:0 0 12px var(--panel-accent)}
+.agent-panel-topline button{width:34px;height:34px;border:1px solid #9ac8b52c;border-radius:50%;background:#ffffff09;color:#dff8ef;font-size:23px;line-height:1;cursor:pointer}
+.agent-panel-icon{width:62px;height:62px;display:grid;place-items:center;margin:29px 0 18px;border:1px solid color-mix(in srgb,var(--panel-accent) 45%,transparent);border-radius:17px;background:color-mix(in srgb,var(--panel-accent) 13%,#07191d);color:var(--panel-accent);font-size:32px;box-shadow:0 0 28px color-mix(in srgb,var(--panel-accent) 13%,transparent)}
+.agent-panel-role{font-size:9px;letter-spacing:1.7px;color:var(--panel-accent);font-weight:750}
+.office-agent-panel h2{margin:9px 0 10px;font-size:clamp(22px,3vw,30px);letter-spacing:-.5px}
+.office-agent-panel p{margin:0;color:#abc4ba;font-size:13px;line-height:1.75}
+.agent-panel-divider{height:1px;margin:25px 0 20px;background:linear-gradient(90deg,color-mix(in srgb,var(--panel-accent) 50%,transparent),#ffffff0a)}
+.agent-panel-section-title{font-size:9px;letter-spacing:1.6px;color:#829f94;font-weight:750}
+.office-agent-panel ul{list-style:none;padding:0;margin:14px 0 25px;display:grid;gap:12px}
+.office-agent-panel li{display:flex;align-items:center;gap:11px;color:#d6e9e1;font-size:12px}
+.office-agent-panel li span{width:20px;height:20px;display:grid;place-items:center;border-radius:7px;background:color-mix(in srgb,var(--panel-accent) 14%,transparent);color:var(--panel-accent);font-size:11px}
+.agent-panel-footer{padding-top:17px;border-top:1px solid #ffffff12;flex-wrap:wrap}
+.agent-panel-footer>span{font-size:8px}
+.agent-panel-footer button{border:1px solid color-mix(in srgb,var(--panel-accent) 40%,transparent);border-radius:9px;padding:11px 13px;background:color-mix(in srgb,var(--panel-accent) 12%,transparent);color:#d9fff0;font-size:9px;letter-spacing:.8px;font-weight:750;cursor:pointer}
+.agent-panel-footer button b{margin-left:10px;color:var(--panel-accent)}
+@keyframes office-backdrop-in{from{opacity:0}to{opacity:1}}
+@keyframes office-panel-in{from{opacity:0;transform:translateX(22px) scale(.985)}to{opacity:1;transform:translateX(0) scale(1)}}
+@media(max-width:700px){
+ .office-overlay-backdrop{align-items:flex-end;justify-content:center;padding:12px}
+ .office-agent-panel{width:100%;max-height:min(76dvh,620px);padding:20px;border-radius:19px}
+ .agent-panel-icon{width:52px;height:52px;margin:19px 0 14px}
+ .office-agent-panel p{font-size:12px}
+ .agent-panel-footer{align-items:flex-start}
+}
