@@ -257,11 +257,8 @@ function Scene({ selected, onSelect, onBackground, dispatch, onDispatchComplete 
     {departments.map((room) => <Room key={room.id} room={room} selected={selected === room.id} dispatched={dispatch?.from === room.id} onSelect={() => onSelect(room.id)} />)}
     {dispatch && <HallCourier key={dispatch.key} index={activeRobots.indexOf(dispatch.from)} color={departments.find((r) => r.id === dispatch.from)!.color} destination={dispatch.to} onComplete={onDispatchComplete} />}
     <Hub selected={selected === "ceo"} onSelect={() => onSelect("ceo")} />
-    <Lounge selected={selected === "lounge"} onSelect={() => onSelect("lounge")} />
     <mesh position={[-12.45, 0.55, 0]}><boxGeometry args={[0.12, 1.1, 1.75]} /><meshStandardMaterial color="#62d9bc" emissive="#328a86" emissiveIntensity={0.5} /></mesh>
-    <mesh position={[11.15, 0.55, 0]}><boxGeometry args={[0.12, 1.1, 1.75]} /><meshStandardMaterial color="#62d9bc" emissive="#328a86" emissiveIntensity={0.4} /></mesh>
     <Html position={[-12.2, 1.65, 0]} center distanceFactor={15} zIndexRange={[24, 0]}><div className="entry-sign">MAIN ENTRANCE</div></Html>
-    <Html position={[10.9, 1.65, 0]} center distanceFactor={15} zIndexRange={[24, 0]}><div className="entry-sign">LOUNGE · EXIT</div></Html>
     <CameraRig selected={selected} />
   </Canvas>;
 }
