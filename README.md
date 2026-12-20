@@ -1,0 +1,51 @@
+# AVP AI OFFICE
+
+AI OFFICE là dự án dài hạn nhằm xây dựng một hệ thống điều phối công việc AI cho hệ sinh thái Anh Văn Phòng (AVP). Người dùng giữ vai trò CEO; AI Director tiếp nhận yêu cầu, chia việc cho các phòng ban AI, theo dõi tiến độ và báo cáo kết quả. Văn phòng 3D là nơi quan sát và tương tác với công việc đang diễn ra.
+
+## Bối cảnh
+
+- **Anh Văn Phòng (AVP):** thương hiệu nội dung của người sáng lập, hiện có kênh TikTok khoảng 32.000 người theo dõi. Các chủ đề gồm kỹ năng văn phòng, Excel, khoa học và công nghệ, AI, lịch sử, tâm lý, kinh tế và câu chuyện con người.
+- **LearnExcelwithme:** website học Excel độc lập, tập trung vào Excel, Power Query, hàm, bài tập và xử lý dữ liệu. Đây là dự án riêng; chưa gộp mã nguồn vào AI OFFICE.
+- **Công việc chuyên môn:** người sáng lập làm IPQC trong sản xuất. Đây là bối cảnh cá nhân để AI hiểu khi trả lời câu hỏi; IPQC chưa được xác định là phòng ban hay chức năng của AI OFFICE.
+
+## Mục tiêu sản phẩm
+
+AI OFFICE hướng tới các phòng ban có thể mở rộng, ban đầu gồm Content, Media Production, Social Media và Customer Relations. Ngoài bốn phòng ban, văn phòng có một khu vực chung là Sảnh giải trí. Khi nhân viên AI được triển khai, quy tắc dự kiến là nhân viên đang rảnh có thể ghé sảnh nghỉ ngơi hoặc vui chơi. Hệ thống cần hỗ trợ công việc thật, lưu trạng thái và lịch sử hoạt động, có phân quyền và bước phê duyệt. Giao diện văn phòng 3D cần cho biết nhân viên AI nào đang làm gì và cho phép xem chi tiết công việc.
+
+Các tích hợp dự kiến gồm ElevenLabs, TikTok, YouTube, email và về sau Facebook, Zalo. Mỗi tích hợp cần dùng API hoặc phương thức được dịch vụ cho phép. Các việc AI không thể thực hiện trực tiếp, như quay cảnh vật lý, cần được chuyển thành kịch bản và hướng dẫn để người dùng thực hiện.
+
+## Kiến trúc đã chốt
+
+- Repository riêng: `avp-ai-office`
+- Nền tảng: Web + Desktop, ưu tiên trải nghiệm Desktop
+- Frontend: React + TypeScript
+- 3D: React Three Fiber
+- Backend và cơ sở dữ liệu: Supabase + PostgreSQL
+- Desktop: Tauri
+- Có phân quyền và phê duyệt; có thể mở rộng phòng ban và nhân viên
+
+## Nguyên tắc làm việc
+
+1. Làm theo từng giai đoạn, với tiêu chí bàn giao rõ ràng.
+2. Ưu tiên sản phẩm thực tế, giao diện chỉn chu và có bản sắc.
+3. Không tự ý xóa chức năng đang hoạt động.
+4. Khi có lỗi, phân tích nguyên nhân trước khi sửa.
+5. Chỉ báo hoàn thành sau khi đã kiểm thử phần việc liên quan.
+6. Phản biện khi yêu cầu hoặc kiến trúc có vấn đề, đồng thời nêu lý do và phương án.
+7. Email trả lời cần được người dùng duyệt trước khi gửi. Các hành động bên ngoài khác sẽ có quy tắc phê duyệt rõ ràng trước khi tự động hóa.
+
+## Trạng thái
+
+- Giai đoạn hiện tại: Foundation.
+- Repository đã được tạo private trên GitHub và clone về local.
+- Đã có khung React + TypeScript và cấu hình Tauri 2.
+- Scene 3D thử nghiệm và dữ liệu mặt bằng cũ đã được gỡ khỏi giao diện sau khi không đạt yêu cầu.
+- Giao diện hiện được để trống để bắt đầu lại phần thiết kế; chưa có mô hình văn phòng nào được duyệt.
+- Đã thêm cấu hình Tauri 2 cho ứng dụng Desktop.
+- Build web đã chạy thành công sau khi gỡ scene thử nghiệm.
+- Máy hiện chưa có Rust/Cargo, vì vậy chưa chạy hoặc kiểm tra được ứng dụng Tauri native.
+- Supabase, đăng nhập, dữ liệu thật và quy trình AI chưa được triển khai.
+
+## Bước tiếp theo
+
+Bắt đầu lại khâu thiết kế không gian và phong cách hình ảnh trước khi dựng scene 3D. Toolchain Desktop (Rust/Cargo và các thành phần Windows cần thiết) cũng cần được cài trước khi chạy ứng dụng Tauri native.

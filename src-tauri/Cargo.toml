@@ -1,0 +1,17 @@
+[package]
+name = "avp-ai-office"
+version = "0.1.0"
+description = "AVP AI OFFICE desktop application"
+authors = ["AVP"]
+edition = "2021"
+
+[lib]
+name = "avp_ai_office_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+serde_json = "1"
