@@ -121,43 +121,6 @@ function Room({ room, selected, onSelect, dispatched }: { room: (typeof departme
   );
 }
 
-function BilliardsTable() {
-  return (
-    <group position={[0.2, 0.14, 1.5]}>
-      <mesh position={[0, 0.65, 0]} castShadow><boxGeometry args={[2.35, 0.2, 1.3]} /><meshStandardMaterial color="#7d5233" roughness={0.56} /></mesh>
-      <mesh position={[0, 0.77, 0]}><boxGeometry args={[2.15, 0.08, 1.1]} /><meshStandardMaterial color="#19735f" roughness={0.72} /></mesh>
-      {[-0.92, 0.92].flatMap((x) => [-0.44, 0.44].map((z) => <mesh key={`${x}-${z}`} position={[x, 0.31, z]}><cylinderGeometry args={[0.08, 0.1, 0.6, 12]} /><meshStandardMaterial color="#68442c" /></mesh>))}
-      {[-0.72, -0.36, 0, 0.36, 0.72].map((x, i) => <mesh key={x} position={[x, 0.84, i % 2 ? 0.1 : -0.08]}><sphereGeometry args={[0.072, 16, 12]} /><meshStandardMaterial color={["#fff0ce", "#d66e43", "#dbb74f", "#385ba4", "#f4e7c6"][i]} roughness={0.35} /></mesh>)}
-      {[-1, 1].map((s) => <mesh key={s} position={[s * 1.12, 0.78, 0]}><torusGeometry args={[0.12, 0.04, 10, 18]} /><meshStandardMaterial color="#101d20" /></mesh>)}
-    </group>
-  );
-}
-
-function Lounge({ selected, onSelect }: { selected: boolean; onSelect: () => void }) {
-  const w = 5.4; const d = 7.15; const h = 1.42; const opening = 1.45; const side = (d - opening) / 2;
-  return (
-    <group position={[13.25, 0, 0]} onClick={(event) => { event.stopPropagation(); onSelect(); }}>
-      <mesh><boxGeometry args={[w, 0.16, d]} /><meshStandardMaterial color="#33473d" /></mesh>
-      <mesh position={[0, 0.09, 0]} rotation={[-Math.PI / 2, 0, 0]}><planeGeometry args={[w - 0.2, d - 0.2]} /><meshStandardMaterial color="#477b5c" /></mesh>
-      <mesh position={[w / 2, h / 2, 0]}><boxGeometry args={[0.16, h, d]} /><meshStandardMaterial color="#c69d64" /></mesh>
-      <mesh position={[0, h / 2, -d / 2]}><boxGeometry args={[w, h, 0.16]} /><meshStandardMaterial color="#c69d64" /></mesh>
-      <mesh position={[0, h / 2, d / 2]}><boxGeometry args={[w, h, 0.16]} /><meshStandardMaterial color="#c69d64" /></mesh>
-      {[-1, 1].map((s) => <mesh key={s} position={[-w / 2, h / 2, s * (opening / 2 + side / 2)]}><boxGeometry args={[0.16, h, side]} /><meshStandardMaterial color="#c69d64" /></mesh>)}
-      <BilliardsTable />
-      <group position={[1.65, 0, -2.25]}>
-        <mesh position={[0, 1.5, 0]}><cylinderGeometry args={[0.045, 0.05, 2.8, 14]} /><meshStandardMaterial color="#77868a" metalness={0.45} /></mesh>
-        <mesh position={[0, 0.74, 0]}><cylinderGeometry args={[0.32, 0.36, 0.95, 20]} /><meshStandardMaterial color="#c95648" roughness={0.6} /></mesh>
-        <mesh position={[0, 1.25, 0]}><torusGeometry args={[0.34, 0.035, 10, 22]} /><meshStandardMaterial color="#dab779" metalness={0.35} /></mesh>
-      </group>
-      <group position={[-1.5, 0, -2.3]}>
-        <mesh position={[0, 0.68, 0]}><boxGeometry args={[1.8, 0.2, 0.75]} /><meshStandardMaterial color="#d5bd9a" /></mesh>
-        <mesh position={[-0.78, 1.05, 0]}><boxGeometry args={[0.22, 0.85, 0.78]} /><meshStandardMaterial color="#d5bd9a" /></mesh>
-      </group>
-      <Html position={[0, 2, 0]} center distanceFactor={17} zIndexRange={[20, 0]}><div className={`room-tag ${selected ? "room-tag-selected" : ""}`} style={{ "--accent": "#d7b575" } as React.CSSProperties}><i />Sảnh giải trí</div></Html>
-    </group>
-  );
-}
-
 function HallCourier({ index, color, destination = "ceo", onComplete }: { index: number; color: string; destination?: AreaId; onComplete: () => void }) {
   const root = useRef<THREE.Group>(null);
   const startedAt = useRef(0);
