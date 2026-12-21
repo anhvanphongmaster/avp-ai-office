@@ -445,92 +445,6 @@ function SideEngines() {
   </group>;
 }
 
-function Cockpit() {
-  const width = 7.1;
-  const length = 17.2;
-  const height = WALL_H;
-  const glass = <meshPhysicalMaterial color="#8bd9ec" transparent opacity={0.22} roughness={0.12} metalness={0.2} transmission={0.28} clearcoat={1} side={THREE.DoubleSide} depthWrite={false}/>;
-  return <group position={[-13.5325, 0, 0]}>
-    {/* Enclosed bridge fitted into the measured side bay. Floor remains flush with the ship deck. */}
-    <mesh position={[0,-.155,0]} receiveShadow>
-      <boxGeometry args={[width,.24,length]}/>
-      <meshStandardMaterial color="#142d3d" metalness={.78} roughness={.3}/>
-    </mesh>
-    <mesh position={[0,-.031,0]} rotation={[-Math.PI/2,0,0]}>
-      <planeGeometry args={[width-.16,length-.16]}/>
-      <meshStandardMaterial color="#203d50" metalness={.5} roughness={.34}/>
-    </mesh>
-    {/* Four enclosing walls; every edge stays within the existing wall height. */}
-    <mesh position={[-width/2+.035,height/2-.035,0]}>
-      <boxGeometry args={[.07,height-.07,length]}/>{glass}
-    </mesh>
-    <mesh position={[width/2-.035,height/2-.035,0]}>
-      <boxGeometry args={[.07,height-.07,length]}/>{glass}
-    </mesh>
-    <mesh position={[0,height/2-.035,-length/2+.035]}>
-      <boxGeometry args={[width-.07,height-.07,.07]}/>{glass}
-    </mesh>
-    <mesh position={[0,height/2-.035,length/2-.035]}>
-      <boxGeometry args={[width-.07,height-.07,.07]}/>{glass}
-    </mesh>
-    {/* Low roof canopy: flush with wall tops, transparent from the overhead camera. */}
-    <mesh position={[0,height-.045,0]}>
-      <boxGeometry args={[width-.08,.09,length-.08]}/>
-      <meshPhysicalMaterial color="#28617a" transparent opacity={.13} roughness={.18} metalness={.32} transmission={.45} side={THREE.DoubleSide} depthWrite={false}/>
-    </mesh>
-    {/* Reinforced perimeter rails and cyan architectural lighting. */}
-    {[ -1, 1 ].map(side => <mesh key={side} position={[side*(width/2-.02),height-.12,0]}>
-      <boxGeometry args={[.12,.12,length]}/>
-      <meshStandardMaterial color="#315b70" metalness={.82} roughness={.22}/>
-    </mesh>)}
-    {[-1,1].map(side => <mesh key={side} position={[0,height-.12,side*(length/2-.02)]}>
-      <boxGeometry args={[width,.12,.12]}/>
-      <meshStandardMaterial color="#315b70" metalness={.82} roughness={.22}/>
-    </mesh>)}
-    <mesh position={[-width/2+.11,.82,0]}>
-      <boxGeometry args={[.035,.035,length-.55]}/>
-      <meshBasicMaterial color="#68e7ee"/>
-    </mesh>
-    {/* Pilot stations face the panoramic outer viewport. */}
-    {[-5.1,0,5.1].map((z,i)=><group key={z} position={[1.65,.0,z]}>
-      <RoundedBox args={[2.35,.16,2.05]} radius={.12} smoothness={5} position={[0,.72,0]} castShadow>
-        <meshPhysicalMaterial color={i===1?"#263f58":"#263b49"} metalness={.68} roughness={.25} clearcoat={.7}/>
-      </RoundedBox>
-      <mesh position={[-.18,.82,-.03]}>
-        <boxGeometry args={[1.72,.018,1.42]}/>
-        <meshStandardMaterial color="#101f2b" metalness={.48} roughness={.3}/>
-      </mesh>
-      {[ -.62,0,.62 ].map((x,j)=><mesh key={j} position={[x,1.02,-.12]} rotation={[-.18,0,0]}>
-        <RoundedBox args={[.48,.38,.055]} radius={.045}/>
-        <meshStandardMaterial color="#102b3b" emissive={j===1?"#1c8198":"#174b65"} emissiveIntensity={.42} metalness={.62} roughness={.2}/>
-      </mesh>)}
-      <mesh position={[0,.43,.8]}>
-        <cylinderGeometry args={[.055,.065,.72,16]}/>
-        <meshStandardMaterial color="#66818e" metalness={.82}/>
-      </mesh>
-      <RoundedBox args={[.92,.16,.82]} radius={.13} smoothness={5} position={[0,.47,1.05]}>
-        <meshStandardMaterial color="#263d4c" metalness={.62} roughness={.3}/>
-      </RoundedBox>
-    </group>)}
-    {/* Central holographic navigation table. */}
-    <group position={[-1.25,.15,0]}>
-      <mesh position={[0,.72,0]}>
-        <cylinderGeometry args={[1.05,1.18,.18,40]}/>
-        <meshStandardMaterial color="#234b60" metalness={.78} roughness={.22}/>
-      </mesh>
-      <mesh position={[0,1.05,0]}>
-        <sphereGeometry args={[.62,32,24]}/>
-        <meshBasicMaterial color="#42d8ed" transparent opacity={.16}/>
-      </mesh>
-      <mesh position={[0,1.05,0]}>
-        <torusGeometry args={[.78,.018,8,48]}/>
-        <meshBasicMaterial color="#72e9ef"/>
-      </mesh>
-      <pointLight position={[0,1.25,0]} color="#38d8f0" intensity={1.1} distance={4}/>
-    </group>
-  </group>;
-}
-
 function buildHallRoute(from: RoomId, to: AreaId) {
   const room = departments.find((item) => item.id === from)!;
   const north = room.side === "north";
@@ -1042,7 +956,6 @@ function Scene({ selected, onSelect, onBackground, dispatches, onDispatchComplet
     <directionalLight position={[10, 19, 10]} intensity={2.1} />
     <ShipCabin />
     <OfficeFloor />
-    <Cockpit />
     {departments.map((room) => <Room key={room.id} room={room} onSelect={() => onSelect(room.id)} />)}
     {agentQueues.map((tasks,index) => <HallCourier key={activeRobots[index]} index={index} color={departments[index].color} label={departments[index].title} task={tasks[0] ? {to:tasks[0].to,key:tasks[0].key} : undefined} onComplete={(key) => onDispatchComplete([key])} />)}
     <Hub selected={selected === "ceo"} onSelect={() => onSelect("ceo")} menuMode={compact} />
