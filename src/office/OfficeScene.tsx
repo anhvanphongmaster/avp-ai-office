@@ -28,12 +28,11 @@ function Robot({ position, color, label, ceo = false, selected = false, onClick,
   useFrame(({ clock }) => {
     const t = clock.getElapsedTime();
     if (root.current) {
-      root.current.position.y = position[1] + Math.sin(t * (walking ? 7 : 1.7) + position[0]) * (walking ? 0.07 : 0.035);
-      if (walking) root.current.rotation.y = Math.sin(t * 0.19 + position[2]) * 0.16;
+      root.current.position.y = position[1] + Math.sin(t * (walking ? 4.2 : 1.7) + position[0]) * (walking ? 0.025 : 0.035);
     }
     if (head.current) head.current.rotation.y = Math.sin(t * 0.55 + position[2]) * 0.1;
-    if (leftArm.current) leftArm.current.rotation.z = 0.1 + Math.sin(t * (working ? 7 : 1.6) + position[0]) * (working ? 0.22 : 0.055);
-    if (rightArm.current) rightArm.current.rotation.z = -0.1 - Math.sin(t * (working ? 7 : 1.6) + position[0] + 1) * (working ? 0.22 : 0.055);
+    if (leftArm.current) leftArm.current.rotation.z = 0.1 + Math.sin(t * (working ? 4.2 : 1.6) + position[0]) * (working ? 0.12 : 0.045);
+    if (rightArm.current) rightArm.current.rotation.z = -0.1 - Math.sin(t * (working ? 4.2 : 1.6) + position[0] + 1) * (working ? 0.12 : 0.045);
   });
   const body = ceo ? "#f0eadc" : "#e8f1ed";
   return (
@@ -258,9 +257,6 @@ function Room({ room, selected, onSelect, dispatched, menuMode }: { room: (typeo
         {!dispatched && <Robot position={[-0.45, 0.15, room.side === "north" ? 0.28 : -0.38]} facing={room.side === "north" ? Math.PI : 0} working color={room.color} label={room.title} selected={selected} onClick={onSelect} interactive={!menuMode} showLabel={!menuMode} />}
       </>}
       <mesh position={[0, 0.13, frontZ + (room.side === "north" ? 0.12 : -0.12)]}><boxGeometry args={[1.44, 0.035, 0.4]} /><meshBasicMaterial color={room.color} /></mesh>
-      {!menuMode && <Html position={[0, 2.1, 0]} center distanceFactor={17} zIndexRange={[20, 0]}>
-        <div className={`room-tag ${selected ? "room-tag-selected" : ""} ${room.locked ? "room-tag-locked" : ""}`} style={{ "--accent": room.color } as React.CSSProperties}><i />{room.title}{room.locked && <small>LOCKED</small>}</div>
-      </Html>}
     </group>
   );
 }
@@ -317,7 +313,7 @@ function Lounge({ selected, onSelect, menuMode }: { selected: boolean; onSelect:
   );
 }
 
-function HallCourier({ index, color, destination = "ceo", onComplete }: { index: number; color: string; destination?: AreaId; onComplete: () => void }) {
+function HallCourier({ index, color, label, destination = "ceo", onComplete }: { index: number; color: string; label: string; destination?: AreaId; onComplete: () => void }) {
   const root = useRef<THREE.Group>(null);
   const startedAt = useRef(0);
   const route = useMemo(() => {
@@ -347,17 +343,18 @@ function HallCourier({ index, color, destination = "ceo", onComplete }: { index:
     if (!root.current) return;
     if (!startedAt.current) startedAt.current = clock.getElapsedTime();
     const elapsed = clock.getElapsedTime() - startedAt.current;
-    const journey = Math.max(5.5, route.getLength() / 2.5);
+    const journey = route.getLength() / 0.78;
     const turnaround = 1.5;
     if (elapsed >= journey * 2 + turnaround) { onComplete(); startedAt.current = clock.getElapsedTime(); return; }
     const returning = elapsed > journey + turnaround;
     const t = returning ? Math.max(0, 1 - (elapsed - journey - turnaround) / journey) : Math.min(1, elapsed / journey);
-    const point = route.getPoint(t);
-    const tangent = route.getTangent(t).multiplyScalar(returning ? -1 : 1);
-    root.current.position.set(point.x, point.y + Math.abs(Math.sin(clock.getElapsedTime() * 8)) * 0.09, point.z);
+    const distanceT = route.getUtoTmapping(t);
+    const point = route.getPointAt(t);
+    const tangent = route.getTangentAt(t).multiplyScalar(returning ? -1 : 1);
+    root.current.position.set(point.x, point.y + Math.abs(Math.sin(clock.getElapsedTime() * 4.2)) * 0.035, point.z);
     root.current.rotation.y = Math.atan2(tangent.x, tangent.z);
   });
-  return <group ref={root}><Robot position={[0, 0, 0]} color={color} label="" walking /></group>;
+  return <group ref={root}><Robot position={[0, 0, 0]} color={color} label={label} walking showLabel /></group>;
 }
 
 function makeGlobeTexture() {
@@ -682,7 +679,7 @@ function Scene({ selected, onSelect, onBackground, dispatch, onDispatchComplete,
     <ShipCabin />
     <OfficeFloor />
     {departments.map((room) => <Room key={room.id} room={room} selected={selected === room.id} dispatched={dispatch?.from === room.id} onSelect={() => onSelect(room.id)} menuMode={compact} />)}
-    {dispatch && <HallCourier key={dispatch.key} index={activeRobots.indexOf(dispatch.from)} color={departments.find((r) => r.id === dispatch.from)!.color} destination={dispatch.to} onComplete={onDispatchComplete} />}
+    {dispatch && <HallCourier key={dispatch.key} index={activeRobots.indexOf(dispatch.from)} color={departments.find((r) => r.id === dispatch.from)!.color} label={departments.find((r) => r.id === dispatch.from)!.title} destination={dispatch.to} onComplete={onDispatchComplete} />}
     <Hub selected={selected === "ceo"} onSelect={() => onSelect("ceo")} menuMode={compact} />
     <Lounge selected={selected === "lounge"} onSelect={() => onSelect("lounge")} menuMode={compact} />
     <mesh position={[-12.45, 0.55, 0]}><boxGeometry args={[0.12, 1.1, 1.75]} /><meshStandardMaterial color="#62d9bc" emissive="#328a86" emissiveIntensity={0.5} /></mesh>
