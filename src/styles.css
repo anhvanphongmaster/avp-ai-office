@@ -372,23 +372,3 @@
 
 /* Priority broadcast uses one strong red signal, not department colors. */
 .priority-signal-indicator{color:#ff2020;text-shadow:0 0 12px #ff1717,0 0 24px #ff1717}
-
-
-/* AVP owner authentication gate */
-.avp-auth-shell{min-height:100vh;display:grid;place-items:center;padding:24px;background:radial-gradient(ellipse at 50% 0%,#16483e 0%,#0a1b25 45%,#050d15 100%);color:#e7f5ef;font-family:inherit}
-.avp-auth-card{width:min(420px,100%);padding:34px;border:1px solid #69cdb45c;border-radius:18px;background:linear-gradient(145deg,#102a35f2,#091923f5);box-shadow:0 24px 80px #0008;text-align:center}
-.avp-auth-mark{width:58px;height:58px;margin:0 auto 18px;display:grid;place-items:center;border:1px solid #69d8bd;border-radius:16px;color:#8df1d2;font-weight:900;letter-spacing:1px;box-shadow:0 0 28px #43d6ae35}
-.avp-auth-eyebrow{font-size:9px;letter-spacing:2px;color:#83cdbb;margin:0}
-.avp-auth-card h1{font-size:27px;letter-spacing:4px;margin:8px 0 12px}
-.avp-auth-copy{font-size:12px;line-height:1.7;color:#a8c5c4;margin:0 0 20px}
-.avp-auth-email{padding:13px;border:1px solid #4e9b8a66;border-radius:9px;background:#06151f;color:#d7f5e9;font-size:13px;margin-bottom:14px}
-.avp-auth-submit,.avp-auth-secondary{width:100%;padding:13px;border:1px solid #65d5b4;border-radius:9px;background:linear-gradient(100deg,#1c8a70,#176a68);color:white;font-weight:800;font-size:10px;letter-spacing:1px;cursor:pointer}
-.avp-auth-submit:disabled{opacity:.55;cursor:wait}
-.avp-auth-secondary{margin-top:9px;background:transparent;color:#9edbca}
-.avp-auth-message{font-size:11px;line-height:1.6;color:#b6e8d6;margin:15px 0 0;overflow-wrap:anywhere}
-.avp-auth-foot{display:block;margin-top:25px;font-size:8px;letter-spacing:1.3px;color:#668c8e}
-.avp-auth-status{position:fixed;z-index:10000;right:14px;top:12px;display:flex;align-items:center;gap:12px;padding:8px 10px;border:1px solid #64cdb355;border-radius:9px;background:#071a22ed;color:#bde8d9;font-size:9px;box-shadow:0 8px 24px #0005}
-.avp-auth-status span{display:flex;align-items:center;gap:7px}
-.avp-auth-status i{width:6px;height:6px;border-radius:50%;background:#56e0aa;box-shadow:0 0 9px #56e0aa}
-.avp-auth-status button{border:0;background:transparent;color:#8ed7c2;font-size:8px;font-weight:800;cursor:pointer}
-@media(max-width:600px){.avp-auth-status{top:8px;right:8px;font-size:8px}.avp-auth-status button{font-size:7px}}

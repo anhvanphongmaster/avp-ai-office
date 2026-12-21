@@ -3,7 +3,6 @@ import { invoke, isTauri } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import OfficeScene, { departments, type AreaId, type RoomId } from "./office/OfficeScene";
 import ReportsWorkspace from "./ReportsWorkspace";
-import { useSharedBrain } from "./AuthGate";
 
 type TaskMode = "simulation" | "local" | "codex";
 type TaskStatus = "queued" | "running" | "completed" | "failed";
@@ -32,7 +31,6 @@ const agentsMentioned = (text:string) => agentNames.filter((name)=>text.toLocale
 
 
 export default function App() {
-  const sharedBrain = useSharedBrain();
   const [selected, setSelected] = useState<AreaId>(null);
   const [dispatches, setDispatches] = useState<{ from: RoomId; to: RoomId; key: number }[]>([]);
   const [broadcastKey, setBroadcastKey] = useState<number | null>(null);
@@ -97,14 +95,6 @@ export default function App() {
     setCodexSendingTaskId(head.id);
     setCodexBusy(true);
     setCodexError("");
-    const sharedBrainContext = sharedBrain.length
-      ? sharedBrain.map((doc) => [
-          `## ${doc.title}`,
-          `Nguồn: ${doc.source_path}`,
-          `Loại: ${doc.document_type} | Trạng thái: ${doc.evidence_status} | Phạm vi: ${doc.visibility}`,
-          doc.content
-        ].join("\n")).join("\n\n---\n\n")
-      : "Shared Brain chưa trả về tài liệu nào.";
     const codexPrompt = [
       "BỐI CẢNH VẬN HÀNH AVP AI OFFICE",
       "QUY TRÌNH BOSS / ĐIỀU PHỐI BẮT BUỘC:",
@@ -115,9 +105,7 @@ export default function App() {
       "5. QC kiểm tra đầu ra so với yêu cầu và bằng chứng. Nếu không đạt, chỉ rõ lỗi và giao đúng Agent sửa; tối đa hai vòng sửa trước khi báo Boss quyết định.",
       "6. Phân biệt rõ việc đã thực thi, việc mới lập kế hoạch và việc chỉ là đề xuất. Không tuyên bố Agent độc lập đã chạy nếu thực tế chỉ có một phiên Codex xử lý.",
       "7. Trả kết quả theo cấu trúc: PHÂN TÍCH YÊU CẦU; AGENT ĐƯỢC CHỌN + LÝ DO; AGENT KHÔNG CẦN + LÝ DO; THỨ TỰ CÔNG VIỆC / PHỤ THUỘC; THỰC THI VÀ BẰNG CHỨNG; QC; KẾT QUẢ BÀN GIAO; VIỆC CÒN CHỜ CHỦ NHÂN.",
-      "Bạn đang nhận nhiệm vụ qua Boss. Đọc Shared Brain dưới đây như tài liệu tham chiếu về chủ sở hữu, quy trình và tiêu chuẩn làm việc; ưu tiên yêu cầu cụ thể trong nhiệm vụ hiện tại khi xác định phạm vi công việc. Không tự nhận đã thực hiện thao tác bên ngoài nếu chưa thực hiện và xác minh.",
-      "SHARED BRAIN:",
-      sharedBrainContext,
+      "Bạn đang nhận nhiệm vụ qua Boss. Codex và các Agent cài trên máy là runtime thực thi; chỉ báo cáo công việc đã thực hiện khi có bằng chứng từ runtime. Không tự nhận đã thực hiện thao tác bên ngoài nếu chưa thực hiện và xác minh.",
       "NHIỆM VỤ DO BOSS GIAO:",
       head.prompt
     ].join("\n\n");
@@ -128,7 +116,7 @@ export default function App() {
       setTasks((current)=>current.map((task)=>task.id===head.id?{...task,status:"failed"}:task));
       setTaskError(String(error));
     }).finally(()=>{setCodexSendingTaskId(null);setCodexBusy(false);});
-  },[activeTasks[0]?.id,activeTasks[0]?.status,codexThread,codexSendingTaskId,sharedBrain]);
+  },[activeTasks[0]?.id,activeTasks[0]?.status,codexThread,codexSendingTaskId]);
 
   const todayTasks=tasks.filter((task)=>task.status==="completed"&&task.completedAt&&localDayKey(task.completedAt)===localDayKey(new Date().toISOString())).sort((x,y)=>(y.completedAt||"").localeCompare(x.completedAt||""));
   const addBossTask = async () => {
