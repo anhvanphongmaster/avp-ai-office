@@ -498,17 +498,31 @@ function CockpitShell() {
   const consolePositions = [-5.65, -3.75, -1.85, 0.05, 1.95, 3.85, 5.75];
   return (
     <group position={[-13.5325, 0, 0]}>
-      {/* Raised deck and perimeter foundation — same footprint as the removed sealed block. */}
-      <RoundedBox args={[6.82, 0.24, 16.82]} radius={0.22} smoothness={4} position={[0, 0.16, 0]} receiveShadow>
-        <meshPhysicalMaterial color="#142d40" metalness={0.82} roughness={0.28} clearcoat={0.72} />
-      </RoundedBox>
-      <RoundedBox args={[6.55, 0.055, 16.52]} radius={0.16} smoothness={3} position={[0, 0.31, 0]}>
-        <meshStandardMaterial color="#1e4961" metalness={0.72} roughness={0.3} />
-      </RoundedBox>
-      <mesh position={[0, 0.345, 0]}>
-        <boxGeometry args={[5.95, 0.018, 15.9]} />
-        <meshStandardMaterial color="#0b1c2b" metalness={0.45} roughness={0.38} />
-      </mesh>
+      {/* Curved deck: the platform outline follows the same arc as the forward windshield. */}
+      {(() => {
+        const shape = new THREE.Shape();
+        const frontX = (z: number) => -3.08 - 0.24 * Math.cos((z / 8.2) * Math.PI / 2);
+        shape.moveTo(frontX(-8.2), 8.2);
+        for (let i = 1; i <= 40; i++) {
+          const z = -8.2 + (16.4 * i) / 40;
+          shape.lineTo(frontX(z), -z);
+        }
+        shape.lineTo(3.25, -8.2);
+        shape.lineTo(3.25, 8.2);
+        shape.closePath();
+        return (
+          <group>
+            <mesh position={[0, 0.15, 0]} rotation={[-Math.PI / 2, 0, 0]} castShadow receiveShadow>
+              <extrudeGeometry args={[shape, { depth: 0.24, bevelEnabled: true, bevelSegments: 2, steps: 1, bevelSize: 0.055, bevelThickness: 0.035 }]} />
+              <meshPhysicalMaterial color="#142d40" metalness={0.78} roughness={0.3} clearcoat={0.6} />
+            </mesh>
+            <mesh position={[0, 0.405, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+              <shapeGeometry args={[shape]} />
+              <meshStandardMaterial color="#10283a" metalness={0.5} roughness={0.38} side={THREE.DoubleSide} />
+            </mesh>
+          </group>
+        );
+      })()}
       {/* Low-profile floor inlays; restrained geometry to protect frame rate. */}
       {[-2.75, 2.75].map((x) => (
         <mesh key={x} position={[x, 0.36, 0]}>
@@ -523,67 +537,54 @@ function CockpitShell() {
         </mesh>
       ))}
 
-      {/* Open entrance toward the office; panoramic curved windshield faces outward. */}
-      {Array.from({ length: 9 }, (_, i) => {
-        const z = -7.35 + i * 1.8375;
-        const x = -3.08 - 1.18 * Math.cos((z / 8.2) * Math.PI / 2);
-        const slope = (1.18 * Math.PI / 16.4) * Math.sin((z / 8.2) * Math.PI / 2);
-        const angle = Math.atan2(-1, slope);
-        return (
-          <group key={i} position={[x, 1.78, z]} rotation={[0, angle, 0]}>
-            <mesh>
-              <planeGeometry args={[1.9, 2.35]} />
-              <meshPhysicalMaterial color="#75dfff" metalness={0.12} roughness={0.08} transparent opacity={0.12} transmission={0.72} thickness={0.035} side={THREE.DoubleSide} />
-            </mesh>
-            <mesh position={[0, 1.2, 0]}>
-              <boxGeometry args={[1.94, 0.075, 0.09]} />
-              <meshStandardMaterial color="#739eaf" metalness={0.9} roughness={0.2} />
-            </mesh>
-            <mesh position={[0, -1.2, 0]}>
-              <boxGeometry args={[1.94, 0.065, 0.09]} />
-              <meshStandardMaterial color="#426f84" metalness={0.86} roughness={0.22} />
-            </mesh>
-            <mesh position={[0, 0, 0.045]}>
-              <boxGeometry args={[0.035, 2.28, 0.035]} />
-              <meshBasicMaterial color="#61eaff" />
-            </mesh>
-          </group>
-        );
-      })}
-      {/* Continuous curved top/bottom rails follow the panoramic glass arc. */}
+      {/* One continuous, genuinely transparent panoramic windshield. */}
       {(() => {
-        const arcPoints = Array.from({ length: 25 }, (_, i) => {
-          const z = -7.7 + (15.4 * i) / 24;
-          const x = -3.08 - 1.18 * Math.cos((z / 8.2) * Math.PI / 2);
-          return new THREE.Vector3(x, 1.78, z);
-        });
-        const top = new THREE.CatmullRomCurve3(arcPoints.map(p => new THREE.Vector3(p.x, 2.98, p.z)));
-        const bottom = new THREE.CatmullRomCurve3(arcPoints.map(p => new THREE.Vector3(p.x, 0.58, p.z)));
+        const segments = 40;
+        const positions: number[] = [];
+        const indices: number[] = [];
+        const frontX = (z: number) => -3.08 - 0.24 * Math.cos((z / 8.2) * Math.PI / 2);
+        for (let i = 0; i <= segments; i++) {
+          const z = -8.05 + (16.1 * i) / segments;
+          const x = frontX(z);
+          positions.push(x, 0.62, z, x, 2.94, z);
+          if (i < segments) {
+            const k = i * 2;
+            indices.push(k, k + 1, k + 2, k + 1, k + 3, k + 2);
+          }
+        }
+        const geometry = new THREE.BufferGeometry();
+        geometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+        geometry.setIndex(indices);
+        geometry.computeVertexNormals();
+        const curve = new THREE.CatmullRomCurve3(
+          Array.from({ length: 33 }, (_, i) => {
+            const z = -8.05 + (16.1 * i) / 32;
+            return new THREE.Vector3(frontX(z), 0, z);
+          })
+        );
+        const top = new THREE.CatmullRomCurve3(curve.points.map(p => new THREE.Vector3(p.x, 2.96, p.z)));
+        const bottom = new THREE.CatmullRomCurve3(curve.points.map(p => new THREE.Vector3(p.x, 0.62, p.z)));
         return (
           <group>
-            <mesh><tubeGeometry args={[top, 64, 0.075, 8, false]} /><meshStandardMaterial color="#8ab7c5" metalness={0.9} roughness={0.18} /></mesh>
-            <mesh><tubeGeometry args={[top, 64, 0.025, 8, false]} /><meshBasicMaterial color="#70eaff" /></mesh>
-            <mesh><tubeGeometry args={[bottom, 64, 0.065, 8, false]} /><meshStandardMaterial color="#527f92" metalness={0.88} roughness={0.22} /></mesh>
+            <mesh geometry={geometry}>
+              <meshBasicMaterial color="#b9efff" transparent opacity={0.045} side={THREE.DoubleSide} depthWrite={false} />
+            </mesh>
+            <mesh><tubeGeometry args={[top, 96, 0.055, 8, false]} /><meshStandardMaterial color="#8ab7c5" metalness={0.86} roughness={0.2} /></mesh>
+            <mesh><tubeGeometry args={[top, 96, 0.018, 8, false]} /><meshBasicMaterial color="#70eaff" /></mesh>
+            <mesh><tubeGeometry args={[bottom, 96, 0.045, 8, false]} /><meshStandardMaterial color="#527f92" metalness={0.84} roughness={0.22} /></mesh>
+            {[-6.1, -3.05, 0, 3.05, 6.1].map((z) => {
+              const x = frontX(z);
+              return (
+                <mesh key={z} position={[x, 1.78, z]}>
+                  <boxGeometry args={[0.025, 2.24, 0.025]} />
+                  <meshBasicMaterial color="#78dff1" transparent opacity={0.32} />
+                </mesh>
+              );
+            })}
           </group>
         );
       })()}
-      {/* Slim transparent side rails only — no tall side walls or entrance bulkhead. */}
-      {[-1, 1].map((side) => (
-        <group key={side} position={[0, 0, side * 7.92]}>
-          <mesh position={[0.15, 0.76, 0]}>
-            <boxGeometry args={[5.55, 0.78, 0.11]} />
-            <meshPhysicalMaterial color="#9cecff" transparent opacity={0.13} roughness={0.12} metalness={0.1} />
-          </mesh>
-          <mesh position={[0.15, 1.16, 0]}>
-            <boxGeometry args={[5.6, 0.045, 0.13]} />
-            <meshStandardMaterial color="#789eae" metalness={0.9} roughness={0.2} />
-          </mesh>
-          <mesh position={[0.15, 1.2, 0]}>
-            <boxGeometry args={[5.4, 0.018, 0.035]} />
-            <meshBasicMaterial color="#66eaff" />
-          </mesh>
-        </group>
-      ))}
+      {/* Keep the entry side completely open: no cross-wall, side glass or tall rail. */}
 
       {/* Segmented forward control arc and compact illuminated displays. */}
       {consolePositions.map((z, i) => (
@@ -690,51 +691,7 @@ function CockpitShell() {
         <torusGeometry args={[1.88, 0.018, 8, 64]} />
         <meshBasicMaterial color="#70eaff" />
       </mesh>
-      {[-1, 1].map((side) => (
-        <group key={side} position={[2.42, 0, side * 6.9]}>
-          <mesh position={[0, 0.72, 0]}>
-            <cylinderGeometry args={[0.28, 0.34, 0.42, 20]} />
-            <meshStandardMaterial color="#b7c6c8" metalness={0.56} roughness={0.3} />
-          </mesh>
-          <mesh position={[0, 1.15, 0]}>
-            <sphereGeometry args={[0.3, 12, 10]} />
-            <meshStandardMaterial color="#4e9c79" roughness={0.84} />
-          </mesh>
-          {[-1, 1].map((leaf) => (
-            <mesh key={leaf} position={[leaf * 0.16, 1.32, 0]} rotation={[0, 0, leaf * 0.48]}>
-              <capsuleGeometry args={[0.055, 0.38, 3, 6]} />
-              <meshStandardMaterial color="#63b98b" roughness={0.86} />
-            </mesh>
-          ))}
-        </group>
-      ))}
-      {[-1, 1].map((side) => (
-        <group key={side} position={[side * 2.72, 0.68, 0]}>
-          <mesh position={[0, 0.95, 0]}>
-            <boxGeometry args={[0.045, 1.8, 15.5]} />
-            <meshPhysicalMaterial color="#9cecff" transparent opacity={0.22} roughness={0.12} metalness={0.1} />
-          </mesh>
-          {[-7, -3.5, 0, 3.5, 7].map((z) => (
-            <mesh key={z} position={[0, 0.08, z]}>
-              <cylinderGeometry args={[0.035, 0.035, 0.16, 8]} />
-              <meshStandardMaterial color="#80aab8" metalness={0.84} roughness={0.2} />
-            </mesh>
-          ))}
-          <mesh position={[0, 1.9, 0]}>
-            <boxGeometry args={[0.06, 0.045, 15.5]} />
-            <meshBasicMaterial color="#5ce6f0" />
-          </mesh>
-        </group>
-      ))}
-
-      {/* Side bulkhead signage — kept as in-scene text rather than a baked image. */}
-      <Html position={[2.88, 2.55, -2.1]} center distanceFactor={17} zIndexRange={[20, 0]}>
-        <div style={{ padding: "9px 15px", border: "1px solid rgba(111,226,244,.75)", borderRadius: "10px", background: "rgba(5,20,34,.82)", color: "#eafaff", textAlign: "center", minWidth: "150px", boxShadow: "0 0 18px rgba(55,194,231,.2)" }}>
-          <div style={{ fontSize: "10px", letterSpacing: "2px", color: "#7beaff", fontWeight: 800 }}>✦ AVP FLEET ✦</div>
-          <div style={{ fontSize: "17px", letterSpacing: "1px", fontWeight: 900 }}>KHOANG LÁI</div>
-          <div style={{ fontSize: "8px", letterSpacing: "1.5px" }}>COMMAND BRIDGE</div>
-        </div>
-      </Html>
+      {/* Entry remains unobstructed; no side glass panels or decorative planters. */}
 
       {/* Restrained local illumination; no extra animated lights or expensive post-processing. */}
       <pointLight position={[-1.7, 2.4, 0]} color="#38bfe9" intensity={1.1} distance={8} />
