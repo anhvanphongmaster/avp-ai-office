@@ -803,6 +803,84 @@ function ShipCabin() {
         <meshBasicMaterial color="#6fe8ff" transparent opacity={0.78} />
       </mesh>
     </group>)}
+    {/* Twin lateral propulsion modules beside the recreation lounge. */}
+    {[-1, 1].map((side) => <group key={`lounge-engine-${side}`} position={[side * 17.15, -0.02, 0.25]} rotation={[0, side * Math.PI / 2, 0]}>
+      <mesh position={[0, 0, 0]}>
+        <cylinderGeometry args={[0.72, 0.9, 2.35, 32]} />
+        <meshStandardMaterial color="#243e50" metalness={0.88} roughness={0.24} />
+      </mesh>
+      <mesh position={[0, 0, 1.22]}>
+        <torusGeometry args={[0.68, 0.13, 12, 36]} />
+        <meshStandardMaterial color="#8bb8c8" metalness={0.82} roughness={0.2} emissive="#287c9b" emissiveIntensity={0.42} />
+      </mesh>
+      <mesh position={[0, 0, 1.27]}>
+        <circleGeometry args={[0.53, 32]} />
+        <meshBasicMaterial color="#66eaff" transparent opacity={0.76} />
+      </mesh>
+      <mesh position={[0, 0, -0.78]}>
+        <torusGeometry args={[0.78, 0.075, 10, 36]} />
+        <meshStandardMaterial color="#527d91" metalness={0.86} roughness={0.22} />
+      </mesh>
+      {[-0.42, 0.42].map((y) => <mesh key={y} position={[0, y, -0.1]}>
+        <boxGeometry args={[0.18, 0.12, 1.35]} />
+        <meshStandardMaterial color="#6b9bad" metalness={0.78} roughness={0.25} />
+      </mesh>)}
+      <mesh position={[0, 0, 1.36]}>
+        <circleGeometry args={[0.3, 24]} />
+        <meshBasicMaterial color="#d1fbff" transparent opacity={0.82} />
+      </mesh>
+    </group>)}
+    {/* Forward cockpit: glazed canopy, pilot chair and illuminated navigation console. */}
+    <group position={[0, -0.02, -10.15]}>
+      <mesh position={[0, 0.78, -0.08]}>
+        <boxGeometry args={[5.1, 0.18, 2.2]} />
+        <meshStandardMaterial color="#29495c" metalness={0.86} roughness={0.23} />
+      </mesh>
+      <mesh position={[0, 1.72, -0.55]} rotation={[-0.16, 0, 0]}>
+        <sphereGeometry args={[2.42, 40, 20, 0, Math.PI * 2, 0, Math.PI * 0.49]} />
+        <meshPhysicalMaterial color="#69c9e8" emissive="#155a7d" emissiveIntensity={0.18} transparent opacity={0.2} roughness={0.08} metalness={0.18} transmission={0.58} thickness={0.12} side={THREE.DoubleSide} depthWrite={false} />
+      </mesh>
+      <mesh position={[0, 0.94, -0.58]}>
+        <boxGeometry args={[3.8, 0.12, 0.62]} />
+        <meshStandardMaterial color="#101f2b" metalness={0.82} roughness={0.24} />
+      </mesh>
+      {[-1.28, -0.43, 0.43, 1.28].map((x, i) => <mesh key={x} position={[x, 1.04, -0.6]} rotation={[-0.28, 0, 0]}>
+        <boxGeometry args={[0.68, 0.025, 0.34]} />
+        <meshBasicMaterial color={["#55e5db", "#6bbcff", "#8bf0d0", "#e4c77d"][i]} />
+      </mesh>)}
+      <mesh position={[0, 1.28, 0.62]}>
+        <boxGeometry args={[1.1, 0.12, 0.72]} />
+        <meshStandardMaterial color="#243b4b" metalness={0.72} roughness={0.28} />
+      </mesh>
+      <mesh position={[0, 1.66, 0.82]}>
+        <boxGeometry args={[0.78, 0.62, 0.08]} />
+        <meshStandardMaterial color="#071722" metalness={0.45} roughness={0.2} emissive="#0a526c" emissiveIntensity={0.32} />
+      </mesh>
+      <mesh position={[0, 1.66, 0.765]}>
+        <planeGeometry args={[0.64, 0.46]} />
+        <meshBasicMaterial color="#43c9df" />
+      </mesh>
+      <mesh position={[0, 0.92, 1.62]}>
+        <boxGeometry args={[1.45, 0.12, 0.72]} />
+        <meshStandardMaterial color="#243746" metalness={0.68} roughness={0.3} />
+      </mesh>
+      <mesh position={[0, 1.48, 1.9]}>
+        <boxGeometry args={[1.05, 0.92, 0.12]} />
+        <meshStandardMaterial color="#182d3a" metalness={0.64} roughness={0.28} />
+      </mesh>
+      <mesh position={[0, 1.5, 1.83]}>
+        <planeGeometry args={[0.82, 0.64]} />
+        <meshBasicMaterial color="#1a9eb9" />
+      </mesh>
+      {[-1, 1].map((side) => <mesh key={side} position={[side * 2.42, 1.05, -0.12]}>
+        <boxGeometry args={[0.12, 0.42, 1.95]} />
+        <meshStandardMaterial color="#557e91" metalness={0.78} roughness={0.25} />
+      </mesh>)}
+      <mesh position={[0, 0.86, 2.18]}>
+        <boxGeometry args={[2.4, 0.08, 0.12]} />
+        <meshBasicMaterial color="#65e7df" />
+      </mesh>
+    </group>
     {/* Panoramic observation windows: transparent glazing leaves the office visible. */}
     {[-1, 1].map((side) => <group key={side} position={[side * 17.35, 1.42, 0]}>
       <mesh>
@@ -833,8 +911,8 @@ function ShipCabin() {
         <meshBasicMaterial color="#79eaff" transparent opacity={0.8} />
       </mesh>)}
     </group>
-    <Html position={[0, 2.55, -10.25]} center distanceFactor={22} zIndexRange={[15, 0]}>
-      <div style={{ color: "#8ce8df", fontSize: "10px", letterSpacing: "5px", fontWeight: 800, textShadow: "0 0 14px #3ccfc0" }}>AVP · DEEP SPACE OPERATIONS</div>
+    <Html position={[0, 3.05, -7.5]} center distanceFactor={22} zIndexRange={[15, 0]}>
+      <div style={{ color: "#8ce8df", fontSize: "10px", letterSpacing: "5px", fontWeight: 800, textShadow: "0 0 14px #3ccfc0" }}>AVP · FLIGHT DECK</div>
     </Html>
   </group>;
 }
