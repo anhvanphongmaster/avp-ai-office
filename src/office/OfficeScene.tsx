@@ -959,7 +959,7 @@ function ShipCabin() {
       <mesh position={[3.43,2.98,0]}><boxGeometry args={[0.18,0.14,5.35]}/><meshStandardMaterial color="#385d70" metalness={0.82}/></mesh>
       {[-8.8,8.8].map(z=><mesh key={z} position={[3.43,1.58,z]}><boxGeometry args={[0.2,3.18,0.18]}/><meshStandardMaterial color="#385d70" metalness={0.82}/></mesh>)}
       {/* Three forward-facing command stations, screens, keyboards and angular pilot chairs */}
-      {[-5.55,0,5.55].map((z,i)=><group key={z} position={[0.72,0,z]}>
+      {[-5.55,0,5.55].map((z)=><group key={z} position={[0.72,0,z]}>
         {/* Console desk with a thin surface and visible support frame. */}
         <mesh position={[-0.25,0.88,0]}><boxGeometry args={[1.78,0.13,2.42]}/><meshStandardMaterial color="#263f50" metalness={0.72} roughness={0.3}/></mesh>
         <mesh position={[-0.25,0.955,0]}><boxGeometry args={[1.58,0.018,2.18]}/><meshStandardMaterial color="#7896a2" metalness={0.55} roughness={0.35}/></mesh>
