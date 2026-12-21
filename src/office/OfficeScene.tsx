@@ -177,7 +177,8 @@ function DepartmentFitout({ room, backZ }: { room: (typeof departments)[number];
       {[-0.94, -0.62, -0.3, 0.02, 0.34, 0.66, 0.98].map((x, i) => <mesh key={i} position={[x, 0.72 + (i % 3) * 0.075, face * 0.076]}>
         <boxGeometry args={[0.12, 0.025 + (i % 3) * 0.04, 0.012]} />
         <meshBasicMaterial color={accent} transparent opacity={0.62} />
-      </mesh>)}      {[-1, 1].map(side => <mesh key={side} position={[side * 1.19, 0.94, face * 0.078]}>
+      </mesh>)}
+      {[-1, 1].map(side => <mesh key={side} position={[side * 1.19, 0.94, face * 0.078]}>
         <circleGeometry args={[0.025, 16]} /><meshBasicMaterial color={accent} />
       </mesh>)}
     </group>
@@ -356,7 +357,8 @@ function Lounge({ selected, onSelect, menuMode }: { selected: boolean; onSelect:
         <mesh position={[0,.87,0]} rotation={[Math.PI,0,0]}><sphereGeometry args={[.39,32,16,0,Math.PI*2,0,Math.PI/2]}/><meshPhysicalMaterial color="#593522" roughness={.42}/></mesh>
         {Array.from({length:12},(_,i)=>{const a=i*Math.PI/6;return <mesh key={i} position={[Math.cos(a)*.345,1.43,Math.sin(a)*.345]}><boxGeometry args={[.012,.92,.012]}/><meshBasicMaterial color="#d3a77b" transparent opacity={.72}/></mesh>;})}
         {[1.02,1.82].map(y=><mesh key={y} position={[0,y,0]}><torusGeometry args={[.36,.018,8,40]}/><meshStandardMaterial color="#c69a65" metalness={.65} roughness={.28}/></mesh>)}
-        <mesh position={[0,.82,0]}><cylinderGeometry args={[.25,.3,.09,32]}/><meshStandardMaterial color="#3c2b22" metalness={.45}/></mesh>        <pointLight position={[0,1.5,.48]} color="#d99a6d" intensity={.32} distance={2}/>
+        <mesh position={[0,.82,0]}><cylinderGeometry args={[.25,.3,.09,32]}/><meshStandardMaterial color="#3c2b22" metalness={.45}/></mesh>
+        <pointLight position={[0,1.5,.48]} color="#d99a6d" intensity={.32} distance={2}/>
       </group>
       {/* Lounge entrance furniture removed to leave the access zone clear. */}
       {/* Rest bunk removed to keep the lounge entrance unobstructed. */}
@@ -535,6 +537,7 @@ function HallCourier({ index, color, label, task, onComplete }: { index: number;
       route.current=idle.points;stopIndices.current=idle.stops;routeIndex.current=1;
     }
   },[task?.key,task?.to,index,home]);
+
   useFrame(({clock},delta)=>{
     if(!root.current)return;
     if(route.current.length<2){position.current.copy(home);root.current.position.copy(position.current);return;}
@@ -714,7 +717,8 @@ function SpaceDebris() {
   const rocks = useMemo(() => Array.from({ length: 18 }, (_, i) => ({
     position: [Math.cos(i * 2.17) * (39 + (i % 5) * 8), ((i * 17) % 31) - 15, Math.sin(i * 2.17) * (37 + (i % 4) * 9)] as [number, number, number],
     scale: 0.18 + (i % 4) * 0.12,
-    spin: 0.08 + (i % 3) * 0.045,    drift: 0.12 + (i % 4) * 0.035
+    spin: 0.08 + (i % 3) * 0.045,
+    drift: 0.12 + (i % 4) * 0.035
   })), []);
   useFrame((_, delta) => {
     if (!group.current) return;
@@ -761,112 +765,80 @@ function MeteorStreams() {
 function ShipCabin() {
   const engineLights = useRef<THREE.Group>(null);
   useFrame(({ clock }) => {
-    if (!engineLights.current) return;
-    const pulse = 0.68 + Math.sin(clock.elapsedTime * 2.1) * 0.2;
-    engineLights.current.children.forEach((child) => {
-      const material = (child as THREE.Mesh).material as THREE.MeshBasicMaterial;
-      if (material?.opacity !== undefined) material.opacity = pulse;
-    });
+    if (engineLights.current) {
+      const pulse = 0.72 + Math.sin(clock.elapsedTime * 2.1) * 0.18;
+      engineLights.current.children.forEach((child) => {
+        const material = (child as THREE.Mesh).material as THREE.MeshBasicMaterial;
+        if (material?.color) material.opacity = pulse;
+      });
+    }
   });
   return <group>
-    {/* Extended keel: cockpit projects beyond the existing office deck, not into department space. */}
-    <mesh position={[0,-0.82,-3.15]}>
-      <boxGeometry args={[35.8,.72,27.1]}/>
-      <meshStandardMaterial color="#172c3b" metalness={.86} roughness={.28}/>
+    {/* Lower armored keel: sits below the existing office floor and never covers the rooms. */}
+    <mesh position={[0, -0.82, 0]} scale={[1, 1, 1]}>
+      <boxGeometry args={[35.2, 0.72, 20.8]} />
+      <meshStandardMaterial color="#172c3b" metalness={0.86} roughness={0.28} />
     </mesh>
-    {/* Twin engine nacelles flank the recreation lounge, across the ship's short axis.
-        The office and department corridors remain clear; pods are raised above the deck. */}
-    {[-1,1].map((side)=><group key={side} position={[13.15,2.55,side*8.05]}>
-      {/* Aerodynamic nacelle: broad across the lounge flank, short along the ship axis. */}
-      <RoundedBox args={[9.6,1.72,6.25]} radius={.72} smoothness={8} castShadow>
-        <meshPhysicalMaterial color="#245b78" metalness={.84} roughness={.2} clearcoat={1} clearcoatRoughness={.12} emissive="#07334d" emissiveIntensity={.22}/>
-      </RoundedBox>
-      <RoundedBox args={[9.05,.18,5.72]} radius={.28} smoothness={6} position={[0,.91,0]}>
-        <meshPhysicalMaterial color="#62c9df" metalness={.72} roughness={.2} clearcoat={1} emissive="#1b8ca8" emissiveIntensity={.48}/>
-      </RoundedBox>
-      <RoundedBox args={[8.65,.12,5.35]} radius={.2} smoothness={5} position={[0,-.91,0]}>
-        <meshStandardMaterial color="#102f45" metalness={.86} roughness={.24}/>
-      </RoundedBox>
-      {/* Raised dorsal spine and segmented illuminated service panels. */}
-      <RoundedBox args={[7.5,.22,1.18]} radius={.18} smoothness={5} position={[0,1.08,0]}>
-        <meshStandardMaterial color="#8edce8" metalness={.78} roughness={.2} emissive="#3bb9d0" emissiveIntensity={.42}/>
-      </RoundedBox>
-      {[-3.45,-2.3,-1.15,0,1.15,2.3,3.45].map((x,i)=><group key={x} position={[x,1.205,0]}>
-        <mesh><boxGeometry args={[.055,.025,4.45]}/><meshBasicMaterial color={i%2?"#d4fbff":"#76e8f0"} transparent opacity={.82}/></mesh>
-        <mesh position={[0,-.02,side*2.32]}><boxGeometry args={[.48,.035,.22]}/><meshStandardMaterial color="#183b50" metalness={.8}/></mesh>
-      </group>)}
-      {/* Three outward-facing turbine mouths on each nacelle. */}
-      {[-3.05,0,3.05].map((x)=><group key={x} position={[x,0,side*3.02]}>
-        <mesh rotation={[Math.PI/2,0,0]}>
-          <cylinderGeometry args={[.76,.9,.72,32]}/>
-          <meshStandardMaterial color="#173b50" metalness={.92} roughness={.18}/>
-        </mesh>
-        <mesh>
-          <torusGeometry args={[.78,.13,14,40]}/>
-          <meshPhysicalMaterial color="#a9f3f5" metalness={.78} roughness={.16} emissive="#35cde5" emissiveIntensity={.9}/>
-        </mesh>
-        <mesh position={[0,0,side*.035]}>
-          <circleGeometry args={[.61,40]}/>
-          <meshBasicMaterial color="#38c9ed" transparent opacity={.62} side={THREE.DoubleSide}/>
-        </mesh>
-        <mesh position={[0,0,side*.05]}>
-          <circleGeometry args={[.32,32]}/>
-          <meshBasicMaterial color="#d8fdff" transparent opacity={.72} side={THREE.DoubleSide}/>
-        </mesh>
-        <mesh position={[0,0,side*.07]}>
-          <circleGeometry args={[.12,24]}/>
-          <meshBasicMaterial color="#ffffff" toneMapped={false}/>
-        </mesh>
-      </group>)}
-      <mesh position={[0,-.08,side*3.19]}><boxGeometry args={[8.2,.08,.16]}/><meshBasicMaterial color="#8bf6ff"/></mesh>
-      <pointLight position={[0,0,side*3.45]} color="#52dfff" intensity={2.4} distance={8}/>
+    {/* Removed the two dark cone-shaped protrusions from the bow and stern. */}
+    {/* Swept wings and side engine nacelles create a readable spacecraft silhouette from outside. */}
+    {[-1, 1].map((side) => <group key={side} position={[side * 14.8, -0.48, 0]}>
+      <mesh rotation={[0, side * -0.08, 0]}>
+        <boxGeometry args={[8.4, 0.48, 17.8]} />
+        <meshStandardMaterial color="#547b91" metalness={0.72} roughness={0.26} emissive="#173e56" emissiveIntensity={0.22} />
+      </mesh>
+      <mesh position={[side * 2.8, 0.18, -1.5]} rotation={[0, 0, side * -0.06]}>
+        <boxGeometry args={[2.1, 0.32, 13.4]} />
+        <meshStandardMaterial color="#78a9bc" metalness={0.68} roughness={0.24} emissive="#245b76" emissiveIntensity={0.28} />
+      </mesh>
+      <mesh position={[side * 2.9, 0.15, 7.2]}>
+        <cylinderGeometry args={[0.88, 1.08, 3.6, 20]} />
+        <meshStandardMaterial color="#182d3c" metalness={0.88} roughness={0.22} />
+      </mesh>
+      <mesh position={[side * 2.9, 0.15, 9.08]} rotation={[Math.PI / 2, 0, 0]}>
+        <torusGeometry args={[0.78, 0.12, 12, 28]} />
+        <meshStandardMaterial color="#6f9db0" metalness={0.8} roughness={0.2} emissive="#1b526d" emissiveIntensity={0.5} />
+      </mesh>
+      <mesh position={[side * 2.9, 0.15, 9.1]} rotation={[Math.PI / 2, 0, 0]}>
+        <circleGeometry args={[0.62, 28]} />
+        <meshBasicMaterial color="#6fe8ff" transparent opacity={0.78} />
+      </mesh>
     </group>)}
-    {/* Fully enclosed forward cockpit: 16 x 5 units, with a central rear access passage. */}
-    <group position={[0,1.72,-12.55]}>
-      <RoundedBox args={[16,.34,5.15]} radius={.22} smoothness={5} position={[0,-1.45,0]} receiveShadow castShadow>
-        <meshStandardMaterial color="#263f50" metalness={.82} roughness={.25}/>
-      </RoundedBox>
-      <mesh position={[0,-1.255,0]}><boxGeometry args={[15.35,.035,4.55]}/><meshStandardMaterial color="#102b3a" metalness={.55} roughness={.32}/></mesh>
-      {/* Side walls and rear wall leave only a centered passage into the cockpit. */}
-      {[-1,1].map(side=><group key={side} position={[side*7.82,0,0]}>
-        <mesh position={[0,0,0]}><boxGeometry args={[.28,2.75,5.05]}/><meshStandardMaterial color="#35596d" metalness={.78} roughness={.24}/></mesh>
-        <mesh position={[-side*.16,.18,0]}><boxGeometry args={[.025,1.95,4.35]}/><meshPhysicalMaterial color="#64cce4" emissive="#1a607a" emissiveIntensity={.24} transparent opacity={.38} roughness={.1} metalness={.18} side={THREE.DoubleSide}/></mesh>
-        <mesh position={[0,1.42,0]}><boxGeometry args={[.42,.18,5.2]}/><meshStandardMaterial color="#79d8df" metalness={.72} emissive="#2e9ba7" emissiveIntensity={.48}/></mesh>
-      </group>)}
-      {[-1,1].map(side=><mesh key={side} position={[side*4.58,0,2.42]}><boxGeometry args={[6.45,2.75,.25]}/><meshStandardMaterial color="#35596d" metalness={.78} roughness={.24}/></mesh>)}
-      <mesh position={[0,.02,2.27]}><boxGeometry args={[3.0,2.15,.035]}/><meshPhysicalMaterial color="#69d9eb" emissive="#1b7a98" emissiveIntensity={.32} transparent opacity={.42} roughness={.08} metalness={.16} side={THREE.DoubleSide}/></mesh>
-      {/* Panoramic forward windshield and reinforced roof make the cockpit read as a sealed cabin. */}
-      <mesh position={[0,.02,-2.42]}><boxGeometry args={[15.45,2.35,.18]}/><meshPhysicalMaterial color="#76d8ed" emissive="#1e7392" emissiveIntensity={.38} transparent opacity={.34} roughness={.08} metalness={.2} side={THREE.DoubleSide}/></mesh>
-      <RoundedBox args={[16,.28,5.2]} radius={.2} smoothness={5} position={[0,1.38,0]} castShadow>
-        <meshStandardMaterial color="#31546a" metalness={.84} roughness={.22} emissive="#12394e" emissiveIntensity={.24}/>
-      </RoundedBox>
-      <mesh position={[0,1.54,0]}><boxGeometry args={[15.3,.035,4.55]}/><meshStandardMaterial color="#527f91" metalness={.72} roughness={.24}/></mesh>
-      {/* Pilot console and seats, aligned to face the forward glass. */}
-      <RoundedBox args={[5.8,.28,1.05]} radius={.12} smoothness={5} position={[0,-.48,-1.35]}>
-        <meshStandardMaterial color="#172b38" metalness={.72} roughness={.24}/>
-      </RoundedBox>
-      {[-2.05,-.68,.68,2.05].map((x,i)=><group key={x} position={[x,-.27,-1.36]}>
-        <mesh position={[0,.32,0]}><boxGeometry args={[.92,.52,.08]}/><meshStandardMaterial color="#203b4a" metalness={.65}/></mesh>
-        <mesh position={[0,.05,.22]}><boxGeometry args={[.92,.12,.52]}/><meshStandardMaterial color="#314f5d" metalness={.5}/></mesh>
-        <mesh position={[0,.02,-.48]}><boxGeometry args={[.72,.42,.035]}/><meshBasicMaterial color={i%2?"#64e5df":"#7bbdff"}/></mesh>
-      </group>)}
-      <mesh position={[0,-.98,-2.26]}><boxGeometry args={[12,.045,.06]}/><meshBasicMaterial color="#76e8e0"/></mesh>
-    </group>
-    {/* Short structural pylons tie both nacelles into the aft lounge shoulders. */}
-    {[-1,1].map(side=><group key={side}>
-      <mesh position={[13.15,1.12,side*4.85]}><boxGeometry args={[9.2,.18,.22]}/><meshStandardMaterial color="#477e94" metalness={.82} roughness={.22}/></mesh>
-      <mesh position={[13.15,1.3,side*5.05]}><boxGeometry args={[8.7,.045,.055]}/><meshBasicMaterial color="#8cecf0"/></mesh>
+    {/* Panoramic observation windows: transparent glazing leaves the office visible. */}
+    {[-1, 1].map((side) => <group key={side} position={[side * 17.35, 1.42, 0]}>
+      <mesh>
+        <boxGeometry args={[0.12, 2.25, 18.6]} />
+        <meshPhysicalMaterial color="#5bbbd7" emissive="#174a67" emissiveIntensity={0.34} roughness={0.08} metalness={0.18} transmission={0.72} transparent opacity={0.2} thickness={0.08} depthWrite={false} side={THREE.DoubleSide} />
+      </mesh>
+      {[-8.8, -4.4, 0, 4.4, 8.8].map((z) => <mesh key={z} position={[side * 0.08, 0, z]}>
+        <boxGeometry args={[0.2, 2.45, 0.12]} />
+        <meshStandardMaterial color="#496d80" metalness={0.82} roughness={0.24} />
+      </mesh>)}
+      <mesh position={[side * 0.08, 1.22, 0]}>
+        <boxGeometry args={[0.2, 0.12, 19]} />
+        <meshStandardMaterial color="#65d8d2" emissive="#319d9b" emissiveIntensity={0.72} />
+      </mesh>
     </group>)}
+    {/* Reinforced bow and stern frames, kept low enough to preserve the office sightlines. */}
+    {[-1, 1].map((side) => <mesh key={side} position={[0, 0.08, side * 10.55]}>
+      <boxGeometry args={[34.8, 0.22, 0.52]} />
+      <meshStandardMaterial color="#29495b" metalness={0.82} roughness={0.28} />
+    </mesh>)}
+    <mesh position={[0, 0.28, -10.45]}>
+      <boxGeometry args={[28.8, 0.09, 0.1]} />
+      <meshStandardMaterial color="#6de0d3" emissive="#3cc7bd" emissiveIntensity={0.9} />
+    </mesh>
     <group ref={engineLights}>
-      {[-1,1].map(side=><mesh key={side} position={[13.15,2.55,side*11.25]}>
-        <circleGeometry args={[.48,28]}/><meshBasicMaterial color="#8cf5ff" transparent opacity={.82}/>
+      {[-1, 1].map((side) => <mesh key={side} position={[side * 17.7, 0.15, 9.15]}>
+        <circleGeometry args={[0.48, 24]} />
+        <meshBasicMaterial color="#79eaff" transparent opacity={0.8} />
       </mesh>)}
     </group>
-    <Html position={[0,3.65,-12.55]} center distanceFactor={22} zIndexRange={[15,0]}>
-      <div style={{color:"#a8f3ed",fontSize:"10px",letterSpacing:"4px",fontWeight:800,textShadow:"0 0 14px #3ccfc0"}}>AVP · FLIGHT DECK</div>
+    <Html position={[0, 2.55, -10.25]} center distanceFactor={22} zIndexRange={[15, 0]}>
+      <div style={{ color: "#8ce8df", fontSize: "10px", letterSpacing: "5px", fontWeight: 800, textShadow: "0 0 14px #3ccfc0" }}>AVP · DEEP SPACE OPERATIONS</div>
     </Html>
   </group>;
 }
+
 
 function OfficeFloor() {
   const deckTexture = useMemo(() => {
@@ -961,3 +933,4 @@ function CameraRig({ selected, compact }: { selected: AreaId; compact: boolean }
 export default function OfficeScene({ selected, onSelect, onBackground, dispatches, onDispatchComplete, compact = false }: { selected: AreaId; onSelect: (id: AreaId) => void; onBackground: () => void; dispatches: { from: RoomId; to: AreaId; key: number }[]; onDispatchComplete: (keys: number[]) => void; compact?: boolean }) {
   return <Scene selected={selected} onSelect={onSelect} onBackground={onBackground} dispatches={dispatches} onDispatchComplete={onDispatchComplete} compact={compact} />;
 }
+
