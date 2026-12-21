@@ -53,8 +53,8 @@ export default function App() {
     const timer=window.setInterval(() => {
       setTasks((current) => {
         const active=current.filter((task)=>task.status==="queued"||task.status==="running").sort((x,y)=>Number(y.priority)-Number(x.priority)||x.createdAt.localeCompare(y.createdAt));
-        const next=active.find((task)=>task.mode==="simulation");
-        if(!next) return current;
+        const next=active[0];
+        if(!next || next.mode!=="simulation") return current;
         return current.map((task)=>{
           if(task.id!==next.id) return task;
           if(task.progress>=5) return {...task,status:"completed",completedAt:new Date().toISOString(),progress:6};
