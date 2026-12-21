@@ -16,7 +16,7 @@ const taskTitleFromPrompt = (prompt:string) => {
   return (first.length>58 ? first.slice(0,55).trimEnd()+"…" : first) || "Nhiệm vụ mới";
 };
 const taskSummaryFromPrompt = (prompt:string) => {
-  const clean=prompt.replace(/\\s+/g," ").trim();
+  const clean=prompt.replace(/\s+/g," ").trim();
   return clean.length>180 ? clean.slice(0,177).trimEnd()+"…" : clean;
 };
 const localDayKey = (date:string) => { const d=new Date(date); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`; };
@@ -94,7 +94,7 @@ export default function App() {
           `Nguồn: ${doc.source_path}`,
           `Loại: ${doc.document_type} | Trạng thái: ${doc.evidence_status} | Phạm vi: ${doc.visibility}`,
           doc.content
-        ].join("\\n")).join("\\n\\n---\\n\\n")
+        ].join("\n")).join("\n\n---\n\n")
       : "Shared Brain chưa trả về tài liệu nào.";
     const codexPrompt = [
       "BỐI CẢNH VẬN HÀNH AVP AI OFFICE",
@@ -103,9 +103,9 @@ export default function App() {
       sharedBrainContext,
       "NHIỆM VỤ DO BOSS GIAO:",
       head.prompt
-    ].join("\\n\\n");
+    ].join("\n\n");
+    setTasks((current)=>current.map((task)=>task.id===head.id?{...task,status:"running"}:task));
     void invoke("codex_send_prompt",{prompt:codexPrompt}).then(()=>{
-      setTasks((current)=>current.map((task)=>task.id===head.id?{...task,status:"running"}:task));
       setLastCodexEvent("Codex đã nhận nhiệm vụ: "+head.title);
     }).catch((error)=>{
       setTasks((current)=>current.map((task)=>task.id===head.id?{...task,status:"failed"}:task));
@@ -180,7 +180,13 @@ export default function App() {
         const turn = params?.turn as Record<string, unknown> | undefined;
         const items = Array.isArray(turn?.items) ? turn.items as Record<string, unknown>[] : [];
         const answer = items.find((item) => item.type === "agentMessage" && typeof item.text === "string");
-        setLastCodexEvent(answer ? `Codex: ${answer.text}` : `Codex kết thúc lượt: ${String(turn?.status ?? "xong")}`);
+        const turnStatus = String(turn?.status ?? "completed");
+        setLastCodexEvent(answer ? `Codex: ${answer.text}` : `Codex kết thúc lượt: ${turnStatus}`);
+        setTasks((current)=>current.map((task)=>{
+          if(task.mode!=="codex" || task.status!=="running") return task;
+          if(turnStatus==="completed" || turnStatus==="complete") return {...task,status:"completed",completedAt:new Date().toISOString(),progress:6};
+          return {...task,status:"failed"};
+        }));
       }
     }).then((stop) => { unlisten = stop; });
     return () => unlisten?.();
