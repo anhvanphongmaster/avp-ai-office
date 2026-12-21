@@ -27,17 +27,15 @@ export default function App() {
   const [simulationLogs, setSimulationLogs] = useState<{time:string;agent:string;action:string}[]>([]);
   useEffect(() => {
     if (!simulationEnabled) return;
-    const runStage = () => {
-      setSimulationStep((current) => {
-        const next = (current + 1) % simulationStages.length;
-        const stage = simulationStages[next];
-        setSimulationLogs((logs) => [...logs, { time: new Date().toLocaleTimeString("vi-VN", { hour12: false }), agent: stage.agent, action: stage.action }].slice(-30));
-        return next;
-      });
-    };
+    let step = 0;
     setSimulationLogs([{ time: new Date().toLocaleTimeString("vi-VN", { hour12: false }), agent: "SYSTEM", action: "Bắt đầu luồng giả lập cục bộ" }]);
     setSimulationStep(0);
-    const timer = window.setInterval(runStage, 4000);
+    const timer = window.setInterval(() => {
+      step = (step + 1) % simulationStages.length;
+      const stage = simulationStages[step];
+      setSimulationStep(step);
+      setSimulationLogs((logs) => [...logs, { time: new Date().toLocaleTimeString("vi-VN", { hour12: false }), agent: stage.agent, action: stage.action }].slice(-30));
+    }, 4000);
     return () => window.clearInterval(timer);
   }, [simulationEnabled]);
 
