@@ -111,10 +111,11 @@ export default function App() {
       if(/khách hàng|phản hồi|email|tin nhắn|chăm sóc|hỗ trợ|tư vấn/.test(p)) add("customer");
       if(/kiểm tra|kiểm soát|chất lượng|lỗi|đối chiếu|đánh giá|rà soát|excel|bảng tính|công thức/.test(p)) add("technology");
       if(/đăng bài|kênh|tiktok|youtube|facebook|phân phối|lịch đăng|truyền thông|marketing/.test(p)) add("social");
-      const busy=new Set(simulationJobs.map(job=>job.agent));
-      const available:RoomId[]=["research","content","media","customer","technology","social"].filter(id=>!busy.has(id));
-      const pool=relevant.filter(id=>available.includes(id));
-      const candidates=pool.length?pool:available.length?available:["research","content","media","customer","technology","social"];
+      const busy=new Set<RoomId>(simulationJobs.map(job=>job.agent));
+      const allAgents:RoomId[]=["research","content","media","customer","technology","social"];
+      const available=allAgents.filter((id)=>!busy.has(id));
+      const pool=relevant.filter((id)=>available.includes(id));
+      const candidates:RoomId[]=pool.length?pool:available.length?available:allAgents;
       const agent=candidates[Math.floor(Math.random()*candidates.length)];
       const jobKey=Date.now()+Math.floor(Math.random()*1000);
       setSimulationJobs(current=>[...current,{agent,key:jobKey,taskId:task.id}]);
