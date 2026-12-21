@@ -368,3 +368,7 @@
 .agent-detail-grid section p{font-size:9px;line-height:1.5;color:#9cb9ba;margin:6px 0 0;overflow-wrap:anywhere}
 .agent-work-policy{flex:none}
 @media(max-width:600px){.agent-detail-grid{grid-template-columns:1fr}}
+
+
+/* Priority broadcast uses one strong red signal, not department colors. */
+.priority-signal-indicator{color:#ff2020;text-shadow:0 0 12px #ff1717,0 0 24px #ff1717}

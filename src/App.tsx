@@ -6,6 +6,8 @@ import ReportsWorkspace from "./ReportsWorkspace";
 
 type TaskMode = "simulation" | "local" | "codex";
 type TaskStatus = "queued" | "running" | "completed" | "failed";
+type BrainRecord = { id:string; taskId:string; taskTitle:string; content:string; kind:"signal"|"checkpoint"; priority:boolean; createdAt:string; checkpoint?:{progress:number;stage:string;nextStep:string;filePaths:string[];notes:string} };
+type AgentBrain = Record<RoomId, BrainRecord[]>;
 type BossTask = { id:string; title:string; prompt:string; mode:TaskMode; status:TaskStatus; priority:boolean; createdAt:string; completedAt?:string; progress:number; summary:string };
 const taskTitleFromPrompt = (prompt:string) => {
   const clean=prompt.replace(/\s+/g," ").trim();
@@ -23,6 +25,8 @@ export default function App() {
   const [selected, setSelected] = useState<AreaId>(null);
   const [dispatches, setDispatches] = useState<{ from: RoomId; to: RoomId; key: number }[]>([]);
   const [broadcastKey, setBroadcastKey] = useState<number | null>(null);
+  const [prioritySignalKey, setPrioritySignalKey] = useState<number | null>(null);
+  const [agentBrain, setAgentBrain] = useState<AgentBrain>(() => { try { return JSON.parse(window.localStorage.getItem("avp-agent-brain-v1") || "{}") as AgentBrain; } catch { return {} as AgentBrain; } });
   const [codexThread, setCodexThread] = useState<string | null>(null);
   const [codexBusy, setCodexBusy] = useState(false);
   const [codexError, setCodexError] = useState("");
@@ -49,6 +53,7 @@ export default function App() {
   ];
   const [simulationLogs, setSimulationLogs] = useState<{time:string;agent:string;action:string}[]>([]);
   useEffect(() => { window.localStorage.setItem("avp-boss-tasks-v1", JSON.stringify(tasks)); }, [tasks]);
+  useEffect(() => { window.localStorage.setItem("avp-agent-brain-v1", JSON.stringify(agentBrain)); }, [agentBrain]);
   useEffect(() => {
     if (!simulationEnabled) return;
     const timer=window.setInterval(() => {
@@ -98,11 +103,25 @@ export default function App() {
     const task:BossTask={id:`task-${Date.now()}-${Math.random().toString(36).slice(2,7)}`,title:taskTitleFromPrompt(prompt),prompt,mode:taskMode,status:taskMode==="codex"?"queued":"queued",priority:false,createdAt:new Date().toISOString(),progress:0,summary:taskSummaryFromPrompt(prompt)};
     setTasks((current)=>[...current,task]);
     setBroadcastKey(Date.now());
+    const receivedAt = new Date().toISOString();
+    setAgentBrain((brain) => Object.fromEntries(departments.map((room) => [room.id, [...(brain[room.id] ?? []), { id:`signal-${task.id}-${room.id}`, taskId:task.id, taskTitle:task.title, content:task.prompt, kind:"signal" as const, priority:false, createdAt:receivedAt }].slice(-100)])) as AgentBrain);
     setTaskDraft("");setTaskError("");setSelected(null);
     if(taskMode==="simulation") setSimulationEnabled(true);
     if(taskMode==="codex" && (!isTauri()||!codexThread)) setTaskError("Đã lưu vào hàng đợi. Kết nối Codex trong ứng dụng desktop để Boss gửi lần lượt.");
   };
-  const prioritizeTask = (id:string) => setTasks((current)=>current.map((task)=>task.id===id?{...task,priority:true,status:"queued"}:task.status==="running"?{...task,status:"queued"}:task));
+  const prioritizeTask = (id:string) => {
+    const target = tasks.find((task) => task.id === id);
+    if (!target) return;
+    const running = tasks.find((task) => task.status === "running" && task.id !== id);
+    const now = new Date().toISOString();
+    if (running) {
+      const checkpoint = { progress:running.progress, stage:["Tiếp nhận và phân tích","Nghiên cứu đầu vào","Lập kế hoạch","Thực hiện chuyên môn","Kiểm tra chất lượng","Tổng hợp kết quả"][Math.min(5,running.progress)] ?? "Đang xử lý", nextStep:"Tiếp tục từ tiến độ đã lưu sau khi nhiệm vụ ưu tiên hoàn tất.", filePaths:[] as string[], notes:"Chưa nhận được đường dẫn file từ runtime." };
+      setAgentBrain((brain) => Object.fromEntries(departments.map((room) => [room.id,[...(brain[room.id]??[]),{id:`checkpoint-${running.id}-${room.id}-${now}`,taskId:running.id,taskTitle:running.title,content:`Tạm dừng có checkpoint. Tiến độ ${running.progress}/6; ${checkpoint.stage}; tiếp theo: ${checkpoint.nextStep}`,kind:"checkpoint" as const,priority:true,createdAt:now,checkpoint}].slice(-100)])) as AgentBrain);
+    }
+    setTasks((current)=>current.map((task)=>task.id===id?{...task,priority:true,status:"queued"}:task.id===running?.id?{...task,status:"queued"}:task));
+    setPrioritySignalKey(Date.now());
+    setAgentBrain((brain) => Object.fromEntries(departments.map((room) => [room.id,[...(brain[room.id]??[]),{id:`priority-${id}-${room.id}-${now}`,taskId:id,taskTitle:target.title,content:target.prompt,kind:"signal" as const,priority:true,createdAt:now}].slice(-100)])) as AgentBrain);
+  };
 
   useEffect(() => {
     if (!simulationEnabled) return;
@@ -184,7 +203,7 @@ export default function App() {
 
   return (
     <main className={`office-app ${compact ? "compact-mode" : "expanded-mode"}`}>
-      <OfficeScene selected={selected} onSelect={setSelected} onBackground={() => setSelected(null)} dispatches={dispatches} onDispatchComplete={(keys) => setDispatches((items) => items.filter((item) => !keys.includes(item.key)))} broadcastKey={broadcastKey} compact={compact} onComputerSelect={(station) => { setComputer(station); setComputerStage("zooming"); }} computerFocus={computerStage === "zooming" || computerStage === "screen" ? computer : null} onComputerFocusComplete={() => setComputerStage((stage) => stage === "zooming" ? "screen" : stage)} onComputerReturnComplete={() => { setComputer(null); setComputerStage(null); }} />
+      <OfficeScene prioritySignalKey={prioritySignalKey} selected={selected} onSelect={setSelected} onBackground={() => setSelected(null)} dispatches={dispatches} onDispatchComplete={(keys) => setDispatches((items) => items.filter((item) => !keys.includes(item.key)))} broadcastKey={broadcastKey} compact={compact} onComputerSelect={(station) => { setComputer(station); setComputerStage("zooming"); }} computerFocus={computerStage === "zooming" || computerStage === "screen" ? computer : null} onComputerFocusComplete={() => setComputerStage((stage) => stage === "zooming" ? "screen" : stage)} onComputerReturnComplete={() => { setComputer(null); setComputerStage(null); }} />
       <button className={`office-menu-button ${compact ? "menu-open" : ""}`} onClick={() => { setCompact((value) => !value); setSelected(null); setPage("office"); }} aria-pressed={compact} aria-label={compact ? "Đóng menu, trở về văn phòng" : "Mở menu văn phòng"}><span className="menu-button-icon">{compact ? "×" : "☰"}</span><span>{compact ? "ĐÓNG MENU" : "MENU"}</span></button>
       <header className="topbar">
         <div className="brand"><span className="brand-icon">AVP</span><div><small>ANH VĂN PHÒNG</small><strong>AI OFFICE</strong></div></div>
@@ -255,6 +274,9 @@ export default function App() {
         {selectedRoom?.locked && <div className="locked-note"><span>🔒</span><div><b>Phòng đang khóa</b><small>Sẽ mở khi có nhu cầu mở rộng.</small></div></div>}
         {selectedRoom && !selectedRoom.locked && (() => {
           const activeTask = tasks.find(task => task.status === "running" || task.status === "queued");
+          const receivedInfo = agentBrain[selectedRoom.id] ?? [];
+          const latestSignal = [...receivedInfo].reverse().find((item) => item.kind === "signal");
+          const latestCheckpoint = [...receivedInfo].reverse().find((item) => item.kind === "checkpoint");
           const stageIndex = activeTask?.mode === "simulation" ? Math.max(0, Math.min(5, activeTask.progress)) : -1;
           const stages = [
             { room:"research", name:"Research", action:"Tiếp nhận tín hiệu, nghiên cứu và xác minh đầu vào", place:"Đang làm việc tại workstation Research", next:"Chuyển kết quả cho Planner / Content" },
@@ -274,6 +296,9 @@ export default function App() {
           return <div className="agent-control">
             <div className="agent-live-status"><span className="agent-live-dot"/><b>{signalState}</b><span className="agent-queue-count">{activeTask ? activeTask.mode.toUpperCase() : "IDLE"}</span></div>
             <div className="agent-detail-grid">
+              <section><small>BỘ NÃO · DỮ LIỆU ĐÃ NHẬN</small><b>{receivedInfo.length} bản ghi · {receivedInfo.filter((item)=>item.kind==="signal").length} tín hiệu · {receivedInfo.filter((item)=>item.kind==="checkpoint").length} checkpoint</b><p>{latestSignal ? `Gần nhất: ${latestSignal.taskTitle} · ${new Date(latestSignal.createdAt).toLocaleString("vi-VN")}` : "Chưa có dữ liệu từ Boss."}</p></section>
+              <section><small>NỘI DUNG GẦN NHẤT</small><b>{latestSignal?.priority ? "ƯU TIÊN ĐỎ · XỬ LÝ TRƯỚC" : latestSignal?.taskTitle ?? "Chưa nhận tín hiệu"}</b><p>{latestSignal?.content ?? "Kho tri thức chưa có bản ghi."}</p></section>
+              {latestCheckpoint && <section><small>CHECKPOINT ĐÃ LƯU</small><b>{latestCheckpoint.checkpoint?.stage ?? "Đã lưu trạng thái"}</b><p>{latestCheckpoint.content} File: {latestCheckpoint.checkpoint?.filePaths.length ? latestCheckpoint.checkpoint.filePaths.join(", ") : "Chưa có đường dẫn file từ runtime."}</p></section>}
               <section><small>TÍN HIỆU / NHIỆM VỤ ĐÃ NHẬN</small><b>{activeTask?.title ?? "Chưa nhận nhiệm vụ mới"}</b><p>{activeTask?.summary ?? "Agent đang ở trạng thái sẵn sàng."}</p></section>
               <section><small>ĐANG THỰC HIỆN</small><b>{isCurrent ? stage!.action : activity}</b><p>{activeTask ? `Tiến độ mô phỏng: ${Math.min(100, Math.round(activeTask.progress/6*100))}%` : "Chưa có công việc được giao."}</p></section>
               <section><small>VỊ TRÍ HIỆN TẠI</small><b>{location}</b></section>
