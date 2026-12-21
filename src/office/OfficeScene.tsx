@@ -454,15 +454,15 @@ function CockpitShell() {
       <meshPhysicalMaterial color="#17394d" metalness={0.82} roughness={0.29} clearcoat={0.72} clearcoatRoughness={0.24}/>
     </RoundedBox>
     {/* Continuous armored roof, flush with the existing wall height. */}
-    <RoundedBox args={[width, 0.16, length]} radius={0.2} smoothness={3} position={[0, 1.34, 0]}>
+    <RoundedBox args={[width, 0.14, length]} radius={0.2} smoothness={3} position={[0, 1.33, 0]}>
       <meshPhysicalMaterial color="#28556c" metalness={0.76} roughness={0.26} clearcoat={0.9}/>
     </RoundedBox>
-    <RoundedBox args={[6.42, 0.018, 16.48]} radius={0.12} smoothness={3} position={[0, 1.414, 0]}>
+    <RoundedBox args={[6.42, 0.018, 16.48]} radius={0.12} smoothness={3} position={[0, 1.405, 0]}>
       <meshStandardMaterial color="#102b3e" metalness={0.72} roughness={0.3}/>
     </RoundedBox>
     {/* Subtle roof armor panels add scale without clutter. */}
     {[-1.58, 1.58].map((x) => [-6.1, -3.05, 0, 3.05, 6.1].map((z) =>
-      <RoundedBox key={x + ":" + z} args={[2.72, 0.012, 2.55]} radius={0.08} smoothness={2} position={[x, 1.426, z]}>
+      <RoundedBox key={x + ":" + z} args={[2.72, 0.012, 2.55]} radius={0.08} smoothness={2} position={[x, 1.414, z]}>
         <meshStandardMaterial color="#315f75" metalness={0.68} roughness={0.32}/>
       </RoundedBox>
     ))}
