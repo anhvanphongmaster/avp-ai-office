@@ -237,111 +237,206 @@ function Hub({ selected, onSelect }: { selected: boolean; onSelect: () => void }
 }
 
 
+function seeded(index: number, salt: number) {
+  const value = Math.sin(index * 127.1 + salt * 311.7) * 43758.5453;
+  return value - Math.floor(value);
+}
+
 function GalaxyBackdrop() {
-  const stars = useMemo(() => {
-    const points = new Float32Array(1800 * 3);
-    for (let i = 0; i < 1800; i++) {
-      const radius = 48 + Math.random() * 105;
-      const theta = Math.random() * Math.PI * 2;
-      const y = (Math.random() - 0.5) * 95;
-      points[i * 3] = Math.cos(theta) * radius;
-      points[i * 3 + 1] = y;
-      points[i * 3 + 2] = Math.sin(theta) * radius;
+  const field = useMemo(() => {
+    const starPositions = new Float32Array(3200 * 3);
+    const starColors = new Float32Array(3200 * 3);
+    for (let i = 0; i < 3200; i++) {
+      const radius = 58 + seeded(i, 1) * 115;
+      const theta = seeded(i, 2) * Math.PI * 2;
+      const vertical = (seeded(i, 3) - 0.5) * 110;
+      starPositions.set([Math.cos(theta) * radius, vertical, Math.sin(theta) * radius], i * 3);
+      const tint = seeded(i, 4);
+      const color = new THREE.Color(tint > 0.86 ? "#b9a8ff" : tint > 0.65 ? "#9bdcff" : "#e8f5ff");
+      starColors.set([color.r, color.g, color.b], i * 3);
     }
-    return points;
-  }, []);
-  const dust = useMemo(() => {
-    const points = new Float32Array(420 * 3);
-    for (let i = 0; i < 420; i++) {
-      const radius = 36 + Math.random() * 75;
-      const theta = Math.random() * Math.PI * 2;
-      points[i * 3] = Math.cos(theta) * radius;
-      points[i * 3 + 1] = (Math.random() - 0.5) * 32;
-      points[i * 3 + 2] = Math.sin(theta) * radius;
+    const cloudPositions = new Float32Array(2400 * 3);
+    const cloudColors = new Float32Array(2400 * 3);
+    const palettes = ["#526ed0", "#8c4da8", "#287f9b", "#c06a8c"];
+    for (let i = 0; i < 2400; i++) {
+      const cluster = i % 4;
+      const centers = [[-62, 20, -76], [65, -18, -64], [78, 27, 42], [-82, -24, 34]];
+      const center = centers[cluster];
+      const u = seeded(i, 5) * Math.PI * 2;
+      const v = Math.acos(2 * seeded(i, 6) - 1);
+      const radius = 5 + Math.pow(seeded(i, 7), 0.7) * 23;
+      cloudPositions.set([
+        center[0] + Math.sin(v) * Math.cos(u) * radius,
+        center[1] + Math.cos(v) * radius * 0.62,
+        center[2] + Math.sin(v) * Math.sin(u) * radius
+      ], i * 3);
+      const color = new THREE.Color(palettes[cluster]);
+      const fade = 0.55 + seeded(i, 8) * 0.45;
+      cloudColors.set([color.r * fade, color.g * fade, color.b * fade], i * 3);
     }
-    return points;
+    return { starPositions, starColors, cloudPositions, cloudColors };
   }, []);
   const drift = useRef<THREE.Group>(null);
-  useFrame((_, delta) => { if (drift.current) drift.current.rotation.y += delta * 0.0018; });
+  useFrame((_, delta) => { if (drift.current) drift.current.rotation.y += delta * 0.0012; });
   return <group ref={drift}>
-    <points>
-      <bufferGeometry><bufferAttribute attach="attributes-position" args={[stars, 3]} /></bufferGeometry>
-      <pointsMaterial color="#d7f1ff" size={0.24} sizeAttenuation transparent opacity={0.92} depthWrite={false} />
+    <points frustumCulled={false}>
+      <bufferGeometry>
+        <bufferAttribute attach="attributes-position" args={[field.starPositions, 3]} />
+        <bufferAttribute attach="attributes-color" args={[field.starColors, 3]} />
+      </bufferGeometry>
+      <pointsMaterial size={0.22} sizeAttenuation vertexColors transparent opacity={0.96} depthWrite={false} />
     </points>
-    <points>
-      <bufferGeometry><bufferAttribute attach="attributes-position" args={[dust, 3]} /></bufferGeometry>
-      <pointsMaterial color="#78b8ce" size={0.48} sizeAttenuation transparent opacity={0.24} depthWrite={false} />
+    <points frustumCulled={false}>
+      <bufferGeometry>
+        <bufferAttribute attach="attributes-position" args={[field.cloudPositions, 3]} />
+        <bufferAttribute attach="attributes-color" args={[field.cloudColors, 3]} />
+      </bufferGeometry>
+      <pointsMaterial size={2.1} sizeAttenuation vertexColors transparent opacity={0.12} depthWrite={false} blending={THREE.AdditiveBlending} />
     </points>
-    <mesh position={[-58, 16, -74]} rotation={[0.25, 0.5, -0.18]} scale={[34, 18, 1]}>
-      <planeGeometry args={[1, 1]} />
-      <meshBasicMaterial color="#315b9b" transparent opacity={0.16} depthWrite={false} side={THREE.DoubleSide} />
+    <mesh position={[-62, 20, -76]} scale={[25, 17, 25]}>
+      <sphereGeometry args={[1, 24, 18]} />
+      <meshBasicMaterial color="#344fba" transparent opacity={0.055} depthWrite={false} side={THREE.BackSide} />
     </mesh>
-    <mesh position={[66, -13, -62]} rotation={[-0.2, -0.65, 0.22]} scale={[28, 15, 1]}>
-      <planeGeometry args={[1, 1]} />
-      <meshBasicMaterial color="#713b88" transparent opacity={0.13} depthWrite={false} side={THREE.DoubleSide} />
+    <mesh position={[65, -18, -64]} scale={[30, 19, 24]}>
+      <sphereGeometry args={[1, 24, 18]} />
+      <meshBasicMaterial color="#9a3c9c" transparent opacity={0.05} depthWrite={false} side={THREE.BackSide} />
     </mesh>
-    <mesh position={[75, 24, 38]} rotation={[0.35, 0.8, 0.1]} scale={[30, 16, 1]}>
-      <planeGeometry args={[1, 1]} />
-      <meshBasicMaterial color="#287b85" transparent opacity={0.12} depthWrite={false} side={THREE.DoubleSide} />
+    <mesh position={[78, 27, 42]} scale={[28, 18, 22]}>
+      <sphereGeometry args={[1, 24, 18]} />
+      <meshBasicMaterial color="#197d91" transparent opacity={0.05} depthWrite={false} side={THREE.BackSide} />
     </mesh>
   </group>;
 }
 
 function SpaceDebris() {
-  const debris = useRef<THREE.Group>(null);
-  const rocks = useMemo(() => Array.from({ length: 13 }, (_, i) => ({
-    position: [Math.cos(i * 2.4) * (34 + (i % 4) * 7), ((i * 13) % 23) - 11, Math.sin(i * 2.4) * (32 + (i % 5) * 6)] as [number, number, number],
-    scale: 0.25 + (i % 4) * 0.13,
-    spin: 0.12 + (i % 3) * 0.08
+  const group = useRef<THREE.Group>(null);
+  const rocks = useMemo(() => Array.from({ length: 18 }, (_, i) => ({
+    position: [Math.cos(i * 2.17) * (39 + (i % 5) * 8), ((i * 17) % 31) - 15, Math.sin(i * 2.17) * (37 + (i % 4) * 9)] as [number, number, number],
+    scale: 0.18 + (i % 4) * 0.12,
+    spin: 0.08 + (i % 3) * 0.045,
+    drift: 0.12 + (i % 4) * 0.035
   })), []);
   useFrame((_, delta) => {
-    if (!debris.current) return;
-    debris.current.children.forEach((rock, i) => {
+    if (!group.current) return;
+    group.current.children.forEach((rock, i) => {
       rock.rotation.x += delta * rocks[i].spin;
       rock.rotation.y += delta * rocks[i].spin * 0.7;
+      rock.position.x += delta * rocks[i].drift;
+      if (rock.position.x > 92) rock.position.x = -92;
     });
   });
-  return <group ref={debris}>{rocks.map((rock, i) => <mesh key={i} position={rock.position} scale={rock.scale}>
+  return <group ref={group}>{rocks.map((rock, i) => <mesh key={i} position={rock.position} scale={rock.scale}>
     <dodecahedronGeometry args={[1, 1]} />
-    <meshStandardMaterial color="#52616b" roughness={0.94} metalness={0.12} />
+    <meshStandardMaterial color={i % 3 === 0 ? "#827b83" : "#536572"} roughness={0.96} metalness={0.08} />
   </mesh>)}</group>;
 }
 
+function MeteorStreams() {
+  const meteors = useRef<THREE.Group>(null);
+  const paths = useMemo(() => Array.from({ length: 5 }, (_, i) => ({
+    start: new THREE.Vector3(-72 + i * 29, 24 - i * 11, -58 + i * 21),
+    velocity: new THREE.Vector3(5.5 + i * 0.8, -1.4 - i * 0.25, 3.2 + i * 0.45),
+    length: 2.8 + i * 0.65
+  })), []);
+  useFrame(({ clock }) => {
+    if (!meteors.current) return;
+    meteors.current.children.forEach((item, i) => {
+      const p = paths[i];
+      const t = (clock.elapsedTime * (0.055 + i * 0.009) + i * 0.21) % 1;
+      item.position.copy(p.start).addScaledVector(p.velocity, t * 18);
+    });
+  });
+  return <group ref={meteors}>{paths.map((p, i) => <group key={i}>
+    <mesh>
+      <sphereGeometry args={[0.055, 8, 8]} />
+      <meshBasicMaterial color="#c7edff" />
+    </mesh>
+    <mesh position={[-p.length * 0.45, p.length * 0.12, -p.length * 0.25]} rotation={[0, -0.58, -0.2]}>
+      <cylinderGeometry args={[0.008, 0.045, p.length, 6]} />
+      <meshBasicMaterial color="#70bde8" transparent opacity={0.38} />
+    </mesh>
+  </group>)}</group>;
+}
+
 function ShipCabin() {
-  const pulse = useRef<THREE.Mesh>(null);
-  useFrame(({ clock }) => { if (pulse.current) (pulse.current.material as THREE.MeshStandardMaterial).emissiveIntensity = 0.45 + Math.sin(clock.elapsedTime * 1.2) * 0.12; });
+  const engineLights = useRef<THREE.Group>(null);
+  useFrame(({ clock }) => {
+    if (engineLights.current) {
+      const pulse = 0.72 + Math.sin(clock.elapsedTime * 2.1) * 0.18;
+      engineLights.current.children.forEach((child) => {
+        const material = (child as THREE.Mesh).material as THREE.MeshBasicMaterial;
+        if (material?.color) material.opacity = pulse;
+      });
+    }
+  });
   return <group>
-    {/* Reinforced spacecraft hull surrounding the office deck */}
-    <mesh position={[0, -0.62, 0]} receiveShadow>
-      <boxGeometry args={[34.8, 0.72, 22.8]} />
-      <meshStandardMaterial color="#172d3b" metalness={0.82} roughness={0.3} />
+    {/* Lower armored keel: sits below the existing office floor and never covers the rooms. */}
+    <mesh position={[0, -0.82, 0]} scale={[1, 1, 1]}>
+      <boxGeometry args={[32.8, 0.72, 20.8]} />
+      <meshStandardMaterial color="#172c3b" metalness={0.86} roughness={0.28} />
     </mesh>
-    <mesh position={[0, -0.22, 0]}>
-      <boxGeometry args={[33.5, 0.12, 21.5]} />
-      <meshStandardMaterial color="#284b5a" metalness={0.68} roughness={0.32} />
+    <mesh position={[0, -0.78, -13.1]} rotation={[Math.PI / 2, 0, 0]}>
+      <coneGeometry args={[5.9, 9.2, 8]} />
+      <meshStandardMaterial color="#203d51" metalness={0.82} roughness={0.24} />
     </mesh>
-    {[-1, 1].map((side) => <group key={side} position={[side * 16.25, 1.48, 0]}>
-      <mesh><boxGeometry args={[0.62, 3.35, 21.4]} /><meshStandardMaterial color="#203b4a" metalness={0.78} roughness={0.28} /></mesh>
-      <mesh position={[-side * 0.33, 0.15, 0]}><boxGeometry args={[0.06, 1.8, 15.8]} /><meshPhysicalMaterial color="#245d78" emissive="#123c5b" emissiveIntensity={0.45} roughness={0.12} metalness={0.25} transmission={0.28} transparent opacity={0.72} /></mesh>
-      <mesh position={[-side * 0.37, 1.35, 0]}><boxGeometry args={[0.12, 0.1, 20.5]} /><meshStandardMaterial color="#70d9d2" emissive="#36a9aa" emissiveIntensity={0.8} /></mesh>
-      {[-8.5, -4.3, 0, 4.3, 8.5].map((z) => <mesh key={z} position={[-side * 0.4, 0.15, z]}><boxGeometry args={[0.14, 2.05, 0.13]} /><meshStandardMaterial color="#527f91" metalness={0.8} /></mesh>)}
+    <mesh position={[0, -0.8, 12.6]} rotation={[-Math.PI / 2, 0, 0]}>
+      <coneGeometry args={[5.4, 5.6, 8]} />
+      <meshStandardMaterial color="#203d51" metalness={0.82} roughness={0.25} />
+    </mesh>
+    {/* Swept wings and side engine nacelles create a readable spacecraft silhouette from outside. */}
+    {[-1, 1].map((side) => <group key={side} position={[side * 14.8, -0.48, 0]}>
+      <mesh rotation={[0, side * -0.08, 0]}>
+        <boxGeometry args={[8.4, 0.48, 17.8]} />
+        <meshStandardMaterial color="#263f50" metalness={0.82} roughness={0.3} />
+      </mesh>
+      <mesh position={[side * 2.8, 0.18, -1.5]} rotation={[0, 0, side * -0.06]}>
+        <boxGeometry args={[2.1, 0.32, 13.4]} />
+        <meshStandardMaterial color="#3b5b6b" metalness={0.76} roughness={0.27} />
+      </mesh>
+      <mesh position={[side * 2.9, 0.15, 7.2]}>
+        <cylinderGeometry args={[0.88, 1.08, 3.6, 20]} />
+        <meshStandardMaterial color="#182d3c" metalness={0.88} roughness={0.22} />
+      </mesh>
+      <mesh position={[side * 2.9, 0.15, 9.08]} rotation={[Math.PI / 2, 0, 0]}>
+        <torusGeometry args={[0.78, 0.12, 12, 28]} />
+        <meshStandardMaterial color="#6f9db0" metalness={0.8} roughness={0.2} emissive="#1b526d" emissiveIntensity={0.5} />
+      </mesh>
+      <mesh position={[side * 2.9, 0.15, 9.1]} rotation={[Math.PI / 2, 0, 0]}>
+        <circleGeometry args={[0.62, 28]} />
+        <meshBasicMaterial color="#6fe8ff" transparent opacity={0.78} />
+      </mesh>
     </group>)}
-    {[-1, 1].map((side) => <group key={side} position={[0, 1.45, side * 10.55]}>
-      <mesh><boxGeometry args={[32.5, 3.3, 0.55]} /><meshStandardMaterial color="#203b4a" metalness={0.8} roughness={0.3} /></mesh>
-      <mesh position={[0, 0.1, -side * 0.3]}><boxGeometry args={[24, 1.85, 0.06]} /><meshPhysicalMaterial color="#235b73" emissive="#0c344e" emissiveIntensity={0.5} transmission={0.32} transparent opacity={0.68} roughness={0.12} /></mesh>
-      <mesh position={[0, 1.28, -side * 0.36]}><boxGeometry args={[31.5, 0.11, 0.12]} /><meshStandardMaterial color="#68d9cf" emissive="#319d9b" emissiveIntensity={0.7} /></mesh>
+    {/* Panoramic observation windows: transparent glazing leaves the office visible. */}
+    {[-1, 1].map((side) => <group key={side} position={[side * 16.15, 1.42, 0]}>
+      <mesh>
+        <boxGeometry args={[0.12, 2.25, 18.6]} />
+        <meshPhysicalMaterial color="#5bbbd7" emissive="#174a67" emissiveIntensity={0.34} roughness={0.08} metalness={0.18} transmission={0.72} transparent opacity={0.2} thickness={0.08} depthWrite={false} side={THREE.DoubleSide} />
+      </mesh>
+      {[-8.8, -4.4, 0, 4.4, 8.8].map((z) => <mesh key={z} position={[side * 0.08, 0, z]}>
+        <boxGeometry args={[0.2, 2.45, 0.12]} />
+        <meshStandardMaterial color="#496d80" metalness={0.82} roughness={0.24} />
+      </mesh>)}
+      <mesh position={[side * 0.08, 1.22, 0]}>
+        <boxGeometry args={[0.2, 0.12, 19]} />
+        <meshStandardMaterial color="#65d8d2" emissive="#319d9b" emissiveIntensity={0.72} />
+      </mesh>
     </group>)}
-    {/* Overhead structural ribs and luminous navigation rails */}
-    {[-1, 1].map((side) => <mesh key={side} position={[side * 15.9, 3.15, 0]} rotation={[0, 0, side * -0.16]}>
-      <boxGeometry args={[0.32, 0.24, 21.5]} /><meshStandardMaterial color="#557789" metalness={0.8} roughness={0.25} />
+    {/* Reinforced bow and stern frames, kept low enough to preserve the office sightlines. */}
+    {[-1, 1].map((side) => <mesh key={side} position={[0, 0.08, side * 10.55]}>
+      <boxGeometry args={[31.5, 0.22, 0.52]} />
+      <meshStandardMaterial color="#29495b" metalness={0.82} roughness={0.28} />
     </mesh>)}
-    <mesh ref={pulse} position={[0, 3.18, 0]}>
-      <boxGeometry args={[28.5, 0.08, 0.08]} />
-      <meshStandardMaterial color="#73e4d2" emissive="#45c9c0" emissiveIntensity={0.5} />
+    <mesh position={[0, 0.28, -10.45]}>
+      <boxGeometry args={[26, 0.09, 0.1]} />
+      <meshStandardMaterial color="#6de0d3" emissive="#3cc7bd" emissiveIntensity={0.9} />
     </mesh>
-    <mesh position={[0, 0.13, -10.9]}><boxGeometry args={[33, 0.18, 0.28]} /><meshStandardMaterial color="#83a9b5" metalness={0.78} /></mesh>
-    <mesh position={[0, 0.13, 10.9]}><boxGeometry args={[33, 0.18, 0.28]} /><meshStandardMaterial color="#83a9b5" metalness={0.78} /></mesh>
-    <Html position={[0, 3.55, -10.35]} center distanceFactor={22} zIndexRange={[15, 0]}>
+    <group ref={engineLights}>
+      {[-1, 1].map((side) => <mesh key={side} position={[side * 17.7, 0.15, 9.15]}>
+        <circleGeometry args={[0.48, 24]} />
+        <meshBasicMaterial color="#79eaff" transparent opacity={0.8} />
+      </mesh>)}
+    </group>
+    <Html position={[0, 2.55, -10.25]} center distanceFactor={22} zIndexRange={[15, 0]}>
       <div style={{ color: "#8ce8df", fontSize: "10px", letterSpacing: "5px", fontWeight: 800, textShadow: "0 0 14px #3ccfc0" }}>AVP · DEEP SPACE OPERATIONS</div>
     </Html>
   </group>;
@@ -351,14 +446,15 @@ function Scene({ selected, onSelect, onBackground, dispatch, onDispatchComplete 
   return <Canvas
     shadows
     dpr={[0.9, 1.35]}
-    camera={{ position: [20, 21, 23], fov: 38, near: 0.1, far: 100 }}
+    camera={{ position: [20, 21, 23], fov: 38, near: 0.1, far: 260 }}
     gl={{ antialias: true, powerPreference: "high-performance", toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: 1.08 }}
     onPointerMissed={onBackground}
   >
     <color attach="background" args={["#020812"]} />
-    <fog attach="fog" args={["#071522", 78, 145]} />
+    <fog attach="fog" args={["#071522", 125, 220]} />
     <GalaxyBackdrop />
     <SpaceDebris />
+    <MeteorStreams />
     <ambientLight intensity={1.45} />
     <hemisphereLight args={["#d3f5ff", "#1b2930", 1.1]} />
     <directionalLight position={[10, 19, 10]} intensity={2.45} castShadow shadow-mapSize={[1024, 1024]} />
