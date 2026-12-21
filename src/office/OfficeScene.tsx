@@ -310,7 +310,7 @@ function Room({ room, selected, onSelect, dispatched, menuMode }: { room: (typeo
       <DepartmentFitout room={room} backZ={backZ} />
       {!room.locked && <>
         <Desk position={[-0.45, 0.09, room.side === "north" ? -0.55 : 0.45]} color={room.color} facing={room.side === "north" ? 0 : Math.PI} />
-        {!dispatched && <Robot position={[-0.45, 0.15, room.side === "north" ? 0.28 : -0.38]} facing={room.side === "north" ? Math.PI : 0} working color={room.color} label={room.title} selected={selected} onClick={onSelect} interactive={!menuMode} showLabel={!menuMode} />}
+        
       </>}
       <mesh position={[0, 0.13, frontZ + (room.side === "north" ? 0.12 : -0.12)]}><boxGeometry args={[1.44, 0.035, 0.4]} /><meshBasicMaterial color={room.color} /></mesh>
     </group>
@@ -417,32 +417,106 @@ function buildHallRoute(from: RoomId, to: AreaId) {
   return points;
 }
 
-function HallCourier({ index, color, label, task, onComplete }: { index: number; color: string; label: string; task: { to: AreaId; key: number }; onComplete: (key: number) => void }) {
+const loungePatrols: [number,number][][] = [
+  [[-2.8,2.0],[0.0,3.65],[2.85,0.9]],
+  [[0.0,3.65],[2.85,0.9],[-2.8,2.0]],
+  [[2.85,0.9],[-2.8,2.0],[0.0,3.65]],
+  [[-2.6,-3.75],[0.0,3.65],[2.85,0.9]],
+  [[0.0,3.65],[-2.6,-3.75],[-2.8,2.0]],
+  [[2.85,0.9],[-2.6,-3.75],[0.0,3.65]],
+];
+
+function HallCourier({ index, color, label, task, onComplete }: { index: number; color: string; label: string; task?: { to: AreaId; key: number }; onComplete: (key: number) => void }) {
   const root = useRef<THREE.Group>(null);
-  const startedAt = useRef<number | null>(null);
-  const route = useMemo(() => {
-    const outward = buildHallRoute(activeRobots[index], task.to);
-    return [...outward, ...outward.slice(0,-1).reverse().map((p) => p.clone())];
-  }, [index, task.to, task.key]);
-  const path = useMemo(() => {
-    const curve = new THREE.CurvePath<THREE.Vector3>();
-    for(let i=1;i<route.length;i++) curve.add(new THREE.LineCurve3(route[i-1],route[i]));
-    return curve;
-  }, [route]);
-  useEffect(() => { startedAt.current = null; }, [path]);
-  useFrame(({ clock }) => {
-    if (!root.current || route.length < 2) return;
-    if (startedAt.current === null) startedAt.current = clock.getElapsedTime();
-    const elapsed = clock.getElapsedTime() - startedAt.current;
-    const duration = path.getLength() / .72;
-    if (elapsed >= duration) { onComplete(task.key); startedAt.current = clock.getElapsedTime(); return; }
-    const t = Math.min(1, elapsed / duration);
-    const point = path.getPointAt(t);
-    const tangent = path.getTangentAt(t);
-    root.current.position.set(point.x, point.y + Math.abs(Math.sin(clock.getElapsedTime()*4.2))*.025, point.z);
-    root.current.rotation.y = Math.atan2(tangent.x, tangent.z);
+  const position = useRef(new THREE.Vector3());
+  const route = useRef<THREE.Vector3[]>([]);
+  const routeIndex = useRef(0);
+  const waitUntil = useRef(0);
+  const completedKey = useRef<number | null>(null);
+  const activeTaskKey = useRef<number | null>(null);
+  const speed = .62;
+  const home = useMemo(() => {
+    const room = departments.find((item) => item.id === activeRobots[index])!;
+    return new THREE.Vector3(room.position[0]-.45,.16,room.side==="north"?-4.87:4.77);
+  },[index]);
+
+  const makeLeisureRoute = (from: THREE.Vector3) => {
+    const commute = buildHallRoute(activeRobots[index],"lounge");
+    const entry = commute[commute.length-1];
+    const patrol = loungePatrols[index].map(([x,z])=>new THREE.Vector3(13.25+x,.16,z));
+    // Start at the current position, enter through the lounge opening, then patrol safe perimeter points.
+    const points = [from.clone(), ...commute.slice(1), ...patrol];
+    return points;
+  };
+
+  useEffect(() => {
+    const current = position.current.clone();
+    if (task && activeTaskKey.current !== task.key) {
+      activeTaskKey.current = task.key;
+      completedKey.current = null;
+      const loungeEntry = new THREE.Vector3(10.0,.16,-1.0);
+      const hallway = new THREE.Vector3(8.7,.16,-2.35);
+      const returningHome = current.x > 9.6
+        ? [current, new THREE.Vector3(10.7,.16,0), loungeEntry, hallway, home.clone()]
+        : [current, home.clone()];
+      const outward = buildHallRoute(activeRobots[index],task.to);
+      route.current = [...returningHome, ...outward.slice(1), ...outward.slice(0,-1).reverse().map((p)=>p.clone())];
+      routeIndex.current = 1;
+      waitUntil.current = 0;
+    } else if (!task && activeTaskKey.current !== null) {
+      activeTaskKey.current = null;
+      const currentAtHome = current.distanceTo(home) < .6 ? home.clone() : current;
+      route.current = makeLeisureRoute(currentAtHome);
+      routeIndex.current = 1;
+      waitUntil.current = 0;
+    } else if (!task && route.current.length === 0) {
+      position.current.copy(home);
+      route.current = makeLeisureRoute(home);
+      routeIndex.current = 1;
+    }
+  },[task?.key,task?.to,index,home]);
+
+  useFrame(({clock},delta) => {
+    if (!root.current) return;
+    if (route.current.length < 2) {
+      position.current.copy(home);
+      root.current.position.copy(position.current);
+      return;
+    }
+    const now=clock.getElapsedTime();
+    if(now < waitUntil.current) {
+      root.current.position.copy(position.current);
+      return;
+    }
+    const points=route.current;
+    const target=points[routeIndex.current];
+    if(!target) return;
+    const direction=target.clone().sub(position.current);
+    const distance=direction.length();
+    if(distance < .055) {
+      position.current.copy(target);
+      const reachedIndex=routeIndex.current;
+      routeIndex.current++;
+      if(activeTaskKey.current===null && reachedIndex>=2) waitUntil.current=now+20;
+      if(routeIndex.current>=points.length) {
+        if(activeTaskKey.current!==null && task && completedKey.current!==task.key) {
+          completedKey.current=task.key;
+          onComplete(task.key);
+        } else if(activeTaskKey.current===null) {
+          // Repeat the same three leisure stops forever, with a 20-second rest at each stop.
+          routeIndex.current=points.length-3;
+        }
+      }
+    } else {
+      const step=Math.min(distance,speed*delta);
+      direction.normalize();
+      position.current.addScaledVector(direction,step);
+      root.current.position.copy(position.current);
+      root.current.rotation.y=Math.atan2(direction.x,direction.z);
+      root.current.position.y += Math.abs(Math.sin(now*4.0+index))*.022;
+    }
   });
-  return <group ref={root}><Robot position={[0,0,0]} color={color} label={label} walking showLabel /></group>;
+  return <group ref={root} position={[home.x,home.y,home.z]}><Robot position={[0,0,0]} color={color} label={label} walking showLabel /></group>;
 }
 
 function makeGlobeTexture() {
@@ -768,7 +842,7 @@ function Scene({ selected, onSelect, onBackground, dispatches, onDispatchComplet
     <ShipCabin />
     <OfficeFloor />
     {departments.map((room) => <Room key={room.id} room={room} selected={selected === room.id} dispatched={dispatches.some((item) => item.from === room.id)} onSelect={() => onSelect(room.id)} menuMode={compact} />)}
-    {agentQueues.map((tasks,index) => tasks.length > 0 && <HallCourier key={activeRobots[index]} index={index} color={departments[index].color} label={departments[index].title} task={{to:tasks[0].to,key:tasks[0].key}} onComplete={(key) => onDispatchComplete([key])} />)}
+    {agentQueues.map((tasks,index) => <HallCourier key={activeRobots[index]} index={index} color={departments[index].color} label={departments[index].title} task={tasks[0] ? {to:tasks[0].to,key:tasks[0].key} : undefined} onComplete={(key) => onDispatchComplete([key])} />)}
     <Hub selected={selected === "ceo"} onSelect={() => onSelect("ceo")} menuMode={compact} />
     <Lounge selected={selected === "lounge"} onSelect={() => onSelect("lounge")} menuMode={compact} />
     <mesh position={[-12.45, 0.55, 0]}><boxGeometry args={[0.12, 1.1, 1.75]} /><meshStandardMaterial color="#62d9bc" emissive="#328a86" emissiveIntensity={0.5} /></mesh>
