@@ -102,9 +102,11 @@ export default function AuthGate({ children }: { children: ReactNode }) {
 
   if (state === "ready") {
     return <>
-      {children}
+      <SharedBrainContext.Provider value={brainDocuments}>
+        {children}
+      </SharedBrainContext.Provider>
       <div className="avp-auth-status">
-        <span><i /> OWNER · {documentCount} TÀI LIỆU SHARED BRAIN</span>
+        <span><i /> OWNER · {brainDocuments.length} TÀI LIỆU SHARED BRAIN</span>
         <button onClick={() => void signOut()}>ĐĂNG XUẤT</button>
       </div>
     </>;
