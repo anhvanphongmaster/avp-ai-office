@@ -404,7 +404,7 @@ function SideEngine({ side }: { side: -1 | 1 }) {
         <cylinderGeometry args={[.12,.12,5.34,24]}/>
         <meshBasicMaterial color={glow} transparent opacity={.82}/>
       </mesh>
-      {[-2.78,2.78].map((x) => <group key={x} position={[x,.762,0]} rotation={[0,0,Math.PI/2]}>
+      {[-2.78,2.78].map((x) => <group key={x} position={[x,.762,0]} rotation={[0,Math.PI/2,0]}>
         <mesh>
           <torusGeometry args={[.62,.105,12,40]}/>
           <meshStandardMaterial color="#8aaeba" metalness={.86} roughness={.2} emissive={glow} emissiveIntensity={.22}/>
