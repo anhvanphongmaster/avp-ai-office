@@ -49,3 +49,28 @@ Các tích hợp dự kiến gồm ElevenLabs, TikTok, YouTube, email và về s
 ## Bước tiếp theo
 
 Bắt đầu lại khâu thiết kế không gian và phong cách hình ảnh trước khi dựng scene 3D. Toolchain Desktop (Rust/Cargo và các thành phần Windows cần thiết) cũng cần được cài trước khi chạy ứng dụng Tauri native.
+
+## Backlog / Pending — Mở rộng không gian làm việc
+
+**Trạng thái: PENDING — chỉ ghi nhận yêu cầu, chưa triển khai và chưa kết nối dữ liệu thật.**
+
+### Nút mở rộng không gian (Zoom Out Workspace)
+
+- Bổ sung một nút điều khiển riêng trên giao diện văn phòng 3D.
+- Khi nhấn, camera thực hiện chuyển động **zoom out / kéo góc nhìn lùi ra xa** bằng animation mượt, dựa trên cơ chế chuyển cảnh đang dùng khi người dùng chọn một AI/phòng ban. Không phải phóng to trình duyệt, không phải scale toàn bộ giao diện và không phải chỉ ẩn/hiện sidebar.
+- Sau chuyển động zoom out, các cửa sổ chức năng xuất hiện nổi trên không gian làm việc, dự kiến gồm:
+  - Dashboard / Tổng quan
+  - Báo cáo
+  - Kho tri thức
+  - Các cửa sổ chức năng khác sẽ xác định ở giai đoạn thiết kế.
+- Các cửa sổ phải có bố cục rõ ràng, không chồng chữ hoặc che lấp nhau; vẫn giữ được cảm giác đang ở trong cùng một văn phòng 3D.
+- Có thao tác đóng/thu các cửa sổ và đưa camera trở về góc nhìn văn phòng ban đầu bằng animation ngược.
+- Đây là lớp điều hướng và trình bày trên cùng một không gian 3D; không tạo một trang web tách rời cho từng cửa sổ.
+
+### Quy tắc dữ liệu và tích hợp
+
+- **Chưa kết nối dữ liệu thật ở giai đoạn hiện tại.** Các cửa sổ chỉ được triển khai khi có yêu cầu làm việc thực tế.
+- Khi triển khai thật, từng cửa sổ phải lấy dữ liệu từ đúng nguồn/backend tương ứng; không dùng số liệu giả, dữ liệu demo hoặc trạng thái dựng sẵn để giả làm dữ liệu thật.
+- Trước khi kết nối, cần xác định schema, nguồn dữ liệu, quyền truy cập, trạng thái tải/lỗi/rỗng và cơ chế cập nhật.
+- Giữ nguyên chức năng văn phòng 3D, lựa chọn AI/phòng ban và trạng thái camera hiện có; không làm hỏng luồng tương tác hiện tại.
+
