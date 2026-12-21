@@ -673,96 +673,83 @@ function FrontBridge() {
 
 
 function EnergyPods() {
-  // Two large, mirrored blue reactor bays fill the previously empty tiled pads.
-  // The deck, bridge shell and existing ship perimeter rails remain unchanged.
+  // Twin low-profile axial reactor modules, seated on the two tiled bays.
   return <group>
     {([-1, 1] as const).map((side) => {
-      const centerZ = side * 6.12;
-      const makeConduit = (from: number, to: number, key: string, radius: number, material: string) => {
+      const conduit = (fromZ: number, toZ: number, key: string) => {
         const curve = new THREE.CatmullRomCurve3([
-          new THREE.Vector3(-14.85, 1.02, from),
-          new THREE.Vector3(-14.85, 1.02, (from + to) / 2),
-          new THREE.Vector3(-14.85, .86, to)
+          new THREE.Vector3(0, 0.88, fromZ),
+          new THREE.Vector3(0, 0.88, (fromZ + toZ) / 2),
+          new THREE.Vector3(0, 0.88, toZ)
         ]);
         return <mesh key={key} castShadow>
-          <tubeGeometry args={[curve, 40, radius, 16, false]} />
-          <meshPhysicalMaterial color={material} metalness={.88} roughness={.16} clearcoat={1} emissive="#087fd8" emissiveIntensity={.42} />
+          <tubeGeometry args={[curve, 24, 0.19, 16, false]} />
+          <meshPhysicalMaterial color="#17658f" metalness={0.9} roughness={0.2} emissive="#087fd8" emissiveIntensity={0.48} clearcoat={1} />
         </mesh>;
       };
-      return <group key={side} position={[-14.85, .04, centerZ]}>
-        {/* Full-footprint armored plinth: fills the tiled bay, not just its center. */}
-        <RoundedBox args={[7.45, .34, 4.55]} radius={.24} smoothness={8} position={[0, .18, 0]} castShadow receiveShadow>
-          <meshPhysicalMaterial color="#153b59" metalness={.92} roughness={.2} clearcoat={1} />
+      return <group key={side} position={[-14.85, 0.04, side * 6.12]}>
+        <RoundedBox args={[7.45, 0.34, 4.55]} radius={0.22} smoothness={8} position={[0, 0.18, 0]} castShadow receiveShadow>
+          <meshPhysicalMaterial color="#12344e" metalness={0.94} roughness={0.22} clearcoat={1} />
         </RoundedBox>
-        <RoundedBox args={[7.08, .12, 4.18]} radius={.16} smoothness={6} position={[0, .405, 0]}>
-          <meshStandardMaterial color="#17608d" metalness={.88} roughness={.2} emissive="#087ac4" emissiveIntensity={.28} />
+        <RoundedBox args={[7.12, 0.12, 4.22]} radius={0.16} smoothness={7} position={[0, 0.405, 0]}>
+          <meshStandardMaterial color="#145b87" metalness={0.9} roughness={0.2} emissive="#087ac4" emissiveIntensity={0.42} />
         </RoundedBox>
-        {/* Large luminous plasma sphere, scaled to dominate the entire bay. */}
-        <group position={[0, 1.92, 0]}>
-          <mesh castShadow receiveShadow>
-            <sphereGeometry args={[1.82, 64, 48]} />
-            <meshPhysicalMaterial color="#087dc5" metalness={.48} roughness={.12} emissive="#087bff" emissiveIntensity={1.15} clearcoat={1} transparent opacity={.94} />
+        {/* Longitudinal reactor barrel: deliberately cylindrical, not a floating ball. */}
+        <group position={[0, 1.38, 0]}>
+          <mesh rotation={[0, 0, Math.PI / 2]} castShadow receiveShadow>
+            <cylinderGeometry args={[1.24, 1.24, 6.25, 48, 1, false]} />
+            <meshPhysicalMaterial color="#123d62" metalness={0.88} roughness={0.19} clearcoat={1} />
           </mesh>
-          <mesh>
-            <sphereGeometry args={[1.53, 56, 40]} />
-            <meshBasicMaterial color="#16baff" transparent opacity={.52} />
+          <mesh rotation={[0, 0, Math.PI / 2]}>
+            <cylinderGeometry args={[0.94, 0.94, 5.82, 48, 1, false]} />
+            <meshPhysicalMaterial color="#078bd0" metalness={0.38} roughness={0.13} emissive="#087fff" emissiveIntensity={1.05} transparent opacity={0.9} clearcoat={1} />
           </mesh>
-          <mesh>
-            <sphereGeometry args={[1.08, 48, 36]} />
-            <meshBasicMaterial color="#65eaff" transparent opacity={.58} />
+          <mesh rotation={[0, 0, Math.PI / 2]}>
+            <cylinderGeometry args={[0.69, 0.69, 5.35, 48, 1, false]} />
+            <meshBasicMaterial color="#35d7ff" transparent opacity={0.38} />
           </mesh>
-          <mesh>
-            <sphereGeometry args={[.62, 40, 32]} />
-            <meshBasicMaterial color="#d8fbff" transparent opacity={.92} />
-          </mesh>
-          {/* Heavy containment hoops and segmented outer clamps. */}
-          {[1.72, 1.94].map((radius, index) => <mesh key={index} rotation={[0, Math.PI / 2, 0]}>
-            <torusGeometry args={[radius, index ? .105 : .14, 16, 64]} />
-            <meshPhysicalMaterial color="#80c9ed" metalness={.94} roughness={.14} emissive="#168fff" emissiveIntensity={.72} />
-          </mesh>)}
-          <mesh rotation={[Math.PI / 2, 0, 0]}>
-            <torusGeometry args={[1.78, .075, 14, 64]} />
-            <meshBasicMaterial color="#70eaff" />
-          </mesh>
-          {[0, Math.PI / 2, Math.PI, Math.PI * 1.5].map((angle, index) => <group key={index} rotation={[0, angle, 0]}>
-            <mesh position={[1.84, 0, 0]} rotation={[0, 0, Math.PI / 2]}>
-              <cylinderGeometry args={[.13, .13, 3.35, 16]} />
-              <meshStandardMaterial color="#397fa8" metalness={.94} roughness={.18} emissive="#087fd8" emissiveIntensity={.5} />
+          {[-2.82, -1.42, 0, 1.42, 2.82].map((x, index) => <group key={x} position={[x, 0, 0]}>
+            <mesh rotation={[0, Math.PI / 2, 0]}>
+              <torusGeometry args={[1.19, index === 0 || index === 4 ? 0.16 : 0.105, 14, 48]} />
+              <meshPhysicalMaterial color="#78b9d7" metalness={0.96} roughness={0.16} emissive="#168fff" emissiveIntensity={0.42} />
             </mesh>
-            <mesh position={[1.84, 0, 0]}>
-              <sphereGeometry args={[.19, 20, 16]} />
-              <meshBasicMaterial color="#9af3ff" />
+            <mesh rotation={[0, Math.PI / 2, 0]}>
+              <torusGeometry args={[0.99, 0.035, 10, 48]} />
+              <meshBasicMaterial color="#8cf2ff" />
             </mesh>
           </group>)}
-          <pointLight color="#078fff" intensity={4.2} distance={9} />
-          <pointLight color="#4be4ff" intensity={2.1} distance={5} />
+          {[-3.13, 3.13].map((x) => <group key={x} position={[x, 0, 0]}>
+            <mesh rotation={[0, 0, Math.PI / 2]}>
+              <cylinderGeometry args={[1.08, 1.08, 0.18, 40]} />
+              <meshStandardMaterial color="#397b9e" metalness={0.96} roughness={0.18} />
+            </mesh>
+            <mesh rotation={[0, Math.PI / 2, 0]}>
+              <torusGeometry args={[0.82, 0.055, 12, 40]} />
+              <meshBasicMaterial color="#75eaff" />
+            </mesh>
+          </group>)}
+          {[-0.72, 0.72].map((z) => <mesh key={z} position={[0, 1.245, z]}>
+            <boxGeometry args={[5.25, 0.035, 0.055]} />
+            <meshBasicMaterial color="#58dcff" />
+          </mesh>)}
+          <pointLight color="#078fff" intensity={2.2} distance={6} />
         </group>
-        {/* Blue armored service panels and luminous edge rails complete the bay. */}
-        {[-3.42, 3.42].map((x, index) => <group key={index} position={[x, .58, 0]}>
-          <RoundedBox args={[.34, .22, 3.85]} radius={.08} smoothness={4}>
-            <meshStandardMaterial color="#39799b" metalness={.92} roughness={.2} />
+        {[-3.35, 3.35].map((x) => <group key={x} position={[x, 0.56, 0]}>
+          <RoundedBox args={[0.3, 0.12, 3.72]} radius={0.06} smoothness={4}>
+            <meshStandardMaterial color="#39799b" metalness={0.92} roughness={0.2} />
           </RoundedBox>
-          <mesh position={[index ? .18 : -.18, .12, 0]}>
-            <boxGeometry args={[.035, .025, 3.52]} />
+          <mesh position={[0, 0.07, 0]}>
+            <boxGeometry args={[0.035, 0.018, 3.35]} />
             <meshBasicMaterial color="#54dfff" />
           </mesh>
         </group>)}
-        {[-1.72, 1.72].map((z, index) => <mesh key={index} position={[0, .49, z]}>
-          <boxGeometry args={[6.65, .035, .055]} />
-          <meshBasicMaterial color="#42cfff" />
+        {/* Only two tidy feeds: one into the bridge, one into the existing outer rail. */}
+        {conduit(side * 3.82, side * 3.48, "bridge-feed")}
+        {conduit(side * 8.12, side * 8.42, "shoulder-feed")}
+        {[side * 3.48, side * 8.42].map((z, index) => <mesh key={index} position={[0, 0.9, z]} rotation={[Math.PI / 2, 0, 0]}>
+          <torusGeometry args={[0.25, 0.07, 12, 36]} />
+          <meshStandardMaterial color="#9bd9ec" metalness={0.96} roughness={0.16} emissive="#168fff" emissiveIntensity={0.5} />
         </mesh>)}
-        {/* Inner branch plugs into the cockpit side; outer branch joins the existing power rail. */}
-        {makeConduit(side * 4.08, side * 3.42, "inner-armour", .22, "#286b91")}
-        {makeConduit(side * 4.08, side * 3.42, "inner-core", .105, "#5ce8ff")}
-        {makeConduit(side * 8.16, side * 8.88, "outer-armour", .22, "#286b91")}
-        {makeConduit(side * 8.16, side * 8.88, "outer-core", .105, "#5ce8ff")}
-        {[side * 3.42, side * 8.88].map((z, index) => <group key={index} position={[0, .96, z]}>
-          <mesh rotation={[Math.PI / 2, 0, 0]}>
-            <torusGeometry args={[.29, .075, 12, 36]} />
-            <meshStandardMaterial color="#a6dff0" metalness={.94} roughness={.16} emissive="#168fff" emissiveIntensity={.5} />
-          </mesh>
-          <mesh><sphereGeometry args={[.13, 20, 16]} /><meshBasicMaterial color="#b8faff" /></mesh>
-        </group>)}
       </group>;
     })}
   </group>;
