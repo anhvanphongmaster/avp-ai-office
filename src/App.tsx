@@ -100,7 +100,7 @@ export default function App() {
       <footer className="statusbar"><span><i /> 6 AGENT SẴN SÀNG</span><b /> <span>BOSS ĐIỀU PHỐI</span><b /> <span>CODEX LOCAL</span><small>AVP · WORKSPACE</small></footer>
       </>}
       {compact && page === "office" && <section className="compact-dashboard" aria-label="Dashboard quản trị"><div className="compact-dashboard-heading"><span>AVP · OPERATIONS</span><strong>Dashboard văn phòng</strong><small>Không gian quản trị · Agent vẫn hoạt động nền</small></div><article><small>AGENT</small><b>06</b><span>Sẵn sàng</span></article><article><small>ĐIỀU PHỐI</small><b>01</b><span>BOSS trung tâm</span></article><article><small>KHU VỰC</small><b>06</b><span>Phòng ban</span></article><article><small>KẾT NỐI</small><b>{codexThread ? "ON" : "LOCAL"}</b><span>{codexThread ? "Codex đã kết nối" : "Chưa kết nối Codex"}</span></article></section>}
-      {compact && page !== "office" && <ReportsWorkspace page={page} />}
+      {page !== "office" && <ReportsWorkspace page={page} />}
       {codexError && <div className="connection-error">{codexError}</div>}
       {page === "office" && codexThread && <div className="connection-event"><input aria-label="Prompt Codex" value={testPrompt} onChange={(event) => setTestPrompt(event.target.value)} /><button onClick={sendTestPrompt}>Gửi thử</button><small>{lastCodexEvent || "Thread đã mở · chưa gửi lượt làm việc"}</small></div>}
     </main>
