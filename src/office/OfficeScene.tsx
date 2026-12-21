@@ -627,8 +627,8 @@ function Hub({ selected, onSelect, menuMode }: { selected: boolean; onSelect: ()
     if (rings.current) { rings.current.rotation.y = -t * 0.13; rings.current.rotation.x = Math.sin(t * 0.2) * 0.12; }
     if (aura.current) aura.current.scale.setScalar(1.62 + Math.sin(t * 1.05) * 0.045);
   });
-  return <group ref={root} onClick={(event) => { event.stopPropagation(); if (!menuMode) onSelect(); }}>
-    <mesh position={[0, 0.16, 0]} onClick={(event)=>{event.stopPropagation(); if(!menuMode) onSelect();}}><cylinderGeometry args={[1.82, 1.82, 0.22, 56]} /><meshStandardMaterial color="#224b59" roughness={0.58} metalness={0.18} /></mesh>
+  return <group ref={root} onClick={(event) => { event.stopPropagation(); onSelect(); }}>
+    <mesh position={[0, 0.16, 0]} onClick={(event)=>{event.stopPropagation(); onSelect();}}><cylinderGeometry args={[1.82, 1.82, 0.22, 56]} /><meshStandardMaterial color="#224b59" roughness={0.58} metalness={0.18} /></mesh>
     <mesh position={[0, 0.29, 0]}><torusGeometry args={[1.52, 0.045, 12, 56]} /><meshBasicMaterial color="#69e3cc" /></mesh>
     <group position={[0, 1.2, 0]}>
       <mesh ref={aura} scale={1.62}><sphereGeometry args={[0.76, 40, 32]} /><meshBasicMaterial color="#32d8e8" transparent opacity={0.075} depthWrite={false} /></mesh>
