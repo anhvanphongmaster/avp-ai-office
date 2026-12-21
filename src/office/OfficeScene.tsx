@@ -678,9 +678,9 @@ function EnergyPods() {
     {([-1, 1] as const).map((side) => {
       const conduit = (fromZ: number, toZ: number, key: string) => {
         const curve = new THREE.CatmullRomCurve3([
-          new THREE.Vector3(0, 0.88, fromZ),
-          new THREE.Vector3(0, 0.88, (fromZ + toZ) / 2),
-          new THREE.Vector3(0, 0.88, toZ)
+          new THREE.Vector3(0, 1.38, fromZ),
+          new THREE.Vector3(0, 1.38, (fromZ + toZ) / 2),
+          new THREE.Vector3(0, 1.38, toZ)
         ]);
         return <mesh key={key} castShadow>
           <tubeGeometry args={[curve, 24, 0.19, 16, false]} />
@@ -744,9 +744,9 @@ function EnergyPods() {
           </mesh>
         </group>)}
         {/* Only two tidy feeds: one into the bridge, one into the existing outer rail. */}
-        {conduit(side * 3.82, side * 3.48, "bridge-feed")}
-        {conduit(side * 8.12, side * 8.42, "shoulder-feed")}
-        {[side * 3.48, side * 8.42].map((z, index) => <mesh key={index} position={[0, 0.9, z]} rotation={[Math.PI / 2, 0, 0]}>
+        {conduit(side * -1.18, side * -2.62, "bridge-feed")}
+        {conduit(side * 1.18, side * 1.58, "shoulder-feed")}
+        {[side * -2.62, side * 1.58].map((z, index) => <mesh key={index} position={[0, 1.38, z]}>
           <torusGeometry args={[0.25, 0.07, 12, 36]} />
           <meshStandardMaterial color="#9bd9ec" metalness={0.96} roughness={0.16} emissive="#168fff" emissiveIntensity={0.5} />
         </mesh>)}
