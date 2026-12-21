@@ -7,26 +7,14 @@ import ReportsWorkspace from "./ReportsWorkspace";
 type TaskMode = "simulation" | "local" | "codex";
 type TaskStatus = "queued" | "running" | "completed" | "failed";
 type BossTask = { id:string; title:string; prompt:string; mode:TaskMode; status:TaskStatus; priority:boolean; createdAt:string; completedAt?:string; progress:number; summary:string };
-const normalizeTaskText = (prompt:string) => prompt.replace(/\s+/g," ").trim();
 const taskTitleFromPrompt = (prompt:string) => {
-  const clean=normalizeTaskText(prompt);
-  const first=(clean.split(/[.!?;\n]/)[0] || clean).trim();
-  const withoutIntro=first.replace(/^(hãy|vui lòng|giúp tôi|giúp mình|boss|yêu cầu boss|nhiệm vụ:?|prompt:?)[,:\s-]*/i,"").trim();
-  const title=withoutIntro || first || "Nhiệm vụ mới";
-  return title.length>58 ? title.slice(0,55).trimEnd()+"…" : title;
+  const clean=prompt.replace(/\s+/g," ").trim();
+  const first=(clean.split(/[.!?\n]/)[0] || clean).trim();
+  return (first.length>58 ? first.slice(0,55).trimEnd()+"…" : first) || "Nhiệm vụ mới";
 };
 const taskSummaryFromPrompt = (prompt:string) => {
-  const clean=normalizeTaskText(prompt);
-  if (!clean) return "Chưa có mô tả nhiệm vụ.";
-  const sentences=clean.split(/(?<=[.!?])\s+/).filter(Boolean);
-  const objective=sentences[0] || clean;
-  const outputMatch=clean.match(/(?:đầu ra|kết quả|bàn giao|xuất ra|deliverable)\s*[:：-]?\s*([^.!?]+)/i);
-  const constraintMatch=clean.match(/(?:lưu ý|ưu tiên|không được|điều kiện|ràng buộc)\s*[:：-]?\s*([^.!?]+)/i);
-  const parts=[`Mục tiêu: ${objective}`];
-  if(outputMatch) parts.push(`Đầu ra: ${outputMatch[1].trim()}`);
-  if(constraintMatch) parts.push(`Lưu ý: ${constraintMatch[1].trim()}`);
-  const summary=parts.join(" · ");
-  return summary.length>220 ? summary.slice(0,217).trimEnd()+"…" : summary;
+  const clean=prompt.replace(/\\s+/g," ").trim();
+  return clean.length>180 ? clean.slice(0,177).trimEnd()+"…" : clean;
 };
 const localDayKey = (date:string) => { const d=new Date(date); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`; };
 

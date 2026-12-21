@@ -626,7 +626,12 @@ function Hub({ selected, onSelect, menuMode }: { selected: boolean; onSelect: ()
     if (rings.current) { rings.current.rotation.y = -t * 0.13; rings.current.rotation.x = Math.sin(t * 0.2) * 0.12; }
     if (aura.current) aura.current.scale.setScalar(1.62 + Math.sin(t * 1.05) * 0.045);
   });
-  return <group onClick={(event) => { event.stopPropagation(); if (!menuMode) onSelect(); }}>
+  return <group onClick={(event) => { event.stopPropagation(); if (!menuMode) onSelect(); }} onPointerOver={(event)=>{event.stopPropagation(); if(!menuMode) document.body.style.cursor="pointer";}} onPointerOut={()=>{document.body.style.cursor="auto";}}>
+    {/* Dedicated invisible hit target prevents the Boss nameplate from blocking clicks on the core. */}
+    <mesh position={[0, 1.12, 0]} onClick={(event)=>{event.stopPropagation(); if(!menuMode) onSelect();}}>
+      <sphereGeometry args={[1.72, 24, 18]}/>
+      <meshBasicMaterial transparent opacity={0} depthWrite={false} color="#ffffff"/>
+    </mesh>
     <mesh position={[0, 0.16, 0]}><cylinderGeometry args={[1.82, 1.82, 0.22, 56]} /><meshStandardMaterial color="#224b59" roughness={0.58} metalness={0.18} /></mesh>
     <mesh position={[0, 0.29, 0]}><torusGeometry args={[1.52, 0.045, 12, 56]} /><meshBasicMaterial color="#69e3cc" /></mesh>
     <group position={[0, 1.2, 0]}>
@@ -649,7 +654,7 @@ function Hub({ selected, onSelect, menuMode }: { selected: boolean; onSelect: ()
       </group>
     </group>
     {selected && <pointLight position={[0, 1.2, 0]} color="#55e4ed" intensity={3.5} distance={5} />}
-    {!menuMode && <Html position={[0, 2.65, -0.1]} center distanceFactor={16} zIndexRange={[25, 0]}><div className="ceo-sign">BOSS · AI CORE <span>TRUNG TÂM ĐIỀU PHỐI</span></div></Html>}
+    {!menuMode && <Html position={[0, 2.65, -0.1]} center distanceFactor={16} zIndexRange={[25, 0]}><div className="ceo-sign" style={{pointerEvents:"none",userSelect:"none"}}>BOSS · AI CORE <span>TRUNG TÂM ĐIỀU PHỐI</span></div></Html>}
   </group>;
 }
 
