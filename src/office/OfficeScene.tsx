@@ -273,12 +273,17 @@ function CameraRig({ selected }: { selected: AreaId }) {
   const { camera } = useThree();
   const destination = useRef(new THREE.Vector3(20, 21, 23));
   const target = useRef(new THREE.Vector3(0, 0, 0));
-  // Keep the office camera fixed when a room is opened. Detail windows are rendered
-  // as overlays above the full-size 3D office instead of shrinking or reframing it.
+  const destinations = useMemo(() => new Map<AreaId, [THREE.Vector3, THREE.Vector3]>([
+    [null, [new THREE.Vector3(20, 21, 23), new THREE.Vector3(0, 0, 0)]],
+    ["ceo", [new THREE.Vector3(7.3, 7.5, 8.1), new THREE.Vector3(0, 0.6, 0)]],
+    ["lounge", [new THREE.Vector3(20, 12, 13), new THREE.Vector3(13.2, 0.5, 0)]],
+    ...departments.map((room) => [room.id, [new THREE.Vector3(room.position[0] + 5.2, 7.5, room.position[2] + (room.side === "north" ? 6.2 : -6.2)), new THREE.Vector3(room.position[0], 0.4, room.position[2])]] as [RoomId, [THREE.Vector3, THREE.Vector3]]),
+  ]), []);
   useEffect(() => {
-    destination.current.set(20, 21, 23);
-    target.current.set(0, 0, 0);
-  }, [selected]);
+    const next = destinations.get(selected)!;
+    destination.current.copy(next[0]);
+    target.current.copy(next[1]);
+  }, [destinations, selected]);
   useFrame((_, delta) => {
     const controls = orbit.current;
     if (!controls) return;
