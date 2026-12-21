@@ -684,12 +684,12 @@ function EnergyPods() {
         ]);
         return <mesh key={key} castShadow>
           <tubeGeometry args={[curve, 10, 0.19, 8, false]} />
-          <meshStandardMaterial color="#17658f" metalness={0.9} roughness={0.2} emissive="#087fd8" emissiveIntensity={0.48} clearcoat={1} />
+          <meshStandardMaterial color="#17658f" metalness={0.9} roughness={0.2} emissive="#087fd8" emissiveIntensity={0.48} />
         </mesh>;
       };
       return <group key={side} position={[-13.15, 0.04, side * 6.12]}>
         <RoundedBox args={[7.45, 0.34, 4.55]} radius={0.22} smoothness={2} position={[0, 0.18, 0]} >
-          <meshPhysicalMaterial color="#12344e" metalness={0.94} roughness={0.22} clearcoat={1} />
+          <meshPhysicalMaterial color="#12344e" metalness={0.94} roughness={0.22} />
         </RoundedBox>
         <RoundedBox args={[7.12, 0.12, 4.22]} radius={0.16} smoothness={2} position={[0, 0.405, 0]}>
           <meshStandardMaterial color="#145b87" metalness={0.9} roughness={0.2} emissive="#087ac4" emissiveIntensity={0.42} />
@@ -698,11 +698,11 @@ function EnergyPods() {
         <group position={[0, 1.38, 0]}>
           <mesh rotation={[0, 0, Math.PI / 2]}>
             <cylinderGeometry args={[1.24, 1.24, 6.25, 20, 1, false]} />
-            <meshPhysicalMaterial color="#123d62" metalness={0.88} roughness={0.19} clearcoat={1} />
+            <meshPhysicalMaterial color="#123d62" metalness={0.88} roughness={0.19} />
           </mesh>
           <mesh rotation={[0, 0, Math.PI / 2]}>
             <cylinderGeometry args={[0.94, 0.94, 5.82, 16, 1, false]} />
-            <meshPhysicalMaterial color="#078bd0" metalness={0.38} roughness={0.13} emissive="#087fff" emissiveIntensity={1.05} transparent opacity={0.9} clearcoat={1} />
+            <meshPhysicalMaterial color="#078bd0" metalness={0.38} roughness={0.13} emissive="#087fff" emissiveIntensity={1.05} transparent opacity={0.9} />
           </mesh>
           <mesh rotation={[0, 0, Math.PI / 2]}>
             <cylinderGeometry args={[0.69, 0.69, 5.35, 12, 1, false]} />
