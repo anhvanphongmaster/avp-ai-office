@@ -494,57 +494,73 @@ function PowerConduits() {
 
 function FrontBridge() {
   return <group>
-    {/* Forward bow: ship axis is X; the pointed prow faces negative X. */}
-    <group position={[-16.65, 0.42, 0]} rotation={[0, 0, Math.PI / 2]}>
+    {/* BOW: the ship points toward negative X. Keep the cockpit fully ahead
+        of the office deck; the two shoulders spread sideways on the Z axis. */}
+    <group position={[-22.35, 0.28, 0]} rotation={[0, 0, Math.PI / 2]}>
       <mesh castShadow receiveShadow>
-        <coneGeometry args={[3.28, 6.7, 10, 1]} />
-        <meshPhysicalMaterial color="#17364f" metalness={0.9} roughness={0.22} clearcoat={1} />
+        <coneGeometry args={[2.45, 5.2, 10, 1]} />
+        <meshPhysicalMaterial color="#17364f" metalness={0.92} roughness={0.2} clearcoat={1} />
       </mesh>
-      <mesh position={[0, -3.16, 0]}>
-        <cylinderGeometry args={[3.25, 3.25, 0.22, 10]} />
+      <mesh position={[0, -2.48, 0]}>
+        <cylinderGeometry args={[2.42, 2.42, 0.18, 10]} />
         <meshStandardMaterial color="#416f88" metalness={0.9} roughness={0.22} />
       </mesh>
-      <mesh position={[0, -3.29, 0]}>
-        <torusGeometry args={[2.92, 0.09, 12, 48]} />
+      <mesh position={[0, -2.59, 0]}>
+        <torusGeometry args={[2.18, 0.075, 12, 48]} />
         <meshBasicMaterial color="#5deaff" />
       </mesh>
     </group>
-    {/* One enclosed bridge pod aligned with X; no broad lateral wings. */}
-    <group position={[-11.45, 0, 0]}>
-      <RoundedBox args={[8.55, 1.34, 6.55]} radius={0.48} smoothness={8} position={[0, 0.62, 0]} castShadow receiveShadow>
-        <meshPhysicalMaterial color="#102b40" metalness={0.9} roughness={0.2} clearcoat={1} />
+
+    {/* Enclosed cockpit pod: compact central nose module, not a slab over offices. */}
+    <group position={[-19.1, 0.12, 0]}>
+      <RoundedBox args={[5.35, 1.42, 4.75]} radius={0.62} smoothness={9} position={[0, 0.7, 0]} castShadow receiveShadow>
+        <meshPhysicalMaterial color="#102b40" metalness={0.92} roughness={0.18} clearcoat={1} />
       </RoundedBox>
-      {/* Stepped, faceted roof armour stays inside the pod footprint. */}
-      <RoundedBox args={[6.25, 0.2, 5.95]} radius={0.32} smoothness={6} position={[0.55, 1.34, 0]}>
-        <meshStandardMaterial color="#315e79" metalness={0.88} roughness={0.23} />
+      <RoundedBox args={[3.85, 0.22, 4.1]} radius={0.38} smoothness={7} position={[0.28, 1.48, 0]}>
+        <meshStandardMaterial color="#315e79" metalness={0.9} roughness={0.2} />
       </RoundedBox>
-      {[-2.05, 0, 2.05].map((z, i) => <group key={z} position={[0.25, 1.47, z]} rotation={[0, i % 2 ? 0.045 : -0.045, 0]}>
-        <RoundedBox args={[4.35, 0.07, 1.48]} radius={0.14} smoothness={4}>
-          <meshStandardMaterial color={i === 1 ? "#477f99" : "#244a63"} metalness={0.86} roughness={0.24} />
+      {/* Three raised roof armour plates create a stepped, mechanical silhouette. */}
+      {[-1.28, 0, 1.28].map((z, i) => <group key={z} position={[0.18, 1.62, z]}>
+        <RoundedBox args={[2.55, 0.09, 0.92]} radius={0.12} smoothness={5}>
+          <meshStandardMaterial color={i === 1 ? "#477f99" : "#244a63"} metalness={0.88} roughness={0.22} />
         </RoundedBox>
-        <mesh position={[0, 0.043, 0]}><boxGeometry args={[2.5, 0.018, 0.045]} /><meshBasicMaterial color="#6de9f3" /></mesh>
-        {[-1, 1].map(side => <mesh key={side} position={[side * 1.96, 0.03, 0]}>
-          <boxGeometry args={[0.07, 0.035, 1.08]} /><meshStandardMaterial color="#86adbd" metalness={0.9} />
-        </mesh>)}
+        <mesh position={[0, 0.055, 0]}><boxGeometry args={[1.72, 0.018, 0.035]} /><meshBasicMaterial color="#6de9f3" /></mesh>
       </group>)}
-      <RoundedBox args={[0.08, 0.58, 4.75]} radius={0.1} smoothness={5} position={[-4.28, 0.78, 0]}>
-        <meshPhysicalMaterial color="#041a2b" metalness={0.9} roughness={0.12} clearcoat={1} emissive="#08799b" emissiveIntensity={0.42} />
+      {/* Forward-facing dark observation visor. */}
+      <RoundedBox args={[0.12, 0.62, 3.65]} radius={0.12} smoothness={6} position={[-2.68, 0.86, 0]}>
+        <meshPhysicalMaterial color="#041a2b" metalness={0.92} roughness={0.1} clearcoat={1} emissive="#08799b" emissiveIntensity={0.35} />
       </RoundedBox>
-      <mesh position={[-4.34, 1.105, 0]}><boxGeometry args={[0.1, 0.055, 5.05]} /><meshBasicMaterial color="#71efff" /></mesh>
-      {[-1, 1].map(side => <group key={side} position={[0, 0.62, side * 3.12]}>
-        <RoundedBox args={[7.65, 0.72, 0.22]} radius={0.08} smoothness={4}>
-          <meshStandardMaterial color="#416f86" metalness={0.88} roughness={0.22} />
-        </RoundedBox>
-        <mesh position={[0, 0.1, side * 0.12]}><boxGeometry args={[6.8, 0.045, 0.025]} /><meshBasicMaterial color="#62e8f2" /></mesh>
-        {[-2.6, 0, 2.6].map(x => <mesh key={x} position={[x, 0.32, side * 0.13]}>
-          <boxGeometry args={[0.62, 0.045, 0.035]} /><meshBasicMaterial color="#f0b86b" />
-        </mesh>)}
-      </group>)}
-      <RoundedBox args={[0.34, 1.08, 6.25]} radius={0.12} smoothness={4} position={[4.12, 0.58, 0]}>
+      <mesh position={[-2.76, 1.2, 0]}><boxGeometry args={[0.055, 0.045, 3.9]} /><meshBasicMaterial color="#71efff" /></mesh>
+      {[-1.45, 1.45].map(z => <mesh key={z} position={[-2.77, 0.48, z]}><boxGeometry args={[0.045, 0.09, 0.42]} /><meshBasicMaterial color="#f0b86b" /></mesh>)}
+      <RoundedBox args={[0.24, 0.9, 4.45]} radius={0.1} smoothness={5} position={[2.72, 0.66, 0]}>
         <meshStandardMaterial color="#547f94" metalness={0.9} roughness={0.22} />
       </RoundedBox>
-      <mesh position={[4.31, 0.84, 0]}><boxGeometry args={[0.045, 0.055, 5.55]} /><meshBasicMaterial color="#6ce9f2" /></mesh>
     </group>
+
+    {/* Twin lateral shoulders are pulled OUT to port and starboard (Z +/-).
+        Their inner edges remain outside the office footprint (|Z| > 7.2). */}
+    {[-1, 1].map((side) => <group key={side} position={[-14.85, 0.22, side * 8.25]}>
+      <RoundedBox args={[8.1, 0.78, 1.35]} radius={0.2} smoothness={6} castShadow receiveShadow>
+        <meshStandardMaterial color="#203f56" metalness={0.9} roughness={0.22} />
+      </RoundedBox>
+      <RoundedBox args={[6.85, 0.18, 1.18]} radius={0.12} smoothness={5} position={[0.1, 0.48, 0]}>
+        <meshStandardMaterial color="#315f7a" metalness={0.9} roughness={0.2} />
+      </RoundedBox>
+      {[-2.7, -0.9, 0.9, 2.7].map((x, i) => <group key={x} position={[x, 0.61, 0]}>
+        <mesh><boxGeometry args={[0.72, 0.06, 1.02]} /><meshStandardMaterial color={i % 2 ? "#6b9db0" : "#294e65"} metalness={0.86} roughness={0.22} /></mesh>
+        <mesh position={[0, 0.04, side * 0.53]}><boxGeometry args={[0.42, 0.025, 0.025]} /><meshBasicMaterial color={i % 2 ? "#69e9f1" : "#f4bd70"} /></mesh>
+      </group>)}
+      <mesh position={[0, -0.42, 0]}><boxGeometry args={[7.55, 0.12, 1.48]} /><meshStandardMaterial color="#101f2d" metalness={0.86} roughness={0.28} /></mesh>
+      {/* Short illuminated coupler points inward toward the cockpit. */}
+      <mesh position={[3.9, 0.02, -side * 0.48]} rotation={[0, 0, Math.PI / 2]}>
+        <cylinderGeometry args={[0.24, 0.24, 0.9, 24]} />
+        <meshStandardMaterial color="#416f86" metalness={0.9} roughness={0.2} emissive="#14506a" emissiveIntensity={0.3} />
+      </mesh>
+      <mesh position={[3.9, 0.02, -side * 0.48]} rotation={[0, 0, Math.PI / 2]}>
+        <torusGeometry args={[0.27, 0.045, 10, 28]} />
+        <meshBasicMaterial color="#6ce9f2" />
+      </mesh>
+    </group>)}
   </group>;
 }
 
