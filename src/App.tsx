@@ -1,92 +1,106 @@
-import { useMemo, useState } from "react";
+import { useEffect, useState } from "react";
+import { invoke, isTauri } from "@tauri-apps/api/core";
+import { listen } from "@tauri-apps/api/event";
 import OfficeScene, { departments, type AreaId, type RoomId } from "./office/OfficeScene";
-
-const agents = [
-  { id: "ceo" as const, name: "BOSS", subtitle: "Điều phối & phân công", icon: "♛", tone: "gold" },
-  { id: "research" as const, name: "RESEARCH", subtitle: "Nghiên cứu & thu thập", icon: "⌕", tone: "blue" },
-  { id: "content" as const, name: "PLANNER", subtitle: "Lên kế hoạch & kịch bản", icon: "▦", tone: "purple" },
-  { id: "media" as const, name: "STUDIO", subtitle: "Dựng & sản xuất nội dung", icon: "▣", tone: "violet" },
-  { id: "technology" as const, name: "QC", subtitle: "Kiểm tra chất lượng", icon: "⬡", tone: "green" },
-  { id: "social" as const, name: "CHANNEL", subtitle: "Xuất bản & phân phối", icon: "◉", tone: "mint" },
-];
-
-const roomDetails: Record<string, { role: string; description: string; tasks: string[]; accent: string }> = {
-  research: { role: "RESEARCH · NGHIÊN CỨU", description: "Phân tích thông tin, tìm nguồn, kiểm chứng dữ liệu và tổng hợp insight phục vụ quyết định.", tasks: ["Tìm kiếm và nghiên cứu", "Phân tích đối thủ và xu hướng", "Tổng hợp tài liệu"], accent: "#72d9c0" },
-  content: { role: "PLANNER · KẾ HOẠCH & NỘI DUNG", description: "Lập kế hoạch công việc, xây dựng chiến lược nội dung và quản lý lịch sản xuất.", tasks: ["Lập kế hoạch tuần", "Xây dựng content calendar", "Phân bổ nhiệm vụ"], accent: "#62d9bc" },
-  media: { role: "STUDIO · SẢN XUẤT", description: "Phát triển kịch bản, biên tập và tổ chức quy trình sản xuất nội dung.", tasks: ["Viết kịch bản", "Chuẩn bị tư liệu sản xuất", "Kiểm tra bản dựng"], accent: "#82a8ff" },
-  customer: { role: "CLIENT DESK · TIẾP NHẬN", description: "Tiếp nhận yêu cầu, phân loại đầu việc và duy trì thông tin trao đổi.", tasks: ["Tiếp nhận yêu cầu", "Phân loại công việc", "Theo dõi phản hồi"], accent: "#c4a0f0" },
-  technology: { role: "QC · KIỂM SOÁT CHẤT LƯỢNG", description: "Rà soát đầu ra, đối chiếu tiêu chuẩn và phát hiện lỗi trước khi bàn giao.", tasks: ["Kiểm tra chất lượng", "Đối chiếu checklist", "Ghi nhận và xử lý lỗi"], accent: "#9a9db6" },
-  social: { role: "CHANNEL · XUẤT BẢN", description: "Quản lý kênh, chuẩn bị nội dung đăng tải và theo dõi hiệu quả phân phối.", tasks: ["Chuẩn bị lịch đăng", "Đăng và phân phối nội dung", "Theo dõi hiệu suất"], accent: "#f0b76f" },
-  ceo: { role: "BOSS · AI CORE", description: "Trung tâm điều phối. Tiếp nhận mục tiêu, chia nhỏ công việc và giao nhiệm vụ đến đúng AI phụ trách.", tasks: ["Tiếp nhận yêu cầu", "Điều phối sáu bộ phận", "Theo dõi tiến độ và tổng hợp kết quả"], accent: "#54e8cf" },
-  lounge: { role: "KHU VỰC SINH HOẠT", description: "Không gian chung của văn phòng AVP.", tasks: ["Không gian nội bộ"], accent: "#d7b575" },
-};
+import ReportsWorkspace from "./ReportsWorkspace";
 
 export default function App() {
   const [selected, setSelected] = useState<AreaId>(null);
   const [dispatch, setDispatch] = useState<{ from: RoomId; to: AreaId; key: number } | null>(null);
-  const [query, setQuery] = useState("");
-  const [activeView, setActiveView] = useState<"home" | "office">("home");
-  const [showActivity, setShowActivity] = useState(false);
-  const openArea = (id: AreaId) => { setSelected(id); setDispatch(null); };
+  const [codexThread, setCodexThread] = useState<string | null>(null);
+  const [codexBusy, setCodexBusy] = useState(false);
+  const [codexError, setCodexError] = useState("");
+  const [lastCodexEvent, setLastCodexEvent] = useState("");
+  const [page, setPage] = useState<"office" | "reports" | "knowledge">("office");
+  const [testPrompt, setTestPrompt] = useState("Tóm tắt mục tiêu và các phòng ban AVP AI Office từ ngữ cảnh hiện tại. Chỉ trả lời trong app, không sửa file.");
+  useEffect(() => {
+    if (!isTauri()) return;
+    let unlisten: (() => void) | undefined;
+    void invoke<string | null>("codex_status").then((id) => setCodexThread(id));
+    void listen<Record<string, unknown>>("codex://event", (event) => {
+      const p = event.payload;
+      if (p.id === 2) {
+        if (p.error) setCodexError(`Codex từ chối lượt: ${JSON.stringify(p.error)}`);
+        else setLastCodexEvent("Codex đã xác nhận nhận lượt làm việc.");
+      } else if (p.method === "item/agentMessage/delta") {
+        const params = p.params as Record<string, unknown> | undefined;
+        setLastCodexEvent(String(params?.delta ?? "Codex đang trả lời…"));
+      } else if (p.method === "item/completed") {
+        const params = p.params as Record<string, unknown> | undefined;
+        const item = params?.item as Record<string, unknown> | undefined;
+        if (item?.type === "agentMessage" && typeof item.text === "string") setLastCodexEvent(`Codex: ${item.text}`);
+      } else if (p.method === "turn/completed") {
+        const params = p.params as Record<string, unknown> | undefined;
+        const turn = params?.turn as Record<string, unknown> | undefined;
+        const items = Array.isArray(turn?.items) ? turn.items as Record<string, unknown>[] : [];
+        const answer = items.find((item) => item.type === "agentMessage" && typeof item.text === "string");
+        setLastCodexEvent(answer ? `Codex: ${answer.text}` : `Codex kết thúc lượt: ${String(turn?.status ?? "xong")}`);
+      }
+    }).then((stop) => { unlisten = stop; });
+    return () => unlisten?.();
+  }, []);
+  useEffect(() => {
+    if (!isTauri()) return;
+    const timer = window.setInterval(() => {
+      void invoke<string | null>("codex_poll").then((message) => {
+        if (message) setLastCodexEvent(`Codex: ${message}`);
+      }).catch(() => undefined);
+    }, 800);
+    return () => window.clearInterval(timer);
+  }, []);
+  const connectCodex = async () => {
+    setCodexBusy(true); setCodexError("");
+    try {
+      if (!isTauri()) throw new Error("Hãy mở bản desktop Tauri để kết nối Codex.");
+      setCodexThread(await invoke<string>("codex_connect"));
+    } catch (error) { setCodexError(String(error)); }
+    finally { setCodexBusy(false); }
+  };
+  const sendTestPrompt = async () => {
+    setCodexError(""); setLastCodexEvent("Đang chờ Codex xác nhận lượt làm việc…");
+    try { await invoke("codex_send_prompt", { prompt: testPrompt }); }
+    catch (error) { setCodexError(String(error)); }
+  };
   const selectedRoom = departments.find((room) => room.id === selected);
-  const selectedTitle = selectedRoom?.title ?? (selected === "ceo" ? "BOSS · AI CORE" : selected === "lounge" ? "Sảnh giải trí" : "");
-  const detail = selected ? roomDetails[selected] : null;
-  const filteredAgents = useMemo(() => agents.filter((agent) => (agent.name + " " + agent.subtitle).toLowerCase().includes(query.toLowerCase())), [query]);
+  const title = selectedRoom?.title ?? (selected === "ceo" ? "CEO · AI Director" : selected === "lounge" ? "Sảnh giải trí" : "Văn phòng AVP");
+  const subtitle = selectedRoom?.locked
+    ? "Phòng dự trữ · chưa nhận công việc"
+    : selectedRoom
+          ? `Phòng ${selectedRoom.title} · mô hình robot minh họa`
+      : selected === "lounge"
+        ? "Không gian chung · Bi-a · Boxing"
+        : selected === "ceo"
+          ? "Trung tâm giao việc và kết nối các phòng ban"
+          : "Toàn cảnh · 6 agent sẵn sàng · Boss điều phối";
 
   return (
-    <main className="office-app office-only avp-dashboard">
-      <OfficeScene selected={selected} onSelect={openArea} onBackground={() => { if (selected) openArea(null); }} dispatch={dispatch} onDispatchComplete={() => setDispatch(null)} />
-
-      <header className="dashboard-header">
-        <button className="dashboard-brand" onClick={() => { setActiveView("home"); openArea(null); }}>
-          <span className="dashboard-logo">AVP</span><span><small>ANH VĂN PHÒNG</small><strong>AI OFFICE <em>v2.0</em></strong></span>
-        </button>
-        <label className="dashboard-search"><b>⌕</b><input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Tìm kiếm agent, tài liệu, dự án..." /><kbd>Ctrl + K</kbd></label>
-        <div className="dashboard-user"><button className="notification-button" onClick={() => setShowActivity(v => !v)} aria-label="Hoạt động">♧<i /></button><span className="user-avatar">D</span></div>
+    <main className="office-app">
+      {page === "office" && <OfficeScene selected={selected} onSelect={setSelected} onBackground={() => setSelected(null)} dispatch={dispatch} onDispatchComplete={() => setDispatch(null)} />}
+      <header className="topbar">
+        <div className="brand"><span className="brand-icon">AVP</span><div><small>ANH VĂN PHÒNG</small><strong>AI OFFICE</strong></div></div>
+        <nav className="main-nav"><button className={page === "office" ? "nav-active" : ""} onClick={() => setPage("office")}>Văn phòng 3D</button><button className={page === "reports" ? "nav-active" : ""} onClick={() => setPage("reports")}>Báo cáo</button><button className={page === "knowledge" ? "nav-active" : ""} onClick={() => setPage("knowledge")}>Kho tri thức</button></nav>
+        <div className="top-actions"><div className="live-state"><i /> {codexThread ? "CODEX · ĐÃ KẾT NỐI" : "LOCAL · CHƯA KẾT NỐI"}</div><button className="connect-button" onClick={connectCodex} disabled={codexBusy}>{codexBusy ? "ĐANG NỐI…" : codexThread ? "CODEX ✓" : "NỐI CODEX"}</button></div>
       </header>
-
-      <aside className="dashboard-sidebar">
-        <button className={activeView === "home" ? "side-active" : ""} onClick={() => { setActiveView("home"); openArea(null); }}><span>⌂</span>Trang chủ</button>
-        <button className={activeView === "office" ? "side-active" : ""} onClick={() => { setActiveView("office"); openArea(null); }}><span>⬡</span>Văn phòng 3D</button>
-        <button onClick={() => setShowActivity(v => !v)}><span>▥</span>Báo cáo</button>
-        <button onClick={() => setShowActivity(v => !v)}><span>▣</span>Kho tri thức</button>
-        <div className="side-divider" /><div className="side-heading">KHU VỰC LÀM VIỆC</div>
-        {agents.map(agent => <button className="side-agent" key={agent.id} onClick={() => openArea(agent.id)}><span className={`side-icon ${agent.tone}`}>{agent.icon}</span>{agent.name}<small>({agent.subtitle})</small></button>)}
-        <div className="side-divider" /><div className="side-heading">TIỆN ÍCH</div>
-        <button onClick={() => setShowActivity(v => !v)}><span>▦</span>Lịch & Công việc</button>
-        <button onClick={() => setShowActivity(v => !v)}><span>▤</span>Tài liệu chung</button>
-        <button onClick={() => openArea("ceo")}><span>⚙</span>Cài đặt AI</button>
+      {page === "office" && <><div className="view-caption"><span className="caption-orbit">◌</span><div><strong>{selected ? "ĐANG XEM KHU VỰC" : "TOÀN CẢNH VĂN PHÒNG"}</strong><small>Kéo để xoay · Lăn chuột để thu phóng</small></div></div>
+      <div className="workflow-path"><small>LUỒNG CÔNG VIỆC</small><span className="signal-led" /><b>BOSS</b><i /> <b>RESEARCH</b><i /> <b>PLANNER</b><i /> <b>STUDIO</b><i /> <b>QC</b><i /> <b>CHANNEL</b></div>
+      <aside className={`detail-panel ${selected ? "detail-open" : ""}`}>
+        <div className="panel-handle" />
+        <div className="detail-eyebrow">{selected === "ceo" ? "TRUNG TÂM ĐIỀU PHỐI" : selected === "lounge" ? "KHU VỰC CHUNG" : selectedRoom?.locked ? "PHÒNG DỰ TRỮ" : selectedRoom ? "PHÒNG BAN" : "CEO DESK"}</div>
+        <h1>{title}</h1><p className="detail-subtitle">{subtitle}</p>
+        {!selected && <button className="open-ceo" onClick={() => setSelected("ceo")}>Mở bàn CEO <span>↗</span></button>}
+        {selectedRoom?.locked && <div className="locked-note"><span>🔒</span><div><b>Phòng đang khóa</b><small>Sẽ mở khi có nhu cầu mở rộng.</small></div></div>}
+        {selectedRoom && !selectedRoom.locked && <div className="agent-state"><span className="agent-indicator" /><div><b>{dispatch?.from === selectedRoom.id ? "Đang bàn giao" : "Robot AI minh họa"}</b><small>{dispatch?.from === selectedRoom.id ? `Đi tới ${dispatch.to === "ceo" ? "CEO" : dispatch.to === "lounge" ? "sảnh giải trí" : departments.find((r) => r.id === dispatch.to)?.title}, sau đó quay về bàn` : "Chưa kết nối agent thực thi"}</small></div><span className="state-idle">{dispatch?.from === selectedRoom.id ? "ĐANG ĐI" : "DEMO"}</span></div>}
+        {selectedRoom && !selectedRoom.locked && <div className="ceo-actions"><p>Chạy thử một lượt điều phối mô phỏng:</p><button onClick={() => setDispatch({ from: selectedRoom.id, to: "ceo", key: Date.now() })}>Về CEO</button><button onClick={() => setDispatch({ from: selectedRoom.id, to: "lounge", key: Date.now() })}>Đi sảnh giải trí</button>{departments.filter((r) => !r.locked && r.id !== selectedRoom.id).map((r) => <button key={r.id} onClick={() => setDispatch({ from: selectedRoom.id, to: r.id, key: Date.now() })}>Bàn giao tới {r.title}</button>)}</div>}
+        {selected === "ceo" && <div className="ceo-actions"><button>HÀNG ĐỢI <b>DEMO</b></button><button>CHỜ CEO DUYỆT <b>DEMO</b></button><p>Các đường sáng đang mô phỏng luồng bàn giao. Khi kết nối Codex, trạng thái và chuyển động sẽ bám theo sự kiện công việc thật.</p></div>}
+        {selected === "lounge" && <div className="lounge-list"><span>🎱 Bàn bi-a</span><span>🥊 Góc boxing</span><p>Robot rảnh có thể ghé sảnh theo lối hành lang.</p></div>}
+        <div className="panel-divider" />
+        <div className="panel-foot"><span className="foot-spark">✦</span> AVP AI OFFICE <small>· 3D OFFICE</small></div>
       </aside>
-
-      <section className="dashboard-welcome"><h1>Chào mừng trở lại, Tuấn <span>👋</span></h1><p>Văn phòng AI hỗ trợ nghiên cứu – lên kế hoạch – sản xuất – kiểm soát – xuất bản nội dung.</p></section>
-
-      <div className="dashboard-flow"><small>LUỒNG CÔNG VIỆC</small><i className="flow-led" />{["BOSS","RESEARCH","PLANNER","STUDIO","QC","CHANNEL"].map((x,i)=><span key={x}>{i>0 && <b>⟶</b>} {x}</span>)}</div>
-
-      <aside className="dashboard-right">
-        <section className="dash-card ceo-card"><div className="dash-kicker"><span>♛</span> CEO DESK</div><h2>Văn phòng AVP</h2><p>Toàn cảnh · 6 agent sẵn sàng · Boss điều phối</p><button onClick={() => openArea("ceo")}>Mở bàn CEO <b>→</b></button></section>
-        <section className="dash-card progress-card"><h3>🏅 Tiến độ hôm nay</h3><div className="progress-content"><div className="progress-ring"><strong>68%</strong></div><ul><li>Nghiên cứu (2/3) <b>✓</b></li><li>Sản xuất (3/4)</li><li>Kiểm tra QC (1/2)</li><li>Xuất bản (2/2) <b>✓</b></li></ul></div></section>
-        <section className="dash-card activity-card"><h3>♧ Hoạt động gần đây <button onClick={() => setShowActivity(v => !v)}>Xem tất cả</button></h3><div><i>✓</i><span>Hoàn thành: Kịch bản video #128</span><small>5 phút trước</small></div><div><i className="activity-play">▶</i><span>Đang dựng: Video AVP - Tập 09</span><small>12 phút trước</small></div><div><i className="activity-doc">▤</i><span>Cập nhật: Kế hoạch tuần</span><small>25 phút trước</small></div></section>
-      </aside>
-
-      <section className="dashboard-metrics"><div><i>♙</i><strong>6</strong><span>Agent hoạt động</span></div><div><i>▱</i><strong>12</strong><span>Nhiệm vụ hôm nay</span></div><div><i>✓</i><strong>8</strong><span>Đã hoàn thành</span></div><div><i>◷</i><strong>4</strong><span>Đang xử lý</span></div><div><i>▥</i><strong>68%</strong><span>Hiệu suất</span></div></section>
-
-      <section className="dashboard-agents"><div className="agents-heading"><h3>🤖 Agent của tôi</h3><button onClick={() => openArea("ceo")}>Quản lý agent →</button></div><div className="agent-card-grid">{filteredAgents.map(agent=><button key={agent.id} className="dashboard-agent-card" onClick={() => openArea(agent.id)}><i className={agent.tone}>{agent.icon}</i><span><b>{agent.name}</b><small>{agent.subtitle}</small><em><u />Online</em></span></button>)}</div></section>
-
-      <button className="ai-mascot" onClick={() => openArea("ceo")} aria-label="Mở trợ lý AI"><span>›_</span></button>
-      {showActivity && <div className="activity-popover"><button onClick={() => setShowActivity(false)}>×</button><b>TRUNG TÂM HOẠT ĐỘNG</b><p>Chưa kết nối nguồn dữ liệu công việc. Các chỉ số trên hiện là dữ liệu giao diện mẫu.</p></div>}
-
-      {query && <div className="search-results"><b>KẾT QUẢ AGENT</b>{filteredAgents.map(agent=><button key={agent.id} onClick={()=>{openArea(agent.id);setQuery("");}}>{agent.name}<small>{agent.subtitle}</small></button>)}{filteredAgents.length===0 && <p>Không tìm thấy agent phù hợp.</p>}</div>}
-
-      {selected && detail && <div className="office-overlay-backdrop" onMouseDown={event => { if (event.target === event.currentTarget) openArea(null); }}>
-        <section className="office-agent-panel" role="dialog" aria-modal="true" aria-labelledby="agent-panel-title" style={{ "--panel-accent": detail.accent } as React.CSSProperties}>
-          <div className="agent-panel-topline"><span><i /> AVP AI OFFICE · WORKSPACE</span><button onClick={() => openArea(null)} aria-label="Đóng cửa sổ">×</button></div>
-          <div className="agent-panel-icon">{selected === "ceo" ? "✦" : selected === "research" ? "⌕" : selected === "content" ? "▤" : selected === "media" ? "▣" : selected === "technology" ? "⬡" : selected === "social" ? "◉" : "⌂"}</div>
-          <div className="agent-panel-role">{detail.role}</div><h2 id="agent-panel-title">{selectedTitle}</h2><p>{detail.description}</p>
-          <div className="agent-panel-divider" /><div className="agent-panel-section-title">PHẠM VI PHỤ TRÁCH</div>
-          <ul>{detail.tasks.map(task => <li key={task}><span>✓</span>{task}</li>)}</ul>
-          <div className="agent-panel-footer"><span><i /> KHU VỰC ĐÃ SẴN SÀNG</span><button onClick={() => openArea(null)}>QUAY LẠI VĂN PHÒNG <b>↗</b></button></div>
-        </section>
-      </div>}
+      <footer className="statusbar"><span><i /> 6 AGENT SẴN SÀNG</span><b /> <span>BOSS ĐIỀU PHỐI</span><b /> <span>CODEX LOCAL</span><small>AVP · WORKSPACE</small></footer>
+      </>}
+      {page !== "office" && <ReportsWorkspace page={page} />}
+      {codexError && <div className="connection-error">{codexError}</div>}
+      {page === "office" && codexThread && <div className="connection-event"><input aria-label="Prompt Codex" value={testPrompt} onChange={(event) => setTestPrompt(event.target.value)} /><button onClick={sendTestPrompt}>Gửi thử</button><small>{lastCodexEvent || "Thread đã mở · chưa gửi lượt làm việc"}</small></div>}
     </main>
   );
 }
