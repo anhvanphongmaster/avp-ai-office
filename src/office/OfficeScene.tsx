@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
-import { Html, OrbitControls, RoundedBox } from "@react-three/drei";
+import { Html, OrbitControls, RoundedBox, PerformanceMonitor } from "@react-three/drei";
 import * as THREE from "three";
 
 export type RoomId = "content" | "media" | "social" | "customer" | "research" | "technology";
@@ -1233,17 +1233,23 @@ function OfficeFloor() {
 }
 
 function Scene({ selected, onSelect, onBackground, dispatches, onDispatchComplete, compact }: { selected: AreaId; onSelect: (id: AreaId) => void; onBackground: () => void; dispatches: { from: RoomId; to: AreaId; key: number }[]; onDispatchComplete: (keys: number[]) => void; compact: boolean }) {
+  const [renderDpr, setRenderDpr] = useState(1.08);
   const agentQueues = activeRobots.map((from) => dispatches.filter((task) => task.from === from));
   return <Canvas
     // Keep the 3D office responsive on integrated GPUs and laptop displays.
     shadows={false}
-    dpr={[0.72, 1.08]}
+    dpr={renderDpr}
     camera={{ position: [20, 21, 23], fov: 38, near: 0.1, far: 260 }}
     gl={{ antialias: false, powerPreference: "high-performance", toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: 1.08 }}
     onPointerMissed={onBackground}
   >
     <color attach="background" args={["#020812"]} />
     <fog attach="fog" args={["#071522", 125, 220]} />
+    <PerformanceMonitor
+      flipflops={3}
+      onChange={({ factor }) => setRenderDpr(0.72 + factor * 0.36)}
+      onFallback={() => setRenderDpr(0.72)}
+    >
     <GalaxyBackdrop />
     <SpaceDebris />
     <MeteorStreams />
@@ -1262,6 +1268,7 @@ function Scene({ selected, onSelect, onBackground, dispatches, onDispatchComplet
     <PowerConduits />
 
     <CameraRig selected={selected} compact={compact} />
+    </PerformanceMonitor>
   </Canvas>;
 }
 
