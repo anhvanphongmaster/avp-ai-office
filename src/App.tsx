@@ -23,6 +23,7 @@ export default function App() {
   const [testPrompt, setTestPrompt] = useState("Tóm tắt mục tiêu và các phòng ban AVP AI Office từ ngữ cảnh hiện tại. Chỉ trả lời trong app, không sửa file.");
   const [search, setSearch] = useState("");
   const [noticeOpen, setNoticeOpen] = useState(false);
+  const [officeFocus, setOfficeFocus] = useState(false);
 
   useEffect(() => {
     if (!isTauri()) return;
@@ -72,7 +73,7 @@ export default function App() {
   const subtitle = selectedRoom?.locked ? "Phòng dự trữ · chưa nhận công việc" : selectedRoom ? `Phòng ${selectedRoom.title} · mô hình robot minh họa` : selected === "lounge" ? "Không gian chung · Bi-a · Boxing" : "Trung tâm giao việc và kết nối các phòng ban";
 
   return (
-    <main className="office-app galaxy-app">
+    <main className={`office-app galaxy-app ${officeFocus ? "office-focus" : ""}`}>
       {page === "office" && <OfficeScene selected={selected} onSelect={setSelected} onBackground={() => setSelected(null)} dispatch={dispatch} onDispatchComplete={() => setDispatch(null)} />}
 
       <aside className="sidebar">
@@ -101,6 +102,7 @@ export default function App() {
         <div className="welcome-copy"><h1>Chào mừng trở lại, Tuấn <span>👋</span></h1><p>Văn phòng AI hỗ trợ nghiên cứu – lên kế hoạch – sản xuất – kiểm soát – xuất bản nội dung.</p></div>
         <div className="top-tools">
           <label className="global-search"><span>⌕</span><input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Tìm kiếm agent, tài liệu, dự án..." /><kbd>Ctrl + K</kbd></label>
+          <button className="office-view-toggle" onClick={() => setOfficeFocus((value) => !value)}>{officeFocus ? "Thu nhỏ giao diện" : "Phóng to văn phòng"} <span>{officeFocus ? "↙" : "⛶"}</span></button>
           <button className="icon-button notification-button" aria-label="Thông báo" onClick={() => setNoticeOpen(!noticeOpen)}>♧<i /></button>
           <button className="avatar-button" aria-label="Tài khoản">D</button>
           {noticeOpen && <div className="notification-popover"><b>Thông báo</b><p>Chưa có thông báo mới.</p></div>}
