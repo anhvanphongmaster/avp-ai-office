@@ -31,8 +31,8 @@ function Robot({ position, color, label, ceo = false, selected = false, onClick,
       root.current.position.y = position[1] + Math.sin(t * (walking ? 4.2 : 1.7) + position[0]) * (walking ? 0.025 : 0.035);
     }
     if (head.current) head.current.rotation.y = Math.sin(t * 0.55 + position[2]) * 0.1;
-    if (leftArm.current) leftArm.current.rotation.z = 0.1 + Math.sin(t * (working ? 4.2 : 1.6) + position[0]) * (working ? 0.12 : 0.045);
-    if (rightArm.current) rightArm.current.rotation.z = -0.1 - Math.sin(t * (working ? 4.2 : 1.6) + position[0] + 1) * (working ? 0.12 : 0.045);
+    if (leftArm.current) leftArm.current.rotation.z = gesture ? .95 + Math.sin(t*5.2)*.18 : .1 + Math.sin(t * (working ? 4.2 : 1.6) + position[0]) * (working ? .12 : .045);
+    if (rightArm.current) rightArm.current.rotation.z = gesture ? -.95 - Math.sin(t*5.2+.7)*.18 : -.1 - Math.sin(t * (working ? 4.2 : 1.6) + position[0] + 1) * (working ? .12 : .045);
   });
   const body = ceo ? "#f0eadc" : "#e8f1ed";
   return (
@@ -477,6 +477,9 @@ function HallCourier({ index, color, label, task, onComplete }: { index: number;
   const waitUntil=useRef(0);
   const completedKey=useRef<number|null>(null);
   const activeTaskKey=useRef<number|null>(null);
+  const destinationIndex=useRef<number|null>(null);
+  const stopPhase=useRef<"destination"|"home"|null>(null);
+  const [gesture,setGesture]=useState<"handoff"|"receive"|null>(null);
   const speed=.62;
   const home=useMemo(()=>{
     const room=departments.find(item=>item.id===activeRobots[index])!;
