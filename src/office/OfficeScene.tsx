@@ -926,7 +926,7 @@ function ShipCabin() {
       </mesh>
       {/* Front faceted panoramic glazing: three flat panes and straight mullions */}
       <group position={[-3.37,1.72,0]}>
-        {[-5.82,0,5.82].map((z,i)=><mesh key={z} position={[0,0,z]}>
+        {[-5.82,0,5.82].map(z=><mesh key={z} position={[0,0,z]}>
           <boxGeometry args={[0.09,3.12,5.72]}/>
           <meshPhysicalMaterial color="#28718b" transparent opacity={0.25} metalness={0.45} roughness={0.16}/>
         </mesh>)}
