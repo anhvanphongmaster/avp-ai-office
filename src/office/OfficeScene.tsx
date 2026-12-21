@@ -102,7 +102,6 @@ function Desk({ position, color = "#c58d58", facing = 0 }: { position: [number, 
 function Room({ room, selected, onSelect, dispatched, menuMode }: { room: (typeof departments)[number]; selected: boolean; onSelect: () => void; dispatched: boolean; menuMode: boolean }) {
   const frontZ = room.side === "north" ? ROOM_D / 2 : -ROOM_D / 2;
   const backZ = -frontZ;
-  const roomFloor = room.locked ? "#313e43" : "#263f45";
   return (
     <group position={room.position} onClick={(event) => { event.stopPropagation(); onSelect(); }}>
       <RoundedBox args={[ROOM_W + 0.16, 0.24, ROOM_D + 0.16]} radius={0.16} smoothness={4} position={[0, -0.015, 0]} receiveShadow castShadow>
