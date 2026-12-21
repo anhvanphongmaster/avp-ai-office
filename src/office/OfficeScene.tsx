@@ -417,43 +417,30 @@ function buildHallRoute(from: RoomId, to: AreaId) {
   return points;
 }
 
-function HallCourier({ index, color, label, tasks, onComplete }: { index: number; color: string; label: string; tasks: { to: AreaId; key: number }[]; onComplete: (keys: number[]) => void }) {
+function HallCourier({ index, color, label, task, onComplete }: { index: number; color: string; label: string; task: { to: AreaId; key: number }; onComplete: (key: number) => void }) {
   const root = useRef<THREE.Group>(null);
   const startedAt = useRef<number | null>(null);
   const route = useMemo(() => {
-    const from = activeRobots[index];
-    const all: THREE.Vector3[] = [];
-    tasks.forEach((task) => {
-      const outward = buildHallRoute(from, task.to);
-      const home = outward[0].clone();
-      all.push(...outward);
-      all.push(...outward.slice(0,-1).reverse().map((p) => p.clone()));
-      // A tiny pause at the hand-off point makes the delivery leg visibly complete.
-      all.push(home.clone());
-    });
-    return all;
-  }, [index, tasks]);
-  const curves = useMemo(() => {
-    const result: THREE.CurvePath<THREE.Vector3> = new THREE.CurvePath();
-    for(let i=1;i<route.length;i++) result.add(new THREE.LineCurve3(route[i-1],route[i]));
-    return result;
+    const outward = buildHallRoute(activeRobots[index], task.to);
+    return [...outward, ...outward.slice(0,-1).reverse().map((p) => p.clone())];
+  }, [index, task.to, task.key]);
+  const path = useMemo(() => {
+    const curve = new THREE.CurvePath<THREE.Vector3>();
+    for(let i=1;i<route.length;i++) curve.add(new THREE.LineCurve3(route[i-1],route[i]));
+    return curve;
   }, [route]);
+  useEffect(() => { startedAt.current = null; }, [path]);
   useFrame(({ clock }) => {
-    if (!root.current || !tasks.length || route.length < 2) return;
+    if (!root.current || route.length < 2) return;
     if (startedAt.current === null) startedAt.current = clock.getElapsedTime();
     const elapsed = clock.getElapsedTime() - startedAt.current;
-    const speed = .72;
-    const length = curves.getLength();
-    const duration = length / speed;
-    if (elapsed >= duration) {
-      onComplete(tasks.map((task) => task.key));
-      startedAt.current = clock.getElapsedTime();
-      return;
-    }
-    const point = curves.getPointAt(Math.min(1,elapsed/duration));
-    const tangent = curves.getTangentAt(Math.min(1,elapsed/duration));
-    root.current.position.set(point.x,point.y+Math.abs(Math.sin(clock.getElapsedTime()*4.2))*.025,point.z);
-    root.current.rotation.y = Math.atan2(tangent.x,tangent.z);
+    const duration = path.getLength() / .72;
+    if (elapsed >= duration) { onComplete(task.key); startedAt.current = clock.getElapsedTime(); return; }
+    const t = Math.min(1, elapsed / duration);
+    const point = path.getPointAt(t);
+    const tangent = path.getTangentAt(t);
+    root.current.position.set(point.x, point.y + Math.abs(Math.sin(clock.getElapsedTime()*4.2))*.025, point.z);
+    root.current.rotation.y = Math.atan2(tangent.x, tangent.z);
   });
   return <group ref={root}><Robot position={[0,0,0]} color={color} label={label} walking showLabel /></group>;
 }
@@ -781,7 +768,7 @@ function Scene({ selected, onSelect, onBackground, dispatches, onDispatchComplet
     <ShipCabin />
     <OfficeFloor />
     {departments.map((room) => <Room key={room.id} room={room} selected={selected === room.id} dispatched={dispatches.some((item) => item.from === room.id)} onSelect={() => onSelect(room.id)} menuMode={compact} />)}
-    {agentQueues.map((tasks,index) => tasks.length > 0 && <HallCourier key={activeRobots[index]} index={index} color={departments[index].color} label={departments[index].title} tasks={tasks.map(({to,key})=>({to,key}))} onComplete={onDispatchComplete} />)}
+    {agentQueues.map((tasks,index) => tasks.length > 0 && <HallCourier key={activeRobots[index]} index={index} color={departments[index].color} label={departments[index].title} task={{to:tasks[0].to,key:tasks[0].key}} onComplete={(key) => onDispatchComplete([key])} />)}
     <Hub selected={selected === "ceo"} onSelect={() => onSelect("ceo")} menuMode={compact} />
     <Lounge selected={selected === "lounge"} onSelect={() => onSelect("lounge")} menuMode={compact} />
     <mesh position={[-12.45, 0.55, 0]}><boxGeometry args={[0.12, 1.1, 1.75]} /><meshStandardMaterial color="#62d9bc" emissive="#328a86" emissiveIntensity={0.5} /></mesh>
