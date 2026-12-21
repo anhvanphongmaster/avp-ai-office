@@ -97,12 +97,23 @@ function Robot({ position, color, label, ceo = false, selected = false, onClick,
         <meshStandardMaterial color={body} roughness={0.32} metalness={0.16} />
       </mesh>
       <group ref={head} position={[0, 0.49, 0]}>
-        <mesh position={[0, -0.025, 0.305]}>
-          <RoundedBox args={[0.39, 0.19, 0.045]} radius={0.075} smoothness={5} />
-          <meshStandardMaterial color="#020407" metalness={0.82} roughness={0.12} />
-        </mesh>
-        <mesh position={[-0.075, -0.02, 0.338]}><sphereGeometry args={[0.026, 16, 12]} /><meshBasicMaterial color={color} /></mesh>
-        <mesh position={[0.075, -0.02, 0.338]}><sphereGeometry args={[0.026, 16, 12]} /><meshBasicMaterial color={color} /></mesh>
+        {/* Wraparound black optical visor: visible from either camera-facing side. */}
+        {[0, Math.PI].map((side) => (
+          <group key={side} rotation={[0, side, 0]}>
+            <mesh position={[0, -0.025, 0.326]}>
+              <RoundedBox args={[0.43, 0.205, 0.055]} radius={0.082} smoothness={6} />
+              <meshPhysicalMaterial color="#010306" metalness={0.72} roughness={0.16} clearcoat={1} clearcoatRoughness={0.08} />
+            </mesh>
+            <mesh position={[-0.082, -0.02, 0.359]}>
+              <sphereGeometry args={[0.032, 20, 16]} />
+              <meshBasicMaterial color={color} toneMapped={false} />
+            </mesh>
+            <mesh position={[0.082, -0.02, 0.359]}>
+              <sphereGeometry args={[0.032, 20, 16]} />
+              <meshBasicMaterial color={color} toneMapped={false} />
+            </mesh>
+          </group>
+        ))}
         <mesh position={[0, 0.29, 0]}><cylinderGeometry args={[0.025, 0.035, 0.18, 12]} /><meshStandardMaterial color="#ccd8d2" metalness={0.32} /></mesh>
         <mesh position={[0, 0.39, 0]}><sphereGeometry args={[0.055, 20, 14]} /><meshBasicMaterial color={color} /></mesh>
       </group>
