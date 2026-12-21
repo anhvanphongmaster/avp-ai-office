@@ -78,3 +78,54 @@
 .expanded-mode .entry-sign { visibility:visible!important; opacity:1!important; }
 .expanded-mode .detail-panel { pointer-events:none; }
 .expanded-mode .detail-panel.detail-open { pointer-events:auto; }
+
+/* Interactive cockpit workstations */
+.cockpit-workstation{position:fixed;z-index:60;inset:3.5vh 3vw;background:linear-gradient(145deg,#07151ff7,#0b2029f5 55%,#07141cf7);border:1px solid #54c8c766;border-radius:18px;box-shadow:0 28px 100px #000b,inset 0 1px #b6f7ff24;backdrop-filter:blur(24px);color:#e6f7f4;display:flex;flex-direction:column;overflow:hidden}
+.cockpit-workstation-head{display:flex;align-items:flex-start;justify-content:space-between;gap:20px;padding:24px 28px 18px;border-bottom:1px solid #7ac9c32b;background:linear-gradient(100deg,#12333a9c,transparent)}
+.cockpit-eyebrow,.cockpit-pane-title small{font-size:9px;letter-spacing:1.8px;color:#71dfc6;font-weight:800}
+.cockpit-workstation-head h1{font-size:clamp(22px,2.5vw,32px);margin:8px 0 5px;letter-spacing:-.8px}
+.cockpit-workstation-head p{font-size:12px;color:#94b8b4;margin:0}
+.cockpit-head-actions{display:flex;align-items:center;gap:16px}
+.cockpit-demo{font-size:8px;letter-spacing:1px;border:1px solid #d5b66c50;background:#342c1c80;color:#e8cd8c;border-radius:20px;padding:8px 11px;white-space:nowrap}
+.cockpit-demo i{display:inline-block;width:6px;height:6px;border-radius:50%;background:#e8bd67;margin-right:7px}
+.cockpit-head-actions button{width:38px;height:38px;border-radius:10px;border:1px solid #83b8b044;background:#102a31;color:#d9f5ef;font-size:24px;cursor:pointer}
+.cockpit-terminal-tabs{display:flex;gap:7px;padding:12px 26px;border-bottom:1px solid #80b8b32a}
+.cockpit-terminal-tabs button{padding:9px 14px;border:1px solid transparent;border-radius:7px;background:transparent;color:#8daea9;font-size:9px;letter-spacing:1px;cursor:pointer}
+.cockpit-terminal-tabs button.active{background:#17483f;border-color:#66d8b36b;color:#b9f8df}
+.cockpit-terminal-body{overflow:auto;padding:18px 26px 12px;flex:1;min-height:0}
+.cockpit-kpis{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin-bottom:14px}
+.cockpit-kpis article{padding:13px 15px;border:1px solid #79b9b32b;border-radius:10px;background:linear-gradient(145deg,#132c34,#0b1d25)}
+.cockpit-kpis article small,.cockpit-kpis article span{display:block;font-size:8px;letter-spacing:.8px;color:#8daea8}
+.cockpit-kpis article strong{display:block;font-size:27px;color:#a0f0d4;margin:7px 0 3px}
+.cockpit-kpis article span{font-size:9px;letter-spacing:0;color:#718f8c}
+.cockpit-ops-grid{display:grid;grid-template-columns:1fr 1fr;gap:13px;margin-bottom:13px}
+.cockpit-pane{min-width:0;padding:16px;border:1px solid #78b6ad2c;border-radius:12px;background:linear-gradient(145deg,#10252de8,#0b1b22ed)}
+.cockpit-pane-title{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px}
+.cockpit-pane-title h2{font-size:15px;margin:5px 0 0}
+.cockpit-live{font-size:8px;color:#83e8bd;letter-spacing:1px}
+.cockpit-agent-row{display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid #8bbcb01a}
+.cockpit-agent-row>i{width:8px;height:8px;border-radius:50%;background:#d6b76f;flex:none;box-shadow:0 0 9px #d6b76f55}
+.cockpit-agent-row>i.busy{background:#6ce2ba;box-shadow:0 0 10px #6ce2ba}
+.cockpit-agent-row div{min-width:0;flex:1}
+.cockpit-agent-row b,.cockpit-agent-row span,.cockpit-agent-row small{display:block}
+.cockpit-agent-row b,.cockpit-command b{font-size:10px;color:#dff5ed}
+.cockpit-agent-row span,.cockpit-command span{font-size:9px;color:#9ab5ad;margin-top:3px}
+.cockpit-agent-row small{font-size:8px;color:#6faaa0;margin-top:4px}
+.cockpit-agent-row em,.cockpit-command em{font-style:normal;font-size:7px;letter-spacing:.7px;color:#91e5c4;border:1px solid #65caa344;border-radius:12px;padding:5px 7px;white-space:nowrap}
+.cockpit-command{display:flex;gap:12px;align-items:flex-start;padding:11px 0;border-top:1px solid #8bbcb01a}
+.cockpit-command time{font-size:8px;color:#73cdbb;white-space:nowrap;padding-top:2px}
+.cockpit-command div{min-width:0;flex:1}
+.cockpit-channel{font-size:7px;letter-spacing:1px;color:#78d9c3;border:1px solid #69b9a53a;border-radius:5px;padding:5px 6px;white-space:nowrap}
+.cockpit-history{margin-bottom:10px}
+.cockpit-table-wrap{overflow:auto}
+.cockpit-table-wrap table{width:100%;border-collapse:collapse;text-align:left;min-width:620px}
+.cockpit-table-wrap th{font-size:8px;letter-spacing:1px;color:#80a9a0;font-weight:700;padding:9px;border-bottom:1px solid #81b9ad2c}
+.cockpit-table-wrap td{font-size:9px;color:#b5cbc4;padding:11px 9px;border-bottom:1px solid #81b9ad17}
+.tag-red,.tag-amber,.tag-blue,.tag-green{font-size:7px;letter-spacing:.6px;border-radius:12px;padding:5px 7px;white-space:nowrap}
+.tag-red{color:#ff9c9c;background:#4a242b}.tag-amber{color:#f0d18a;background:#40351e}.tag-blue{color:#9bd8f3;background:#193749}.tag-green{color:#9ce8bd;background:#173d31}
+.cockpit-video-card{padding:14px;margin:9px 0;border:1px solid #82bdb52a;border-radius:9px;background:#0c2028}
+.cockpit-video-card>span{font-size:8px;letter-spacing:1.3px;color:#70d8bf}
+.cockpit-video-card h3{font-size:14px;margin:8px 0}
+.cockpit-video-card p{font-size:10px;line-height:1.55;color:#9bb8b0;margin:5px 0}
+.cockpit-terminal-foot{padding:10px 26px;border-top:1px solid #7bbab32b;color:#7d9d98;font-size:8px;letter-spacing:1px;text-align:right}
+@media(max-width:850px){.cockpit-workstation{inset:7px;border-radius:13px}.cockpit-workstation-head{padding:15px 14px 12px}.cockpit-workstation-head h1{font-size:20px}.cockpit-workstation-head p{font-size:10px}.cockpit-demo{display:none}.cockpit-terminal-tabs{padding:8px;gap:2px}.cockpit-terminal-tabs button{font-size:7px;padding:8px 7px;flex:1}.cockpit-terminal-body{padding:11px}.cockpit-kpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}.cockpit-kpis article{padding:10px}.cockpit-kpis article strong{font-size:22px}.cockpit-ops-grid{grid-template-columns:1fr;gap:9px}.cockpit-pane{padding:12px}.cockpit-terminal-foot{font-size:7px;padding:8px;text-align:center}}
