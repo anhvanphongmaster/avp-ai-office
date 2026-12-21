@@ -493,34 +493,59 @@ function PowerConduits() {
 
 
 function FrontBridge() {
- return <group>
-  {/* Bow points along the ship's X axis toward negative X. */}
-  <group position={[-16,.24,0]} rotation={[0,0,Math.PI/2]}>
-   <mesh castShadow receiveShadow><coneGeometry args={[4.15,5.9,8,1]}/><meshPhysicalMaterial color="#17364f" metalness={.9} roughness={.24} clearcoat={.9}/></mesh>
-   <mesh position={[0,-2.82,0]}><cylinderGeometry args={[4.12,4.12,.18,8]}/><meshStandardMaterial color="#416f88" metalness={.9}/></mesh>
-   <mesh position={[0,-2.94,0]}><torusGeometry args={[3.72,.11,12,48]}/><meshBasicMaterial color="#5deaff"/></mesh>
-  </group>
-  {/* Fully sealed bridge, aligned lengthwise; no broad side wings. */}
-  <group position={[-11.65,0,0]}>
-   <RoundedBox args={[6.35,1.28,7.55]} radius={.38} smoothness={6} position={[0,.62,0]} castShadow receiveShadow><meshPhysicalMaterial color="#102b40" metalness={.9} roughness={.2} clearcoat={1}/></RoundedBox>
-   <RoundedBox args={[5.95,.22,7.18]} radius={.24} smoothness={5} position={[0,1.28,0]}><meshStandardMaterial color="#315e79" metalness={.88}/></RoundedBox>
-   {[-2.35,0,2.35].map((z,i)=><group key={z} position={[0,1.405,z]} rotation={[0,i%2?.045:-.045,0]}>
-    <RoundedBox args={[4.9,.055,1.85]} radius={.16} smoothness={3}><meshStandardMaterial color={i===1?"#477f99":"#244a63"} metalness={.84}/></RoundedBox>
-    <mesh position={[0,.034,0]}><boxGeometry args={[2.6,.018,.055]}/><meshBasicMaterial color="#6de9f3"/></mesh>
-    {[-1,1].map(side=><mesh key={side} position={[side*2.25,.025,0]}><boxGeometry args={[.08,.035,1.45]}/><meshStandardMaterial color="#86adbd" metalness={.9}/></mesh>)}
-   </group>)}
-   <RoundedBox args={[.075,.48,4.9]} radius={.1} smoothness={5} position={[-3.19,.78,0]}><meshPhysicalMaterial color="#041a2b" metalness={.9} roughness={.12} clearcoat={1} emissive="#08799b" emissiveIntensity={.42}/></RoundedBox>
-   <mesh position={[-3.24,1.055,0]}><boxGeometry args={[.1,.055,5.35]}/><meshBasicMaterial color="#71efff"/></mesh>
-   {[-1,1].map(side=><group key={side} position={[side*3.03,.62,0]}>
-    <RoundedBox args={[.22,.9,7.05]} radius={.08} smoothness={3}><meshStandardMaterial color="#416f86" metalness={.88}/></RoundedBox>
-    <mesh position={[side*.12,.12,0]}><boxGeometry args={[.025,.48,6.25]}/><meshBasicMaterial color="#62e8f2"/></mesh>
-    {[-2.5,0,2.5].map(z=><mesh key={z} position={[side*.13,.48,z]}><boxGeometry args={[.035,.055,.78]}/><meshBasicMaterial color="#f0b86b"/></mesh>)}
-   </group>)}
-   <RoundedBox args={[.38,1.12,7.25]} radius={.12} smoothness={3} position={[3.08,.58,0]}><meshStandardMaterial color="#547f94" metalness={.9}/></RoundedBox>
-   <mesh position={[3.29,.84,0]}><boxGeometry args={[.045,.055,6.4]}/><meshBasicMaterial color="#6ce9f2"/></mesh>
-  </group>
-  <Html position={[-17.6,1.5,0]} center distanceFactor={22} zIndexRange={[15,0]}><div style={{color:"#8ce8df",fontSize:"10px",letterSpacing:"5px",fontWeight:800,textShadow:"0 0 14px #3ccfc0"}}>AVP · DEEP SPACE OPERATIONS</div></Html>
- </group>;
+  return <group>
+    {/* Forward bow: ship axis is X; the pointed prow faces negative X. */}
+    <group position={[-16.65, 0.42, 0]} rotation={[0, 0, Math.PI / 2]}>
+      <mesh castShadow receiveShadow>
+        <coneGeometry args={[3.28, 6.7, 10, 1]} />
+        <meshPhysicalMaterial color="#17364f" metalness={0.9} roughness={0.22} clearcoat={1} />
+      </mesh>
+      <mesh position={[0, -3.16, 0]}>
+        <cylinderGeometry args={[3.25, 3.25, 0.22, 10]} />
+        <meshStandardMaterial color="#416f88" metalness={0.9} roughness={0.22} />
+      </mesh>
+      <mesh position={[0, -3.29, 0]}>
+        <torusGeometry args={[2.92, 0.09, 12, 48]} />
+        <meshBasicMaterial color="#5deaff" />
+      </mesh>
+    </group>
+    {/* One enclosed bridge pod aligned with X; no broad lateral wings. */}
+    <group position={[-11.45, 0, 0]}>
+      <RoundedBox args={[8.55, 1.34, 6.55]} radius={0.48} smoothness={8} position={[0, 0.62, 0]} castShadow receiveShadow>
+        <meshPhysicalMaterial color="#102b40" metalness={0.9} roughness={0.2} clearcoat={1} />
+      </RoundedBox>
+      {/* Stepped, faceted roof armour stays inside the pod footprint. */}
+      <RoundedBox args={[6.25, 0.2, 5.95]} radius={0.32} smoothness={6} position={[0.55, 1.34, 0]}>
+        <meshStandardMaterial color="#315e79" metalness={0.88} roughness={0.23} />
+      </RoundedBox>
+      {[-2.05, 0, 2.05].map((z, i) => <group key={z} position={[0.25, 1.47, z]} rotation={[0, i % 2 ? 0.045 : -0.045, 0]}>
+        <RoundedBox args={[4.35, 0.07, 1.48]} radius={0.14} smoothness={4}>
+          <meshStandardMaterial color={i === 1 ? "#477f99" : "#244a63"} metalness={0.86} roughness={0.24} />
+        </RoundedBox>
+        <mesh position={[0, 0.043, 0]}><boxGeometry args={[2.5, 0.018, 0.045]} /><meshBasicMaterial color="#6de9f3" /></mesh>
+        {[-1, 1].map(side => <mesh key={side} position={[side * 1.96, 0.03, 0]}>
+          <boxGeometry args={[0.07, 0.035, 1.08]} /><meshStandardMaterial color="#86adbd" metalness={0.9} />
+        </mesh>)}
+      </group>)}
+      <RoundedBox args={[0.08, 0.58, 4.75]} radius={0.1} smoothness={5} position={[-4.28, 0.78, 0]}>
+        <meshPhysicalMaterial color="#041a2b" metalness={0.9} roughness={0.12} clearcoat={1} emissive="#08799b" emissiveIntensity={0.42} />
+      </RoundedBox>
+      <mesh position={[-4.34, 1.105, 0]}><boxGeometry args={[0.1, 0.055, 5.05]} /><meshBasicMaterial color="#71efff" /></mesh>
+      {[-1, 1].map(side => <group key={side} position={[0, 0.62, side * 3.12]}>
+        <RoundedBox args={[7.65, 0.72, 0.22]} radius={0.08} smoothness={4}>
+          <meshStandardMaterial color="#416f86" metalness={0.88} roughness={0.22} />
+        </RoundedBox>
+        <mesh position={[0, 0.1, side * 0.12]}><boxGeometry args={[6.8, 0.045, 0.025]} /><meshBasicMaterial color="#62e8f2" /></mesh>
+        {[-2.6, 0, 2.6].map(x => <mesh key={x} position={[x, 0.32, side * 0.13]}>
+          <boxGeometry args={[0.62, 0.045, 0.035]} /><meshBasicMaterial color="#f0b86b" />
+        </mesh>)}
+      </group>)}
+      <RoundedBox args={[0.34, 1.08, 6.25]} radius={0.12} smoothness={4} position={[4.12, 0.58, 0]}>
+        <meshStandardMaterial color="#547f94" metalness={0.9} roughness={0.22} />
+      </RoundedBox>
+      <mesh position={[4.31, 0.84, 0]}><boxGeometry args={[0.045, 0.055, 5.55]} /><meshBasicMaterial color="#6ce9f2" /></mesh>
+    </group>
+  </group>;
 }
 
 function buildHallRoute(from: RoomId, to: AreaId) {
@@ -965,9 +990,7 @@ function ShipCabin() {
         <meshBasicMaterial color="#79eaff" transparent opacity={0.8} />
       </mesh>)}
     </group>
-    <Html position={[-12.25, 2.55, 0]} center distanceFactor={22} zIndexRange={[15, 0]}>
-      <div style={{ color: "#8ce8df", fontSize: "10px", letterSpacing: "5px", fontWeight: 800, textShadow: "0 0 14px #3ccfc0" }}>AVP · DEEP SPACE OPERATIONS</div>
-    </Html>
+
   </group>;
 }
 
@@ -1068,4 +1091,3 @@ function CameraRig({ selected, compact }: { selected: AreaId; compact: boolean }
 export default function OfficeScene({ selected, onSelect, onBackground, dispatches, onDispatchComplete, compact = false }: { selected: AreaId; onSelect: (id: AreaId) => void; onBackground: () => void; dispatches: { from: RoomId; to: AreaId; key: number }[]; onDispatchComplete: (keys: number[]) => void; compact?: boolean }) {
   return <Scene selected={selected} onSelect={onSelect} onBackground={onBackground} dispatches={dispatches} onDispatchComplete={onDispatchComplete} compact={compact} />;
 }
-
