@@ -950,6 +950,50 @@ function MeteorStreams() {
 
 
 
+function MidshipConnector() {
+  // Low-profile central spine fills the gap between the bow cockpit and the office deck.
+  // X runs bow-to-stern; Z spans port-to-starboard. All details stay below the office walls.
+  const ribs = [-2.7, -1.35, 0, 1.35, 2.7];
+  return <group position={[-13.05, 0, 0]}>
+    {/* Continuous armored deck, flush with the existing floor. */}
+    <mesh position={[0, -0.045, 0]} receiveShadow castShadow>
+      <boxGeometry args={[6.35, 0.22, 16.35]} />
+      <meshStandardMaterial color="#142d40" metalness={0.88} roughness={0.28} />
+    </mesh>
+    <mesh position={[0, 0.073, 0]} receiveShadow>
+      <boxGeometry args={[5.98, 0.035, 15.92]} />
+      <meshStandardMaterial color="#25485d" metalness={0.78} roughness={0.3} />
+    </mesh>
+    {/* Recessed deck panels: detailed, but leave a clear central passage. */}
+    {[-6.05, -4.15, -2.25, -0.35, 1.55, 3.45, 5.35].map((z, i) =>
+      <group key={z} position={[0, 0.096, z]}>
+        <mesh><boxGeometry args={[5.35, 0.025, 1.72]} /><meshStandardMaterial color={i % 2 ? "#1a394e" : "#31566b"} metalness={0.78} roughness={0.3} /></mesh>
+        <mesh position={[-2.52, 0.018, 0]}><boxGeometry args={[0.035, 0.012, 1.48]} /><meshBasicMaterial color="#5bdbea" /></mesh>
+        <mesh position={[2.52, 0.018, 0]}><boxGeometry args={[0.035, 0.012, 1.48]} /><meshBasicMaterial color="#5bdbea" /></mesh>
+      </group>
+    )}
+    {/* Structural cross-ribs and raised edge girders bind both sides into one hull. */}
+    {ribs.map((x, i) => <group key={x} position={[x, 0.22, 0]}>
+      <mesh><boxGeometry args={[0.22, 0.28, 16.05]} /><meshStandardMaterial color="#456b7e" metalness={0.9} roughness={0.24} /></mesh>
+      <mesh position={[0, 0.151, 0]}><boxGeometry args={[0.34, 0.035, 15.9]} /><meshStandardMaterial color="#1a3041" metalness={0.88} roughness={0.24} /></mesh>
+      {[-1, 1].map(side => <mesh key={side} position={[0, 0.18, side * 7.82]}><boxGeometry args={[0.3, 0.045, 0.08]} /><meshBasicMaterial color={i % 2 ? "#68e8ee" : "#f0b96c"} /></mesh>)}
+    </group>)}
+    {[-1, 1].map(side => <group key={side} position={[0, 0.34, side * 8.02]}>
+      <mesh><boxGeometry args={[6.45, 0.52, 0.42]} /><meshStandardMaterial color="#203e53" metalness={0.9} roughness={0.24} /></mesh>
+      <mesh position={[0, 0.275, 0]}><boxGeometry args={[6.2, 0.055, 0.3]} /><meshStandardMaterial color="#527f94" metalness={0.88} roughness={0.2} /></mesh>
+      <mesh position={[0, 0.31, side * 0.215]}><boxGeometry args={[5.9, 0.025, 0.018]} /><meshBasicMaterial color={side < 0 ? "#65dff5" : "#63e8d1"} /></mesh>
+      {[-2.55, -1.25, 0, 1.25, 2.55].map((x, i) => <mesh key={x} position={[x, 0.3, 0]}><boxGeometry args={[0.22, 0.12, 0.46]} /><meshStandardMaterial color={i % 2 ? "#789eae" : "#314f63"} metalness={0.88} /></mesh>)}
+    </group>)}
+    {/* End collars visibly lock the connector into the cockpit shoulders and office hull. */}
+    {[-1, 1].map(side => <group key={side} position={[-3.12, 0.24, side * 7.95]} rotation={[0, 0, Math.PI / 2]}>
+      <mesh><torusGeometry args={[0.42, 0.095, 12, 32]} /><meshStandardMaterial color="#9ab9c5" metalness={0.92} roughness={0.18} /></mesh>
+      <mesh rotation={[0, 0, Math.PI / 2]}><torusGeometry args={[0.29, 0.035, 10, 32]} /><meshBasicMaterial color="#69e9f2" /></mesh>
+    </group>)}
+    <pointLight position={[0, 0.55, -7.4]} color="#59dff5" intensity={0.55} distance={5} />
+    <pointLight position={[0, 0.55, 7.4]} color="#63e8d1" intensity={0.55} distance={5} />
+  </group>;
+}
+
 function ShipCabin() {
   const engineLights = useRef<THREE.Group>(null);
   useFrame(({ clock }) => {
@@ -1061,6 +1105,7 @@ function Scene({ selected, onSelect, onBackground, dispatches, onDispatchComplet
     <ShipCabin />
     <OfficeFloor />
     <FrontBridge />
+    <MidshipConnector />
     {departments.map((room) => <Room key={room.id} room={room} onSelect={() => onSelect(room.id)} />)}
     {agentQueues.map((tasks,index) => <HallCourier key={activeRobots[index]} index={index} color={departments[index].color} label={departments[index].title} task={tasks[0] ? {to:tasks[0].to,key:tasks[0].key} : undefined} onComplete={(key) => onDispatchComplete([key])} />)}
     <Hub selected={selected === "ceo"} onSelect={() => onSelect("ceo")} menuMode={compact} />
