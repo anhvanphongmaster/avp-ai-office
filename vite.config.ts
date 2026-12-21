@@ -2,8 +2,8 @@ import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 
 export default defineConfig({
-  // GitHub Pages project site is served from /avp-ai-office/.
-  base: "/avp-ai-office/",
+  // Relative assets work both under GitHub Pages' project path and inside Tauri.
+  base: "./",
   plugins: [react()],
   clearScreen: false,
   server: {
