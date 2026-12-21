@@ -519,13 +519,15 @@ function buildHallRoute(from: RoomId, to: RoomId) {
   return points;
 }
 
-function HallCourier({ index, color, label, task, warningCount, onComplete }: { index: number; color: string; label: string; task?: { to: RoomId; key: number }; warningCount: number; onComplete: (key: number) => void }) {
+function HallCourier({ index, color, label, task, workTask, onWorkComplete, warningCount, onComplete }: { index: number; color: string; label: string; task?: { to: RoomId; key: number }; workTask?: { agent: RoomId; key: number }; onWorkComplete: (key: number) => void; warningCount: number; onComplete: (key: number) => void }) {
   const root=useRef<THREE.Group>(null);
   const position=useRef(new THREE.Vector3());
   const route=useRef<THREE.Vector3[]>([]);
   const routeIndex=useRef(0);
   const waitUntil=useRef(0);
   const activeTaskKey=useRef<number|null>(null);
+  const activeWorkKey=useRef<number|null>(null);
+  const workUntil=useRef(0);
   const destinationIndex=useRef<number|null>(null);
   const stopPhase=useRef<"destination"|"home"|null>(null);
   const idleMode=useRef<"working"|"toBreak"|"resting"|"returning">("working");
@@ -533,9 +535,11 @@ function HallCourier({ index, color, label, task, warningCount, onComplete }: { 
   const workingUntil=useRef(0);
   const [gesture,setGesture]=useState<"handoff"|"receive"|null>(null);
   const [idleWalking,setIdleWalking]=useState(false);
+  const idleWalkingState=(value:boolean)=>setIdleWalking(value);
   const speed=.62;
   const room=departments.find(item=>item.id===activeRobots[index])!;
   const home=useMemo(()=>new THREE.Vector3(room.position[0]-.45,.16,room.side==="north"?-4.87:4.77),[room]);
+  const desk=useMemo(()=>new THREE.Vector3(room.position[0]-.45,.16,room.side==="north"?-5.7:5.6),[room]);
   const randomBetween=(min:number,max:number)=>min+Math.random()*(max-min);
   const loungeRoute=(from:THREE.Vector3, returning:boolean)=>{
     const laneZ=room.side==="north"?-2.35:2.35;
@@ -550,6 +554,16 @@ function HallCourier({ index, color, label, task, warningCount, onComplete }: { 
 
   useEffect(()=>{
     if(position.current.lengthSq()<.001) position.current.copy(home);
+    if(workTask && activeWorkKey.current!==workTask.key && !task){
+      activeWorkKey.current=workTask.key;
+      idleStarted.current=false;
+      idleWalkingState(true);
+      route.current=[position.current.clone(),new THREE.Vector3(home.x,.16,room.side==="north"?-3.1:3.1),new THREE.Vector3(room.position[0]-.45,.16,room.side==="north"?-3.65:3.65),desk.clone()];
+      routeIndex.current=1;
+      workUntil.current=0;
+      setGesture(null);
+    }
+    if(!workTask && activeWorkKey.current!==null){activeWorkKey.current=null;workUntil.current=0;route.current=[];routeIndex.current=0;}
     if(task && activeTaskKey.current!==task.key){
       activeTaskKey.current=task.key;
       const outward=buildHallRoute(activeRobots[index],task.to);
@@ -575,6 +589,13 @@ function HallCourier({ index, color, label, task, warningCount, onComplete }: { 
   useFrame(({clock},delta)=>{
     if(!root.current)return;
     const now=clock.getElapsedTime();
+    if(workTask && !task){
+      if(route.current.length>1){
+        const target=route.current[routeIndex.current];
+        if(target){const direction=target.clone().sub(position.current),distance=direction.length();if(distance<.07){position.current.copy(target);routeIndex.current++;if(routeIndex.current>=route.current.length){route.current=[];routeIndex.current=0;workUntil.current=now+30+Math.random()*20;setIdleWalking(false);}}else{direction.normalize();position.current.addScaledVector(direction,Math.min(distance,speed*delta));root.current.rotation.y=Math.atan2(direction.x,direction.z);}}
+      }else if(workUntil.current>0 && now>=workUntil.current){const completed=activeWorkKey.current;activeWorkKey.current=null;workUntil.current=0;onWorkComplete(workTask.key);}
+      root.current.position.copy(position.current);root.current.position.y+=Math.abs(Math.sin(now*3.8+index))*.02;return;
+    }
     if(task){
       if(route.current.length<2){root.current.position.copy(home);return;}
       if(now<waitUntil.current){root.current.position.copy(position.current);return;}
@@ -670,7 +691,7 @@ function HallCourier({ index, color, label, task, warningCount, onComplete }: { 
     root.current.position.y+=Math.abs(Math.sin(now*3.1+index*1.7))*.018;
   });
   const isWorking=Boolean(task)||(!idleWalking&&idleMode.current==="working");
-  return <group ref={root} position={[home.x,home.y,home.z]}><Robot position={[0,0,0]} color={color} label={label} walking={Boolean(task)||idleWalking} working={isWorking} showLabel warningCount={warningCount} gesture={gesture}/></group>;
+  return <group ref={root} position={[home.x,home.y,home.z]}><Robot position={[0,0,0]} color={color} label={label} walking={Boolean(task)||idleWalking||Boolean(workTask)} working={Boolean(task)||Boolean(workTask)||isWorking} showLabel warningCount={warningCount} gesture={gesture}/></group>;
 }
 
 function makeGlobeTexture() {
@@ -1069,7 +1090,7 @@ function OfficeFloor() {
   </group>;
 }
 
-function Scene({ selected, onSelect, onBackground, dispatches, onDispatchComplete, compact, onComputerSelect, computerFocus, onComputerFocusComplete, onComputerReturnComplete, broadcastKey, prioritySignalKey }: { selected: AreaId; onSelect: (id: AreaId) => void; onBackground: () => void; dispatches: { from: RoomId; to: RoomId; key: number }[]; onDispatchComplete: (keys: number[]) => void; compact: boolean; onComputerSelect: (station: number) => void; computerFocus: number | null; onComputerFocusComplete: () => void; onComputerReturnComplete: () => void; broadcastKey: number | null; prioritySignalKey: number | null }) {
+function Scene({ selected, onSelect, onBackground, dispatches, onDispatchComplete, simulationJobs, onSimulationJobComplete, compact, onComputerSelect, computerFocus, onComputerFocusComplete, onComputerReturnComplete, broadcastKey, prioritySignalKey }: { selected: AreaId; onSelect: (id: AreaId) => void; onBackground: () => void; dispatches: { from: RoomId; to: RoomId; key: number }[]; onDispatchComplete: (keys: number[]) => void; simulationJobs: { agent: RoomId; key: number }[]; onSimulationJobComplete: (key: number) => void; compact: boolean; onComputerSelect: (station: number) => void; computerFocus: number | null; onComputerFocusComplete: () => void; onComputerReturnComplete: () => void; broadcastKey: number | null; prioritySignalKey: number | null }) {
   const agentQueues = activeRobots.map((from) => dispatches.filter((task) => task.from === from));
   return <Canvas
     // Keep the 3D office responsive on integrated GPUs and laptop displays.
@@ -1090,7 +1111,7 @@ function Scene({ selected, onSelect, onBackground, dispatches, onDispatchComplet
     <ShipCabin onComputerSelect={onComputerSelect} />
     <OfficeFloor />
     {departments.map((room) => <Room key={room.id} room={room} onSelect={() => onSelect(room.id)} />)}
-    {agentQueues.map((tasks,index) => <HallCourier key={activeRobots[index]} index={index} color={departments[index].color} label={departments[index].title} warningCount={tasks.length} task={tasks[0] ? {to:tasks[0].to,key:tasks[0].key} : undefined} onComplete={(key) => onDispatchComplete([key])} />)}
+    {agentQueues.map((tasks,index) => <HallCourier key={activeRobots[index]} index={index} color={departments[index].color} label={departments[index].title} warningCount={tasks.length} task={tasks[0] ? {to:tasks[0].to,key:tasks[0].key} : undefined} workTask={simulationJobs.find(job=>job.agent===activeRobots[index])} onWorkComplete={onSimulationJobComplete} onComplete={(key) => onDispatchComplete([key])} />)}
     {broadcastKey !== null && <DepartmentSignalBurst key={broadcastKey} signalKey={broadcastKey} />}
     {prioritySignalKey !== null && <DepartmentSignalBurst key={`priority-${prioritySignalKey}`} signalKey={prioritySignalKey} priority />}
     <Hub selected={selected === "ceo"} onSelect={() => onSelect("ceo")} menuMode={compact} />
@@ -1153,7 +1174,7 @@ function CameraRig({ selected, compact, computerFocus, onComputerFocusComplete, 
   return <OrbitControls ref={orbit} makeDefault enableDamping dampingFactor={0.08} minDistance={1} maxDistance={90} minPolarAngle={0.25} maxPolarAngle={Math.PI / 2.08} autoRotate={selected === null && !compact && computerFocus === null} autoRotateSpeed={0.12} />;
 }
 
-export default function OfficeScene({ selected, onSelect, onBackground, dispatches, onDispatchComplete, compact = false, onComputerSelect, computerFocus = null, onComputerFocusComplete = () => undefined, onComputerReturnComplete = () => undefined, broadcastKey = null, prioritySignalKey = null }: { selected: AreaId; onSelect: (id: AreaId) => void; onBackground: () => void; dispatches: { from: RoomId; to: RoomId; key: number }[]; onDispatchComplete: (keys: number[]) => void; compact?: boolean; onComputerSelect: (station: number) => void; computerFocus?: number | null; onComputerFocusComplete?: () => void; onComputerReturnComplete?: () => void; broadcastKey?: number | null; prioritySignalKey?: number | null }) {
-  return <Scene selected={selected} onSelect={onSelect} onBackground={onBackground} dispatches={dispatches} onDispatchComplete={onDispatchComplete} compact={compact} broadcastKey={broadcastKey} prioritySignalKey={prioritySignalKey} onComputerSelect={onComputerSelect} computerFocus={computerFocus} onComputerFocusComplete={onComputerFocusComplete} onComputerReturnComplete={onComputerReturnComplete} />;
+export default function OfficeScene({ selected, onSelect, onBackground, dispatches, onDispatchComplete, simulationJobs = [], onSimulationJobComplete = () => undefined, compact = false, onComputerSelect, computerFocus = null, onComputerFocusComplete = () => undefined, onComputerReturnComplete = () => undefined, broadcastKey = null, prioritySignalKey = null }: { selected: AreaId; onSelect: (id: AreaId) => void; onBackground: () => void; dispatches: { from: RoomId; to: RoomId; key: number }[]; onDispatchComplete: (keys: number[]) => void; simulationJobs?: { agent: RoomId; key: number }[]; onSimulationJobComplete?: (key: number) => void; compact?: boolean; onComputerSelect: (station: number) => void; computerFocus?: number | null; onComputerFocusComplete?: () => void; onComputerReturnComplete?: () => void; broadcastKey?: number | null; prioritySignalKey?: number | null }) {
+  return <Scene selected={selected} onSelect={onSelect} onBackground={onBackground} dispatches={dispatches} onDispatchComplete={onDispatchComplete} simulationJobs={simulationJobs} onSimulationJobComplete={onSimulationJobComplete} compact={compact} broadcastKey={broadcastKey} prioritySignalKey={prioritySignalKey} onComputerSelect={onComputerSelect} computerFocus={computerFocus} onComputerFocusComplete={onComputerFocusComplete} onComputerReturnComplete={onComputerReturnComplete} />;
 }
 
