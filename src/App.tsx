@@ -17,7 +17,6 @@ export default function App() {
   const [selected, setSelected] = useState<AreaId>(null);
   const [dispatch, setDispatch] = useState<{ from: RoomId; to: AreaId; key: number } | null>(null);
   const [codexThread, setCodexThread] = useState<string | null>(null);
-  const [codexBusy, setCodexBusy] = useState(false);
   const [codexError, setCodexError] = useState("");
   const [lastCodexEvent, setLastCodexEvent] = useState("");
   const [page, setPage] = useState<"office" | "reports" | "knowledge">("office");
@@ -62,14 +61,6 @@ export default function App() {
     return () => window.clearInterval(timer);
   }, []);
 
-  const connectCodex = async () => {
-    setCodexBusy(true); setCodexError("");
-    try {
-      if (!isTauri()) throw new Error("Hãy mở bản desktop Tauri để kết nối Codex.");
-      setCodexThread(await invoke<string>("codex_connect"));
-    } catch (error) { setCodexError(String(error)); }
-    finally { setCodexBusy(false); }
-  };
   const sendTestPrompt = async () => {
     setCodexError(""); setLastCodexEvent("Đang chờ Codex xác nhận lượt làm việc…");
     try { await invoke("codex_send_prompt", { prompt: testPrompt }); }
