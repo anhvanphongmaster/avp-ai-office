@@ -88,14 +88,30 @@ export default function App() {
     setCodexSendingTaskId(head.id);
     setCodexBusy(true);
     setCodexError("");
-    void invoke("codex_send_prompt",{prompt:head.prompt}).then(()=>{
+    const sharedBrainContext = sharedBrain.length
+      ? sharedBrain.map((doc) => [
+          `## ${doc.title}`,
+          `Nguồn: ${doc.source_path}`,
+          `Loại: ${doc.document_type} | Trạng thái: ${doc.evidence_status} | Phạm vi: ${doc.visibility}`,
+          doc.content
+        ].join("\\n")).join("\\n\\n---\\n\\n")
+      : "Shared Brain chưa trả về tài liệu nào.";
+    const codexPrompt = [
+      "BỐI CẢNH VẬN HÀNH AVP AI OFFICE",
+      "Bạn đang nhận nhiệm vụ qua Boss. Đọc Shared Brain dưới đây như tài liệu tham chiếu về chủ sở hữu, quy trình và tiêu chuẩn làm việc; ưu tiên yêu cầu cụ thể trong nhiệm vụ hiện tại khi xác định phạm vi công việc. Không tự nhận đã thực hiện thao tác bên ngoài nếu chưa thực hiện và xác minh.",
+      "SHARED BRAIN:",
+      sharedBrainContext,
+      "NHIỆM VỤ DO BOSS GIAO:",
+      head.prompt
+    ].join("\\n\\n");
+    void invoke("codex_send_prompt",{prompt:codexPrompt}).then(()=>{
       setTasks((current)=>current.map((task)=>task.id===head.id?{...task,status:"running"}:task));
       setLastCodexEvent("Codex đã nhận nhiệm vụ: "+head.title);
     }).catch((error)=>{
       setTasks((current)=>current.map((task)=>task.id===head.id?{...task,status:"failed"}:task));
       setTaskError(String(error));
     }).finally(()=>{setCodexSendingTaskId(null);setCodexBusy(false);});
-  },[activeTasks[0]?.id,activeTasks[0]?.status,codexThread,codexSendingTaskId]);
+  },[activeTasks[0]?.id,activeTasks[0]?.status,codexThread,codexSendingTaskId,sharedBrain]);
 
   const todayTasks=tasks.filter((task)=>task.status==="completed"&&task.completedAt&&localDayKey(task.completedAt)===localDayKey(new Date().toISOString())).sort((x,y)=>(y.completedAt||"").localeCompare(x.completedAt||""));
   const addBossTask = async () => {
