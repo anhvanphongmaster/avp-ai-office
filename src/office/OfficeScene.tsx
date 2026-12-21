@@ -442,7 +442,7 @@ function ShipCabin() {
   </group>;
 }
 
-function Scene({ selected, onSelect, onBackground, dispatch, onDispatchComplete }: { selected: AreaId; onSelect: (id: AreaId) => void; onBackground: () => void; dispatch?: { from: RoomId; to: AreaId; key: number } | null; onDispatchComplete: () => void }) {
+function Scene({ selected, onSelect, onBackground, dispatch, onDispatchComplete, compact }: { selected: AreaId; onSelect: (id: AreaId) => void; onBackground: () => void; dispatch?: { from: RoomId; to: AreaId; key: number } | null; onDispatchComplete: () => void; compact: boolean }) {
   return <Canvas
     shadows
     dpr={[0.9, 1.35]}
@@ -472,11 +472,11 @@ function Scene({ selected, onSelect, onBackground, dispatch, onDispatchComplete 
     <mesh position={[11.15, 0.55, 0]}><boxGeometry args={[0.12, 1.1, 1.75]} /><meshStandardMaterial color="#62d9bc" emissive="#328a86" emissiveIntensity={0.4} /></mesh>
     <Html position={[-12.2, 1.65, 0]} center distanceFactor={15} zIndexRange={[24, 0]}><div className="entry-sign">MAIN ENTRANCE</div></Html>
     <Html position={[10.9, 1.65, 0]} center distanceFactor={15} zIndexRange={[24, 0]}><div className="entry-sign">LOUNGE · EXIT</div></Html>
-    <CameraRig selected={selected} />
+    <CameraRig selected={selected} compact={compact} />
   </Canvas>;
 }
 
-function CameraRig({ selected }: { selected: AreaId }) {
+function CameraRig({ selected, compact }: { selected: AreaId; compact: boolean }) {
   const orbit = useRef<React.ElementRef<typeof OrbitControls>>(null);
   const { camera } = useThree();
   const destination = useRef(new THREE.Vector3(20, 21, 23));
@@ -488,10 +488,15 @@ function CameraRig({ selected }: { selected: AreaId }) {
     ...departments.map((room) => [room.id, [new THREE.Vector3(room.position[0] + 5.2, 7.5, room.position[2] + (room.side === "north" ? 6.2 : -6.2)), new THREE.Vector3(room.position[0], 0.4, room.position[2])]] as [RoomId, [THREE.Vector3, THREE.Vector3]]),
   ]), []);
   useEffect(() => {
+    if (compact) {
+      destination.current.set(22.4, 23.5, 25.8);
+      target.current.set(0, 0, 0);
+      return;
+    }
     const next = destinations.get(selected)!;
     destination.current.copy(next[0]);
     target.current.copy(next[1]);
-  }, [destinations, selected]);
+  }, [compact, destinations, selected]);
   useFrame((_, delta) => {
     const controls = orbit.current;
     if (!controls) return;
@@ -500,10 +505,10 @@ function CameraRig({ selected }: { selected: AreaId }) {
     controls.target.lerp(target.current, blend);
     controls.update();
   });
-  return <OrbitControls ref={orbit} makeDefault enableDamping dampingFactor={0.08} minDistance={7} maxDistance={45} minPolarAngle={0.25} maxPolarAngle={Math.PI / 2.08} autoRotate={selected === null} autoRotateSpeed={0.12} />;
+  return <OrbitControls ref={orbit} makeDefault enableDamping dampingFactor={0.08} minDistance={7} maxDistance={45} minPolarAngle={0.25} maxPolarAngle={Math.PI / 2.08} autoRotate={selected === null && !compact} autoRotateSpeed={0.12} />;
 }
 
-export default function OfficeScene({ selected, onSelect, onBackground, dispatch, onDispatchComplete }: { selected: AreaId; onSelect: (id: AreaId) => void; onBackground: () => void; dispatch?: { from: RoomId; to: AreaId; key: number } | null; onDispatchComplete: () => void }) {
-  return <Scene selected={selected} onSelect={onSelect} onBackground={onBackground} dispatch={dispatch} onDispatchComplete={onDispatchComplete} />;
+export default function OfficeScene({ selected, onSelect, onBackground, dispatch, onDispatchComplete, compact = false }: { selected: AreaId; onSelect: (id: AreaId) => void; onBackground: () => void; dispatch?: { from: RoomId; to: AreaId; key: number } | null; onDispatchComplete: () => void; compact?: boolean }) {
+  return <Scene selected={selected} onSelect={onSelect} onBackground={onBackground} dispatch={dispatch} onDispatchComplete={onDispatchComplete} compact={compact} />;
 }
 
