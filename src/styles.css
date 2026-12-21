@@ -67,7 +67,6 @@
 .menu-button-icon{display:grid;place-items:center;width:22px;height:22px;border:1px solid #74d9bd70;border-radius:7px;font-size:15px;line-height:1}
 .office-menu-button.menu-open{top:18px;right:22px;background:linear-gradient(135deg,#174a55ed,#101d37ed);border-color:#7fc8f2;color:#d1edff}
 .compact-mode .office-menu-button{top:84px;right:22px}
-.compact-mode .bot-label{display:none!important}
 .compact-mode .detail-panel{display:block}
 @media(max-width:850px){.office-menu-button{top:12px;right:12px;padding:8px 11px;font-size:9px}.compact-mode .office-menu-button{top:122px;right:12px}.expanded-mode .detail-panel.detail-open{bottom:58px;top:auto;right:10px;transform:none;width:min(300px,calc(100vw - 20px))}}
 
