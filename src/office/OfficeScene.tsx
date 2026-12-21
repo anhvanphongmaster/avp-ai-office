@@ -98,18 +98,19 @@ function Robot({ position, color, label, ceo = false, selected = false, onClick,
       </mesh>
       <group ref={head} position={[0, 0.49, 0]}>
         {/* Wraparound black optical visor: visible from either camera-facing side. */}
-        {[0, Math.PI].map((side) => (
+        {[0, Math.PI / 2, Math.PI, Math.PI * 1.5].map((side) => (
           <group key={side} rotation={[0, side, 0]}>
-            <mesh position={[0, -0.025, 0.326]}>
-              <RoundedBox args={[0.43, 0.205, 0.055]} radius={0.082} smoothness={6} />
-              <meshPhysicalMaterial color="#010306" metalness={0.72} roughness={0.16} clearcoat={1} clearcoatRoughness={0.08} />
+            {/* Black optical housing wraps around the head so the protruding eye pod is never left white in profile view. */}
+            <mesh position={[0, -0.035, 0.292]}>
+              <RoundedBox args={[0.48, 0.235, 0.075]} radius={0.09} smoothness={8} />
+              <meshPhysicalMaterial color="#010204" metalness={0.78} roughness={0.13} clearcoat={1} clearcoatRoughness={0.06} />
             </mesh>
-            <mesh position={[-0.082, -0.02, 0.359]}>
-              <sphereGeometry args={[0.032, 20, 16]} />
+            <mesh position={[-0.082, -0.025, 0.337]}>
+              <sphereGeometry args={[0.034, 20, 16]} />
               <meshBasicMaterial color={color} toneMapped={false} />
             </mesh>
-            <mesh position={[0.082, -0.02, 0.359]}>
-              <sphereGeometry args={[0.032, 20, 16]} />
+            <mesh position={[0.082, -0.025, 0.337]}>
+              <sphereGeometry args={[0.034, 20, 16]} />
               <meshBasicMaterial color={color} toneMapped={false} />
             </mesh>
           </group>
