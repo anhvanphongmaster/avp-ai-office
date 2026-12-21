@@ -434,7 +434,8 @@ function HallCourier({ index, color, label, destinations, onComplete }: { index:
       }
     }
   });
-  return <group ref={root} position={departments.find((item) => item.id === activeRobots[index])?.position ?? [0,0,0]}><Robot position={[0, 0, 0]} color={color} label={label} walking showLabel /></group>;
+  const home = departments.find((item) => item.id === activeRobots[index])!;
+  return <group ref={root} position={[home.position[0] - .45, .16, home.side === "north" ? -4.87 : 4.77]}><Robot position={[0, 0, 0]} color={color} label={label} walking showLabel /></group>;
 }
 function makeGlobeTexture() {
   const canvas=document.createElement("canvas");canvas.width=1024;canvas.height=512;
@@ -738,7 +739,7 @@ function OfficeFloor() {
   </group>;
 }
 
-function Scene({ selected, onSelect, onBackground, dispatches, onDispatchComplete, compact }: { selected: AreaId; onSelect: (id: AreaId) => void; onBackground: () => void; dispatches: { from: RoomId; to: AreaId; key: number }[]; onDispatchComplete: (key: number) => void; compact: boolean }) {
+function Scene({ selected, onSelect, onBackground, dispatches, onDispatchComplete, compact }: { selected: AreaId; onSelect: (id: AreaId) => void; onBackground: () => void; dispatches: { from: RoomId; to: AreaId; key: number; completed?: boolean }[]; onDispatchComplete: (keys: number[]) => void; compact: boolean }) {
   return <Canvas
     shadows
     dpr={[0.9, 1.35]}
@@ -800,7 +801,7 @@ function CameraRig({ selected, compact }: { selected: AreaId; compact: boolean }
   return <OrbitControls ref={orbit} makeDefault enableDamping dampingFactor={0.08} minDistance={7} maxDistance={90} minPolarAngle={0.25} maxPolarAngle={Math.PI / 2.08} autoRotate={selected === null && !compact} autoRotateSpeed={0.12} />;
 }
 
-export default function OfficeScene({ selected, onSelect, onBackground, dispatches, onDispatchComplete, compact = false }: { selected: AreaId; onSelect: (id: AreaId) => void; onBackground: () => void; dispatches: { from: RoomId; to: AreaId; key: number }[]; onDispatchComplete: (key: number) => void; compact?: boolean }) {
+export default function OfficeScene({ selected, onSelect, onBackground, dispatches, onDispatchComplete, compact = false }: { selected: AreaId; onSelect: (id: AreaId) => void; onBackground: () => void; dispatches: { from: RoomId; to: AreaId; key: number }[]; onDispatchComplete: (keys: number[]) => void; compact?: boolean }) {
   return <Scene selected={selected} onSelect={onSelect} onBackground={onBackground} dispatches={dispatches} onDispatchComplete={onDispatchComplete} compact={compact} />;
 }
 
