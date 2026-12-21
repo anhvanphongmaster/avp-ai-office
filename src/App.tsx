@@ -8,8 +8,8 @@ type TaskMode = "simulation" | "local" | "codex";
 type TaskStatus = "queued" | "running" | "completed" | "failed";
 type BossTask = { id:string; title:string; prompt:string; mode:TaskMode; status:TaskStatus; priority:boolean; createdAt:string; completedAt?:string; progress:number; summary:string };
 const taskTitleFromPrompt = (prompt:string) => {
-  const clean=prompt.replace(/\\s+/g," ").trim();
-  const first=(clean.split(/[.!?\\n]/)[0] || clean).trim();
+  const clean=prompt.replace(/\s+/g," ").trim();
+  const first=(clean.split(/[.!?\n]/)[0] || clean).trim();
   return (first.length>58 ? first.slice(0,55).trimEnd()+"…" : first) || "Nhiệm vụ mới";
 };
 const taskSummaryFromPrompt = (prompt:string) => {
@@ -32,7 +32,7 @@ export default function App() {
   const [taskMode, setTaskMode] = useState<TaskMode>("simulation");
   const [taskDraft, setTaskDraft] = useState("");
   const [taskError, setTaskError] = useState("");
-  const [taskHistoryOpen, setTaskHistoryOpen] = useState(false);
+  const [codexSendingTaskId, setCodexSendingTaskId] = useState<string | null>(null);
   const [tasks, setTasks] = useState<BossTask[]>(() => {
     try { return JSON.parse(window.localStorage.getItem("avp-boss-tasks-v1") || "[]") as BossTask[]; } catch { return []; }
   });
@@ -69,11 +69,25 @@ export default function App() {
     if(!simulationEnabled) return;
     setTasks((current)=>{
       const queue=current.filter((task)=>task.status==="queued"||task.status==="running").sort((x,y)=>Number(y.priority)-Number(x.priority)||x.createdAt.localeCompare(y.createdAt));
-      const head=queue.find((task)=>task.mode==="simulation");
-      if(!head) return current;
+      const head=queue[0];
+      if(!head || head.mode!=="simulation") return current;
       return current.map((task)=>task.id===head.id?{...task,status:"running"}:task.status==="running"&&task.mode==="simulation"?{...task,status:"queued"}:task);
     });
-  },[simulationEnabled,tasks.length]);
+  },[simulationEnabled,tasks.length,tasks.map(t=>t.priority+":"+t.status).join("|")]);
+  useEffect(() => {
+    const head=activeTasks[0];
+    if(!head || head.mode!=="codex" || head.status!=="queued" || !codexThread || codexSendingTaskId) return;
+    setCodexSendingTaskId(head.id);
+    setCodexBusy(true);
+    setCodexError("");
+    void invoke("codex_send_prompt",{prompt:head.prompt}).then(()=>{
+      setTasks((current)=>current.map((task)=>task.id===head.id?{...task,status:"running"}:task));
+      setLastCodexEvent("Codex đã nhận nhiệm vụ: "+head.title);
+    }).catch((error)=>{
+      setTasks((current)=>current.map((task)=>task.id===head.id?{...task,status:"failed"}:task));
+      setTaskError(String(error));
+    }).finally(()=>{setCodexSendingTaskId(null);setCodexBusy(false);});
+  },[activeTasks[0]?.id,activeTasks[0]?.status,codexThread,codexSendingTaskId]);
 
   const todayTasks=tasks.filter((task)=>task.status==="completed"&&task.completedAt&&localDayKey(task.completedAt)===localDayKey(new Date().toISOString())).sort((x,y)=>(y.completedAt||"").localeCompare(x.completedAt||""));
   const addBossTask = async () => {
@@ -84,18 +98,7 @@ export default function App() {
     setTasks((current)=>[...current,task]);
     setTaskDraft("");setTaskError("");setSelected(null);
     if(taskMode==="simulation") setSimulationEnabled(true);
-    if(taskMode==="codex"){
-      try {
-        if(!isTauri()||!codexThread) throw new Error("Codex chưa kết nối. Hãy mở bản desktop và kết nối Codex trước khi gửi nhiệm vụ.");
-        setCodexBusy(true);
-        await invoke("codex_send_prompt",{prompt});
-        setTasks((current)=>current.map((item)=>item.id===task.id?{...item,status:"running"}:item));
-        setLastCodexEvent(`Đã gửi nhiệm vụ: ${task.title}`);
-      } catch(error) {
-        setTasks((current)=>current.map((item)=>item.id===task.id?{...item,status:"failed"}:item));
-        setTaskError(String(error));
-      } finally {setCodexBusy(false);}
-    }
+    if(taskMode==="codex" && (!isTauri()||!codexThread)) setTaskError("Đã lưu vào hàng đợi. Kết nối Codex trong ứng dụng desktop để Boss gửi lần lượt.");
   };
   const prioritizeTask = (id:string) => setTasks((current)=>current.map((task)=>task.id===id?{...task,priority:true,status:"queued"}:task.status==="running"?{...task,status:"queued"}:task));
 
