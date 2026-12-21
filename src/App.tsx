@@ -193,6 +193,7 @@ export default function App() {
           if(turnStatus==="completed" || turnStatus==="complete") return {...task,status:"completed",completedAt:new Date().toISOString(),progress:6,bossAnalysis:finalText,selectedAgents:agentsMentioned(extractSection(finalText,"AGENT ĐƯỢC CHỌN")),workflowPlan:extractSection(finalText,"THỨ TỰ CÔNG VIỆC / PHỤ THUỘC")};
           return {...task,status:"failed",bossAnalysis:finalText};
         }));
+      }
     }).then((stop) => { unlisten = stop; });
     return () => unlisten?.();
   }, []);
