@@ -511,32 +511,7 @@ function FrontBridge() {
       </mesh>
     </group>
 
-    {/* Move cockpit aft (+X) so it overlaps the office deck edge and joins the hull. */}
-    <group position={[-17.85, 0.12, 0]}>
-      <RoundedBox args={[5.35, 1.42, 4.75]} radius={0.62} smoothness={9} position={[0, 0.7, 0]} castShadow receiveShadow>
-        <meshPhysicalMaterial color="#102b40" metalness={0.92} roughness={0.18} clearcoat={1} />
-      </RoundedBox>
-      <RoundedBox args={[3.85, 0.22, 4.1]} radius={0.38} smoothness={7} position={[0.28, 1.48, 0]}>
-        <meshStandardMaterial color="#315e79" metalness={0.9} roughness={0.2} />
-      </RoundedBox>
-      {/* Three raised roof armour plates create a stepped, mechanical silhouette. */}
-      {[-1.28, 0, 1.28].map((z, i) => <group key={z} position={[0.18, 1.62, z]}>
-        <RoundedBox args={[2.55, 0.09, 0.92]} radius={0.12} smoothness={5}>
-          <meshStandardMaterial color={i === 1 ? "#477f99" : "#244a63"} metalness={0.88} roughness={0.22} />
-        </RoundedBox>
-        <mesh position={[0, 0.055, 0]}><boxGeometry args={[1.72, 0.018, 0.035]} /><meshBasicMaterial color="#6de9f3" /></mesh>
-      </group>)}
-      {/* Forward-facing dark observation visor. */}
-      <RoundedBox args={[0.12, 0.62, 3.65]} radius={0.12} smoothness={6} position={[-2.68, 0.86, 0]}>
-        <meshPhysicalMaterial color="#041a2b" metalness={0.92} roughness={0.1} clearcoat={1} emissive="#08799b" emissiveIntensity={0.35} />
-      </RoundedBox>
-      <mesh position={[-2.76, 1.2, 0]}><boxGeometry args={[0.055, 0.045, 3.9]} /><meshBasicMaterial color="#71efff" /></mesh>
-      {[-1.45, 1.45].map(z => <mesh key={z} position={[-2.77, 0.48, z]}><boxGeometry args={[0.045, 0.09, 0.42]} /><meshBasicMaterial color="#f0b86b" /></mesh>)}
-      <RoundedBox args={[0.24, 0.9, 4.45]} radius={0.1} smoothness={5} position={[2.72, 0.66, 0]}>
-        <meshStandardMaterial color="#547f94" metalness={0.9} roughness={0.22} />
-      </RoundedBox>
-    </group>
-
+    {/* Cockpit pod removed: keep the bow and lateral shoulders only. */}
     {/* Twin lateral shoulders are pulled OUT to port and starboard (Z +/-).
         Their inner edges remain outside the office footprint (|Z| > 7.2). */}
     {[-1, 1].map((side) => <group key={side} position={[-14.85, 0.22, side * 8.25]}>
