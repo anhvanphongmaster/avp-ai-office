@@ -799,7 +799,7 @@ function CameraRig({ selected, compact }: { selected: AreaId; compact: boolean }
   return <OrbitControls ref={orbit} makeDefault enableDamping dampingFactor={0.08} minDistance={7} maxDistance={90} minPolarAngle={0.25} maxPolarAngle={Math.PI / 2.08} autoRotate={selected === null && !compact} autoRotateSpeed={0.12} />;
 }
 
-export default function OfficeScene({ selected, onSelect, onBackground, dispatches, onDispatchComplete, compact = false }: { selected: AreaId; onSelect: (id: AreaId) => void; onBackground: () => void; dispatches: { from: RoomId; to: AreaId; key: number }[]; onDispatchComplete: (keys: number[]) => void; compact?: boolean }) {
+export default function OfficeScene({ selected, onSelect, onBackground, dispatches, onDispatchComplete, compact = false }: { selected: AreaId; onSelect: (id: AreaId) => void; onBackground: () => void; dispatches: { from: RoomId; to: AreaId; key: number; completed?: boolean }[]; onDispatchComplete: (keys: number[]) => void; compact?: boolean }) {
   return <Scene selected={selected} onSelect={onSelect} onBackground={onBackground} dispatches={dispatches} onDispatchComplete={onDispatchComplete} compact={compact} />;
 }
 
