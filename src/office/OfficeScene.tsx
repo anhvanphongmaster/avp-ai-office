@@ -697,34 +697,34 @@ function EnergyPods() {
         {/* Longitudinal reactor barrel: deliberately cylindrical, not a floating ball. */}
         <group position={[0, 1.38, 0]}>
           <mesh rotation={[0, 0, Math.PI / 2]}>
-            <cylinderGeometry args={[1.24, 1.24, 6.25, 20, 1, false]} />
+            <cylinderGeometry args={[1.24, 1.24, 6.25, 12, 1, false]} />
             <meshPhysicalMaterial color="#123d62" metalness={0.88} roughness={0.19} />
           </mesh>
           <mesh rotation={[0, 0, Math.PI / 2]}>
-            <cylinderGeometry args={[0.94, 0.94, 5.82, 16, 1, false]} />
+            <cylinderGeometry args={[0.94, 0.94, 5.82, 12, 1, false]} />
             <meshPhysicalMaterial color="#078bd0" metalness={0.38} roughness={0.13} emissive="#087fff" emissiveIntensity={1.05} transparent opacity={0.9} />
           </mesh>
           <mesh rotation={[0, 0, Math.PI / 2]}>
-            <cylinderGeometry args={[0.69, 0.69, 5.35, 12, 1, false]} />
+            <cylinderGeometry args={[0.69, 0.69, 5.35, 10, 1, false]} />
             <meshBasicMaterial color="#35d7ff" transparent opacity={0.38} />
           </mesh>
           {[-2.82, -1.42, 0, 1.42, 2.82].map((x, index) => <group key={x} position={[x, 0, 0]}>
             <mesh rotation={[0, Math.PI / 2, 0]}>
-              <torusGeometry args={[1.19, index === 0 || index === 4 ? 0.16 : 0.105, 8, 20]} />
+              <torusGeometry args={[1.19, index === 0 || index === 4 ? 0.16 : 0.105, 6, 12]} />
               <meshPhysicalMaterial color="#78b9d7" metalness={0.96} roughness={0.16} emissive="#168fff" emissiveIntensity={0.42} />
             </mesh>
             <mesh rotation={[0, Math.PI / 2, 0]}>
-              <torusGeometry args={[0.99, 0.035, 6, 16]} />
+              <torusGeometry args={[0.99, 0.035, 5, 12]} />
               <meshBasicMaterial color="#8cf2ff" />
             </mesh>
           </group>)}
           {[-3.13, 3.13].map((x) => <group key={x} position={[x, 0, 0]}>
             <mesh rotation={[0, 0, Math.PI / 2]}>
-              <cylinderGeometry args={[1.08, 1.08, 0.18, 18]} />
+              <cylinderGeometry args={[1.08, 1.08, 0.18, 12]} />
               <meshStandardMaterial color="#397b9e" metalness={0.96} roughness={0.18} />
             </mesh>
             <mesh rotation={[0, Math.PI / 2, 0]}>
-              <torusGeometry args={[0.82, 0.055, 8, 18]} />
+              <torusGeometry args={[0.82, 0.055, 6, 12]} />
               <meshBasicMaterial color="#75eaff" />
             </mesh>
           </group>)}
@@ -747,7 +747,7 @@ function EnergyPods() {
         {conduit(side * -1.18, side * -2.62, "bridge-feed")}
         {conduit(side * 1.18, side * 1.58, "shoulder-feed")}
         {[side * -2.62, side * 1.58].map((z, index) => <mesh key={index} position={[0, 1.38, z]}>
-          <torusGeometry args={[0.25, 0.07, 8, 16]} />
+          <torusGeometry args={[0.25, 0.07, 6, 12]} />
           <meshStandardMaterial color="#9bd9ec" metalness={0.96} roughness={0.16} emissive="#168fff" emissiveIntensity={0.5} />
         </mesh>)}
       </group>;
