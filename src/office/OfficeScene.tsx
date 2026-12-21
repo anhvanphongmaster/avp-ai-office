@@ -370,49 +370,72 @@ function Lounge({ selected, onSelect, menuMode }: { selected: boolean; onSelect:
   );
 }
 
-function HallCourier({ index, color, label, destination = "ceo", onComplete }: { index: number; color: string; label: string; destination?: AreaId; onComplete: () => void }) {
+function HallCourier({ index, color, label, destinations, onComplete }: { index: number; color: string; label: string; destinations: { to: AreaId; key: number }[]; onComplete: (keys: number[]) => void }) {
   const root = useRef<THREE.Group>(null);
+  const route = useRef<THREE.CatmullRomCurve3 | null>(null);
   const startedAt = useRef(0);
-  const route = useMemo(() => {
-    const room = departments.find((item) => item.id === activeRobots[index])!;
-    const north = room.side === "north";
-    const doorZ = north ? -3.1 : 3.1;
-    const laneZ = north ? -2.35 : 2.35;
-    const points = [
-      new THREE.Vector3(room.position[0] - 0.45, 0.16, north ? -4.87 : 4.77),
-      new THREE.Vector3(room.position[0] - 0.45, 0.16, doorZ),
-      new THREE.Vector3(room.position[0], 0.16, laneZ),
-    ];
-    if (destination === "ceo") {
-      points.push(new THREE.Vector3(-3.25, 0.16, laneZ), new THREE.Vector3(-3.25, 0.16, 0), new THREE.Vector3(-2.05, 0.16, 0));
-    } else if (destination === "lounge") {
-      points.push(new THREE.Vector3(8.45, 0.16, laneZ), new THREE.Vector3(10.6, 0.16, 0));
-    } else {
-      const targetRoom = departments.find((item) => item.id === destination)!;
-      const targetNorth = targetRoom.side === "north";
-      const targetLane = targetNorth ? -2.35 : 2.35;
-      if (north !== targetNorth) points.push(new THREE.Vector3(3.35, 0.16, laneZ), new THREE.Vector3(3.35, 0.16, 0), new THREE.Vector3(3.35, 0.16, targetLane));
-      points.push(new THREE.Vector3(targetRoom.position[0], 0.16, targetLane), new THREE.Vector3(targetRoom.position[0] - 0.45, 0.16, targetNorth ? -3.1 : 3.1), new THREE.Vector3(targetRoom.position[0] - 0.45, 0.16, targetNorth ? -4.87 : 4.77));
-    }
-    return new THREE.CatmullRomCurve3(points, false, "centripetal");
-  }, [destination, index]);
-  useFrame(({ clock }) => {
+  const leisure = useRef(false);
+  const current = useRef(new THREE.Vector3());
+  const destinationSignature = destinations.map((item) => item.key).join(",");
+  useEffect(() => {
     if (!root.current) return;
+    current.current.copy(root.current.position);
+    const room = departments.find((item) => item.id === activeRobots[index])!;
+    const points: THREE.Vector3[] = [current.current.clone()];
+    const laneZ = room.side === "north" ? -2.35 : 2.35;
+    const addDestination = (to: AreaId) => {
+      if (to === "ceo") {
+        points.push(new THREE.Vector3(-3.25, .16, laneZ), new THREE.Vector3(-3.25, .16, 0), new THREE.Vector3(-2.05, .16, 0));
+      } else if (to === "lounge") {
+        points.push(new THREE.Vector3(8.4, .16, laneZ), new THREE.Vector3(10.6, .16, 0), new THREE.Vector3(12.1, .16, -1.3));
+      } else if (to) {
+        const target = departments.find((item) => item.id === to);
+        if (!target) return;
+        const targetLane = target.side === "north" ? -2.35 : 2.35;
+        points.push(new THREE.Vector3(target.position[0], .16, laneZ));
+        if (room.side !== target.side) points.push(new THREE.Vector3(target.position[0], .16, 0));
+        points.push(new THREE.Vector3(target.position[0] - .45, .16, target.side === "north" ? -3.1 : 3.1));
+      }
+    };
+    if (destinations.length) {
+      leisure.current = false;
+      destinations.forEach((item) => addDestination(item.to));
+      const last = destinations[destinations.length - 1].to;
+      if (last && last !== "lounge") {
+        const homeZ = room.side === "north" ? -2.35 : 2.35;
+        points.push(new THREE.Vector3(room.position[0], .16, homeZ), new THREE.Vector3(room.position[0] - .45, .16, room.side === "north" ? -4.87 : 4.77));
+      }
+    } else {
+      leisure.current = true;
+      points.push(new THREE.Vector3(9.1,.16,2.1), new THREE.Vector3(11.5,.16,2.6), new THREE.Vector3(13.2,.16,1.3), new THREE.Vector3(13.4,.16,-1.6), new THREE.Vector3(11.3,.16,-2.8), new THREE.Vector3(9.3,.16,-1.8), new THREE.Vector3(10.4,.16,.1));
+    }
+    route.current = new THREE.CatmullRomCurve3(points, false, "centripetal");
+    startedAt.current = 0;
+  }, [destinationSignature, index]);
+  useFrame(({ clock }) => {
+    if (!root.current || !route.current) return;
     if (!startedAt.current) startedAt.current = clock.getElapsedTime();
     const elapsed = clock.getElapsedTime() - startedAt.current;
-    const journey = route.getLength() / 0.78;
-    const turnaround = 1.5;
-    if (elapsed >= journey * 2 + turnaround) { onComplete(); startedAt.current = clock.getElapsedTime(); return; }
-    const returning = elapsed > journey + turnaround;
-    const t = returning ? Math.max(0, 1 - (elapsed - journey - turnaround) / journey) : Math.min(1, elapsed / journey);
-    const point = route.getPointAt(t);
-    const tangent = route.getTangentAt(t).multiplyScalar(returning ? -1 : 1);
-    root.current.position.set(point.x, point.y + Math.abs(Math.sin(clock.getElapsedTime() * 4.2)) * 0.035, point.z);
+    const duration = route.current.getLength() / (leisure.current ? 1.05 : .78);
+    const t = Math.min(1, elapsed / duration);
+    const point = route.current.getPointAt(t);
+    const tangent = route.current.getTangentAt(t);
+    root.current.position.set(point.x, point.y + Math.abs(Math.sin(clock.getElapsedTime() * 4.2)) * .035, point.z);
     root.current.rotation.y = Math.atan2(tangent.x, tangent.z);
+    if (t >= 1) {
+      if (!leisure.current && destinations.length) {
+        const completedKeys = destinations.map((item) => item.key);
+        onComplete(completedKeys);
+      } else {
+        const p = root.current.position;
+        const angle = clock.getElapsedTime() * .32;
+        root.current.position.set(11.25 + Math.cos(angle) * 2.0, .16 + Math.abs(Math.sin(clock.getElapsedTime() * 4.2)) * .035, .15 + Math.sin(angle) * 2.25);
+        root.current.rotation.y = -angle;
+      }
+    }
   });
-  return <group ref={root}><Robot position={[0, 0, 0]} color={color} label={label} walking showLabel /></group>;
+  return <group ref={root} position={departments.find((item) => item.id === activeRobots[index])?.position ?? [0,0,0]}><Robot position={[0, 0, 0]} color={color} label={label} walking showLabel /></group>;
 }
-
 function makeGlobeTexture() {
   const canvas=document.createElement("canvas");canvas.width=1024;canvas.height=512;
   const ctx=canvas.getContext("2d")!;
@@ -735,7 +758,7 @@ function Scene({ selected, onSelect, onBackground, dispatches, onDispatchComplet
     <ShipCabin />
     <OfficeFloor />
     {departments.map((room) => <Room key={room.id} room={room} selected={selected === room.id} dispatched={dispatches.some((item) => item.from === room.id)} onSelect={() => onSelect(room.id)} menuMode={compact} />)}
-    {dispatches.map((dispatch) => <HallCourier key={dispatch.key} index={activeRobots.indexOf(dispatch.from)} color={departments.find((r) => r.id === dispatch.from)!.color} label={departments.find((r) => r.id === dispatch.from)!.title} destination={dispatch.to} onComplete={() => onDispatchComplete(dispatch.key)} />)}
+    {[...new Set(dispatches.map((item) => item.from))].map((from) => <HallCourier key={from} index={activeRobots.indexOf(from)} color={departments.find((r) => r.id === from)!.color} label={departments.find((r) => r.id === from)!.title} destinations={dispatches.filter((item) => item.from === from && !item.completed).map(({to,key}) => ({to,key}))} onComplete={onDispatchComplete} />)}
     <Hub selected={selected === "ceo"} onSelect={() => onSelect("ceo")} menuMode={compact} />
     <Lounge selected={selected === "lounge"} onSelect={() => onSelect("lounge")} menuMode={compact} />
     <mesh position={[-12.45, 0.55, 0]}><boxGeometry args={[0.12, 1.1, 1.75]} /><meshStandardMaterial color="#62d9bc" emissive="#328a86" emissiveIntensity={0.5} /></mesh>
