@@ -37,7 +37,7 @@ function Robot({ position, color, label, ceo = false, selected = false, onClick,
   });
   const body = ceo ? "#f0eadc" : "#e8f1ed";
   return (
-    <group ref={root} position={position} rotation={[0, facing, 0]} scale={ceo ? 1.42 : 1.12} onClick={interactive ? (event) => { event.stopPropagation(); onClick?.(); } : undefined}>
+    <group ref={root} position={position} rotation={[0, facing, 0]} scale={ceo ? 1.42 : 1.12} onClick={(event) => { event.stopPropagation(); if (interactive) onClick?.(); }}>
       <mesh position={[0, 0.18, 0]} castShadow>
         <cylinderGeometry args={[0.24, 0.29, 0.46, 20]} />
         <meshStandardMaterial color={body} roughness={0.34} metalness={0.18} />
@@ -211,7 +211,7 @@ function Hub({ selected, onSelect, menuMode }: { selected: boolean; onSelect: ()
     if (rings.current) { rings.current.rotation.y = -t * 0.13; rings.current.rotation.x = Math.sin(t * 0.2) * 0.12; }
     if (aura.current) aura.current.scale.setScalar(1.62 + Math.sin(t * 1.05) * 0.045);
   });
-  return <group onClick={(event) => { event.stopPropagation(); onSelect(); }}>
+  return <group onClick={(event) => { event.stopPropagation(); if (!menuMode) onSelect(); }}>
     <mesh position={[0, 0.16, 0]}><cylinderGeometry args={[1.82, 1.82, 0.22, 56]} /><meshStandardMaterial color="#224b59" roughness={0.58} metalness={0.18} /></mesh>
     <mesh position={[0, 0.29, 0]}><torusGeometry args={[1.52, 0.045, 12, 56]} /><meshBasicMaterial color="#69e3cc" /></mesh>
     <group position={[0, 1.2, 0]}>
