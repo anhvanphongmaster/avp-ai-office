@@ -98,7 +98,7 @@ function Robot({ position, color, label, ceo = false, selected = false, onClick,
       </mesh>
       <group ref={head} position={[0, 0.49, 0]}>
         {/* Wraparound black optical visor: visible from either camera-facing side. */}
-        {[0, Math.PI].map((side) => (
+        {[0].map((side) => (
           <group key={side} rotation={[0, side, 0]}>
             <mesh position={[0, -0.025, 0.326]}>
               <RoundedBox args={[0.43, 0.205, 0.055]} radius={0.082} smoothness={6} />
@@ -389,47 +389,73 @@ function Lounge({ selected, onSelect, menuMode }: { selected: boolean; onSelect:
   );
 }
 
-function HallCourier({ index, color, label, destination = "ceo", onComplete }: { index: number; color: string; label: string; destination?: AreaId; onComplete: () => void }) {
+function buildHallRoute(from: RoomId, to: AreaId) {
+  const room = departments.find((item) => item.id === from)!;
+  const north = room.side === "north";
+  const home = new THREE.Vector3(room.position[0] - .45, .16, north ? -4.87 : 4.77);
+  const exit = new THREE.Vector3(room.position[0] - .45, .16, north ? -3.1 : 3.1);
+  const laneZ = north ? -2.35 : 2.35;
+  const points: THREE.Vector3[] = [home, exit, new THREE.Vector3(room.position[0], .16, laneZ)];
+  if (to === "ceo") {
+    points.push(new THREE.Vector3(-3.35,.16,laneZ),new THREE.Vector3(-3.35,.16,0),new THREE.Vector3(-2.05,.16,0));
+    return points;
+  }
+  if (to === "lounge") {
+    points.push(new THREE.Vector3(3.45,.16,laneZ),new THREE.Vector3(8.7,.16,laneZ),new THREE.Vector3(9.35,.16,0),new THREE.Vector3(10.0,.16,-1.0));
+    return points;
+  }
+  const target = departments.find((item) => item.id === to)!;
+  const targetNorth = target.side === "north";
+  const targetLane = targetNorth ? -2.35 : 2.35;
+  if (north !== targetNorth) {
+    // Cross the central hall on the east or west bypass, never through the globe.
+    const bypassX = Math.abs(room.position[0] - 3.35) + Math.abs(target.position[0] - 3.35)
+      <= Math.abs(room.position[0] + 3.35) + Math.abs(target.position[0] + 3.35) ? 3.35 : -3.35;
+    points.push(new THREE.Vector3(bypassX,.16,laneZ),new THREE.Vector3(bypassX,.16,0),new THREE.Vector3(bypassX,.16,targetLane));
+  }
+  points.push(new THREE.Vector3(target.position[0],.16,targetLane),new THREE.Vector3(target.position[0]-.45,.16,targetNorth?-3.1:3.1),new THREE.Vector3(target.position[0]-.45,.16,targetNorth?-4.87:4.77));
+  return points;
+}
+
+function HallCourier({ index, color, label, tasks, onComplete }: { index: number; color: string; label: string; tasks: { to: AreaId; key: number }[]; onComplete: (keys: number[]) => void }) {
   const root = useRef<THREE.Group>(null);
+  const segment = useRef(0);
   const startedAt = useRef(0);
   const route = useMemo(() => {
-    const room = departments.find((item) => item.id === activeRobots[index])!;
-    const north = room.side === "north";
-    const doorZ = north ? -3.1 : 3.1;
-    const laneZ = north ? -2.35 : 2.35;
-    const points = [
-      new THREE.Vector3(room.position[0] - 0.45, 0.16, north ? -4.87 : 4.77),
-      new THREE.Vector3(room.position[0] - 0.45, 0.16, doorZ),
-      new THREE.Vector3(room.position[0], 0.16, laneZ),
-    ];
-    if (destination === "ceo") {
-      points.push(new THREE.Vector3(-3.25, 0.16, laneZ), new THREE.Vector3(-3.25, 0.16, 0), new THREE.Vector3(-2.05, 0.16, 0));
-    } else if (destination === "lounge") {
-      points.push(new THREE.Vector3(8.45, 0.16, laneZ), new THREE.Vector3(10.6, 0.16, 0));
-    } else {
-      const targetRoom = departments.find((item) => item.id === destination)!;
-      const targetNorth = targetRoom.side === "north";
-      const targetLane = targetNorth ? -2.35 : 2.35;
-      if (north !== targetNorth) points.push(new THREE.Vector3(3.35, 0.16, laneZ), new THREE.Vector3(3.35, 0.16, 0), new THREE.Vector3(3.35, 0.16, targetLane));
-      points.push(new THREE.Vector3(targetRoom.position[0], 0.16, targetLane), new THREE.Vector3(targetRoom.position[0] - 0.45, 0.16, targetNorth ? -3.1 : 3.1), new THREE.Vector3(targetRoom.position[0] - 0.45, 0.16, targetNorth ? -4.87 : 4.77));
-    }
-    return new THREE.CatmullRomCurve3(points, false, "centripetal");
-  }, [destination, index]);
+    const from = activeRobots[index];
+    const all: THREE.Vector3[] = [];
+    tasks.forEach((task) => {
+      const outward = buildHallRoute(from, task.to);
+      const home = outward[0].clone();
+      all.push(...outward);
+      all.push(...outward.slice(0,-1).reverse().map((p) => p.clone()));
+      // A tiny pause at the hand-off point makes the delivery leg visibly complete.
+      all.push(home.clone());
+    });
+    return all;
+  }, [index, tasks]);
+  const curves = useMemo(() => {
+    const result: THREE.CurvePath<THREE.Vector3> = new THREE.CurvePath();
+    for(let i=1;i<route.length;i++) result.add(new THREE.LineCurve3(route[i-1],route[i]));
+    return result;
+  }, [route]);
   useFrame(({ clock }) => {
-    if (!root.current) return;
-    if (!startedAt.current) startedAt.current = clock.getElapsedTime();
+    if (!root.current || !tasks.length || route.length < 2) return;
     const elapsed = clock.getElapsedTime() - startedAt.current;
-    const journey = route.getLength() / 0.78;
-    const turnaround = 1.5;
-    if (elapsed >= journey * 2 + turnaround) { onComplete(); startedAt.current = clock.getElapsedTime(); return; }
-    const returning = elapsed > journey + turnaround;
-    const t = returning ? Math.max(0, 1 - (elapsed - journey - turnaround) / journey) : Math.min(1, elapsed / journey);
-    const point = route.getPointAt(t);
-    const tangent = route.getTangentAt(t).multiplyScalar(returning ? -1 : 1);
-    root.current.position.set(point.x, point.y + Math.abs(Math.sin(clock.getElapsedTime() * 4.2)) * 0.035, point.z);
-    root.current.rotation.y = Math.atan2(tangent.x, tangent.z);
+    const speed = .72;
+    const length = curves.getLength();
+    const duration = length / speed;
+    if (elapsed >= duration) {
+      onComplete(tasks.map((task) => task.key));
+      startedAt.current = clock.getElapsedTime();
+      return;
+    }
+    const point = curves.getPointAt(Math.min(1,elapsed/duration));
+    const tangent = curves.getTangentAt(Math.min(1,elapsed/duration));
+    root.current.position.set(point.x,point.y+Math.abs(Math.sin(clock.getElapsedTime()*4.2))*.025,point.z);
+    root.current.rotation.y = Math.atan2(tangent.x,tangent.z);
   });
-  return <group ref={root}><Robot position={[0, 0, 0]} color={color} label={label} walking showLabel /></group>;
+  return <group ref={root}><Robot position={[0,0,0]} color={color} label={label} walking showLabel /></group>;
 }
 
 function makeGlobeTexture() {
@@ -734,8 +760,7 @@ function OfficeFloor() {
   </group>;
 }
 
-function Scene({ selected, onSelect, onBackground, dispatches, onDispatchComplete, compact }: { selected: AreaId; onSelect: (id: AreaId) => void; onBackground: () => void; dispatches: { from: RoomId; to: AreaId; key: number }[]; onDispatchComplete: (key: number) => void; compact: boolean }) {
-  return <Canvas
+function Scene({ selected, onSelect, onBackground, dispatches, onDispatchComplete, compact }: { selected: AreaId; onSelect: (id: AreaId) => void; onBackground: () => void; dispatches: { from: RoomId; to: AreaId; key: number }[]; onDispatchComplete: (keys: number[]) => void; compact: boolean }) {\n  const agentQueues = activeRobots.map((from) => dispatches.filter((task) => task.from === from));\n  return <Canvas
     shadows
     dpr={[0.9, 1.35]}
     camera={{ position: [20, 21, 23], fov: 38, near: 0.1, far: 260 }}
@@ -754,7 +779,7 @@ function Scene({ selected, onSelect, onBackground, dispatches, onDispatchComplet
     <ShipCabin />
     <OfficeFloor />
     {departments.map((room) => <Room key={room.id} room={room} selected={selected === room.id} dispatched={dispatches.some((item) => item.from === room.id)} onSelect={() => onSelect(room.id)} menuMode={compact} />)}
-    {dispatches.map((dispatch) => <HallCourier key={dispatch.key} index={activeRobots.indexOf(dispatch.from)} color={departments.find((r) => r.id === dispatch.from)!.color} label={departments.find((r) => r.id === dispatch.from)!.title} destination={dispatch.to} onComplete={() => onDispatchComplete(dispatch.key)} />)}
+    {agentQueues.map((tasks,index) => tasks.length > 0 && <HallCourier key={activeRobots[index]} index={index} color={departments[index].color} label={departments[index].title} tasks={tasks.map(({to,key})=>({to,key}))} onComplete={onDispatchComplete} />)}
     <Hub selected={selected === "ceo"} onSelect={() => onSelect("ceo")} menuMode={compact} />
     <Lounge selected={selected === "lounge"} onSelect={() => onSelect("lounge")} menuMode={compact} />
     <mesh position={[-12.45, 0.55, 0]}><boxGeometry args={[0.12, 1.1, 1.75]} /><meshStandardMaterial color="#62d9bc" emissive="#328a86" emissiveIntensity={0.5} /></mesh>
@@ -796,7 +821,7 @@ function CameraRig({ selected, compact }: { selected: AreaId; compact: boolean }
   return <OrbitControls ref={orbit} makeDefault enableDamping dampingFactor={0.08} minDistance={7} maxDistance={90} minPolarAngle={0.25} maxPolarAngle={Math.PI / 2.08} autoRotate={selected === null && !compact} autoRotateSpeed={0.12} />;
 }
 
-export default function OfficeScene({ selected, onSelect, onBackground, dispatches, onDispatchComplete, compact = false }: { selected: AreaId; onSelect: (id: AreaId) => void; onBackground: () => void; dispatches: { from: RoomId; to: AreaId; key: number }[]; onDispatchComplete: (key: number) => void; compact?: boolean }) {
+export default function OfficeScene({ selected, onSelect, onBackground, dispatches, onDispatchComplete, compact = false }: { selected: AreaId; onSelect: (id: AreaId) => void; onBackground: () => void; dispatches: { from: RoomId; to: AreaId; key: number }[]; onDispatchComplete: (keys: number[]) => void; compact?: boolean }) {
   return <Scene selected={selected} onSelect={onSelect} onBackground={onBackground} dispatches={dispatches} onDispatchComplete={onDispatchComplete} compact={compact} />;
 }
 
