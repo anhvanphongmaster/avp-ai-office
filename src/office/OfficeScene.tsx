@@ -996,30 +996,53 @@ function ShipCabin() {
         <meshBasicMaterial color="#6fe8ff" transparent opacity={0.78} />
       </mesh>
     </group>)}
-    {/* Panoramic observation windows: transparent glazing leaves the office visible. */}
-    {[-1, 1].map((side) => <group key={side} position={[side * 17.35, 1.42, 0]}>
-      <mesh>
-        <boxGeometry args={[0.12, 2.25, 18.6]} />
-        <meshPhysicalMaterial color="#5bbbd7" emissive="#174a67" emissiveIntensity={0.34} roughness={0.08} metalness={0.18} transmission={0.72} transparent opacity={0.2} thickness={0.08} depthWrite={false} side={THREE.DoubleSide} />
+    {/* Replace the old continuous glass perimeter with a low, armored spacecraft hull. */}
+    {[-1, 1].map((side) => <group key={side} position={[side * 16.85, -0.02, 0]}>
+      <RoundedBox args={[0.72, 0.72, 18.2]} radius={0.16} smoothness={5}>
+        <meshStandardMaterial color="#203e53" metalness={0.88} roughness={0.27} />
+      </RoundedBox>
+      <mesh position={[side * 0.03, 0.37, 0]}>
+        <boxGeometry args={[0.78, 0.08, 17.8]} />
+        <meshStandardMaterial color="#4d8ba5" metalness={0.78} roughness={0.22} emissive="#14506a" emissiveIntensity={0.3} />
       </mesh>
-      {[-8.8, -4.4, 0, 4.4, 8.8].map((z) => <mesh key={z} position={[side * 0.08, 0, z]}>
-        <boxGeometry args={[0.2, 2.45, 0.12]} />
-        <meshStandardMaterial color="#496d80" metalness={0.82} roughness={0.24} />
-      </mesh>)}
-      <mesh position={[side * 0.08, 1.22, 0]}>
-        <boxGeometry args={[0.2, 0.12, 19]} />
-        <meshStandardMaterial color="#65d8d2" emissive="#319d9b" emissiveIntensity={0.72} />
-      </mesh>
+      {[-7.2, -3.6, 0, 3.6, 7.2].map((z, i) => <group key={z} position={[0, 0.42, z]}>
+        <mesh><boxGeometry args={[0.78, 0.045, 0.72]} /><meshStandardMaterial color={i % 2 ? "#6b9db0" : "#294e65"} metalness={0.82} roughness={0.24} /></mesh>
+        <mesh position={[side * 0.405, 0, 0]}><boxGeometry args={[0.018, 0.055, 0.42]} /><meshBasicMaterial color={i % 2 ? "#69e9f1" : "#f4bd70"} /></mesh>
+      </group>)}
+      <mesh position={[0, -0.31, 0]}><boxGeometry args={[0.9, 0.12, 17.2]} /><meshStandardMaterial color="#101f2d" metalness={0.82} roughness={0.3} /></mesh>
     </group>)}
-    {/* Reinforced bow and stern frames, kept low enough to preserve the office sightlines. */}
-    {[-1, 1].map((side) => <mesh key={side} position={[0, 0.08, side * 10.55]}>
-      <boxGeometry args={[34.8, 0.22, 0.52]} />
-      <meshStandardMaterial color="#29495b" metalness={0.82} roughness={0.28} />
-    </mesh>)}
-    <mesh position={[0, 0.28, -10.45]}>
-      <boxGeometry args={[28.8, 0.09, 0.1]} />
-      <meshStandardMaterial color="#6de0d3" emissive="#3cc7bd" emissiveIntensity={0.9} />
-    </mesh>
+
+    {/* BOW: a faceted nose, sloped armor cheeks and a bright forward keel. */}
+    <group position={[0, -0.02, -10.15]}>
+      <RoundedBox args={[18.8, 0.72, 2.25]} radius={0.32} smoothness={6} position={[0, 0, 0]}>
+        <meshStandardMaterial color="#294d66" metalness={0.86} roughness={0.24} />
+      </RoundedBox>
+      <RoundedBox args={[12.8, 0.48, 1.55]} radius={0.28} smoothness={6} position={[0, 0.48, -0.18]}>
+        <meshStandardMaterial color="#477f9b" metalness={0.78} roughness={0.22} emissive="#123e59" emissiveIntensity={0.24} />
+      </RoundedBox>
+      {[-1, 1].map((side) => <group key={side} position={[side * 7.2, 0.18, -0.48]} rotation={[0, side * 0.16, side * -0.12]}>
+        <mesh><boxGeometry args={[4.2, 0.5, 2.5]} /><meshStandardMaterial color="#19364c" metalness={0.9} roughness={0.23} /></mesh>
+        <mesh position={[0, 0.27, -0.08]}><boxGeometry args={[3.35, 0.055, 1.72]} /><meshStandardMaterial color="#65a9c4" metalness={0.72} roughness={0.2} emissive="#1d6685" emissiveIntensity={0.42} /></mesh>
+        {[-1, 1].map((edge) => <mesh key={edge} position={[edge * 1.62, 0.31, -0.12]}><boxGeometry args={[0.07, 0.07, 1.9]} /><meshBasicMaterial color="#78efff" /></mesh>)}
+      </group>)}
+      <mesh position={[0, 0.76, -0.78]}><boxGeometry args={[8.4, 0.075, 0.12]} /><meshBasicMaterial color="#8bf4ee" /></mesh>
+      <mesh position={[0, -0.44, 0.22]}><boxGeometry args={[15.8, 0.12, 1.65]} /><meshStandardMaterial color="#102737" metalness={0.9} roughness={0.28} /></mesh>
+      {[-5.8, -3.8, 3.8, 5.8].map((x) => <mesh key={x} position={[x, 0.39, -0.58]}><boxGeometry args={[0.62, 0.035, 0.48]} /><meshBasicMaterial color="#f1b96d" /></mesh>)}
+    </group>
+
+    {/* STERN: armored transverse bulkhead framing the twin aft engines. */}
+    <group position={[0, -0.02, 10.25]}>
+      <RoundedBox args={[24.5, 0.82, 1.25]} radius={0.22} smoothness={5}>
+        <meshStandardMaterial color="#1c3549" metalness={0.9} roughness={0.24} />
+      </RoundedBox>
+      <mesh position={[0, 0.47, 0.08]}><boxGeometry args={[21.8, 0.09, 1.05]} /><meshStandardMaterial color="#477f9b" metalness={0.8} roughness={0.2} emissive="#174b67" emissiveIntensity={0.36} /></mesh>
+      {[-1, 1].map((side) => <group key={side} position={[side * 9.1, 0.28, 0.5]} rotation={[0, side * 0.12, 0]}>
+        <mesh><boxGeometry args={[4.4, 0.58, 1.55]} /><meshStandardMaterial color="#294b62" metalness={0.88} roughness={0.23} /></mesh>
+        <mesh position={[0, 0.32, 0.04]}><boxGeometry args={[3.55, 0.055, 1.18]} /><meshBasicMaterial color="#70e8f4" /></mesh>
+      </group>)}
+      {Array.from({length: 9}, (_, i) => <mesh key={i} position={[-9.6 + i * 2.4, 0.52, 0.68]}><boxGeometry args={[0.78, 0.045, 0.035]} /><meshBasicMaterial color={i % 2 ? "#68dfe8" : "#f2b96d"} /></mesh>)}
+      <mesh position={[0, -0.48, 0.12]}><boxGeometry args={[19.8, 0.14, 1.35]} /><meshStandardMaterial color="#101f2d" metalness={0.9} roughness={0.28} /></mesh>
+    </group>
     <group ref={engineLights}>
       {[-1, 1].map((side) => <mesh key={side} position={[side * 17.7, 0.15, 9.15]}>
         <circleGeometry args={[0.48, 24]} />
