@@ -114,7 +114,7 @@ function Room({ room, selected, onSelect, dispatched, menuMode }: { room: (typeo
         {!dispatched && <Robot position={[-0.45, 0.15, room.side === "north" ? 0.28 : -0.38]} facing={room.side === "north" ? Math.PI : 0} working color={room.color} label={room.title} selected={selected} onClick={onSelect} interactive={!menuMode} showLabel={!menuMode} />}
       </>}
       <mesh position={[0, 0.13, frontZ + (room.side === "north" ? 0.12 : -0.12)]}><boxGeometry args={[1.44, 0.035, 0.4]} /><meshBasicMaterial color={room.color} /></mesh>
-      {menuMode && <Html position={[0, 2.1, 0]} center distanceFactor={17} zIndexRange={[20, 0]}>
+      {!menuMode && <Html position={[0, 2.1, 0]} center distanceFactor={17} zIndexRange={[20, 0]}>
         <div className={`room-tag ${selected ? "room-tag-selected" : ""} ${room.locked ? "room-tag-locked" : ""}`} style={{ "--accent": room.color } as React.CSSProperties}><i />{room.title}{room.locked && <small>LOCKED</small>}</div>
       </Html>}
     </group>
@@ -153,7 +153,7 @@ function Lounge({ selected, onSelect, menuMode }: { selected: boolean; onSelect:
         <mesh position={[0, 0.68, 0]}><boxGeometry args={[1.8, 0.2, 0.75]} /><meshStandardMaterial color="#d5bd9a" /></mesh>
         <mesh position={[-0.78, 1.05, 0]}><boxGeometry args={[0.22, 0.85, 0.78]} /><meshStandardMaterial color="#d5bd9a" /></mesh>
       </group>
-      {menuMode && <Html position={[0, 2, 0]} center distanceFactor={17} zIndexRange={[20, 0]}><div className={`room-tag ${selected ? "room-tag-selected" : ""}`} style={{ "--accent": "#d7b575" } as React.CSSProperties}><i />Sảnh giải trí</div></Html>}
+      {!menuMode && <Html position={[0, 2, 0]} center distanceFactor={17} zIndexRange={[20, 0]}><div className={`room-tag ${selected ? "room-tag-selected" : ""}`} style={{ "--accent": "#d7b575" } as React.CSSProperties}><i />Sảnh giải trí</div></Html>}
     </group>
   );
 }
@@ -232,7 +232,7 @@ function Hub({ selected, onSelect, menuMode }: { selected: boolean; onSelect: ()
       </group>
     </group>
     {selected && <pointLight position={[0, 1.2, 0]} color="#55e4ed" intensity={3.5} distance={5} />}
-    {menuMode && <Html position={[0, 2.65, -0.1]} center distanceFactor={16} zIndexRange={[25, 0]}><div className="ceo-sign">BOSS · AI CORE <span>TRUNG TÂM ĐIỀU PHỐI</span></div></Html>}
+    {!menuMode && <Html position={[0, 2.65, -0.1]} center distanceFactor={16} zIndexRange={[25, 0]}><div className="ceo-sign">BOSS · AI CORE <span>TRUNG TÂM ĐIỀU PHỐI</span></div></Html>}
   </group>;
 }
 
@@ -470,7 +470,7 @@ function Scene({ selected, onSelect, onBackground, dispatch, onDispatchComplete,
     <Lounge selected={selected === "lounge"} onSelect={() => onSelect("lounge")} menuMode={compact} />
     <mesh position={[-12.45, 0.55, 0]}><boxGeometry args={[0.12, 1.1, 1.75]} /><meshStandardMaterial color="#62d9bc" emissive="#328a86" emissiveIntensity={0.5} /></mesh>
     <mesh position={[11.15, 0.55, 0]}><boxGeometry args={[0.12, 1.1, 1.75]} /><meshStandardMaterial color="#62d9bc" emissive="#328a86" emissiveIntensity={0.4} /></mesh>
-    {compact && <><Html position={[-12.2, 1.65, 0]} center distanceFactor={15} zIndexRange={[24, 0]}><div className="entry-sign">MAIN ENTRANCE</div></Html><Html position={[10.9, 1.65, 0]} center distanceFactor={15} zIndexRange={[24, 0]}><div className="entry-sign">LOUNGE · EXIT</div></Html></>}
+    {!compact && <><Html position={[-12.2, 1.65, 0]} center distanceFactor={15} zIndexRange={[24, 0]}><div className="entry-sign">MAIN ENTRANCE</div></Html><Html position={[10.9, 1.65, 0]} center distanceFactor={15} zIndexRange={[24, 0]}><div className="entry-sign">LOUNGE · EXIT</div></Html></>}
     <CameraRig selected={selected} compact={compact} />
   </Canvas>;
 }
@@ -488,7 +488,7 @@ function CameraRig({ selected, compact }: { selected: AreaId; compact: boolean }
   ]), []);
   useEffect(() => {
     if (compact) {
-      destination.current.set(29, 31, 34);
+      destination.current.set(40, 43, 47);
       target.current.set(0, 0, 0);
       return;
     }
@@ -504,7 +504,7 @@ function CameraRig({ selected, compact }: { selected: AreaId; compact: boolean }
     controls.target.lerp(target.current, blend);
     controls.update();
   });
-  return <OrbitControls ref={orbit} makeDefault enableDamping dampingFactor={0.08} minDistance={7} maxDistance={45} minPolarAngle={0.25} maxPolarAngle={Math.PI / 2.08} autoRotate={selected === null && !compact} autoRotateSpeed={0.12} />;
+  return <OrbitControls ref={orbit} makeDefault enableDamping dampingFactor={0.08} minDistance={7} maxDistance={90} minPolarAngle={0.25} maxPolarAngle={Math.PI / 2.08} autoRotate={selected === null && !compact} autoRotateSpeed={0.12} />;
 }
 
 export default function OfficeScene({ selected, onSelect, onBackground, dispatch, onDispatchComplete, compact = false }: { selected: AreaId; onSelect: (id: AreaId) => void; onBackground: () => void; dispatch?: { from: RoomId; to: AreaId; key: number } | null; onDispatchComplete: () => void; compact?: boolean }) {
