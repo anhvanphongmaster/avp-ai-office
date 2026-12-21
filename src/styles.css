@@ -356,3 +356,6 @@
 .boss-task-top{display:flex;align-items:flex-start;justify-content:space-between;gap:8px}.boss-task-top b{font-size:9px;color:#e0f3ed;line-height:1.45}.boss-task-top span{flex:none;font-size:7px;font-weight:800;color:#83d8c3;letter-spacing:.4px}
 .boss-task-list>article p{font-size:8px;line-height:1.5;color:#a3bec0;margin:6px 0}.boss-task-list>article>small{display:block;font-size:7px;color:#78999e;letter-spacing:.5px;margin-top:5px}
 .boss-task-list>article button{margin-top:8px}.boss-task-list>article.priority .boss-task-top span{color:#ffc0bf}
+
+/* Clear head beacon for Agents that are actively handling a handoff. */
+.bot-label i{box-shadow:0 0 8px var(--bot-color),0 0 16px var(--bot-color)}

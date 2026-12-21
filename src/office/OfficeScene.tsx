@@ -96,6 +96,11 @@ function Robot({ position, color, label, ceo = false, selected = false, onClick,
         <sphereGeometry args={[0.29, 24, 16]} />
         <meshStandardMaterial color={body} roughness={0.32} metalness={0.16} />
       </mesh>
+      <group position={[0, 1.015, 0]}>
+        <mesh><sphereGeometry args={[0.075, 20, 16]} /><meshBasicMaterial color={working ? "#8dffcf" : "#536b70"} toneMapped={false} /></mesh>
+        <mesh><sphereGeometry args={[0.125, 20, 16]} /><meshBasicMaterial color={working ? "#48ffc1" : "#31474c"} transparent opacity={working ? 0.24 : 0.08} toneMapped={false} depthWrite={false} /></mesh>
+        {working && <pointLight color="#55ffc4" intensity={1.25} distance={2.2} />}
+      </group>
       <group ref={head} position={[0, 0.49, 0]}>
         {/* Wraparound black optical visor: visible from either camera-facing side. */}
         {[0].map((side) => (
@@ -589,7 +594,7 @@ function HallCourier({ index, color, label, task, warningCount, onComplete }: { 
       root.current.position.y+=Math.abs(Math.sin(now*4+index))*.022;
     }
   });
-  return <group ref={root} position={[home.x,home.y,home.z]}><Robot position={[0,0,0]} color={color} label={label} walking={Boolean(task)} showLabel warningCount={warningCount} gesture={gesture}/></group>;
+  return <group ref={root} position={[home.x,home.y,home.z]}><Robot position={[0,0,0]} color={color} label={label} walking={Boolean(task)} working={Boolean(task)} showLabel warningCount={warningCount} gesture={gesture}/></group>;
 }
 
 function makeGlobeTexture() {
