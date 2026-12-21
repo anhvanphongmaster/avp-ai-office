@@ -870,8 +870,8 @@ function OfficeFloor() {
     <mesh position={[0,-.035,0]} rotation={[-Math.PI/2,0,0]} receiveShadow><planeGeometry args={[29.8,18]}/><meshPhysicalMaterial map={deckTexture} color="#b5c8d0" roughness={.31} metalness={.34} clearcoat={.62} clearcoatRoughness={.24}/></mesh>
     {[-8.55,8.55].map(z=><mesh key={z} position={[0,.004,z]} rotation={[-Math.PI/2,0,0]}><planeGeometry args={[28.6,.018]}/><meshBasicMaterial color="#8ad8e0" transparent opacity={.34}/></mesh>)}
     {Array.from({length:12},(_,i)=><group key={i} position={[-12.4+i*2.25,.018,i%2?-8.15:8.15]}>
-      <mesh rotation={[-Math.PI/2,0,0]}><circleGeometry args={[.055,20]}/><meshBasicMaterial color="#83f5e4"/></mesh>
-      <pointLight position={[0,.12,0]} color="#35d8ce" intensity={.22} distance={1.1}/>
+      <mesh rotation={[-Math.PI/2,0,0]}><circleGeometry args={[.055,16]}/><meshBasicMaterial color="#83f5e4"/></mesh>
+      <mesh position={[0,.012,0]} rotation={[-Math.PI/2,0,0]}><circleGeometry args={[.13,16]}/><meshBasicMaterial color="#35d8ce" transparent opacity={.12} depthWrite={false}/></mesh>
     </group>)}
   </group>;
 }
@@ -879,10 +879,11 @@ function OfficeFloor() {
 function Scene({ selected, onSelect, onBackground, dispatches, onDispatchComplete, compact }: { selected: AreaId; onSelect: (id: AreaId) => void; onBackground: () => void; dispatches: { from: RoomId; to: AreaId; key: number }[]; onDispatchComplete: (keys: number[]) => void; compact: boolean }) {
   const agentQueues = activeRobots.map((from) => dispatches.filter((task) => task.from === from));
   return <Canvas
-    shadows
-    dpr={[0.9, 1.35]}
+    // Keep the 3D office responsive on integrated GPUs and laptop displays.
+    shadows={false}
+    dpr={[0.72, 1.08]}
     camera={{ position: [20, 21, 23], fov: 38, near: 0.1, far: 260 }}
-    gl={{ antialias: true, powerPreference: "high-performance", toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: 1.08 }}
+    gl={{ antialias: false, powerPreference: "high-performance", toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: 1.08 }}
     onPointerMissed={onBackground}
   >
     <color attach="background" args={["#020812"]} />
@@ -892,8 +893,7 @@ function Scene({ selected, onSelect, onBackground, dispatches, onDispatchComplet
     <MeteorStreams />
     <ambientLight intensity={1.45} />
     <hemisphereLight args={["#d3f5ff", "#1b2930", 1.1]} />
-    <directionalLight position={[10, 19, 10]} intensity={2.45} castShadow shadow-mapSize={[1024, 1024]} />
-    <pointLight position={[0, 6, 0]} intensity={18} distance={19} color="#52d8e4" />
+    <directionalLight position={[10, 19, 10]} intensity={2.1} />
     <ShipCabin />
     <OfficeFloor />
     {departments.map((room) => <Room key={room.id} room={room} onSelect={() => onSelect(room.id)} />)}
