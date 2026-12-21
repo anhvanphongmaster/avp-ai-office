@@ -445,6 +445,53 @@ function SideEngines() {
   </group>;
 }
 
+function PowerConduits() {
+  const systems = useMemo(() => ([-1, 1] as const).map((side) => {
+    const points = [
+      new THREE.Vector3(-10.12, .78, side * 8.05),
+      new THREE.Vector3(-9.35, .78, side * 8.05),
+      new THREE.Vector3(7.9, .78, side * 8.05),
+      new THREE.Vector3(8.85, .78, side * 7.98),
+      new THREE.Vector3(9.65, .78, side * 7.55),
+      new THREE.Vector3(10.28, .78, side * 6.92),
+      new THREE.Vector3(10.62, .78, side * 6.65),
+      new THREE.Vector3(11.1, .78, side * 6.65)
+    ];
+    const main = new THREE.CatmullRomCurve3(points, false, "centripetal", .35);
+    const upper = new THREE.CatmullRomCurve3(points.map(p => new THREE.Vector3(p.x, p.y + .27, p.z)), false, "centripetal", .35);
+    const lower = new THREE.CatmullRomCurve3(points.map(p => new THREE.Vector3(p.x, p.y - .25, p.z + side * .24)), false, "centripetal", .35);
+    return { side, main, upper, lower };
+  }), []);
+  return <group>
+    {systems.map(({ side, main, upper, lower }) => <group key={side}>
+      <mesh castShadow receiveShadow>
+        <tubeGeometry args={[main, 120, .43, 18, false]} />
+        <meshPhysicalMaterial color="#24485b" metalness={.88} roughness={.23} clearcoat={.9} />
+      </mesh>
+      <mesh>
+        <tubeGeometry args={[main, 120, .31, 16, false]} />
+        <meshStandardMaterial color="#102b3b" metalness={.82} roughness={.2} emissive={side < 0 ? "#174e69" : "#165b55"} emissiveIntensity={.35} />
+      </mesh>
+      <mesh><tubeGeometry args={[upper, 120, .055, 10, false]} /><meshBasicMaterial color={side < 0 ? "#63dcf5" : "#6be7cf"} /></mesh>
+      <mesh><tubeGeometry args={[lower, 120, .075, 10, false]} /><meshStandardMaterial color="#8aaebc" metalness={.9} roughness={.2} /></mesh>
+      {Array.from({ length: 9 }, (_, i) => {
+        const x = -8.2 + i * 1.9;
+        return <group key={x} position={[x, .78, side * 8.05]}>
+          <mesh rotation={[0, Math.PI / 2, 0]}><torusGeometry args={[.445, .075, 10, 28]} /><meshStandardMaterial color="#8aaebb" metalness={.9} roughness={.2} /></mesh>
+          <mesh position={[0, -.36, 0]}><boxGeometry args={[.22, .28, .2]} /><meshStandardMaterial color="#355667" metalness={.82} roughness={.28} /></mesh>
+          <mesh position={[0, -.205, 0]}><boxGeometry args={[.42, .045, .34]} /><meshStandardMaterial color="#69d9dc" emissive="#2c9eaa" emissiveIntensity={.35} metalness={.72} /></mesh>
+        </group>;
+      })}
+      <group position={[10.62, .78, side * 6.65]}>
+        <mesh rotation={[0, 0, Math.PI / 2]}><torusGeometry args={[.54, .13, 14, 36]} /><meshStandardMaterial color="#9abac4" metalness={.92} roughness={.18} emissive="#24586a" emissiveIntensity={.22} /></mesh>
+        <mesh><sphereGeometry args={[.22, 20, 16]} /><meshBasicMaterial color={side < 0 ? "#63dcf5" : "#6be7cf"} /></mesh>
+      </group>
+      <pointLight position={[2.5, 1.05, side * 8.05]} color={side < 0 ? "#43c9ed" : "#48d9bf"} intensity={.42} distance={7} />
+    </group>)}
+  </group>;
+}
+
+
 function CockpitShell() {
   const width = 7.1;
   const length = 17.2;
@@ -1041,6 +1088,7 @@ function Scene({ selected, onSelect, onBackground, dispatches, onDispatchComplet
     <Hub selected={selected === "ceo"} onSelect={() => onSelect("ceo")} menuMode={compact} />
     <Lounge selected={selected === "lounge"} onSelect={() => onSelect("lounge")} menuMode={compact} />
     <SideEngines />
+    <PowerConduits />
 
     <CameraRig selected={selected} compact={compact} />
   </Canvas>;
