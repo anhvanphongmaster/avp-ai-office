@@ -495,7 +495,6 @@ function PowerConduits() {
 function CockpitShell() {
   // Command bridge rebuilt inside the exact former cockpit footprint.
   // Local bounds remain within x ±3.46 and z ±8.49; surrounding rooms and camera are untouched.
-  const windowPanels = Array.from({ length: 7 }, (_, i) => -6.3 + i * 2.1);
   const consolePositions = [-5.65, -3.75, -1.85, 0.05, 1.95, 3.85, 5.75];
   return (
     <group position={[-13.5325, 0, 0]}>
