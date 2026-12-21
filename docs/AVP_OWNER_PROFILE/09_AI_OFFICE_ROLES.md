@@ -58,7 +58,7 @@ Boss là vai trò điều phối trung tâm, không tính vào sáu agent phòng
 - Lưu URL, thời điểm, trạng thái và số liệu ban đầu.
 - Chuyển analytics cho Research & Intelligence.
 
-## 9.8. Trạng thái và giới hạn thực thi
+## 9.8. Nguyên tắc hiện diện và di chuyển\n\n- Mỗi Agent làm việc tại workstation trong phòng chuyên môn của mình. Di chuyển không phải biểu hiện mặc định của việc xử lý nhiệm vụ.\n- Chỉ di chuyển để giao một gói tài liệu tới phòng nhận hoặc để trả tài liệu lỗi về đúng phòng chịu trách nhiệm.\n- Sau khi người nhận xác nhận bàn giao, Agent quay về workstation và tiếp tục xử lý công việc tại đó.\n- Không tuần tra, không tự đi sảnh giải trí, không có công tắc chế độ thủ công/tự động.\n\n## 9.9. Trạng thái và giới hạn thực thi
 
 Sáu vai trò trên là roster nghiệp vụ và mô hình Agent trong giao diện. Việc có tên, phòng hoặc robot 3D không đồng nghĩa agent đã được kết nối backend, cấp skill hay có quyền truy cập dịch vụ ngoài. Chỉ báo trạng thái kết nối khi có bằng chứng runtime thực tế.
 
