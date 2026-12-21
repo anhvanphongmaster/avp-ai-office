@@ -492,83 +492,35 @@ function PowerConduits() {
 }
 
 
-function CockpitShell() {
-  const width = 7.1;
-  const length = 17.2;
-  const roofY = 1.392;
-  return <group position={[-13.5325, 0, 0]}>
-    {/* Sealed decorative bridge module: no interior, furniture, controls or openings. */}
-    <RoundedBox args={[6.92, 1.28, 16.98]} radius={0.24} smoothness={3} position={[0, 0.68, 0]} castShadow receiveShadow>
-      <meshPhysicalMaterial color="#17394d" metalness={0.82} roughness={0.29} clearcoat={0.72} clearcoatRoughness={0.24}/>
-    </RoundedBox>
-    {/* Sculpted low-profile roof: layered angular armor, not a flat slab. All details stay below the wall line. */}
-    <RoundedBox args={[width, 0.14, length]} radius={0.2} smoothness={3} position={[0, 1.33, 0]}>
-      <meshPhysicalMaterial color="#28556c" metalness={0.76} roughness={0.26} clearcoat={0.9}/>
-    </RoundedBox>
-    <RoundedBox args={[6.48, 0.018, 16.55]} radius={0.12} smoothness={3} position={[0, 1.405, 0]}>
-      <meshStandardMaterial color="#102b3e" metalness={0.72} roughness={0.3}/>
-    </RoundedBox>
-
-    {/* Broken central spine with stepped armored segments and cyan inlays. */}
-    {[-6.55,-4.35,-2.15,0,2.15,4.35,6.55].map((z,i) => <group key={"spine"+z} position={[0, roofY, z]} rotation={[0, i%2 ? 0.035 : -0.035, 0]}>
-      <RoundedBox args={[1.12,0.026,1.72]} radius={0.12} smoothness={2} position={[0,0.012,0]}>
-        <meshStandardMaterial color={i%2 ? "#416f83" : "#315b72"} metalness={0.82} roughness={0.25}/>
-      </RoundedBox>
-      <mesh position={[0,0.029,0]}><boxGeometry args={[0.48,0.008,1.2]}/><meshBasicMaterial color="#65dfe2" transparent opacity={0.78}/></mesh>
-      <mesh position={[0.39,0.027,0]}><boxGeometry args={[0.06,0.009,1.35]}/><meshStandardMaterial color="#8ab6c5" metalness={0.85}/></mesh>
-      <mesh position={[-0.39,0.027,0]}><boxGeometry args={[0.06,0.009,1.35]}/><meshStandardMaterial color="#8ab6c5" metalness={0.85}/></mesh>
-    </group>)}
-
-    {/* Asymmetric beveled armor plates give the roof a rugged spacecraft silhouette. */}
-    {[-1,1].map((side) => [-5.9,-2.95,0,2.95,5.9].map((z,i) => <group key={"plate"+side+z} position={[side*1.95,roofY,z]} rotation={[0,side*(i%2?0.09:-0.07),side*(i%2?0.045:-0.035)]}>
-      <RoundedBox args={[2.45,0.022,2.48]} radius={0.16} smoothness={2} position={[0,0.008,0]}>
-        <meshStandardMaterial color={i%2 ? "#244b62" : "#35677e"} metalness={0.78} roughness={0.29}/>
-      </RoundedBox>
-      <mesh position={[side*0.68,0.022,0]}><boxGeometry args={[0.055,0.012,1.92]}/><meshBasicMaterial color="#77dfe4" transparent opacity={0.72}/></mesh>
-      <mesh position={[-side*0.62,0.022,0]}><boxGeometry args={[0.045,0.01,1.58]}/><meshStandardMaterial color="#91b9c7" metalness={0.85}/></mesh>
-      {[-0.72,0.72].map((v)=> <mesh key={v} position={[side*0.18,0.025,v]}><boxGeometry args={[1.15,0.012,0.055]}/><meshStandardMaterial color="#17374c" metalness={0.82}/></mesh>)}
-    </group>))}
-
-    {/* Recessed vent banks and hexagonal service hatches add fine mechanical detail. */}
-    {[-1,1].map((side)=> <group key={"vents"+side} position={[side*2.95,roofY,0]}>
-      {[-5.7,-4.95,-0.9,-0.15,3.9,4.65].map((z)=> <mesh key={z} position={[0,0.024,z]} rotation={[0,0,side*0.12]}>
-        <boxGeometry args={[0.42,0.012,0.48]}/><meshStandardMaterial color="#0a1c2b" metalness={0.72} roughness={0.42}/>
-      </mesh>)}
-      {[-5.7,-4.95,-0.9,-0.15,3.9,4.65].map((z)=> <mesh key={"glow"+z} position={[0,0.032,z+0.12]}>
-        <boxGeometry args={[0.28,0.008,0.025]}/><meshBasicMaterial color="#4dcbd8" transparent opacity={0.72}/>
-      </mesh>)}
-      {[-7.05,7.05].map((z)=> <mesh key={"hatch"+z} position={[0,0.022,z]}>
-        <cylinderGeometry args={[0.43,0.48,0.022,6]}/><meshStandardMaterial color="#547f91" metalness={0.88} roughness={0.24}/>
-      </mesh>)}
-    </group>)}
-
-    {/* Low angular ridges along the roof edges; no spikes above the existing wall height. */}
-    {[-1,1].map((side)=> <group key={"edge"+side}>
-      <mesh position={[side*3.18,1.365,0]} rotation={[0,0,side*0.035]}>
-        <boxGeometry args={[0.24,0.07,15.65]}/><meshStandardMaterial color="#477b91" metalness={0.82} roughness={0.23}/>
-      </mesh>
-      <mesh position={[side*3.18,1.405,0]}>
-        <boxGeometry args={[0.045,0.012,14.9]}/><meshBasicMaterial color="#70e5e6"/>
-      </mesh>
-    </group>)}
-
-    {/* Continuous cyan seams on the long sides and end caps. */}
-    {[-1,1].map((side) => <group key={"side"+side}>
-      <mesh position={[side*3.48,0.82,0]}><boxGeometry args={[0.035,0.045,15.9]}/><meshBasicMaterial color="#70e5e6"/></mesh>
-      <mesh position={[side*3.48,0.2,0]}><boxGeometry args={[0.055,0.12,16.5]}/><meshStandardMaterial color="#4b8295" metalness={0.82} roughness={0.24}/></mesh>
-    </group>)}
-    {[-1,1].map((end) => <group key={"end"+end}>
-      <mesh position={[0,0.82,end*8.48]}><boxGeometry args={[6.15,0.045,0.035]}/><meshBasicMaterial color="#70e5e6"/></mesh>
-      <mesh position={[0,0.2,end*8.48]}><boxGeometry args={[6.55,0.12,0.055]}/><meshStandardMaterial color="#4b8295" metalness={0.82} roughness={0.24}/></mesh>
-    </group>)}
-    {/* Recessed dark armor insets on the sealed sides. */}
-    {[-1,1].map((side) => [-5.4,-1.8,1.8,5.4].map((z,index) =>
-      <RoundedBox key={"inset"+side+z} args={[0.028,0.56,2.75]} radius={0.06} smoothness={2} position={[side*3.47,0.69,z]}>
-        <meshStandardMaterial color={index%2 ? "#21475c" : "#1b3d52"} metalness={0.78} roughness={0.3}/>
-      </RoundedBox>
-    ))}
-    <mesh position={[0,0.92,-8.54]}><boxGeometry args={[1.35,0.025,0.025]}/><meshBasicMaterial color="#8df4e7"/></mesh>
-  </group>;
+function FrontBridge() {
+ return <group>
+  {/* Bow points along the ship's X axis toward negative X. */}
+  <group position={[-16,.24,0]} rotation={[0,0,Math.PI/2]}>
+   <mesh castShadow receiveShadow><coneGeometry args={[4.15,5.9,8,1]}/><meshPhysicalMaterial color="#17364f" metalness={.9} roughness={.24} clearcoat={.9}/></mesh>
+   <mesh position={[0,-2.82,0]}><cylinderGeometry args={[4.12,4.12,.18,8]}/><meshStandardMaterial color="#416f88" metalness={.9}/></mesh>
+   <mesh position={[0,-2.94,0]}><torusGeometry args={[3.72,.11,12,48]}/><meshBasicMaterial color="#5deaff"/></mesh>
+  </group>
+  {/* Fully sealed bridge, aligned lengthwise; no broad side wings. */}
+  <group position={[-11.65,0,0]}>
+   <RoundedBox args={[6.35,1.28,7.55]} radius={.38} smoothness={6} position={[0,.62,0]} castShadow receiveShadow><meshPhysicalMaterial color="#102b40" metalness={.9} roughness={.2} clearcoat={1}/></RoundedBox>
+   <RoundedBox args={[5.95,.22,7.18]} radius={.24} smoothness={5} position={[0,1.28,0]}><meshStandardMaterial color="#315e79" metalness={.88}/></RoundedBox>
+   {[-2.35,0,2.35].map((z,i)=><group key={z} position={[0,1.405,z]} rotation={[0,i%2?.045:-.045,0]}>
+    <RoundedBox args={[4.9,.055,1.85]} radius={.16} smoothness={3}><meshStandardMaterial color={i===1?"#477f99":"#244a63"} metalness={.84}/></RoundedBox>
+    <mesh position={[0,.034,0]}><boxGeometry args={[2.6,.018,.055]}/><meshBasicMaterial color="#6de9f3"/></mesh>
+    {[-1,1].map(side=><mesh key={side} position={[side*2.25,.025,0]}><boxGeometry args={[.08,.035,1.45]}/><meshStandardMaterial color="#86adbd" metalness={.9}/></mesh>)}
+   </group>)}
+   <RoundedBox args={[.075,.48,4.9]} radius={.1} smoothness={5} position={[-3.19,.78,0]}><meshPhysicalMaterial color="#041a2b" metalness={.9} roughness={.12} clearcoat={1} emissive="#08799b" emissiveIntensity={.42}/></RoundedBox>
+   <mesh position={[-3.24,1.055,0]}><boxGeometry args={[.1,.055,5.35]}/><meshBasicMaterial color="#71efff"/></mesh>
+   {[-1,1].map(side=><group key={side} position={[side*3.03,.62,0]}>
+    <RoundedBox args={[.22,.9,7.05]} radius={.08} smoothness={3}><meshStandardMaterial color="#416f86" metalness={.88}/></RoundedBox>
+    <mesh position={[side*.12,.12,0]}><boxGeometry args={[.025,.48,6.25]}/><meshBasicMaterial color="#62e8f2"/></mesh>
+    {[-2.5,0,2.5].map(z=><mesh key={z} position={[side*.13,.48,z]}><boxGeometry args={[.035,.055,.78]}/><meshBasicMaterial color="#f0b86b"/></mesh>)}
+   </group>)}
+   <RoundedBox args={[.38,1.12,7.25]} radius={.12} smoothness={3} position={[3.08,.58,0]}><meshStandardMaterial color="#547f94" metalness={.9}/></RoundedBox>
+   <mesh position={[3.29,.84,0]}><boxGeometry args={[.045,.055,6.4]}/><meshBasicMaterial color="#6ce9f2"/></mesh>
+  </group>
+  <Html position={[-17.6,1.5,0]} center distanceFactor={22} zIndexRange={[15,0]}><div style={{color:"#8ce8df",fontSize:"10px",letterSpacing:"5px",fontWeight:800,textShadow:"0 0 14px #3ccfc0"}}>AVP · DEEP SPACE OPERATIONS</div></Html>
+ </group>;
 }
 
 function buildHallRoute(from: RoomId, to: AreaId) {
@@ -956,49 +908,7 @@ function MeteorStreams() {
 }
 
 
-function BowArmor() {
-  const geometry = useMemo(() => {
-    const shape = new THREE.Shape();
-    shape.moveTo(-8.9, -1.35); shape.lineTo(8.9, -1.35);
-    shape.lineTo(8.9, -0.05); shape.lineTo(7.35, 1.35);
-    shape.lineTo(5.2, 2.75); shape.lineTo(2.75, 4.0);
-    shape.lineTo(0, 4.75); shape.lineTo(-2.75, 4.0);
-    shape.lineTo(-5.2, 2.75); shape.lineTo(-7.35, 1.35);
-    shape.lineTo(-8.9, -0.05); shape.closePath();
-    const g = new THREE.ExtrudeGeometry(shape, { depth: 1.05, bevelEnabled: true, bevelSegments: 3, steps: 1, bevelSize: 0.18, bevelThickness: 0.14, curveSegments: 2 });
-    g.translate(0, 0, -0.525); g.rotateX(-Math.PI / 2); g.computeVertexNormals();
-    return g;
-  }, []);
-  return <group>
-    <mesh geometry={geometry} castShadow receiveShadow><meshStandardMaterial color="#203f59" metalness={0.9} roughness={0.23} /></mesh>
-    <lineSegments geometry={new THREE.EdgesGeometry(geometry)}><lineBasicMaterial color="#54dff5" transparent opacity={0.76} /></lineSegments>
-    {/* Enclosed cockpit pod: sealed shell, low profile, no interior visible. */}
-    <RoundedBox args={[7.15, 0.92, 5.0]} radius={0.34} smoothness={6} position={[0, 0.67, -0.12]} castShadow receiveShadow>
-      <meshPhysicalMaterial color="#142c40" metalness={0.9} roughness={0.22} clearcoat={0.9} />
-    </RoundedBox>
-    <RoundedBox args={[6.55, 0.13, 4.55]} radius={0.16} smoothness={5} position={[0, 1.18, -0.08]}>
-      <meshStandardMaterial color="#426f8a" metalness={0.86} roughness={0.2} emissive="#123d59" emissiveIntensity={0.3} />
-    </RoundedBox>
-    {/* Armored panoramic windshield faces forward, toward the pointed bow. */}
-    <RoundedBox args={[5.45, 0.43, 0.075]} radius={0.09} smoothness={5} position={[0, 0.79, -2.66]}>
-      <meshPhysicalMaterial color="#061b2c" metalness={0.82} roughness={0.12} clearcoat={1} emissive="#08759a" emissiveIntensity={0.32} />
-    </RoundedBox>
-    <mesh position={[0, 1.03, -2.70]}><boxGeometry args={[5.7, 0.055, 0.09]} /><meshBasicMaterial color="#6cecff" /></mesh>
-    {[-2.78, 2.78].map((x) => <group key={x} position={[x, 0.72, -2.56]}>
-      <mesh><boxGeometry args={[0.18, 0.92, 0.22]} /><meshStandardMaterial color="#668da1" metalness={0.88} roughness={0.2} /></mesh>
-      <mesh position={[0, 0.02, -0.13]}><boxGeometry args={[0.07, 0.55, 0.025]} /><meshBasicMaterial color="#8cf4ff" /></mesh>
-    </group>)}
-    {[-2.45, -1.25, 0, 1.25, 2.45].map((x, i) => <group key={x} position={[x, 1.28, 0.82]}>
-      <mesh rotation={[0, 0, i % 2 ? 0.08 : -0.08]}><boxGeometry args={[0.62, 0.09, 1.75]} /><meshStandardMaterial color={i % 2 ? "#315c77" : "#527f99"} metalness={0.88} roughness={0.2} /></mesh>
-      <mesh position={[0, 0.055, 0.02]}><boxGeometry args={[0.32, 0.018, 1.12]} /><meshBasicMaterial color={i % 2 ? "#63e8f4" : "#f0b96d"} /></mesh>
-    </group>)}
-    <mesh position={[0, 0.28, -3.45]}><boxGeometry args={[0.12, 0.055, 1.75]} /><meshBasicMaterial color="#a4f8ff" /></mesh>
-    {[-1, 1].map((side) => <group key={side} position={[side * 3.25, 0.35, -2.9]}>
-      <mesh rotation={[0, side * 0.25, side * -0.12]}><boxGeometry args={[0.1, 0.08, 1.55]} /><meshBasicMaterial color="#66e8f5" /></mesh>
-      <mesh position={[side * 0.2, 0.02, -0.1]}><boxGeometry args={[0.42, 0.06, 0.16]} /><meshBasicMaterial color="#f2bd70" /></mesh>
-    </group>)}
-  </group>;
-}
+
 function ShipCabin() {
   const engineLights = useRef<THREE.Group>(null);
   useFrame(({ clock }) => {
@@ -1034,19 +944,7 @@ function ShipCabin() {
       <mesh position={[0, -0.31, 0]}><boxGeometry args={[0.9, 0.12, 17.2]} /><meshStandardMaterial color="#101f2d" metalness={0.82} roughness={0.3} /></mesh>
     </group>)}
 
-    {/* BOW · TOP-DOWN PROW: a visible pointed planform, not a side-profile slab. */}
-    <group position={[-12.25, 0.08, 0]} rotation={[0, Math.PI / 2, 0]}>
-      <BowArmor />
-      {/* Forward keel light and segmented amber/cyan service markers. */}
-      <mesh position={[0, 0.62, -3.95]}>
-        <boxGeometry args={[0.12, 0.045, 1.25]} />
-        <meshBasicMaterial color="#a3f7ff" />
-      </mesh>
-      {[-1, 1].map((side) => <group key={side} position={[side * 3.5, 0.62, -2.55]} rotation={[0, side * 0.38, 0]}>
-        <mesh><boxGeometry args={[0.08, 0.045, 1.55]} /><meshBasicMaterial color="#69e7f4" /></mesh>
-        <mesh position={[side * 0.42, 0, -0.2]}><boxGeometry args={[0.42, 0.045, 0.12]} /><meshBasicMaterial color="#f1b96d" /></mesh>
-      </group>)}
-    </group>
+    {/* Rebuilt bow and bridge are rendered by FrontBridge. */}
 
     {/* STERN: armored transverse bulkhead framing the twin aft engines. */}
     <group position={[17.4, -0.02, 0]} rotation={[0, Math.PI / 2, 0]}>
@@ -1123,7 +1021,7 @@ function Scene({ selected, onSelect, onBackground, dispatches, onDispatchComplet
     <directionalLight position={[10, 19, 10]} intensity={2.1} />
     <ShipCabin />
     <OfficeFloor />
-    <CockpitShell />
+    <FrontBridge />
     {departments.map((room) => <Room key={room.id} room={room} onSelect={() => onSelect(room.id)} />)}
     {agentQueues.map((tasks,index) => <HallCourier key={activeRobots[index]} index={index} color={departments[index].color} label={departments[index].title} task={tasks[0] ? {to:tasks[0].to,key:tasks[0].key} : undefined} onComplete={(key) => onDispatchComplete([key])} />)}
     <Hub selected={selected === "ceo"} onSelect={() => onSelect("ceo")} menuMode={compact} />
