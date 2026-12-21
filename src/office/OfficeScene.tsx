@@ -511,7 +511,140 @@ function FrontBridge() {
       </mesh>
     </group>
 
-    {/* Cockpit pod removed: keep the bow and lateral shoulders only. */}
+    {/* INTEGRATED COMMAND BRIDGE: a full-width, armored cockpit spanning the
+        empty bow-to-office gap. The aft collar lands at the office deck edge. */}
+    <group position={[-16.25, 0.18, 0]}>
+      {/* Continuous load-bearing keel and broad landing deck. */}
+      <RoundedBox args={[11.35, 0.72, 7.05]} radius={0.48} smoothness={8} position={[0, 0.05, 0]} castShadow receiveShadow>
+        <meshPhysicalMaterial color="#102a40" metalness={0.94} roughness={0.2} clearcoat={1} />
+      </RoundedBox>
+      <RoundedBox args={[10.65, 0.18, 6.55]} radius={0.34} smoothness={7} position={[0, 0.48, 0]}>
+        <meshStandardMaterial color="#315b78" metalness={0.9} roughness={0.22} />
+      </RoundedBox>
+      <mesh position={[0, 0.585, 0]}>
+        <boxGeometry args={[9.95, 0.035, 5.92]} />
+        <meshStandardMaterial color="#102638" metalness={0.78} roughness={0.3} />
+      </mesh>
+      {/* Massive raised bridge shell with a tapered forward prow and aft docking collar. */}
+      <RoundedBox args={[9.7, 1.92, 5.95]} radius={0.72} smoothness={10} position={[-0.25, 1.42, 0]} castShadow receiveShadow>
+        <meshPhysicalMaterial color="#183d59" metalness={0.91} roughness={0.19} clearcoat={1} clearcoatRoughness={0.12} />
+      </RoundedBox>
+      <RoundedBox args={[4.1, 2.15, 6.35]} radius={0.62} smoothness={9} position={[-3.35, 1.58, 0]} castShadow>
+        <meshPhysicalMaterial color="#214d6c" metalness={0.9} roughness={0.2} clearcoat={1} />
+      </RoundedBox>
+      <RoundedBox args={[2.15, 2.02, 6.15]} radius={0.4} smoothness={8} position={[4.55, 1.42, 0]} castShadow>
+        <meshStandardMaterial color="#294e67" metalness={0.9} roughness={0.22} />
+      </RoundedBox>
+      {/* Panoramic forward observation glass, split into engineered panes. */}
+      <mesh position={[-5.31, 1.72, 0]} rotation={[0, 0, 0]}>
+        <boxGeometry args={[0.12, 1.12, 5.05]} />
+        <meshPhysicalMaterial color="#071b2c" metalness={0.72} roughness={0.08} transmission={0.32} transparent opacity={0.92} clearcoat={1} emissive="#087da4" emissiveIntensity={0.24} />
+      </mesh>
+      {[-1.72, 0, 1.72].map((z, i) => <mesh key={z} position={[-5.39, 1.72, z]}>
+        <boxGeometry args={[0.035, 0.92, 0.035]} />
+        <meshBasicMaterial color={i === 1 ? "#8af5ff" : "#4bc8ed"} />
+      </mesh>)}
+      {/* Long wraparound side glazing and heavy structural window frames. */}
+      {[-1, 1].map(side => <group key={side}>
+        <mesh position={[-2.15, 1.73, side * 3.01]} rotation={[0, 0, 0.08]}>
+          <boxGeometry args={[5.65, 0.88, 0.1]} />
+          <meshPhysicalMaterial color="#08243a" metalness={0.72} roughness={0.1} transparent opacity={0.86} emissive={side < 0 ? "#075d83" : "#075b68"} emissiveIntensity={0.22} clearcoat={1} />
+        </mesh>
+        {[-4.45, -2.7, -0.95, 0.8].map((x, i) => <mesh key={x} position={[x, 1.73, side * 3.09]} rotation={[0, 0, 0.08]}>
+          <boxGeometry args={[0.075, 1.18, 0.16]} />
+          <meshStandardMaterial color="#83aebe" metalness={0.92} roughness={0.18} />
+        </mesh>)}
+        <mesh position={[-2.05, 2.34, side * 3.02]}>
+          <boxGeometry args={[5.8, 0.12, 0.22]} />
+          <meshStandardMaterial color="#6b9db2" metalness={0.92} roughness={0.18} emissive="#164b65" emissiveIntensity={0.22} />
+        </mesh>
+        <mesh position={[-2.0, 1.12, side * 3.02]}>
+          <boxGeometry args={[5.8, 0.13, 0.22]} />
+          <meshStandardMaterial color="#416c82" metalness={0.9} roughness={0.2} />
+        </mesh>
+      </group>)}
+      {/* Roof armor: layered plates, heat vents and illuminated data channels. */}
+      <RoundedBox args={[7.35, 0.28, 5.2]} radius={0.3} smoothness={7} position={[-0.25, 2.52, 0]}>
+        <meshStandardMaterial color="#244c68" metalness={0.94} roughness={0.2} />
+      </RoundedBox>
+      {[-1.72, 0, 1.72].map((z, i) => <group key={z} position={[-0.15, 2.72, z]}>
+        <RoundedBox args={[6.2, 0.12, 1.28]} radius={0.16} smoothness={5}>
+          <meshStandardMaterial color={i === 1 ? "#39799a" : "#1b3d58"} metalness={0.92} roughness={0.18} />
+        </RoundedBox>
+        <mesh position={[0, 0.068, 0]}>
+          <boxGeometry args={[4.9, 0.025, 0.045]} />
+          <meshBasicMaterial color={i === 1 ? "#8af5ff" : "#3dbbe7"} />
+        </mesh>
+      </group>)}
+      {[-3.9, -2.9, -1.9, -0.9, 0.1, 1.1, 2.1, 3.1].map((x, i) => <group key={x} position={[x, 2.72, 0]}>
+        <mesh position={[0, 0.12, 0]}>
+          <boxGeometry args={[0.28, 0.16, 4.72]} />
+          <meshStandardMaterial color={i % 2 ? "#426d83" : "#182f43"} metalness={0.88} roughness={0.24} />
+        </mesh>
+        <mesh position={[0, 0.205, 0]}>
+          <boxGeometry args={[0.09, 0.018, 3.9]} />
+          <meshBasicMaterial color={i % 2 ? "#64d9ed" : "#f2b96b"} />
+        </mesh>
+      </group>)}
+      {/* Aft docking ring physically bridges the cockpit into the office spine. */}
+      <RoundedBox args={[1.15, 2.25, 6.65]} radius={0.22} smoothness={6} position={[5.08, 1.48, 0]}>
+        <meshStandardMaterial color="#7898a7" metalness={0.94} roughness={0.18} />
+      </RoundedBox>
+      <mesh position={[5.68, 1.48, 0]}>
+        <boxGeometry args={[0.08, 1.78, 5.9]} />
+        <meshBasicMaterial color="#62eaff" />
+      </mesh>
+      {/* Command pit: pilot stations, floating instrument screens and central holo table. */}
+      {[-1.62, 1.62].map((z, i) => <group key={z} position={[1.45, 0.72, z]}>
+        <RoundedBox args={[1.42, 0.16, 1.18]} radius={0.12} smoothness={5} position={[0, 0.34, 0]}>
+          <meshStandardMaterial color="#101d2b" metalness={0.8} roughness={0.24} />
+        </RoundedBox>
+        <RoundedBox args={[0.92, 0.62, 0.09]} radius={0.06} smoothness={5} position={[-0.18, 0.82, -0.34]} rotation={[-0.2, 0, 0]}>
+          <meshPhysicalMaterial color="#020a12" metalness={0.86} roughness={0.12} clearcoat={1} emissive={i ? "#075c70" : "#07517a"} emissiveIntensity={0.35} />
+        </RoundedBox>
+        <mesh position={[-0.18, 0.83, -0.285]} rotation={[-0.2, 0, 0]}>
+          <planeGeometry args={[0.76, 0.46]} />
+          <meshBasicMaterial color={i ? "#2ce1cf" : "#42c9ff"} />
+        </mesh>
+        {[-0.38, -0.12, 0.14].map((x, k) => <mesh key={x} position={[x, 0.45, 0.22]}>
+          <boxGeometry args={[0.16, 0.035, 0.13]} />
+          <meshStandardMaterial color={k === 1 ? "#66e8ef" : "#7896a5"} metalness={0.8} />
+        </mesh>)}
+      </group>)}
+      <group position={[-1.05, 0.76, 0]}>
+        <cylinderGeometry args={[0.01, 0.01, 0.01, 8]} />
+        <mesh position={[0, 0.48, 0]}>
+          <cylinderGeometry args={[0.78, 0.92, 0.18, 32]} />
+          <meshPhysicalMaterial color="#163e56" metalness={0.9} roughness={0.18} emissive="#087da4" emissiveIntensity={0.25} />
+        </mesh>
+        <mesh position={[0, 0.72, 0]}>
+          <sphereGeometry args={[0.48, 24, 18]} />
+          <meshBasicMaterial color="#5beaff" transparent opacity={0.42} />
+        </mesh>
+        <mesh position={[0, 0.72, 0]}>
+          <torusGeometry args={[0.62, 0.035, 10, 40]} />
+          <meshBasicMaterial color="#8af5ff" />
+        </mesh>
+      </group>
+      {/* Perimeter light strips, access hatches and exposed armored underside. */}
+      {[-1, 1].map(side => <group key={side}>
+        <mesh position={[0, 0.43, side * 3.48]}>
+          <boxGeometry args={[10.25, 0.075, 0.075]} />
+          <meshBasicMaterial color={side < 0 ? "#50d8f5" : "#5ce4d1"} />
+        </mesh>
+        {[-4.35, -2.55, -0.75, 1.05, 2.85, 4.45].map((x, i) => <group key={x} position={[x, 0.03, side * 3.28]}>
+          <RoundedBox args={[0.72, 0.16, 0.34]} radius={0.06} smoothness={4}>
+            <meshStandardMaterial color="#52778a" metalness={0.88} roughness={0.24} />
+          </RoundedBox>
+          <mesh position={[0, 0.09, side * 0.02]}>
+            <boxGeometry args={[0.32, 0.025, 0.025]} />
+            <meshBasicMaterial color={i % 2 ? "#5ce4d1" : "#f2b96b"} />
+          </mesh>
+        </group>)}
+      </group>)}
+      <pointLight position={[-3.8, 2.15, 0]} color="#38c9f2" intensity={1.2} distance={9} />
+      <pointLight position={[2.8, 2.1, 0]} color="#39e1ce" intensity={0.8} distance={7} />
+    </group>
     {/* Twin lateral shoulders are pulled OUT to port and starboard (Z +/-).
         Their inner edges remain outside the office footprint (|Z| > 7.2). */}
     {[-1, 1].map((side) => <group key={side} position={[-14.85, 0.22, side * 8.25]}>
