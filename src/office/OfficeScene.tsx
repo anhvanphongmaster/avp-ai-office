@@ -419,8 +419,7 @@ function buildHallRoute(from: RoomId, to: AreaId) {
 
 function HallCourier({ index, color, label, tasks, onComplete }: { index: number; color: string; label: string; tasks: { to: AreaId; key: number }[]; onComplete: (keys: number[]) => void }) {
   const root = useRef<THREE.Group>(null);
-  const segment = useRef(0);
-  const startedAt = useRef(0);
+  const startedAt = useRef<number | null>(null);
   const route = useMemo(() => {
     const from = activeRobots[index];
     const all: THREE.Vector3[] = [];
@@ -441,6 +440,7 @@ function HallCourier({ index, color, label, tasks, onComplete }: { index: number
   }, [route]);
   useFrame(({ clock }) => {
     if (!root.current || !tasks.length || route.length < 2) return;
+    if (startedAt.current === null) startedAt.current = clock.getElapsedTime();
     const elapsed = clock.getElapsedTime() - startedAt.current;
     const speed = .72;
     const length = curves.getLength();
