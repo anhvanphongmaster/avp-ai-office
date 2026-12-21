@@ -20,7 +20,7 @@ const ROOM_D = 4.1;
 const WALL_H = 1.42;
 const activeRobots: RoomId[] = ["research", "content", "media", "customer", "technology", "social"];
 
-function Robot({ position, color, label, ceo = false, selected = false, onClick, walking = false, facing = 0, working = false, interactive = true, showLabel = true, gesture = null }: { position: [number, number, number]; color: string; label: string; ceo?: boolean; selected?: boolean; onClick?: () => void; walking?: boolean; facing?: number; working?: boolean; interactive?: boolean; showLabel?: boolean; gesture?: "handoff" | "receive" | null }) {
+function Robot({ position, color, label, ceo = false, selected = false, onClick, walking = false, facing = 0, working = false, interactive = true, showLabel = true, warningCount = 0, gesture = null }: { position: [number, number, number]; color: string; label: string; ceo?: boolean; selected?: boolean; onClick?: () => void; walking?: boolean; facing?: number; working?: boolean; interactive?: boolean; showLabel?: boolean; warningCount?: number; gesture?: "handoff" | "receive" | null }) {
   const root = useRef<THREE.Group>(null);
   const head = useRef<THREE.Group>(null);
   const leftArm = useRef<THREE.Group>(null);
@@ -130,7 +130,7 @@ function Robot({ position, color, label, ceo = false, selected = false, onClick,
       {selected && <pointLight position={[0, 0.7, 0.5]} color={color} intensity={1.4} distance={2.8} />}
       {showLabel && <Html position={[0, 1.12, 0]} center distanceFactor={15} zIndexRange={[30, 0]}>
         <div className={`bot-label ${ceo ? "bot-ceo" : ""}`} style={{ "--bot-color": color } as React.CSSProperties}>
-          <i />{label}
+          <i />{label}{warningCount>3&&<strong className="bot-overload-mark">!</strong>}
         </div>
       </Html>}
     </group>
@@ -579,7 +579,7 @@ const loungePatrols: [number,number][][] = [
   [[0,3.8],[-2.8,3.7],[2.9,-3.7]],
 ];
 
-function HallCourier({ index, color, label, task, autoMode, onComplete }: { index: number; color: string; label: string; task?: { to: AreaId; key: number; returnHome?: boolean }; autoMode: boolean; onComplete: (key: number) => void }) {
+function HallCourier({ index, color, label, task, autoMode, warningCount, onComplete }: { index: number; color: string; label: string; task?: { to: AreaId; key: number; returnHome?: boolean }; autoMode: boolean; warningCount: number; onComplete: (key: number) => void }) {
   const root=useRef<THREE.Group>(null);
   const position=useRef(new THREE.Vector3());
   const route=useRef<THREE.Vector3[]>([]);
@@ -709,7 +709,7 @@ function HallCourier({ index, color, label, task, autoMode, onComplete }: { inde
       root.current.position.y+=Math.abs(Math.sin(now*4+index))*.022;
     }
   });
-  return <group ref={root} position={[home.x,home.y,home.z]}><Robot position={[0,0,0]} color={color} label={label} walking showLabel gesture={gesture}/></group>;
+  return <group ref={root} position={[home.x,home.y,home.z]}><Robot position={[0,0,0]} color={color} label={label} walking showLabel warningCount={warningCount} gesture={gesture}/></group>;
 }
 
 function makeGlobeTexture() {
@@ -1082,7 +1082,7 @@ function Scene({ agentModes, selected, onSelect, onBackground, dispatches, onDis
     <ShipCabin onComputerSelect={onComputerSelect} />
     <OfficeFloor />
     {departments.map((room) => <Room key={room.id} room={room} onSelect={() => onSelect(room.id)} />)}
-    {agentQueues.map((tasks,index) => <HallCourier key={activeRobots[index]} index={index} color={departments[index].color} label={departments[index].title} autoMode={agentModes[activeRobots[index]] === "automatic"} task={tasks[0] ? {to:tasks[0].to,key:tasks[0].key,returnHome:tasks[0].returnHome} : undefined} onComplete={(key) => onDispatchComplete([key])} />)}
+    {agentQueues.map((tasks,index) => <HallCourier key={activeRobots[index]} index={index} color={departments[index].color} label={departments[index].title} autoMode={agentModes[activeRobots[index]] === "automatic"} warningCount={tasks.length} task={tasks[0] ? {to:tasks[0].to,key:tasks[0].key,returnHome:tasks[0].returnHome} : undefined} onComplete={(key) => onDispatchComplete([key])} />)}
     <Hub selected={selected === "ceo"} onSelect={() => onSelect("ceo")} menuMode={compact} />
     <Lounge selected={selected === "lounge"} onSelect={() => onSelect("lounge")} menuMode={compact} />
     <SideEngines />
