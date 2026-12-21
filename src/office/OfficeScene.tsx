@@ -958,64 +958,47 @@ function MeteorStreams() {
 
 function BowArmor() {
   const geometry = useMemo(() => {
-    // Top-down XZ planform: broad shoulders taper into a forward-pointing prow.
-    // Shape is authored in XY, then rotated onto the ship deck (XZ).
     const shape = new THREE.Shape();
-    shape.moveTo(-8.9, -1.35);
-    shape.lineTo(8.9, -1.35);
-    shape.lineTo(8.9, -0.05);
-    shape.lineTo(7.35, 1.35);
-    shape.lineTo(5.2, 2.75);
-    shape.lineTo(2.75, 4.0);
-    shape.lineTo(0, 4.75);
-    shape.lineTo(-2.75, 4.0);
-    shape.lineTo(-5.2, 2.75);
-    shape.lineTo(-7.35, 1.35);
-    shape.lineTo(-8.9, -0.05);
-    shape.closePath();
-    const g = new THREE.ExtrudeGeometry(shape, {
-      depth: 1.05,
-      bevelEnabled: true,
-      bevelSegments: 2,
-      steps: 1,
-      bevelSize: 0.16,
-      bevelThickness: 0.12,
-      curveSegments: 1
-    });
-    g.translate(0, 0, -0.525);
-    g.rotateX(-Math.PI / 2);
-    g.computeVertexNormals();
+    shape.moveTo(-8.9, -1.35); shape.lineTo(8.9, -1.35);
+    shape.lineTo(8.9, -0.05); shape.lineTo(7.35, 1.35);
+    shape.lineTo(5.2, 2.75); shape.lineTo(2.75, 4.0);
+    shape.lineTo(0, 4.75); shape.lineTo(-2.75, 4.0);
+    shape.lineTo(-5.2, 2.75); shape.lineTo(-7.35, 1.35);
+    shape.lineTo(-8.9, -0.05); shape.closePath();
+    const g = new THREE.ExtrudeGeometry(shape, { depth: 1.05, bevelEnabled: true, bevelSegments: 3, steps: 1, bevelSize: 0.18, bevelThickness: 0.14, curveSegments: 2 });
+    g.translate(0, 0, -0.525); g.rotateX(-Math.PI / 2); g.computeVertexNormals();
     return g;
   }, []);
   return <group>
-    <mesh geometry={geometry} castShadow receiveShadow>
-      <meshStandardMaterial color="#294d66" metalness={0.88} roughness={0.25} />
-    </mesh>
-    <lineSegments geometry={new THREE.EdgesGeometry(geometry)}>
-      <lineBasicMaterial color="#63dff4" transparent opacity={0.72} />
-    </lineSegments>
-    {/* Raised center armor spine, aligned with the pointed prow. */}
-    <mesh position={[0, 0.58, -1.35]}>
-      <boxGeometry args={[2.2, 0.16, 4.5]} />
-      <meshStandardMaterial color="#477f9b" metalness={0.86} roughness={0.2} emissive="#164d69" emissiveIntensity={0.34} />
-    </mesh>
-    {[-1, 1].map((side) => <group key={side} position={[side * 5.7, 0.48, -0.1]} rotation={[0, side * 0.22, side * -0.08]}>
-      <mesh>
-        <boxGeometry args={[4.2, 0.18, 2.15]} />
-        <meshStandardMaterial color="#527f98" metalness={0.86} roughness={0.22} />
-      </mesh>
-      <mesh position={[0, 0.105, -0.08]}>
-        <boxGeometry args={[3.35, 0.045, 1.45]} />
-        <meshBasicMaterial color="#75eaff" />
-      </mesh>
-      {[-1, 1].map((edge) => <mesh key={edge} position={[edge * 1.62, 0.13, 0]}>
-        <boxGeometry args={[0.08, 0.05, 1.7]} />
-        <meshBasicMaterial color="#a1f5ff" />
-      </mesh>)}
+    <mesh geometry={geometry} castShadow receiveShadow><meshStandardMaterial color="#203f59" metalness={0.9} roughness={0.23} /></mesh>
+    <lineSegments geometry={new THREE.EdgesGeometry(geometry)}><lineBasicMaterial color="#54dff5" transparent opacity={0.76} /></lineSegments>
+    {/* Enclosed cockpit pod: sealed shell, low profile, no interior visible. */}
+    <RoundedBox args={[7.15, 0.92, 5.0]} radius={0.34} smoothness={6} position={[0, 0.67, -0.12]} castShadow receiveShadow>
+      <meshPhysicalMaterial color="#142c40" metalness={0.9} roughness={0.22} clearcoat={0.9} />
+    </RoundedBox>
+    <RoundedBox args={[6.55, 0.13, 4.55]} radius={0.16} smoothness={5} position={[0, 1.18, -0.08]}>
+      <meshStandardMaterial color="#426f8a" metalness={0.86} roughness={0.2} emissive="#123d59" emissiveIntensity={0.3} />
+    </RoundedBox>
+    {/* Armored panoramic windshield faces forward, toward the pointed bow. */}
+    <RoundedBox args={[5.45, 0.43, 0.075]} radius={0.09} smoothness={5} position={[0, 0.79, -2.66]}>
+      <meshPhysicalMaterial color="#061b2c" metalness={0.82} roughness={0.12} clearcoat={1} emissive="#08759a" emissiveIntensity={0.32} />
+    </RoundedBox>
+    <mesh position={[0, 1.03, -2.70]}><boxGeometry args={[5.7, 0.055, 0.09]} /><meshBasicMaterial color="#6cecff" /></mesh>
+    {[-2.78, 2.78].map((x) => <group key={x} position={[x, 0.72, -2.56]}>
+      <mesh><boxGeometry args={[0.18, 0.92, 0.22]} /><meshStandardMaterial color="#668da1" metalness={0.88} roughness={0.2} /></mesh>
+      <mesh position={[0, 0.02, -0.13]}><boxGeometry args={[0.07, 0.55, 0.025]} /><meshBasicMaterial color="#8cf4ff" /></mesh>
+    </group>)}
+    {[-2.45, -1.25, 0, 1.25, 2.45].map((x, i) => <group key={x} position={[x, 1.28, 0.82]}>
+      <mesh rotation={[0, 0, i % 2 ? 0.08 : -0.08]}><boxGeometry args={[0.62, 0.09, 1.75]} /><meshStandardMaterial color={i % 2 ? "#315c77" : "#527f99"} metalness={0.88} roughness={0.2} /></mesh>
+      <mesh position={[0, 0.055, 0.02]}><boxGeometry args={[0.32, 0.018, 1.12]} /><meshBasicMaterial color={i % 2 ? "#63e8f4" : "#f0b96d"} /></mesh>
+    </group>)}
+    <mesh position={[0, 0.28, -3.45]}><boxGeometry args={[0.12, 0.055, 1.75]} /><meshBasicMaterial color="#a4f8ff" /></mesh>
+    {[-1, 1].map((side) => <group key={side} position={[side * 3.25, 0.35, -2.9]}>
+      <mesh rotation={[0, side * 0.25, side * -0.12]}><boxGeometry args={[0.1, 0.08, 1.55]} /><meshBasicMaterial color="#66e8f5" /></mesh>
+      <mesh position={[side * 0.2, 0.02, -0.1]}><boxGeometry args={[0.42, 0.06, 0.16]} /><meshBasicMaterial color="#f2bd70" /></mesh>
     </group>)}
   </group>;
 }
-
 function ShipCabin() {
   const engineLights = useRef<THREE.Group>(null);
   useFrame(({ clock }) => {
@@ -1034,29 +1017,7 @@ function ShipCabin() {
       <meshStandardMaterial color="#172c3b" metalness={0.86} roughness={0.28} />
     </mesh>
     {/* Removed the two dark cone-shaped protrusions from the bow and stern. */}
-    {/* Swept wings and side engine nacelles create a readable spacecraft silhouette from outside. */}
-    {[-1, 1].map((side) => <group key={side} position={[0, -0.48, side * 14.8]} rotation={[0, Math.PI / 2, 0]}>
-      <mesh rotation={[0, side * -0.08, 0]}>
-        <boxGeometry args={[8.4, 0.48, 17.8]} />
-        <meshStandardMaterial color="#547b91" metalness={0.72} roughness={0.26} emissive="#173e56" emissiveIntensity={0.22} />
-      </mesh>
-      <mesh position={[side * 2.8, 0.18, -1.5]} rotation={[0, 0, side * -0.06]}>
-        <boxGeometry args={[2.1, 0.32, 13.4]} />
-        <meshStandardMaterial color="#78a9bc" metalness={0.68} roughness={0.24} emissive="#245b76" emissiveIntensity={0.28} />
-      </mesh>
-      <mesh position={[side * 2.9, 0.15, 7.2]}>
-        <cylinderGeometry args={[0.88, 1.08, 3.6, 20]} />
-        <meshStandardMaterial color="#182d3c" metalness={0.88} roughness={0.22} />
-      </mesh>
-      <mesh position={[side * 2.9, 0.15, 9.08]} rotation={[Math.PI / 2, 0, 0]}>
-        <torusGeometry args={[0.78, 0.12, 12, 28]} />
-        <meshStandardMaterial color="#6f9db0" metalness={0.8} roughness={0.2} emissive="#1b526d" emissiveIntensity={0.5} />
-      </mesh>
-      <mesh position={[side * 2.9, 0.15, 9.1]} rotation={[Math.PI / 2, 0, 0]}>
-        <circleGeometry args={[0.62, 28]} />
-        <meshBasicMaterial color="#6fe8ff" transparent opacity={0.78} />
-      </mesh>
-    </group>)}
+    {/* Side wings removed; preserve the main hull, cockpit and pointed bow. */}
     {/* Replace the old continuous glass perimeter with a low, armored spacecraft hull. */}
     {[-1, 1].map((side) => <group key={side} position={[0, -0.02, side * 9.1]} rotation={[0, Math.PI / 2, 0]}>
       <RoundedBox args={[0.72, 0.72, 18.2]} radius={0.16} smoothness={5}>
