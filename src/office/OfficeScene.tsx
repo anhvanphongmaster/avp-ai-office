@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { Html, OrbitControls, RoundedBox } from "@react-three/drei";
 import * as THREE from "three";
@@ -20,7 +20,7 @@ const ROOM_D = 4.1;
 const WALL_H = 1.42;
 const activeRobots: RoomId[] = ["research", "content", "media", "customer", "technology", "social"];
 
-function Robot({ position, color, label, ceo = false, selected = false, onClick, walking = false, facing = 0, working = false, interactive = true, showLabel = true }: { position: [number, number, number]; color: string; label: string; ceo?: boolean; selected?: boolean; onClick?: () => void; walking?: boolean; facing?: number; working?: boolean; interactive?: boolean; showLabel?: boolean }) {
+function Robot({ position, color, label, ceo = false, selected = false, onClick, walking = false, facing = 0, working = false, interactive = true, showLabel = true, gesture = null }: { position: [number, number, number]; color: string; label: string; ceo?: boolean; selected?: boolean; onClick?: () => void; walking?: boolean; facing?: number; working?: boolean; interactive?: boolean; showLabel?: boolean; gesture?: "handoff" | "receive" | null }) {
   const root = useRef<THREE.Group>(null);
   const head = useRef<THREE.Group>(null);
   const leftArm = useRef<THREE.Group>(null);
@@ -527,6 +527,14 @@ function HallCourier({ index, color, label, task, onComplete }: { index: number;
     if(route.current.length<2){position.current.copy(home);root.current.position.copy(position.current);return;}
     const now=clock.getElapsedTime();
     if(now<waitUntil.current){root.current.position.copy(position.current);return;}
+    if(waitUntil.current>0){
+      waitUntil.current=0;
+      if(stopPhase.current==="destination"){stopPhase.current=null;setGesture(null);}
+      else if(stopPhase.current==="home"){
+        stopPhase.current=null;setGesture(null);
+        if(task&&completedKey.current!==task.key){completedKey.current=task.key;onComplete(task.key);return;}
+      }
+    }
     const target=route.current[routeIndex.current];
     if(!target)return;
     const direction=target.clone().sub(position.current),distance=direction.length();
@@ -550,7 +558,7 @@ function HallCourier({ index, color, label, task, onComplete }: { index: number;
       root.current.position.y+=Math.abs(Math.sin(now*4+index))*.022;
     }
   });
-  return <group ref={root} position={[home.x,home.y,home.z]}><Robot position={[0,0,0]} color={color} label={label} walking showLabel/></group>;
+  return <group ref={root} position={[home.x,home.y,home.z]}><Robot position={[0,0,0]} color={color} label={label} walking showLabel gesture={gesture}/></group>;
 }
 
 function makeGlobeTexture() {
