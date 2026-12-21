@@ -332,7 +332,7 @@ function BilliardsTable() {
 }
 
 function Lounge({ selected, onSelect, menuMode }: { selected: boolean; onSelect: () => void; menuMode: boolean }) {
-  const w = 5.4; const d = 7.15; const h = 1.42; const opening = 1.45; const side = (d - opening) / 2;
+  const w = 7.1; const d = 8.8; const h = 1.42; const opening = 1.45; const side = (d - opening) / 2;
   const loungeTiles = useMemo(() => makeTileTexture("#38291f", "#9b7658"), []);
   const brownGlass = <meshPhysicalMaterial color="#b88960" transparent opacity={0.25} roughness={0.14} metalness={0.12} clearcoat={1} side={THREE.DoubleSide} depthWrite={false}/>;
   return (
@@ -360,9 +360,29 @@ function Lounge({ selected, onSelect, menuMode }: { selected: boolean; onSelect:
         <mesh position={[0,.82,0]}><cylinderGeometry args={[.25,.3,.09,32]}/><meshStandardMaterial color="#3c2b22" metalness={.45}/></mesh>
         <pointLight position={[0,1.5,.48]} color="#d99a6d" intensity={.32} distance={2}/>
       </group>
-      <group position={[-1.5, 0, -2.3]}>
+      <group position={[-2.25, 0, -.15]}>
         <mesh position={[0, 0.68, 0]}><boxGeometry args={[1.8, 0.2, 0.75]} /><meshStandardMaterial color="#d5bd9a" /></mesh>
         <mesh position={[-0.78, 1.05, 0]}><boxGeometry args={[0.22, 0.85, 0.78]} /><meshStandardMaterial color="#d5bd9a" /></mesh>
+      </group>
+      {/* Compact rest bunk: warm upholstery, raised frame and integrated reading light. */}
+      <group position={[2.05,0,2.85]}>
+        <RoundedBox args={[1.75,.22,2.35]} radius={.12} smoothness={5} position={[0,.48,0]} castShadow><meshPhysicalMaterial color="#6e4937" roughness={.42} clearcoat={.35}/></RoundedBox>
+        <RoundedBox args={[1.56,.16,2.12]} radius={.1} smoothness={5} position={[0,.64,0]}><meshPhysicalMaterial color="#c5b5a0" roughness={.82}/></RoundedBox>
+        <RoundedBox args={[1.48,.22,.48]} radius={.12} smoothness={5} position={[0,.82,-.78]}><meshStandardMaterial color="#e1d4c1" roughness={.9}/></RoundedBox>
+        {[-.72,.72].map(x=><mesh key={x} position={[x,.23,.9]}><cylinderGeometry args={[.055,.055,.46,16]}/><meshStandardMaterial color="#553a2c" metalness={.35}/></mesh>)}
+        <mesh position={[.76,1.22,-.82]}><boxGeometry args={[.035,.55,.035]}/><meshStandardMaterial color="#b58a58" metalness={.7}/></mesh>
+        <pointLight position={[.72,1.43,-.82]} color="#f5c98a" intensity={.28} distance={2}/>
+      </group>
+      {/* Two-bay robot charging dock with illuminated contact rails. */}
+      <group position={[-2.45,0,-2.65]}>
+        <RoundedBox args={[1.45,.24,.82]} radius={.12} smoothness={5} position={[0,.18,0]} castShadow><meshStandardMaterial color="#263b43" metalness={.72} roughness={.28}/></RoundedBox>
+        <mesh position={[0,.315,0]}><boxGeometry args={[1.18,.035,.58]}/><meshStandardMaterial color="#101e27" metalness={.35} roughness={.42}/></mesh>
+        {[-.38,.38].map(x=><group key={x} position={[x,.36,0]}>
+          <mesh><cylinderGeometry args={[.19,.19,.035,32]}/><meshStandardMaterial color="#142b34" metalness={.65}/></mesh>
+          <mesh position={[0,.025,0]}><torusGeometry args={[.145,.018,8,32]}/><meshBasicMaterial color="#55e5d4" emissive="#35d9d0" emissiveIntensity={1.1}/></mesh>
+          <mesh position={[0,.13,-.2]}><boxGeometry args={[.12,.28,.06]}/><meshStandardMaterial color="#6e8589" metalness={.8}/></mesh>
+        </group>)}
+        <mesh position={[0,.34,.39]}><boxGeometry args={[.42,.035,.035]}/><meshBasicMaterial color="#62e9d8"/></mesh>
       </group>
       {!menuMode && <Html position={[0, 2, 0]} center distanceFactor={17} zIndexRange={[20, 0]}><div className={`room-tag ${selected ? "room-tag-selected" : ""}`} style={{ "--accent": "#d7b575" } as React.CSSProperties}><i />Sảnh giải trí</div></Html>}
     </group>
