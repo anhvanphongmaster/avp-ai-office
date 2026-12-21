@@ -958,34 +958,62 @@ function MeteorStreams() {
 
 function BowArmor() {
   const geometry = useMemo(() => {
+    // Top-down XZ planform: broad shoulders taper into a forward-pointing prow.
+    // Shape is authored in XY, then rotated onto the ship deck (XZ).
     const shape = new THREE.Shape();
-    shape.moveTo(-9.1, -0.18);
-    shape.lineTo(-8.45, 0.38);
-    shape.lineTo(-6.7, 0.78);
-    shape.lineTo(-4.7, 0.98);
-    shape.lineTo(4.7, 0.98);
-    shape.lineTo(6.7, 0.78);
-    shape.lineTo(8.45, 0.38);
-    shape.lineTo(9.1, -0.18);
-    shape.lineTo(6.8, -0.43);
-    shape.lineTo(-6.8, -0.43);
+    shape.moveTo(-8.9, -1.35);
+    shape.lineTo(8.9, -1.35);
+    shape.lineTo(8.9, -0.05);
+    shape.lineTo(7.35, 1.35);
+    shape.lineTo(5.2, 2.75);
+    shape.lineTo(2.75, 4.0);
+    shape.lineTo(0, 4.75);
+    shape.lineTo(-2.75, 4.0);
+    shape.lineTo(-5.2, 2.75);
+    shape.lineTo(-7.35, 1.35);
+    shape.lineTo(-8.9, -0.05);
     shape.closePath();
     const g = new THREE.ExtrudeGeometry(shape, {
-      depth: 2.35,
+      depth: 1.05,
       bevelEnabled: true,
-      bevelSegments: 3,
+      bevelSegments: 2,
       steps: 1,
       bevelSize: 0.16,
       bevelThickness: 0.12,
       curveSegments: 1
     });
-    g.translate(0, 0, -1.175);
+    g.translate(0, 0, -0.525);
+    g.rotateX(-Math.PI / 2);
     g.computeVertexNormals();
     return g;
   }, []);
-  return <mesh geometry={geometry} castShadow receiveShadow>
-    <meshStandardMaterial color="#294d66" metalness={0.9} roughness={0.24} />
-  </mesh>;
+  return <group>
+    <mesh geometry={geometry} castShadow receiveShadow>
+      <meshStandardMaterial color="#294d66" metalness={0.88} roughness={0.25} />
+    </mesh>
+    <lineSegments geometry={new THREE.EdgesGeometry(geometry)}>
+      <lineBasicMaterial color="#63dff4" transparent opacity={0.72} />
+    </lineSegments>
+    {/* Raised center armor spine, aligned with the pointed prow. */}
+    <mesh position={[0, 0.58, -1.35]}>
+      <boxGeometry args={[2.2, 0.16, 4.5]} />
+      <meshStandardMaterial color="#477f9b" metalness={0.86} roughness={0.2} emissive="#164d69" emissiveIntensity={0.34} />
+    </mesh>
+    {[-1, 1].map((side) => <group key={side} position={[side * 5.7, 0.48, -0.1]} rotation={[0, side * 0.22, side * -0.08]}>
+      <mesh>
+        <boxGeometry args={[4.2, 0.18, 2.15]} />
+        <meshStandardMaterial color="#527f98" metalness={0.86} roughness={0.22} />
+      </mesh>
+      <mesh position={[0, 0.105, -0.08]}>
+        <boxGeometry args={[3.35, 0.045, 1.45]} />
+        <meshBasicMaterial color="#75eaff" />
+      </mesh>
+      {[-1, 1].map((edge) => <mesh key={edge} position={[edge * 1.62, 0.13, 0]}>
+        <boxGeometry args={[0.08, 0.05, 1.7]} />
+        <meshBasicMaterial color="#a1f5ff" />
+      </mesh>)}
+    </group>)}
+  </group>;
 }
 
 function ShipCabin() {
@@ -1045,43 +1073,18 @@ function ShipCabin() {
       <mesh position={[0, -0.31, 0]}><boxGeometry args={[0.9, 0.12, 17.2]} /><meshStandardMaterial color="#101f2d" metalness={0.82} roughness={0.3} /></mesh>
     </group>)}
 
-    {/* BOW · PHASE 1: faceted armored nose. The office footprint and floor remain untouched. */}
-    <group position={[0, -0.12, -10.55]}>
-      {/*
-        A single extruded polygon creates a true wedge profile instead of stacked flat boxes.
-        Cross-section is wider at the shoulders and tapers toward the nose.
-      */}
+    {/* BOW · TOP-DOWN PROW: a visible pointed planform, not a side-profile slab. */}
+    <group position={[0, 0.08, -9.65]}>
       <BowArmor />
-      <mesh position={[0, 0.53, -0.18]}>
-        <boxGeometry args={[10.8, 0.12, 1.72]} />
-        <meshStandardMaterial color="#477f9b" metalness={0.84} roughness={0.22} emissive="#164d69" emissiveIntensity={0.28} />
+      {/* Forward keel light and segmented amber/cyan service markers. */}
+      <mesh position={[0, 0.62, -3.95]}>
+        <boxGeometry args={[0.12, 0.045, 1.25]} />
+        <meshBasicMaterial color="#a3f7ff" />
       </mesh>
-      {[-1, 1].map((side) => <group key={side} position={[side * 6.55, 0.12, -0.34]} rotation={[0, side * 0.2, side * -0.12]}>
-        <mesh>
-          <boxGeometry args={[4.1, 0.46, 2.05]} />
-          <meshStandardMaterial color="#172f43" metalness={0.92} roughness={0.2} />
-        </mesh>
-        <mesh position={[0, 0.25, -0.08]}>
-          <boxGeometry args={[3.35, 0.065, 1.42]} />
-          <meshStandardMaterial color="#5d9db9" metalness={0.82} roughness={0.2} emissive="#1b6583" emissiveIntensity={0.36} />
-        </mesh>
-        {[-1, 1].map((edge) => <mesh key={edge} position={[edge * 1.62, 0.3, -0.12]}>
-          <boxGeometry args={[0.075, 0.07, 1.55]} />
-          <meshBasicMaterial color="#82efff" />
-        </mesh>)}
-        <mesh position={[0, -0.25, 0.35]}>
-          <boxGeometry args={[3.65, 0.12, 0.24]} />
-          <meshStandardMaterial color="#0d1e2b" metalness={0.9} roughness={0.25} />
-        </mesh>
+      {[-1, 1].map((side) => <group key={side} position={[side * 3.5, 0.62, -2.55]} rotation={[0, side * 0.38, 0]}>
+        <mesh><boxGeometry args={[0.08, 0.045, 1.55]} /><meshBasicMaterial color="#69e7f4" /></mesh>
+        <mesh position={[side * 0.42, 0, -0.2]}><boxGeometry args={[0.42, 0.045, 0.12]} /><meshBasicMaterial color="#f1b96d" /></mesh>
       </group>)}
-      <mesh position={[0, 0.18, -1.42]}>
-        <boxGeometry args={[5.4, 0.055, 0.1]} />
-        <meshBasicMaterial color="#8bf4ee" />
-      </mesh>
-      {[-4.8, -3.2, 3.2, 4.8].map((x, i) => <mesh key={x} position={[x, 0.48, -0.72]}>
-        <boxGeometry args={[0.72, 0.045, 0.52]} />
-        <meshBasicMaterial color={i % 2 ? "#65e5ed" : "#f1b96d"} />
-      </mesh>)}
     </group>
 
     {/* STERN: armored transverse bulkhead framing the twin aft engines. */}
