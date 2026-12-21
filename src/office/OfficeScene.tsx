@@ -967,11 +967,11 @@ function ShipCabin() {
         {/* Thin-bezel display with luminous interface, chart bars and data rows. */}
         <group position={[-1.05,1.48,0]} rotation={[0,0,-0.08]}>
           <mesh><boxGeometry args={[0.075,0.92,2.02]}/><meshStandardMaterial color="#101d29" metalness={0.82} roughness={0.22}/></mesh>
-          <mesh position={[0.041,0,0]}><planeGeometry args={[0.82,1.9]}/><meshBasicMaterial color="#061b2a" side={THREE.DoubleSide}/></mesh>
-          <mesh position={[0.043,0.29,0]}><planeGeometry args={[0.68,0.012]}/><meshBasicMaterial color="#46dfff" side={THREE.DoubleSide}/></mesh>
+          <mesh position={[0.041,0,0]} rotation={[0,Math.PI/2,0]}><planeGeometry args={[0.82,1.9]}/><meshBasicMaterial color="#061b2a" side={THREE.DoubleSide}/></mesh>
+          <mesh position={[0.043,0.29,0]} rotation={[0,Math.PI/2,0]}><planeGeometry args={[0.68,0.012]}/><meshBasicMaterial color="#46dfff" side={THREE.DoubleSide}/></mesh>
           {[-0.28,-0.08,0.12].map((y,n)=><mesh key={y} position={[0.044,y,-0.48]}><planeGeometry args={[0.48,0.012]}/><meshBasicMaterial color={n===1?"#7df0d0":"#4d9fca"} side={THREE.DoubleSide}/></mesh>)}
           {[-0.58,-0.38,-0.18,0.02,0.22,0.42].map((x,n)=><mesh key={x} position={[0.045,-0.12,x]}><planeGeometry args={[0.012,0.18+(n%2)*0.12]}/><meshBasicMaterial color={n%2?"#43d7e8":"#72e5c5"} side={THREE.DoubleSide}/></mesh>)}
-          <mesh position={[0.046,-0.32,0.42]}><planeGeometry args={[0.58,0.012]}/><meshBasicMaterial color="#f0c778" side={THREE.DoubleSide}/></mesh>
+          <mesh position={[0.046,-0.32,0.42]} rotation={[0,Math.PI/2,0]}><planeGeometry args={[0.58,0.012]}/><meshBasicMaterial color="#f0c778" side={THREE.DoubleSide}/></mesh>
         </group>
         {/* Keyboard and secondary control pad */}
         <mesh position={[-0.12,1.01,0.62]} rotation={[-0.08,0,0]}><boxGeometry args={[0.025,0.035,0.72]}/><meshStandardMaterial color="#101c25" metalness={0.4}/></mesh>
