@@ -579,7 +579,7 @@ const loungePatrols: [number,number][][] = [
   [[0,3.8],[-2.8,3.7],[2.9,-3.7]],
 ];
 
-function HallCourier({ index, color, label, task, onComplete }: { index: number; color: string; label: string; task?: { to: AreaId; key: number }; onComplete: (key: number) => void }) {
+function HallCourier({ index, color, label, task, autoMode, onComplete }: { index: number; color: string; label: string; task?: { to: AreaId; key: number; returnHome?: boolean }; autoMode: boolean; onComplete: (key: number) => void }) {
   const root=useRef<THREE.Group>(null);
   const position=useRef(new THREE.Vector3());
   const route=useRef<THREE.Vector3[]>([]);
@@ -636,21 +636,40 @@ function HallCourier({ index, color, label, task, onComplete }: { index: number;
       }else{
         returningHome=[current,home.clone()];
       }
-      const outward=buildHallRoute(activeRobots[index],task.to);
-      route.current=[...returningHome,...outward.slice(1),...outward.slice(0,-1).reverse().map(p=>p.clone())];
-      destinationIndex.current=returningHome.length+outward.length-2;
+      if(task.returnHome){
+        route.current=returningHome;
+        destinationIndex.current=null;
+      }else{
+        const outward=buildHallRoute(activeRobots[index],task.to);
+        route.current=[...returningHome,...outward.slice(1),...outward.slice(0,-1).reverse().map(p=>p.clone())];
+        destinationIndex.current=returningHome.length+outward.length-2;
+      }
       stopPhase.current=null;setGesture(null);
       routeIndex.current=1;waitUntil.current=0;
     }else if(!task&&activeTaskKey.current!==null){
       activeTaskKey.current=null;
-      const idle=makeLeisureRoute(current.distanceTo(home)<.6?home.clone():current);
-      route.current=idle.points;stopIndices.current=idle.stops;routeIndex.current=1;waitUntil.current=0;
+      if(autoMode){
+        const idle=makeLeisureRoute(current.distanceTo(home)<.6?home.clone():current);
+        route.current=idle.points;stopIndices.current=idle.stops;routeIndex.current=1;waitUntil.current=0;
+      }else{
+        route.current=[current,home.clone()];stopIndices.current=[];routeIndex.current=1;waitUntil.current=0;
+      }
     }else if(!task&&route.current.length===0){
       position.current.copy(home);
-      const idle=makeLeisureRoute(home);
-      route.current=idle.points;stopIndices.current=idle.stops;routeIndex.current=1;
+      if(autoMode){
+        const idle=makeLeisureRoute(home);
+        route.current=idle.points;stopIndices.current=idle.stops;routeIndex.current=1;
+      }else{route.current=[home.clone()];stopIndices.current=[];}
+    }else if(!task&&!autoMode&&route.current.length>1){
+      const current=position.current.clone();
+      if(current.x>9.6){
+        route.current=[current,...loungePath(current,new THREE.Vector3(10.0,.16,-1.0)),new THREE.Vector3(8.7,.16,-2.35),...buildHallRoute(activeRobots[index],"lounge").slice(0,3).reverse(),home.clone()];
+      }else{
+        route.current=[current,...route.current.slice(0,Math.max(1,routeIndex.current)).reverse().slice(1),home.clone()];
+      }
+      stopIndices.current=[];routeIndex.current=1;waitUntil.current=0;
     }
-  },[task?.key,task?.to,index,home]);
+  },[task?.key,task?.to,task?.returnHome,index,home,autoMode]);
 
   useFrame(({clock},delta)=>{
     if(!root.current)return;
@@ -1042,7 +1061,7 @@ function OfficeFloor() {
   </group>;
 }
 
-function Scene({ selected, onSelect, onBackground, dispatches, onDispatchComplete, compact, onComputerSelect, computerFocus, onComputerFocusComplete, onComputerReturnComplete }: { selected: AreaId; onSelect: (id: AreaId) => void; onBackground: () => void; dispatches: { from: RoomId; to: AreaId; key: number }[]; onDispatchComplete: (keys: number[]) => void; compact: boolean; onComputerSelect: (station: number) => void; computerFocus: number | null; onComputerFocusComplete: () => void; onComputerReturnComplete: () => void }) {
+function Scene({ agentMode, selected, onSelect, onBackground, dispatches, onDispatchComplete, compact, onComputerSelect, computerFocus, onComputerFocusComplete, onComputerReturnComplete }: { agentMode: "manual" | "automatic"; selected: AreaId; onSelect: (id: AreaId) => void; onBackground: () => void; dispatches: { from: RoomId; to: AreaId; key: number; returnHome?: boolean }[]; onDispatchComplete: (keys: number[]) => void; compact: boolean; onComputerSelect: (station: number) => void; computerFocus: number | null; onComputerFocusComplete: () => void; onComputerReturnComplete: () => void }) {
   const agentQueues = activeRobots.map((from) => dispatches.filter((task) => task.from === from));
   return <Canvas
     // Keep the 3D office responsive on integrated GPUs and laptop displays.
@@ -1063,7 +1082,7 @@ function Scene({ selected, onSelect, onBackground, dispatches, onDispatchComplet
     <ShipCabin onComputerSelect={onComputerSelect} />
     <OfficeFloor />
     {departments.map((room) => <Room key={room.id} room={room} onSelect={() => onSelect(room.id)} />)}
-    {agentQueues.map((tasks,index) => <HallCourier key={activeRobots[index]} index={index} color={departments[index].color} label={departments[index].title} task={tasks[0] ? {to:tasks[0].to,key:tasks[0].key} : undefined} onComplete={(key) => onDispatchComplete([key])} />)}
+    {agentQueues.map((tasks,index) => <HallCourier key={activeRobots[index]} index={index} color={departments[index].color} label={departments[index].title} autoMode={agentMode === "automatic"} task={tasks[0] ? {to:tasks[0].to,key:tasks[0].key,returnHome:tasks[0].returnHome} : undefined} onComplete={(key) => onDispatchComplete([key])} />)}
     <Hub selected={selected === "ceo"} onSelect={() => onSelect("ceo")} menuMode={compact} />
     <Lounge selected={selected === "lounge"} onSelect={() => onSelect("lounge")} menuMode={compact} />
     <SideEngines />
@@ -1124,7 +1143,7 @@ function CameraRig({ selected, compact, computerFocus, onComputerFocusComplete, 
   return <OrbitControls ref={orbit} makeDefault enableDamping dampingFactor={0.08} minDistance={1} maxDistance={90} minPolarAngle={0.25} maxPolarAngle={Math.PI / 2.08} autoRotate={selected === null && !compact && computerFocus === null} autoRotateSpeed={0.12} />;
 }
 
-export default function OfficeScene({ selected, onSelect, onBackground, dispatches, onDispatchComplete, compact = false, onComputerSelect, computerFocus = null, onComputerFocusComplete = () => undefined, onComputerReturnComplete = () => undefined }: { selected: AreaId; onSelect: (id: AreaId) => void; onBackground: () => void; dispatches: { from: RoomId; to: AreaId; key: number }[]; onDispatchComplete: (keys: number[]) => void; compact?: boolean; onComputerSelect: (station: number) => void; computerFocus?: number | null; onComputerFocusComplete?: () => void; onComputerReturnComplete?: () => void }) {
-  return <Scene selected={selected} onSelect={onSelect} onBackground={onBackground} dispatches={dispatches} onDispatchComplete={onDispatchComplete} compact={compact} onComputerSelect={onComputerSelect} computerFocus={computerFocus} onComputerFocusComplete={onComputerFocusComplete} onComputerReturnComplete={onComputerReturnComplete} />;
+export default function OfficeScene({ agentMode = "manual", selected, onSelect, onBackground, dispatches, onDispatchComplete, compact = false, onComputerSelect, computerFocus = null, onComputerFocusComplete = () => undefined, onComputerReturnComplete = () => undefined }: { agentMode?: "manual" | "automatic"; selected: AreaId; onSelect: (id: AreaId) => void; onBackground: () => void; dispatches: { from: RoomId; to: AreaId; key: number }[]; onDispatchComplete: (keys: number[]) => void; compact?: boolean; onComputerSelect: (station: number) => void; computerFocus?: number | null; onComputerFocusComplete?: () => void; onComputerReturnComplete?: () => void }) {
+  return <Scene agentMode={agentMode} selected={selected} onSelect={onSelect} onBackground={onBackground} dispatches={dispatches} onDispatchComplete={onDispatchComplete} compact={compact} onComputerSelect={onComputerSelect} computerFocus={computerFocus} onComputerFocusComplete={onComputerFocusComplete} onComputerReturnComplete={onComputerReturnComplete} />;
 }
 
