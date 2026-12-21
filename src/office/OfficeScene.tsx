@@ -912,7 +912,69 @@ function ShipCabin() {
       <mesh position={[0, -0.31, 0]}><boxGeometry args={[0.9, 0.12, 17.2]} /><meshStandardMaterial color="#101f2d" metalness={0.82} roughness={0.3} /></mesh>
     </group>)}
 
-    {/* Former cockpit/bow platform removed; keep this area empty. */}
+    {/* ANGULAR COCKPIT — fits only the existing 5-column x 16-row forward deck gap.
+        Bounds: X -16.7..-9.625, Z -9..9. No rounded geometry; existing rooms/hull untouched. */}
+    <group position={[-13.16, 0, 0]}>
+      {/* Deck insert, flush with the existing tiled floor */}
+      <mesh position={[0,0.018,0]} receiveShadow>
+        <boxGeometry args={[7.02,0.075,17.88]}/>
+        <meshStandardMaterial color="#172d3e" metalness={0.72} roughness={0.32}/>
+      </mesh>
+      <mesh position={[0,0.06,0]}>
+        <boxGeometry args={[6.82,0.018,17.68]}/>
+        <meshBasicMaterial color="#173f55"/>
+      </mesh>
+      {/* Front faceted panoramic glazing: three flat panes and straight mullions */}
+      <group position={[-3.37,1.72,0]}>
+        {[-5.82,0,5.82].map((z,i)=><mesh key={z} position={[0,0,z]}>
+          <boxGeometry args={[0.09,3.12,5.72]}/>
+          <meshPhysicalMaterial color="#28718b" transparent opacity={0.25} metalness={0.45} roughness={0.16}/>
+        </mesh>)}
+        {[-8.75,-2.92,2.92,8.75].map(z=><mesh key={z} position={[0,0,z]}>
+          <boxGeometry args={[0.16,3.35,0.12]}/>
+          <meshStandardMaterial color="#385d70" metalness={0.82} roughness={0.24}/>
+        </mesh>)}
+        {[-1.56,1.56].map(y=><mesh key={y} position={[0,y,0]}>
+          <boxGeometry args={[0.2,0.075,17.8]}/>
+          <meshBasicMaterial color="#28dfff"/>
+        </mesh>)}
+      </group>
+      {/* Straight side glass walls, each split into flat rectangular panes */}
+      {[-1,1].map(side=><group key={side} position={[0,0,side*8.82]}>
+        <mesh position={[0,1.62,0]}>
+          <boxGeometry args={[6.68,2.95,0.08]}/>
+          <meshPhysicalMaterial color="#24647e" transparent opacity={0.2} metalness={0.4} roughness={0.18}/>
+        </mesh>
+        {[-3.25,-1.1,1.1,3.25].map(x=><mesh key={x} position={[x,1.62,0]}>
+          <boxGeometry args={[0.11,3.18,0.16]}/>
+          <meshStandardMaterial color="#385d70" metalness={0.82} roughness={0.24}/>
+        </mesh>)}
+        <mesh position={[0,3.17,0]}><boxGeometry args={[6.9,0.1,0.2]}/><meshBasicMaterial color="#28dfff"/></mesh>
+        <mesh position={[0,0.12,0]}><boxGeometry args={[6.9,0.12,0.22]}/><meshStandardMaterial color="#27495d" metalness={0.82}/></mesh>
+      </group>)}
+      {/* Rear partition with a square doorway aligned to the office entrance */}
+      {[-6.25,6.25].map(z=><mesh key={z} position={[3.43,1.55,z]}>
+        <boxGeometry args={[0.16,3.0,5.35]}/>
+        <meshPhysicalMaterial color="#24647e" transparent opacity={0.2} metalness={0.4} roughness={0.18}/>
+      </mesh>)}
+      <mesh position={[3.43,2.98,0]}><boxGeometry args={[0.18,0.14,5.35]}/><meshStandardMaterial color="#385d70" metalness={0.82}/></mesh>
+      {[-8.8,8.8].map(z=><mesh key={z} position={[3.43,1.58,z]}><boxGeometry args={[0.2,3.18,0.18]}/><meshStandardMaterial color="#385d70" metalness={0.82}/></mesh>)}
+      {/* Three forward-facing command stations, screens, keyboards and angular pilot chairs */}
+      {[-5.55,0,5.55].map((z,i)=><group key={z} position={[0.72,0,z]}>
+        <mesh position={[-0.25,0.88,0]}><boxGeometry args={[1.72,0.16,2.45]}/><meshStandardMaterial color="#9bb6c2" metalness={0.58} roughness={0.3}/></mesh>
+        <mesh position={[-0.83,1.38,0]} rotation={[0,0,-0.12]}><boxGeometry args={[0.12,0.92,2.12]}/><meshStandardMaterial color="#142a3b" metalness={0.72}/></mesh>
+        <mesh position={[-0.905,1.38,0]} rotation={[0,0,-0.12]}><boxGeometry args={[0.018,0.78,1.94]}/><meshBasicMaterial color={i===1?"#087ba8":"#06425e"}/></mesh>
+        <mesh position={[-0.94,1.38,0]} rotation={[0,0,-0.12]}><boxGeometry args={[0.02,0.035,1.75]}/><meshBasicMaterial color="#39e1ff"/></mesh>
+        <mesh position={[1.55,0.08,0]}><boxGeometry args={[0.68,0.12,0.72]}/><meshStandardMaterial color="#5e7885" metalness={0.8}/></mesh>
+        <mesh position={[1.55,0.42,0]}><boxGeometry args={[0.1,0.58,0.1]}/><meshStandardMaterial color="#8aa3ad" metalness={0.85}/></mesh>
+        <mesh position={[1.55,0.76,0]}><boxGeometry args={[0.9,0.16,0.86]}/><meshStandardMaterial color="#263f51" metalness={0.68}/></mesh>
+        <mesh position={[1.9,1.22,0]}><boxGeometry args={[0.16,0.88,0.86]}/><meshStandardMaterial color="#345a6d" metalness={0.62}/></mesh>
+      </group>)}
+      {/* Overhead straight beams, leaving the center open and preserving the original camera */}
+      {[-8.78,8.78].map(z=><mesh key={z} position={[0,3.28,z]}><boxGeometry args={[6.95,0.14,0.18]}/><meshStandardMaterial color="#203c50" metalness={0.82}/></mesh>)}
+      <mesh position={[-3.36,3.28,0]}><boxGeometry args={[0.18,0.14,17.7]}/><meshStandardMaterial color="#203c50" metalness={0.82}/></mesh>
+      <pointLight position={[-1.8,2.65,0]} color="#26cfff" intensity={1.1} distance={10}/>
+    </group>
 
     {/* STERN: armored transverse bulkhead framing the twin aft engines. */}
     <group position={[17.4, -0.02, 0]} rotation={[0, Math.PI / 2, 0]}>
