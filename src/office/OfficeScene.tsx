@@ -654,6 +654,11 @@ function HallCourier({ index, color, label, task, autoMode, warningCount, onComp
       }else{
         route.current=[current,home.clone()];stopIndices.current=[];routeIndex.current=1;waitUntil.current=0;
       }
+    }else if(!task&&autoMode&&stopIndices.current.length===0){
+      // Entering automatic mode from manual mode must start the leisure circuit
+      // immediately; the manual idle route contains a single home waypoint.
+      const idle=makeLeisureRoute(current.distanceTo(home)<.6?home.clone():current);
+      route.current=idle.points;stopIndices.current=idle.stops;routeIndex.current=1;waitUntil.current=0;
     }else if(!task&&route.current.length===0){
       position.current.copy(home);
       if(autoMode){
