@@ -1042,7 +1042,7 @@ function OfficeFloor() {
   </group>;
 }
 
-function Scene({ selected, onSelect, onBackground, dispatches, onDispatchComplete, compact, onComputerSelect, computerFocus }: { selected: AreaId; onSelect: (id: AreaId) => void; onBackground: () => void; dispatches: { from: RoomId; to: AreaId; key: number }[]; onDispatchComplete: (keys: number[]) => void; compact: boolean; onComputerSelect: (station: number) => void; computerFocus: number | null }) {
+function Scene({ selected, onSelect, onBackground, dispatches, onDispatchComplete, compact, onComputerSelect, computerFocus, onComputerFocusComplete, onComputerReturnComplete }: { selected: AreaId; onSelect: (id: AreaId) => void; onBackground: () => void; dispatches: { from: RoomId; to: AreaId; key: number }[]; onDispatchComplete: (keys: number[]) => void; compact: boolean; onComputerSelect: (station: number) => void; computerFocus: number | null; onComputerFocusComplete: () => void; onComputerReturnComplete: () => void }) {
   const agentQueues = activeRobots.map((from) => dispatches.filter((task) => task.from === from));
   return <Canvas
     // Keep the 3D office responsive on integrated GPUs and laptop displays.
@@ -1069,15 +1069,17 @@ function Scene({ selected, onSelect, onBackground, dispatches, onDispatchComplet
     <SideEngines />
     <PowerConduits />
 
-    <CameraRig selected={selected} compact={compact} computerFocus={computerFocus} />
+    <CameraRig selected={selected} compact={compact} computerFocus={computerFocus} onComputerFocusComplete={onComputerFocusComplete} onComputerReturnComplete={onComputerReturnComplete} />
   </Canvas>;
 }
 
-function CameraRig({ selected, compact, computerFocus }: { selected: AreaId; compact: boolean; computerFocus: number | null }) {
+function CameraRig({ selected, compact, computerFocus, onComputerFocusComplete, onComputerReturnComplete }: { selected: AreaId; compact: boolean; computerFocus: number | null; onComputerFocusComplete: () => void; onComputerReturnComplete: () => void }) {
   const orbit = useRef<React.ElementRef<typeof OrbitControls>>(null);
   const { camera } = useThree();
   const destination = useRef(new THREE.Vector3(20, 21, 23));
   const target = useRef(new THREE.Vector3(0, 0, 0));
+  const focusArrived = useRef(false);
+  const returnArrived = useRef(false);
   const destinations = useMemo(() => new Map<AreaId, [THREE.Vector3, THREE.Vector3]>([
     [null, [new THREE.Vector3(20, 21, 23), new THREE.Vector3(0, 0, 0)]],
     ["ceo", [new THREE.Vector3(7.3, 7.5, 8.1), new THREE.Vector3(0, 0.6, 0)]],
@@ -1087,10 +1089,13 @@ function CameraRig({ selected, compact, computerFocus }: { selected: AreaId; com
   useEffect(() => {
     if (computerFocus !== null) {
       const z = [-5.55, 0, 5.55][computerFocus];
-      destination.current.set(-9.3, 3.15, z);
+      destination.current.set(-11.95, 1.72, z);
       target.current.set(-13.48, 1.48, z);
+      focusArrived.current = false;
+      returnArrived.current = false;
       return;
     }
+    returnArrived.current = false;
     if (compact) {
       destination.current.set(40, 43, 47);
       target.current.set(0, 0, 0);
@@ -1107,8 +1112,16 @@ function CameraRig({ selected, compact, computerFocus }: { selected: AreaId; com
     camera.position.lerp(destination.current, blend);
     controls.target.lerp(target.current, blend);
     controls.update();
+    if (computerFocus !== null && !focusArrived.current && camera.position.distanceTo(destination.current) < 0.18) {
+      focusArrived.current = true;
+      onComputerFocusComplete();
+    }
+    if (computerFocus === null && !returnArrived.current && camera.position.distanceTo(destination.current) < 0.18) {
+      returnArrived.current = true;
+      onComputerReturnComplete();
+    }
   });
-  return <OrbitControls ref={orbit} makeDefault enableDamping dampingFactor={0.08} minDistance={7} maxDistance={90} minPolarAngle={0.25} maxPolarAngle={Math.PI / 2.08} autoRotate={selected === null && !compact} autoRotateSpeed={0.12} />;
+  return <OrbitControls ref={orbit} makeDefault enableDamping dampingFactor={0.08} minDistance={1} maxDistance={90} minPolarAngle={0.25} maxPolarAngle={Math.PI / 2.08} autoRotate={selected === null && !compact && computerFocus === null} autoRotateSpeed={0.12} />;
 }
 
 export default function OfficeScene({ selected, onSelect, onBackground, dispatches, onDispatchComplete, compact = false, onComputerSelect, computerFocus = null }: { selected: AreaId; onSelect: (id: AreaId) => void; onBackground: () => void; dispatches: { from: RoomId; to: AreaId; key: number }[]; onDispatchComplete: (keys: number[]) => void; compact?: boolean; onComputerSelect: (station: number) => void; computerFocus?: number | null }) {
