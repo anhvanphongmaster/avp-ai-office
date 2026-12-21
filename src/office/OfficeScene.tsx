@@ -1042,7 +1042,7 @@ function OfficeFloor() {
   </group>;
 }
 
-function Scene({ selected, onSelect, onBackground, dispatches, onDispatchComplete, compact, onComputerSelect }: { selected: AreaId; onSelect: (id: AreaId) => void; onBackground: () => void; dispatches: { from: RoomId; to: AreaId; key: number }[]; onDispatchComplete: (keys: number[]) => void; compact: boolean; onComputerSelect: (station: number) => void }) {
+function Scene({ selected, onSelect, onBackground, dispatches, onDispatchComplete, compact, onComputerSelect, computerFocus }: { selected: AreaId; onSelect: (id: AreaId) => void; onBackground: () => void; dispatches: { from: RoomId; to: AreaId; key: number }[]; onDispatchComplete: (keys: number[]) => void; compact: boolean; onComputerSelect: (station: number) => void; computerFocus: number | null }) {
   const agentQueues = activeRobots.map((from) => dispatches.filter((task) => task.from === from));
   return <Canvas
     // Keep the 3D office responsive on integrated GPUs and laptop displays.
@@ -1069,11 +1069,11 @@ function Scene({ selected, onSelect, onBackground, dispatches, onDispatchComplet
     <SideEngines />
     <PowerConduits />
 
-    <CameraRig selected={selected} compact={compact} />
+    <CameraRig selected={selected} compact={compact} computerFocus={computerFocus} />
   </Canvas>;
 }
 
-function CameraRig({ selected, compact }: { selected: AreaId; compact: boolean }) {
+function CameraRig({ selected, compact, computerFocus }: { selected: AreaId; compact: boolean; computerFocus: number | null }) {
   const orbit = useRef<React.ElementRef<typeof OrbitControls>>(null);
   const { camera } = useThree();
   const destination = useRef(new THREE.Vector3(20, 21, 23));
@@ -1085,6 +1085,12 @@ function CameraRig({ selected, compact }: { selected: AreaId; compact: boolean }
     ...departments.map((room) => [room.id, [new THREE.Vector3(room.position[0] + 5.2, 7.5, room.position[2] + (room.side === "north" ? 6.2 : -6.2)), new THREE.Vector3(room.position[0], 0.4, room.position[2])]] as [RoomId, [THREE.Vector3, THREE.Vector3]]),
   ]), []);
   useEffect(() => {
+    if (computerFocus !== null) {
+      const z = [-5.55, 0, 5.55][computerFocus];
+      destination.current.set(-9.3, 3.15, z);
+      target.current.set(-13.48, 1.48, z);
+      return;
+    }
     if (compact) {
       destination.current.set(40, 43, 47);
       target.current.set(0, 0, 0);
@@ -1093,7 +1099,7 @@ function CameraRig({ selected, compact }: { selected: AreaId; compact: boolean }
     const next = destinations.get(selected)!;
     destination.current.copy(next[0]);
     target.current.copy(next[1]);
-  }, [compact, destinations, selected]);
+  }, [compact, destinations, selected, computerFocus]);
   useFrame((_, delta) => {
     const controls = orbit.current;
     if (!controls) return;
@@ -1105,7 +1111,7 @@ function CameraRig({ selected, compact }: { selected: AreaId; compact: boolean }
   return <OrbitControls ref={orbit} makeDefault enableDamping dampingFactor={0.08} minDistance={7} maxDistance={90} minPolarAngle={0.25} maxPolarAngle={Math.PI / 2.08} autoRotate={selected === null && !compact} autoRotateSpeed={0.12} />;
 }
 
-export default function OfficeScene({ selected, onSelect, onBackground, dispatches, onDispatchComplete, compact = false, onComputerSelect }: { selected: AreaId; onSelect: (id: AreaId) => void; onBackground: () => void; dispatches: { from: RoomId; to: AreaId; key: number }[]; onDispatchComplete: (keys: number[]) => void; compact?: boolean; onComputerSelect: (station: number) => void }) {
-  return <Scene selected={selected} onSelect={onSelect} onBackground={onBackground} dispatches={dispatches} onDispatchComplete={onDispatchComplete} compact={compact} onComputerSelect={onComputerSelect} />;
+export default function OfficeScene({ selected, onSelect, onBackground, dispatches, onDispatchComplete, compact = false, onComputerSelect, computerFocus = null }: { selected: AreaId; onSelect: (id: AreaId) => void; onBackground: () => void; dispatches: { from: RoomId; to: AreaId; key: number }[]; onDispatchComplete: (keys: number[]) => void; compact?: boolean; onComputerSelect: (station: number) => void; computerFocus?: number | null }) {
+  return <Scene selected={selected} onSelect={onSelect} onBackground={onBackground} dispatches={dispatches} onDispatchComplete={onDispatchComplete} compact={compact} onComputerSelect={onComputerSelect} computerFocus={computerFocus} />;
 }
 
