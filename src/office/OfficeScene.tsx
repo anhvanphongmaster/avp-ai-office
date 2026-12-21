@@ -360,6 +360,29 @@ function HallCourier({ index, color, destination = "ceo", onComplete }: { index:
   return <group ref={root}><Robot position={[0, 0, 0]} color={color} label="" walking /></group>;
 }
 
+function makeGlobeTexture() {
+  const canvas=document.createElement("canvas");canvas.width=1024;canvas.height=512;
+  const ctx=canvas.getContext("2d")!;
+  const bg=ctx.createLinearGradient(0,0,0,512);bg.addColorStop(0,"#17627b");bg.addColorStop(.5,"#0c4564");bg.addColorStop(1,"#082b49");
+  ctx.fillStyle=bg;ctx.fillRect(0,0,1024,512);
+  ctx.strokeStyle="rgba(140,236,235,.24)";ctx.lineWidth=1;
+  for(let y=0;y<=512;y+=32){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(1024,y);ctx.stroke();}
+  for(let x=0;x<=1024;x+=64){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,512);ctx.stroke();}
+  const land="#66c8a8";ctx.fillStyle=land;
+  const shapes=[
+    [[90,95],[135,58],[195,65],[224,102],[205,145],[175,168],[160,220],[128,205],[110,155]],
+    [[205,230],[245,250],[260,302],[240,370],[215,420],[190,365],[178,300]],
+    [[390,95],[440,72],[490,92],[512,132],[480,155],[450,142],[430,180],[395,145]],
+    [[440,178],[485,190],[510,250],[488,330],[455,385],[430,320],[415,245]],
+    [[510,85],[575,55],[660,70],[720,110],[700,150],[635,160],[590,140],[550,175],[510,140]],
+    [[590,185],[655,170],[710,205],[725,270],[680,300],[640,265],[600,245]],
+    [[760,330],[810,310],[850,335],[835,380],[790,390]],
+    [[850,95],[900,82],[935,115],[910,150],[870,145]]
+  ];
+  for(const pts of shapes){ctx.beginPath();ctx.moveTo(pts[0][0],pts[0][1]);for(let i=1;i<pts.length;i++)ctx.lineTo(pts[i][0],pts[i][1]);ctx.closePath();ctx.fill();ctx.strokeStyle="rgba(204,255,231,.38)";ctx.stroke();}
+  const t=new THREE.CanvasTexture(canvas);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=8;return t;
+}
+
 function Hub({ selected, onSelect, menuMode }: { selected: boolean; onSelect: () => void; menuMode: boolean }) {
   const core = useRef<THREE.Group>(null);
   const rings = useRef<THREE.Group>(null);
@@ -376,7 +399,7 @@ function Hub({ selected, onSelect, menuMode }: { selected: boolean; onSelect: ()
     <group position={[0, 1.2, 0]}>
       <mesh ref={aura} scale={1.62}><sphereGeometry args={[0.76, 40, 32]} /><meshBasicMaterial color="#32d8e8" transparent opacity={0.075} depthWrite={false} /></mesh>
       <group ref={core}>
-        <mesh castShadow><sphereGeometry args={[0.76,64,48]}/><meshPhysicalMaterial color="#2e91a8" emissive="#063c58" emissiveIntensity={.18} metalness={.34} roughness={.42} clearcoat={.9} clearcoatRoughness={.18}/></mesh>
+        <mesh castShadow><sphereGeometry args={[0.76,64,48]}/><meshPhysicalMaterial map={globeTexture} emissive="#063c58" emissiveIntensity={.12} metalness={.28} roughness={.38} clearcoat={.95} clearcoatRoughness={.14}/></mesh>
         {/* Geographic globe: raised latitude/longitude lines and luminous continental silhouettes. */}
         <mesh rotation={[0,0,0]}><sphereGeometry args={[.766,64,48]}/><meshBasicMaterial color="#4bc9c5" wireframe transparent opacity={.13}/></mesh>
         <mesh rotation={[.32,.4,.08]}><torusGeometry args={[.77,.012,8,96]}/><meshBasicMaterial color="#b6fff1" transparent opacity={.9}/></mesh>
