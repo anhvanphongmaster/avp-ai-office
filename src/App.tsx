@@ -14,6 +14,33 @@ export default function App() {
   const [page, setPage] = useState<"office" | "reports" | "knowledge">("office");
   const [compact, setCompact] = useState(false);
   const [adminSection, setAdminSection] = useState<"training" | "agents" | "workflow" | "tasks" | "reports" | "knowledge" | "settings" | null>(null);
+  const [simulationEnabled, setSimulationEnabled] = useState(false);
+  const [simulationStep, setSimulationStep] = useState(0);
+  const simulationStages = [
+    { agent: "BOSS", action: "Tiếp nhận yêu cầu và phân rã mục tiêu", task: "Đang phân tích yêu cầu và chuẩn bị điều phối." },
+    { agent: "RESEARCH", action: "Thu thập và xác minh thông tin", task: "Research đang nghiên cứu và xác minh dữ liệu đầu vào." },
+    { agent: "PLANNER", action: "Lập kế hoạch và chia đầu việc", task: "Planner đang xây dựng kế hoạch thực hiện." },
+    { agent: "CONTENT", action: "Thực hiện công việc tại phòng ban", task: "Agent chuyên môn đang xử lý nhiệm vụ tại workstation." },
+    { agent: "QC", action: "Kiểm tra chất lượng đầu ra", task: "QC đang rà soát kết quả và tiêu chuẩn bàn giao." },
+    { agent: "BOSS", action: "Tổng hợp kết quả và phản hồi", task: "Boss đang tổng hợp kết quả mô phỏng." }
+  ];
+  const [simulationLogs, setSimulationLogs] = useState<{time:string;agent:string;action:string}[]>([]);
+  useEffect(() => {
+    if (!simulationEnabled) return;
+    const runStage = () => {
+      setSimulationStep((current) => {
+        const next = (current + 1) % simulationStages.length;
+        const stage = simulationStages[next];
+        setSimulationLogs((logs) => [...logs, { time: new Date().toLocaleTimeString("vi-VN", { hour12: false }), agent: stage.agent, action: stage.action }].slice(-30));
+        return next;
+      });
+    };
+    setSimulationLogs([{ time: new Date().toLocaleTimeString("vi-VN", { hour12: false }), agent: "SYSTEM", action: "Bắt đầu luồng giả lập cục bộ" }]);
+    setSimulationStep(0);
+    const timer = window.setInterval(runStage, 4000);
+    return () => window.clearInterval(timer);
+  }, [simulationEnabled]);
+
   const [computer, setComputer] = useState<number | null>(null);
   const [computerStage, setComputerStage] = useState<"zooming" | "screen" | "returning" | null>(null);
   const [testPrompt, setTestPrompt] = useState("Tóm tắt mục tiêu và các phòng ban AVP AI Office từ ngữ cảnh hiện tại. Chỉ trả lời trong app, không sửa file.");
@@ -108,7 +135,7 @@ export default function App() {
           {adminSection==="tasks" && <div className="admin-content-body"><p className="admin-section-intro">Theo dõi hàng đợi, mức ưu tiên và bàn giao công việc.</p><div className="admin-empty-state"><span>▤</span><b>Chưa có hàng đợi nhiệm vụ được đồng bộ</b><small>Nhiệm vụ sẽ xuất hiện tại đây khi Workflow Engine được triển khai.</small></div></div>}
           {adminSection==="reports" && <div className="admin-content-body"><p className="admin-section-intro">Tổng hợp hiệu suất và chất lượng hoạt động của Agent.</p><div className="admin-metric-grid"><article><small>TỔNG AGENT</small><b>{departments.length}</b></article><article><small>CODEX</small><b>{codexThread?"ON":"LOCAL"}</b></article><article><small>NHIỆM VỤ</small><b>—</b></article><article><small>HOÀN THÀNH</small><b>—</b></article></div><small className="admin-not-live">CHƯA CÓ DỮ LIỆU HIỆU SUẤT THỰC TẾ</small></div>}
           {adminSection==="knowledge" && <div className="admin-content-body"><p className="admin-section-intro">Nguồn tri thức dùng chung và tài liệu chuyên môn theo phòng ban.</p><article className="admin-feature-card"><b>TÀI LIỆU CHUNG</b><span>Quy định · Hướng dẫn · Tài liệu nền</span><small>CHƯA KẾT NỐI KHO DỮ LIỆU</small></article><article className="admin-feature-card"><b>TÀI LIỆU THEO AGENT</b><span>Kiến thức riêng theo vai trò và phòng ban</span><small>CHƯA KẾT NỐI KHO DỮ LIỆU</small></article></div>}
-          {adminSection==="settings" && <div className="admin-content-body"><p className="admin-section-intro">Thiết lập môi trường vận hành và kết nối.</p><article className="admin-setting-row"><div><b>Chế độ hiện tại</b><span>Giao diện quản trị · Local</span></div><small>LOCAL</small></article><article className="admin-setting-row"><div><b>Kết nối Codex</b><span>{codexThread?"Đã có phiên kết nối":"Chưa kết nối trong môi trường web"}</span></div><small>{codexThread?"ON":"OFF"}</small></article><article className="admin-setting-row"><div><b>Workflow Engine</b><span>Chưa triển khai bộ điều phối giả lập</span></div><small>PLANNED</small></article><small className="admin-not-live">CÁC THIẾT LẬP KẾT NỐI CHƯA ĐƯỢC THAY ĐỔI</small></div>}
+          {adminSection==="settings" && <div className="admin-content-body"><p className="admin-section-intro">Thiết lập môi trường vận hành và kết nối.</p><article className="admin-setting-row simulation-setting"><div><b>Chế độ giả lập Agent</b><span>{simulationEnabled?"Đang chạy luồng công việc mô phỏng trên giao diện.":"Chạy thử quy trình mà không gọi Codex hoặc dịch vụ bên ngoài."}</span></div><button className={simulationEnabled?"simulation-toggle is-on":"simulation-toggle"} onClick={()=>setSimulationEnabled((value)=>!value)} aria-pressed={simulationEnabled}>{simulationEnabled?"ĐANG BẬT":"BẬT GIẢ LẬP"}</button></article><article className="admin-setting-row"><div><b>Chế độ hiện tại</b><span>Giao diện quản trị · Local</span></div><small>{simulationEnabled?"SIMULATION":"LOCAL"}</small></article><article className="admin-setting-row"><div><b>Kết nối Codex</b><span>{codexThread?"Đã có phiên kết nối":"Chưa kết nối trong môi trường web"}</span></div><small>{codexThread?"ON":"OFF"}</small></article><article className="admin-setting-row"><div><b>Workflow Engine</b><span>Chưa triển khai bộ điều phối giả lập</span></div><small>PLANNED</small></article><small className="admin-not-live">CÁC THIẾT LẬP KẾT NỐI CHƯA ĐƯỢC THAY ĐỔI</small></div>}
           <footer className="admin-content-footer">AVP AI OFFICE <span>ADMIN WORKSPACE</span></footer>
         </section>}
       </aside>}
@@ -119,13 +146,14 @@ export default function App() {
         </header>
         <section className="primary-task">
           <div className="terminal-section-label"><i/> ĐANG THỰC HIỆN · NHIỆM VỤ CHÍNH</div>
-          <strong>{lastCodexEvent ? "CODEX / BOSS ĐANG XỬ LÝ" : "CHƯA CÓ NHIỆM VỤ CHÍNH"}</strong>
-          <p>{lastCodexEvent || "Hệ thống đang chờ Chủ nhân giao nhiệm vụ. Khi có nhiệm vụ, nội dung điều phối trọng tâm sẽ hiển thị tại đây."}</p>
+          <strong>{simulationEnabled ? `${simulationStages[simulationStep].agent} · ĐANG THỰC HIỆN` : lastCodexEvent ? "CODEX / BOSS ĐANG XỬ LÝ" : "CHƯA CÓ NHIỆM VỤ CHÍNH"}</strong>
+          <p>{simulationEnabled ? simulationStages[simulationStep].task : lastCodexEvent || "Hệ thống đang chờ Chủ nhân giao nhiệm vụ. Khi có nhiệm vụ, nội dung điều phối trọng tâm sẽ hiển thị tại đây."}</p>
         </section>
         <section className="live-activity-section">
           <div className="terminal-section-label"><i/> HOẠT ĐỘNG TRỰC TIẾP <span>LIVE LOG</span></div>
           <div className="live-code-log" role="log" aria-live="polite">
             <div className="log-line system"><time>--:--:--</time><b>[SYSTEM]</b><span>▸ Đang chờ sự kiện từ Workflow Engine…</span></div>
+            {simulationEnabled && simulationLogs.map((item,index)=><div className="log-line" key={`sim-${index}`}><time>{item.time}</time><b>[{item.agent}]</b><span>▸ {item.action}</span></div>)}
             {lastCodexEvent && <div className="log-line"><time>{new Date().toLocaleTimeString("vi-VN",{hour12:false})}</time><b>[CODEX]</b><span>▸ {lastCodexEvent}</span></div>}
             {dispatches.map((item)=><div className="log-line" key={item.key}><time>{new Date().toLocaleTimeString("vi-VN",{hour12:false})}</time><b>[{departments.find(x=>x.id===item.from)?.title ?? item.from}]</b><span>▸ Đang bàn giao tài liệu tới {departments.find(x=>x.id===item.to)?.title ?? item.to}</span></div>)}
           </div>
@@ -137,7 +165,7 @@ export default function App() {
             return <div className="live-agent-row" key={agent.id}><i className={active?"busy":""}/><b>{agent.title}</b><span>{active?"ĐANG BÀN GIAO":"CHỜ NHIỆM VỤ"}</span></div>;
           })}</div>
         </section>
-        <footer className="live-operations-footer"><span>● LOCAL SIMULATION READY</span><span>EVENT STREAM</span></footer>
+        <footer className="live-operations-footer"><span>● {simulationEnabled?"SIMULATION RUNNING":"LOCAL SIMULATION READY"}</span><span>{simulationEnabled?"DEMO EVENTS":"EVENT STREAM"}</span></footer>
       </aside>}
       {page === "office" && <><div className="view-caption"><span className="caption-orbit">◌</span><div><strong>{selected ? "ĐANG XEM KHU VỰC" : "TOÀN CẢNH VĂN PHÒNG"}</strong><small>Kéo để xoay · Lăn chuột để thu phóng</small></div></div>
       <div className="workflow-path"><small>LUỒNG CÔNG VIỆC</small><span className="signal-led" /><b>BOSS</b><i /> <b>RESEARCH</b><i /> <b>PLANNER</b><i /> <b>STUDIO</b><i /> <b>QC</b><i /> <b>CHANNEL</b></div>
