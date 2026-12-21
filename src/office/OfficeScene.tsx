@@ -526,7 +526,7 @@ function CockpitShell() {
 
       {/* Panoramic forward glazing: seven large panes looking out into deep space. */}
       <group>
-        {windowPanels.map((z, i) => (
+        {windowPanels.map((z) => (
           <group key={z} position={[-3.08, 2.02, z]}>
             <mesh>
               <boxGeometry args={[0.075, 2.58, 1.98]} />
