@@ -673,65 +673,73 @@ function FrontBridge() {
 
 
 function EnergyPods() {
-  // Two mirrored spherical power reservoirs occupy the existing empty pads
-  // beside the bridge. Only local connectors are added; the ship perimeter
-  // rails and their existing conduit system remain untouched.
+  // Twin blue reactor spheres sit symmetrically in the two empty tiled bays
+  // between the command bridge and the existing outer power conduits.
+  // Each reactor is aligned with the ship's longitudinal X axis.
   return <group>
     {([-1, 1] as const).map((side) => {
-      const z = side * 8.25;
-      const inner = side * 3.22;
-      const outer = side * 9.05;
-      const link = (from: number, to: number, radius: number, color: string) => {
+      const z = side * 6.15;
+      const innerZ = side * 5.22;
+      const cockpitZ = side * 3.48;
+      const outerZ = side * 7.08;
+      const railZ = side * 8.05;
+      const makeFeed = (from: number, to: number, radius: number, color: string, key: string) => {
         const curve = new THREE.CatmullRomCurve3([
-          new THREE.Vector3(-14.85, 0.98, from),
-          new THREE.Vector3(-14.85, 1.02, (from + to) / 2),
-          new THREE.Vector3(-14.85, 0.98, to)
+          new THREE.Vector3(-14.85, .92, from),
+          new THREE.Vector3(-14.85, .92, (from + to) / 2),
+          new THREE.Vector3(-14.85, .78, to)
         ]);
-        return <mesh key={`${from}-${to}-${radius}`}>
-          <tubeGeometry args={[curve, 32, radius, 12, false]} />
-          <meshPhysicalMaterial color={color} metalness={0.9} roughness={0.2} clearcoat={0.8} />
+        return <mesh key={key} castShadow>
+          <tubeGeometry args={[curve, 36, radius, 14, false]} />
+          <meshPhysicalMaterial color={color} metalness={.92} roughness={.18} clearcoat={1} emissive="#087da8" emissiveIntensity={.16} />
         </mesh>;
       };
       return <group key={side}>
-        {/* Spherical reactor housing, seated on the existing side platform. */}
-        <group position={[-14.85, 1.42, z]}>
-          <mesh castShadow>
-            <sphereGeometry args={[1.02, 40, 28]} />
-            <meshPhysicalMaterial color="#173d56" metalness={0.92} roughness={0.2} clearcoat={1} />
+        {/* Spherical reactor with a vivid blue core, matching the central globe. */}
+        <group position={[-14.85, 1.35, z]}>
+          <mesh castShadow receiveShadow>
+            <sphereGeometry args={[1.02, 48, 32]} />
+            <meshPhysicalMaterial color="#17415d" metalness={.9} roughness={.16} clearcoat={1} />
           </mesh>
           <mesh>
-            <sphereGeometry args={[0.78, 36, 24]} />
-            <meshPhysicalMaterial color="#071b2b" metalness={0.72} roughness={0.16} emissive={side < 0 ? "#087cae" : "#087f70"} emissiveIntensity={0.55} clearcoat={1} />
+            <sphereGeometry args={[.82, 40, 28]} />
+            <meshPhysicalMaterial color="#06243b" metalness={.65} roughness={.12} emissive="#087fb8" emissiveIntensity={.72} clearcoat={1} />
           </mesh>
           <mesh>
-            <sphereGeometry args={[0.48, 32, 24]} />
-            <meshBasicMaterial color={side < 0 ? "#55dfff" : "#56f0cb"} transparent opacity={0.72} />
+            <sphereGeometry args={[.57, 40, 28]} />
+            <meshBasicMaterial color="#43cfff" transparent opacity={.78} />
           </mesh>
-          {[0, Math.PI / 2].map((angle) => <mesh key={angle} rotation={[0, angle, Math.PI / 2]}>
-            <torusGeometry args={[0.91, 0.075, 12, 48]} />
-            <meshStandardMaterial color="#91bdca" metalness={0.94} roughness={0.18} emissive="#174e68" emissiveIntensity={0.24} />
+          <mesh>
+            <sphereGeometry args={[.32, 32, 24]} />
+            <meshBasicMaterial color="#b7f7ff" transparent opacity={.9} />
+          </mesh>
+          {/* Longitudinal containment rings run parallel with the ship body. */}
+          {[.76, .96].map((radius, index) => <mesh key={index} rotation={[0, Math.PI / 2, 0]}>
+            <torusGeometry args={[radius, index ? .055 : .075, 12, 48]} />
+            <meshStandardMaterial color="#8ab8ce" metalness={.95} roughness={.16} emissive="#168ac0" emissiveIntensity={.42} />
           </mesh>)}
           <mesh rotation={[Math.PI / 2, 0, 0]}>
-            <torusGeometry args={[0.68, 0.035, 10, 40]} />
-            <meshBasicMaterial color={side < 0 ? "#69eaff" : "#70f1d4"} />
+            <torusGeometry args={[.68, .035, 10, 48]} />
+            <meshBasicMaterial color="#8cecff" />
           </mesh>
-          <pointLight color={side < 0 ? "#36cfff" : "#3be6c2"} intensity={0.85} distance={4.5} />
+          <pointLight color="#36cfff" intensity={1.25} distance={5.5} />
         </group>
-        {/* Inner feed: reactor to the cockpit side wall. */}
-        {link(inner, side * 7.12, 0.22, "#315d73")}
-        {link(inner, side * 7.12, 0.105, side < 0 ? "#58d9f4" : "#62e5cb")}
-        {/* Outer feed: reactor to the existing outer structural rail. */}
-        {link(side * 9.28, outer, 0.2, "#315d73")}
-        {link(side * 9.28, outer, 0.09, "#75dce8")}
-        {[inner, side * 7.12, side * 9.28, outer].map((at, index) => (
-          <group key={index} position={[-14.85, 0.98, at]}>
+
+        {/* Inner transfer pipe physically enters the cockpit's side armor. */}
+        {makeFeed(innerZ, cockpitZ, .24, "#285b78", "inner-armour")}
+        {makeFeed(innerZ, cockpitZ, .115, "#55dfff", "inner-energy")}
+        {/* Outer transfer pipe joins the pre-existing longitudinal power rail. */}
+        {makeFeed(outerZ, railZ, .23, "#285b78", "outer-armour")}
+        {makeFeed(outerZ, railZ, .11, "#55dfff", "outer-energy")}
+        {[innerZ, cockpitZ, outerZ, railZ].map((at, index) => (
+          <group key={index} position={[-14.85, .92, at]}>
             <mesh rotation={[Math.PI / 2, 0, 0]}>
-              <torusGeometry args={[0.27, 0.055, 10, 28]} />
-              <meshStandardMaterial color="#9abac4" metalness={0.94} roughness={0.18} />
+              <torusGeometry args={[.25, .055, 10, 32]} />
+              <meshStandardMaterial color="#9ac8d8" metalness={.94} roughness={.16} />
             </mesh>
             <mesh>
-              <sphereGeometry args={[0.12, 16, 12]} />
-              <meshBasicMaterial color={index % 2 ? "#6ce9f2" : "#f2c47a"} />
+              <sphereGeometry args={[.105, 20, 16]} />
+              <meshBasicMaterial color="#64e4ff" />
             </mesh>
           </group>
         ))}
