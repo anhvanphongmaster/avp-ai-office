@@ -283,7 +283,7 @@ function makeTileTexture(grout: string, tile: string) {
   const t=new THREE.CanvasTexture(canvas);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(3,2);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=8;return t;
 }
 
-function Room({ room, selected, onSelect, dispatched, menuMode }: { room: (typeof departments)[number]; selected: boolean; onSelect: () => void; dispatched: boolean; menuMode: boolean }) {
+function Room({ room, onSelect }: { room: (typeof departments)[number]; onSelect: () => void }) {
   const frontZ = room.side === "north" ? ROOM_D / 2 : -ROOM_D / 2;
   const backZ = -frontZ;
   const tileTexture = useMemo(() => makeTileTexture("#263944", room.color), [room.color]);
@@ -875,7 +875,7 @@ function Scene({ selected, onSelect, onBackground, dispatches, onDispatchComplet
     <pointLight position={[0, 6, 0]} intensity={18} distance={19} color="#52d8e4" />
     <ShipCabin />
     <OfficeFloor />
-    {departments.map((room) => <Room key={room.id} room={room} selected={selected === room.id} dispatched={dispatches.some((item) => item.from === room.id)} onSelect={() => onSelect(room.id)} menuMode={compact} />)}
+    {departments.map((room) => <Room key={room.id} room={room} onSelect={() => onSelect(room.id)} />)}
     {agentQueues.map((tasks,index) => <HallCourier key={activeRobots[index]} index={index} color={departments[index].color} label={departments[index].title} task={tasks[0] ? {to:tasks[0].to,key:tasks[0].key} : undefined} onComplete={(key) => onDispatchComplete([key])} />)}
     <Hub selected={selected === "ceo"} onSelect={() => onSelect("ceo")} menuMode={compact} />
     <Lounge selected={selected === "lounge"} onSelect={() => onSelect("lounge")} menuMode={compact} />
