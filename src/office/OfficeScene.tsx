@@ -236,6 +236,117 @@ function Hub({ selected, onSelect }: { selected: boolean; onSelect: () => void }
   </group>;
 }
 
+
+function GalaxyBackdrop() {
+  const stars = useMemo(() => {
+    const points = new Float32Array(1800 * 3);
+    for (let i = 0; i < 1800; i++) {
+      const radius = 48 + Math.random() * 105;
+      const theta = Math.random() * Math.PI * 2;
+      const y = (Math.random() - 0.5) * 95;
+      points[i * 3] = Math.cos(theta) * radius;
+      points[i * 3 + 1] = y;
+      points[i * 3 + 2] = Math.sin(theta) * radius;
+    }
+    return points;
+  }, []);
+  const dust = useMemo(() => {
+    const points = new Float32Array(420 * 3);
+    for (let i = 0; i < 420; i++) {
+      const radius = 36 + Math.random() * 75;
+      const theta = Math.random() * Math.PI * 2;
+      points[i * 3] = Math.cos(theta) * radius;
+      points[i * 3 + 1] = (Math.random() - 0.5) * 32;
+      points[i * 3 + 2] = Math.sin(theta) * radius;
+    }
+    return points;
+  }, []);
+  const drift = useRef<THREE.Group>(null);
+  useFrame((_, delta) => { if (drift.current) drift.current.rotation.y += delta * 0.0018; });
+  return <group ref={drift}>
+    <points>
+      <bufferGeometry><bufferAttribute attach="attributes-position" args={[stars, 3]} /></bufferGeometry>
+      <pointsMaterial color="#d7f1ff" size={0.24} sizeAttenuation transparent opacity={0.92} depthWrite={false} />
+    </points>
+    <points>
+      <bufferGeometry><bufferAttribute attach="attributes-position" args={[dust, 3]} /></bufferGeometry>
+      <pointsMaterial color="#78b8ce" size={0.48} sizeAttenuation transparent opacity={0.24} depthWrite={false} />
+    </points>
+    <mesh position={[-58, 16, -74]} rotation={[0.25, 0.5, -0.18]} scale={[34, 18, 1]}>
+      <planeGeometry args={[1, 1]} />
+      <meshBasicMaterial color="#315b9b" transparent opacity={0.16} depthWrite={false} side={THREE.DoubleSide} />
+    </mesh>
+    <mesh position={[66, -13, -62]} rotation={[-0.2, -0.65, 0.22]} scale={[28, 15, 1]}>
+      <planeGeometry args={[1, 1]} />
+      <meshBasicMaterial color="#713b88" transparent opacity={0.13} depthWrite={false} side={THREE.DoubleSide} />
+    </mesh>
+    <mesh position={[75, 24, 38]} rotation={[0.35, 0.8, 0.1]} scale={[30, 16, 1]}>
+      <planeGeometry args={[1, 1]} />
+      <meshBasicMaterial color="#287b85" transparent opacity={0.12} depthWrite={false} side={THREE.DoubleSide} />
+    </mesh>
+  </group>;
+}
+
+function SpaceDebris() {
+  const debris = useRef<THREE.Group>(null);
+  const rocks = useMemo(() => Array.from({ length: 13 }, (_, i) => ({
+    position: [Math.cos(i * 2.4) * (34 + (i % 4) * 7), ((i * 13) % 23) - 11, Math.sin(i * 2.4) * (32 + (i % 5) * 6)] as [number, number, number],
+    scale: 0.25 + (i % 4) * 0.13,
+    spin: 0.12 + (i % 3) * 0.08
+  })), []);
+  useFrame((_, delta) => {
+    if (!debris.current) return;
+    debris.current.children.forEach((rock, i) => {
+      rock.rotation.x += delta * rocks[i].spin;
+      rock.rotation.y += delta * rocks[i].spin * 0.7;
+    });
+  });
+  return <group ref={debris}>{rocks.map((rock, i) => <mesh key={i} position={rock.position} scale={rock.scale}>
+    <dodecahedronGeometry args={[1, 1]} />
+    <meshStandardMaterial color="#52616b" roughness={0.94} metalness={0.12} />
+  </mesh>)}</group>;
+}
+
+function ShipCabin() {
+  const pulse = useRef<THREE.Mesh>(null);
+  useFrame(({ clock }) => { if (pulse.current) (pulse.current.material as THREE.MeshStandardMaterial).emissiveIntensity = 0.45 + Math.sin(clock.elapsedTime * 1.2) * 0.12; });
+  return <group>
+    {/* Reinforced spacecraft hull surrounding the office deck */}
+    <mesh position={[0, -0.62, 0]} receiveShadow>
+      <boxGeometry args={[34.8, 0.72, 22.8]} />
+      <meshStandardMaterial color="#172d3b" metalness={0.82} roughness={0.3} />
+    </mesh>
+    <mesh position={[0, -0.22, 0]}>
+      <boxGeometry args={[33.5, 0.12, 21.5]} />
+      <meshStandardMaterial color="#284b5a" metalness={0.68} roughness={0.32} />
+    </mesh>
+    {[-1, 1].map((side) => <group key={side} position={[side * 16.25, 1.48, 0]}>
+      <mesh><boxGeometry args={[0.62, 3.35, 21.4]} /><meshStandardMaterial color="#203b4a" metalness={0.78} roughness={0.28} /></mesh>
+      <mesh position={[-side * 0.33, 0.15, 0]}><boxGeometry args={[0.06, 1.8, 15.8]} /><meshPhysicalMaterial color="#245d78" emissive="#123c5b" emissiveIntensity={0.45} roughness={0.12} metalness={0.25} transmission={0.28} transparent opacity={0.72} /></mesh>
+      <mesh position={[-side * 0.37, 1.35, 0]}><boxGeometry args={[0.12, 0.1, 20.5]} /><meshStandardMaterial color="#70d9d2" emissive="#36a9aa" emissiveIntensity={0.8} /></mesh>
+      {[-8.5, -4.3, 0, 4.3, 8.5].map((z) => <mesh key={z} position={[-side * 0.4, 0.15, z]}><boxGeometry args={[0.14, 2.05, 0.13]} /><meshStandardMaterial color="#527f91" metalness={0.8} /></mesh>)}
+    </group>)}
+    {[-1, 1].map((side) => <group key={side} position={[0, 1.45, side * 10.55]}>
+      <mesh><boxGeometry args={[32.5, 3.3, 0.55]} /><meshStandardMaterial color="#203b4a" metalness={0.8} roughness={0.3} /></mesh>
+      <mesh position={[0, 0.1, -side * 0.3]}><boxGeometry args={[24, 1.85, 0.06]} /><meshPhysicalMaterial color="#235b73" emissive="#0c344e" emissiveIntensity={0.5} transmission={0.32} transparent opacity={0.68} roughness={0.12} /></mesh>
+      <mesh position={[0, 1.28, -side * 0.36]}><boxGeometry args={[31.5, 0.11, 0.12]} /><meshStandardMaterial color="#68d9cf" emissive="#319d9b" emissiveIntensity={0.7} /></mesh>
+    </group>)}
+    {/* Overhead structural ribs and luminous navigation rails */}
+    {[-1, 1].map((side) => <mesh key={side} position={[side * 15.9, 3.15, 0]} rotation={[0, 0, side * -0.16]}>
+      <boxGeometry args={[0.32, 0.24, 21.5]} /><meshStandardMaterial color="#557789" metalness={0.8} roughness={0.25} />
+    </mesh>)}
+    <mesh ref={pulse} position={[0, 3.18, 0]}>
+      <boxGeometry args={[28.5, 0.08, 0.08]} />
+      <meshStandardMaterial color="#73e4d2" emissive="#45c9c0" emissiveIntensity={0.5} />
+    </mesh>
+    <mesh position={[0, 0.13, -10.9]}><boxGeometry args={[33, 0.18, 0.28]} /><meshStandardMaterial color="#83a9b5" metalness={0.78} /></mesh>
+    <mesh position={[0, 0.13, 10.9]}><boxGeometry args={[33, 0.18, 0.28]} /><meshStandardMaterial color="#83a9b5" metalness={0.78} /></mesh>
+    <Html position={[0, 3.55, -10.35]} center distanceFactor={22} zIndexRange={[15, 0]}>
+      <div style={{ color: "#8ce8df", fontSize: "10px", letterSpacing: "5px", fontWeight: 800, textShadow: "0 0 14px #3ccfc0" }}>AVP · DEEP SPACE OPERATIONS</div>
+    </Html>
+  </group>;
+}
+
 function Scene({ selected, onSelect, onBackground, dispatch, onDispatchComplete }: { selected: AreaId; onSelect: (id: AreaId) => void; onBackground: () => void; dispatch?: { from: RoomId; to: AreaId; key: number } | null; onDispatchComplete: () => void }) {
   return <Canvas
     shadows
@@ -244,12 +355,15 @@ function Scene({ selected, onSelect, onBackground, dispatch, onDispatchComplete 
     gl={{ antialias: true, powerPreference: "high-performance", toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: 1.08 }}
     onPointerMissed={onBackground}
   >
-    <color attach="background" args={["#09151f"]} />
-    <fog attach="fog" args={["#09151f", 45, 90]} />
+    <color attach="background" args={["#020812"]} />
+    <fog attach="fog" args={["#071522", 78, 145]} />
+    <GalaxyBackdrop />
+    <SpaceDebris />
     <ambientLight intensity={1.45} />
     <hemisphereLight args={["#d3f5ff", "#1b2930", 1.1]} />
     <directionalLight position={[10, 19, 10]} intensity={2.45} castShadow shadow-mapSize={[1024, 1024]} />
     <pointLight position={[0, 6, 0]} intensity={18} distance={19} color="#52d8e4" />
+    <ShipCabin />
     <mesh position={[0, -0.25, 0]} receiveShadow><boxGeometry args={[31, 0.4, 19.2]} /><meshStandardMaterial color="#123447" roughness={0.78} /></mesh>
     <mesh position={[0, -0.035, 0]} rotation={[-Math.PI / 2, 0, 0]}><planeGeometry args={[29.8, 18]} /><meshStandardMaterial color="#15516c" roughness={0.72} /></mesh>
     <mesh position={[0, 0.005, 0]} rotation={[-Math.PI / 2, 0, 0]}><planeGeometry args={[24.2, 3.05]} /><meshStandardMaterial color="#248cb2" roughness={0.64} /></mesh>
