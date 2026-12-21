@@ -5,8 +5,9 @@
 ## Quy tắc chung
 
 - Mỗi việc có một agent chịu trách nhiệm chính, một người nhận bàn giao và một bản brief/tài liệu dùng chung.
-- Khi agent cần bàn giao trực tiếp, agent đang giữ việc đi tới đúng phòng nhận. Sau khi bàn giao, Boss điều bước tiếp theo nếu workflow còn việc; nếu không, agent quay về vị trí làm việc.
-- Agent chỉ đi sảnh khi trạng thái chuyển sang rảnh và không còn lượt bàn giao đang chờ. Đây là quyết định theo trạng thái, không phải lịch tuần tra cố định.
+- Agent làm việc cố định tại workstation trong phòng ban của mình; không tuần tra, không tự đi sảnh và không di chuyển chỉ để thể hiện trạng thái.
+- Chỉ kích hoạt di chuyển khi có một gói tài liệu cần bàn giao cho phòng nhận hoặc khi QC trả tài liệu lỗi về đúng phòng sở hữu phần việc. Agent mang tài liệu đến đúng phòng, dừng xác nhận bàn giao, sau đó quay về workstation của mình.
+- Agent nhận tài liệu để sửa vẫn xử lý tại phòng của mình. Việc trao đổi thông tin thông thường không bắt buộc robot phải di chuyển; chỉ dùng courier cho bàn giao tài liệu cần hiện diện trực tiếp.
 - Agent chỉ làm trong phạm vi vai trò; phát hiện việc ngoài phạm vi thì báo Boss và đề xuất người nhận.
 - Không gửi email chính thức, đăng công khai, cam kết với khách hoặc mua dịch vụ khi chưa có duyệt của chủ nhân.
 - Không tự khẳng định đã truy cập YouTube Studio, TikTok Studio, Gmail, Zalo, ElevenLabs hay CapCut nếu chưa có kết nối và bằng chứng chạy thật.
@@ -84,6 +85,6 @@ Boss → Research & Intelligence (analytics, nguồn, kiểm trùng) → Planner
 
 Boss → Research & Intelligence (đọc/phân loại/tóm tắt) → Client Desk (soạn nháp, hỏi thiếu dữ kiện, lập brief dự án) → QC/Boss kiểm nội dung cam kết → chủ nhân duyệt gửi → Client Desk gửi/theo dõi. Việc làm file hoặc phần mềm được Boss giao cho công cụ/agent kỹ thuật thích hợp; Client Desk không tự biến thành nhóm phát triển.
 
-## Chống vòng lặp
+## Quy tắc di chuyển và bàn giao tài liệu\n\n- Trạng thái mặc định: WORKING_AT_STATION. Robot đứng tại workstation, animation làm việc nhẹ; không có chế độ thủ công/tự động cho người dùng bật tắt.\n- Khi phát sinh document handoff: tạo một dispatch có agent gửi, phòng nhận, mã tài liệu/phiên bản và loại bàn giao. Robot đi theo hành lang tới đúng phòng nhận, thể hiện gesture bàn giao, chờ xác nhận rồi trở về workstation.\n- Khi QC trả lỗi: dispatch phải trỏ về phòng ban sở hữu tài liệu/phần lỗi, kèm phiếu lỗi gộp và bằng chứng. Không gửi chung chung về Boss nếu đã xác định được chủ sở hữu.\n- Hàng đợi của từng agent chạy tuần tự; agent không rời phòng cho nhiệm vụ mới trong lúc đang bàn giao. Nếu một lượt đang chạy, các lượt sau chờ.\n- Không di chuyển tới sảnh giải trí, không tuần tra định kỳ, không tự đổi phòng.\n\n## Chống vòng lặp
 
 Mỗi lần QC chỉ gửi một danh sách lỗi gộp. Agent sửa phải trả lại từng lỗi với bằng chứng đã sửa. QC kiểm lại đúng các lỗi và regression liên quan. Tối đa hai vòng; sau đó Boss quyết định báo chủ nhân, thu hẹp phạm vi hoặc dừng.
