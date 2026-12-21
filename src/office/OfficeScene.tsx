@@ -364,15 +364,7 @@ function Lounge({ selected, onSelect, menuMode }: { selected: boolean; onSelect:
         <mesh position={[0, 0.68, 0]}><boxGeometry args={[1.8, 0.2, 0.75]} /><meshStandardMaterial color="#d5bd9a" /></mesh>
         <mesh position={[-0.78, 1.05, 0]}><boxGeometry args={[0.22, 0.85, 0.78]} /><meshStandardMaterial color="#d5bd9a" /></mesh>
       </group>
-      {/* Compact rest bunk: warm upholstery, raised frame and integrated reading light. */}
-      <group position={[2.05,0,2.85]}>
-        <RoundedBox args={[1.75,.22,2.35]} radius={.12} smoothness={5} position={[0,.48,0]} castShadow><meshPhysicalMaterial color="#6e4937" roughness={.42} clearcoat={.35}/></RoundedBox>
-        <RoundedBox args={[1.56,.16,2.12]} radius={.1} smoothness={5} position={[0,.64,0]}><meshPhysicalMaterial color="#c5b5a0" roughness={.82}/></RoundedBox>
-        <RoundedBox args={[1.48,.22,.48]} radius={.12} smoothness={5} position={[0,.82,-.78]}><meshStandardMaterial color="#e1d4c1" roughness={.9}/></RoundedBox>
-        {[-.72,.72].map(x=><mesh key={x} position={[x,.23,.9]}><cylinderGeometry args={[.055,.055,.46,16]}/><meshStandardMaterial color="#553a2c" metalness={.35}/></mesh>)}
-        <mesh position={[.76,1.22,-.82]}><boxGeometry args={[.035,.55,.035]}/><meshStandardMaterial color="#b58a58" metalness={.7}/></mesh>
-        <pointLight position={[.72,1.43,-.82]} color="#f5c98a" intensity={.28} distance={2}/>
-      </group>
+      {/* Rest bunk removed to keep the lounge entrance unobstructed. */}
       {/* Two-bay robot charging dock with illuminated contact rails. */}
       <group position={[-2.45,0,-2.65]}>
         <RoundedBox args={[1.45,.24,.82]} radius={.12} smoothness={5} position={[0,.18,0]} castShadow><meshStandardMaterial color="#263b43" metalness={.72} roughness={.28}/></RoundedBox>
@@ -871,11 +863,6 @@ function OfficeFloor() {
   return <group>
     <mesh position={[0,-.25,0]} receiveShadow><boxGeometry args={[31,.4,19.2]}/><meshStandardMaterial color="#102432" roughness={.48} metalness={.58}/></mesh>
     <mesh position={[0,-.035,0]} rotation={[-Math.PI/2,0,0]} receiveShadow><planeGeometry args={[29.8,18]}/><meshPhysicalMaterial map={deckTexture} color="#b5c8d0" roughness={.31} metalness={.34} clearcoat={.62} clearcoatRoughness={.24}/></mesh>
-    <mesh position={[0,.006,0]} rotation={[-Math.PI/2,0,0]}><planeGeometry args={[24.2,3.05]}/><meshPhysicalMaterial color="#12627b" roughness={.19} metalness={.48} clearcoat={1} clearcoatRoughness={.12}/></mesh>
-    {[-1,1].map(side=><group key={side}>
-      <mesh position={[0,.014,side*1.48]} rotation={[-Math.PI/2,0,0]}><planeGeometry args={[24.1,.035]}/><meshBasicMaterial color="#71f4e3" transparent opacity={.82}/></mesh>
-      <mesh position={[0,.012,side*1.55]} rotation={[-Math.PI/2,0,0]}><planeGeometry args={[24.1,.11]}/><meshBasicMaterial color="#2bb6bb" transparent opacity={.13}/></mesh>
-    </group>)}
     {[-8.55,8.55].map(z=><mesh key={z} position={[0,.004,z]} rotation={[-Math.PI/2,0,0]}><planeGeometry args={[28.6,.018]}/><meshBasicMaterial color="#8ad8e0" transparent opacity={.34}/></mesh>)}
     {Array.from({length:12},(_,i)=><group key={i} position={[-12.4+i*2.25,.018,i%2?-8.15:8.15]}>
       <mesh rotation={[-Math.PI/2,0,0]}><circleGeometry args={[.055,20]}/><meshBasicMaterial color="#83f5e4"/></mesh>
@@ -908,8 +895,6 @@ function Scene({ selected, onSelect, onBackground, dispatches, onDispatchComplet
     {agentQueues.map((tasks,index) => <HallCourier key={activeRobots[index]} index={index} color={departments[index].color} label={departments[index].title} task={tasks[0] ? {to:tasks[0].to,key:tasks[0].key} : undefined} onComplete={(key) => onDispatchComplete([key])} />)}
     <Hub selected={selected === "ceo"} onSelect={() => onSelect("ceo")} menuMode={compact} />
     <Lounge selected={selected === "lounge"} onSelect={() => onSelect("lounge")} menuMode={compact} />
-    <mesh position={[-12.45, 0.55, 0]}><boxGeometry args={[0.12, 1.1, 1.75]} /><meshStandardMaterial color="#62d9bc" emissive="#328a86" emissiveIntensity={0.5} /></mesh>
-    <mesh position={[11.15, 0.55, 0]}><boxGeometry args={[0.12, 1.1, 1.75]} /><meshStandardMaterial color="#62d9bc" emissive="#328a86" emissiveIntensity={0.4} /></mesh>
     {!compact && <><Html position={[-12.2, 1.65, 0]} center distanceFactor={15} zIndexRange={[24, 0]}><div className="entry-sign">MAIN ENTRANCE</div></Html><Html position={[10.9, 1.65, 0]} center distanceFactor={15} zIndexRange={[24, 0]}><div className="entry-sign">LOUNGE · EXIT</div></Html></>}
     <CameraRig selected={selected} compact={compact} />
   </Canvas>;
