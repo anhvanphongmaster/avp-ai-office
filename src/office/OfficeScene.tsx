@@ -638,7 +638,7 @@ function DepartmentSignalBurst({ signalKey }: { signalKey: number }) {
       for (let i = 0; i < 7; i++) {
         const mesh = particles.current[roomIndex * 7 + i];
         if (!mesh) continue;
-        const progress = THREE.MathUtils.clamp((elapsed - i * 0.025) / 1.9, 0, 1);
+        const progress = THREE.MathUtils.clamp((elapsed - i * 0.035) / 2.2, 0, 1);
         mesh.position.copy(path.curve.getPoint(progress));
         const material = mesh.material as THREE.MeshBasicMaterial;
         material.opacity = progress >= 1 ? 0 : Math.min(1, 0.3 + Math.sin(progress * Math.PI) * 0.7);
@@ -649,7 +649,7 @@ function DepartmentSignalBurst({ signalKey }: { signalKey: number }) {
   return <group>
     {paths.map((path, roomIndex) => Array.from({ length: 7 }, (_, i) => (
       <mesh key={`${roomIndex}-${i}`} ref={(node) => { if (node) particles.current[roomIndex * 7 + i] = node; }}>
-        <sphereGeometry args={[0.045, 10, 8]} />
+        <sphereGeometry args={[0.06, 12, 10]} />
         <meshBasicMaterial color={path.color} transparent opacity={0} toneMapped={false} />
       </mesh>
     )))}
