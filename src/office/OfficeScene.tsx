@@ -877,49 +877,6 @@ function MeteorStreams() {
 }
 
 
-function BowArmor() {
-  const geometry = useMemo(() => {
-    const shape = new THREE.Shape();
-    shape.moveTo(-8.9, -1.35); shape.lineTo(8.9, -1.35);
-    shape.lineTo(8.9, -0.05); shape.lineTo(7.35, 1.35);
-    shape.lineTo(5.2, 2.75); shape.lineTo(2.75, 4.0);
-    shape.lineTo(0, 4.75); shape.lineTo(-2.75, 4.0);
-    shape.lineTo(-5.2, 2.75); shape.lineTo(-7.35, 1.35);
-    shape.lineTo(-8.9, -0.05); shape.closePath();
-    const g = new THREE.ExtrudeGeometry(shape, { depth: 1.05, bevelEnabled: true, bevelSegments: 3, steps: 1, bevelSize: 0.18, bevelThickness: 0.14, curveSegments: 2 });
-    g.translate(0, 0, -0.525); g.rotateX(-Math.PI / 2); g.computeVertexNormals();
-    return g;
-  }, []);
-  return <group>
-    <mesh geometry={geometry} castShadow receiveShadow><meshStandardMaterial color="#203f59" metalness={0.9} roughness={0.23} /></mesh>
-    <lineSegments geometry={new THREE.EdgesGeometry(geometry)}><lineBasicMaterial color="#54dff5" transparent opacity={0.76} /></lineSegments>
-    {/* Enclosed cockpit pod: sealed shell, low profile, no interior visible. */}
-    <RoundedBox args={[7.15, 0.92, 5.0]} radius={0.34} smoothness={6} position={[0, 0.67, -0.12]} castShadow receiveShadow>
-      <meshPhysicalMaterial color="#142c40" metalness={0.9} roughness={0.22} clearcoat={0.9} />
-    </RoundedBox>
-    <RoundedBox args={[6.55, 0.13, 4.55]} radius={0.16} smoothness={5} position={[0, 1.18, -0.08]}>
-      <meshStandardMaterial color="#426f8a" metalness={0.86} roughness={0.2} emissive="#123d59" emissiveIntensity={0.3} />
-    </RoundedBox>
-    {/* Armored panoramic windshield faces forward, toward the pointed bow. */}
-    <RoundedBox args={[5.45, 0.43, 0.075]} radius={0.09} smoothness={5} position={[0, 0.79, -2.66]}>
-      <meshPhysicalMaterial color="#061b2c" metalness={0.82} roughness={0.12} clearcoat={1} emissive="#08759a" emissiveIntensity={0.32} />
-    </RoundedBox>
-    <mesh position={[0, 1.03, -2.70]}><boxGeometry args={[5.7, 0.055, 0.09]} /><meshBasicMaterial color="#6cecff" /></mesh>
-    {[-2.78, 2.78].map((x) => <group key={x} position={[x, 0.72, -2.56]}>
-      <mesh><boxGeometry args={[0.18, 0.92, 0.22]} /><meshStandardMaterial color="#668da1" metalness={0.88} roughness={0.2} /></mesh>
-      <mesh position={[0, 0.02, -0.13]}><boxGeometry args={[0.07, 0.55, 0.025]} /><meshBasicMaterial color="#8cf4ff" /></mesh>
-    </group>)}
-    {[-2.45, -1.25, 0, 1.25, 2.45].map((x, i) => <group key={x} position={[x, 1.28, 0.82]}>
-      <mesh rotation={[0, 0, i % 2 ? 0.08 : -0.08]}><boxGeometry args={[0.62, 0.09, 1.75]} /><meshStandardMaterial color={i % 2 ? "#315c77" : "#527f99"} metalness={0.88} roughness={0.2} /></mesh>
-      <mesh position={[0, 0.055, 0.02]}><boxGeometry args={[0.32, 0.018, 1.12]} /><meshBasicMaterial color={i % 2 ? "#63e8f4" : "#f0b96d"} /></mesh>
-    </group>)}
-    <mesh position={[0, 0.28, -3.45]}><boxGeometry args={[0.12, 0.055, 1.75]} /><meshBasicMaterial color="#a4f8ff" /></mesh>
-    {[-1, 1].map((side) => <group key={side} position={[side * 3.25, 0.35, -2.9]}>
-      <mesh rotation={[0, side * 0.25, side * -0.12]}><boxGeometry args={[0.1, 0.08, 1.55]} /><meshBasicMaterial color="#66e8f5" /></mesh>
-      <mesh position={[side * 0.2, 0.02, -0.1]}><boxGeometry args={[0.42, 0.06, 0.16]} /><meshBasicMaterial color="#f2bd70" /></mesh>
-    </group>)}
-  </group>;
-}
 function ShipCabin() {
   const engineLights = useRef<THREE.Group>(null);
   useFrame(({ clock }) => {
@@ -955,19 +912,7 @@ function ShipCabin() {
       <mesh position={[0, -0.31, 0]}><boxGeometry args={[0.9, 0.12, 17.2]} /><meshStandardMaterial color="#101f2d" metalness={0.82} roughness={0.3} /></mesh>
     </group>)}
 
-    {/* BOW · TOP-DOWN PROW: a visible pointed planform, not a side-profile slab. */}
-    <group position={[-12.25, 0.08, 0]} rotation={[0, Math.PI / 2, 0]}>
-      <BowArmor />
-      {/* Forward keel light and segmented amber/cyan service markers. */}
-      <mesh position={[0, 0.62, -3.95]}>
-        <boxGeometry args={[0.12, 0.045, 1.25]} />
-        <meshBasicMaterial color="#a3f7ff" />
-      </mesh>
-      {[-1, 1].map((side) => <group key={side} position={[side * 3.5, 0.62, -2.55]} rotation={[0, side * 0.38, 0]}>
-        <mesh><boxGeometry args={[0.08, 0.045, 1.55]} /><meshBasicMaterial color="#69e7f4" /></mesh>
-        <mesh position={[side * 0.42, 0, -0.2]}><boxGeometry args={[0.42, 0.045, 0.12]} /><meshBasicMaterial color="#f1b96d" /></mesh>
-      </group>)}
-    </group>
+    {/* Former cockpit/bow platform removed; keep this area empty. */}
 
     {/* STERN: armored transverse bulkhead framing the twin aft engines. */}
     <group position={[17.4, -0.02, 0]} rotation={[0, Math.PI / 2, 0]}>
@@ -988,9 +933,6 @@ function ShipCabin() {
         <meshBasicMaterial color="#79eaff" transparent opacity={0.8} />
       </mesh>)}
     </group>
-    <Html position={[-12.25, 2.55, 0]} center distanceFactor={22} zIndexRange={[15, 0]}>
-      <div style={{ color: "#8ce8df", fontSize: "10px", letterSpacing: "5px", fontWeight: 800, textShadow: "0 0 14px #3ccfc0" }}>AVP · DEEP SPACE OPERATIONS</div>
-    </Html>
   </group>;
 }
 
