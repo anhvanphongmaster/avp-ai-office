@@ -450,6 +450,7 @@ function HallCourier({ index, color, label, task, onComplete }: { index: number;
   };
 
   useEffect(() => {
+    if (position.current.lengthSq() < 0.001) position.current.copy(home);
     const current = position.current.clone();
     if (task && activeTaskKey.current !== task.key) {
       activeTaskKey.current = task.key;
@@ -497,7 +498,7 @@ function HallCourier({ index, color, label, task, onComplete }: { index: number;
       position.current.copy(target);
       const reachedIndex=routeIndex.current;
       routeIndex.current++;
-      if(activeTaskKey.current===null && reachedIndex>=2) waitUntil.current=now+20;
+      if(activeTaskKey.current===null && reachedIndex>=route.current.length-3) waitUntil.current=now+20;
       if(routeIndex.current>=points.length) {
         if(activeTaskKey.current!==null && task && completedKey.current!==task.key) {
           completedKey.current=task.key;
