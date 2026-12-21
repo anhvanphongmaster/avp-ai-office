@@ -934,16 +934,15 @@ function ShipCabin() {
           <boxGeometry args={[0.16,3.35,0.12]}/>
           <meshStandardMaterial color="#385d70" metalness={0.82} roughness={0.24}/>
         </mesh>)}
-        {[-1.56,1.56].map(y=><mesh key={y} position={[0,y,0]}>
-          <boxGeometry args={[0.2,0.075,17.8]}/>
-          <meshBasicMaterial color="#28dfff"/>
-        </mesh>)}
+        {/* Rails are offset from glass edges to avoid coplanar flicker. */}
+        <mesh position={[0,1.66,0]}><boxGeometry args={[0.16,0.07,17.72]}/><meshBasicMaterial color="#28dfff" depthWrite={false}/></mesh>
+        <mesh position={[0,-1.62,0]}><boxGeometry args={[0.16,0.07,17.72]}/><meshBasicMaterial color="#28dfff" depthWrite={false}/></mesh>
       </group>
       {/* Straight side glass walls, each split into flat rectangular panes */}
       {[-1,1].map(side=><group key={side} position={[0,0,side*8.82]}>
-        <mesh position={[0,1.62,0]}>
-          <boxGeometry args={[6.68,2.95,0.08]}/>
-          <meshPhysicalMaterial color="#24647e" transparent opacity={0.2} metalness={0.4} roughness={0.18}/>
+        <mesh position={[0,1.58,0]}>
+          <boxGeometry args={[6.62,2.82,0.075]}/>
+          <meshPhysicalMaterial color="#24647e" transparent opacity={0.16} metalness={0.35} roughness={0.2} depthWrite={false}/>
         </mesh>
         {[-3.25,-1.1,1.1,3.25].map(x=><mesh key={x} position={[x,1.62,0]}>
           <boxGeometry args={[0.11,3.18,0.16]}/>
@@ -961,14 +960,29 @@ function ShipCabin() {
       {[-8.8,8.8].map(z=><mesh key={z} position={[3.43,1.58,z]}><boxGeometry args={[0.2,3.18,0.18]}/><meshStandardMaterial color="#385d70" metalness={0.82}/></mesh>)}
       {/* Three forward-facing command stations, screens, keyboards and angular pilot chairs */}
       {[-5.55,0,5.55].map((z,i)=><group key={z} position={[0.72,0,z]}>
-        <mesh position={[-0.25,0.88,0]}><boxGeometry args={[1.72,0.16,2.45]}/><meshStandardMaterial color="#9bb6c2" metalness={0.58} roughness={0.3}/></mesh>
-        <mesh position={[-0.83,1.38,0]} rotation={[0,0,-0.12]}><boxGeometry args={[0.12,0.92,2.12]}/><meshStandardMaterial color="#142a3b" metalness={0.72}/></mesh>
-        <mesh position={[-0.905,1.38,0]} rotation={[0,0,-0.12]}><boxGeometry args={[0.018,0.78,1.94]}/><meshBasicMaterial color={i===1?"#087ba8":"#06425e"}/></mesh>
-        <mesh position={[-0.94,1.38,0]} rotation={[0,0,-0.12]}><boxGeometry args={[0.02,0.035,1.75]}/><meshBasicMaterial color="#39e1ff"/></mesh>
-        <mesh position={[1.55,0.08,0]}><boxGeometry args={[0.68,0.12,0.72]}/><meshStandardMaterial color="#5e7885" metalness={0.8}/></mesh>
-        <mesh position={[1.55,0.42,0]}><boxGeometry args={[0.1,0.58,0.1]}/><meshStandardMaterial color="#8aa3ad" metalness={0.85}/></mesh>
-        <mesh position={[1.55,0.76,0]}><boxGeometry args={[0.9,0.16,0.86]}/><meshStandardMaterial color="#263f51" metalness={0.68}/></mesh>
-        <mesh position={[1.9,1.22,0]}><boxGeometry args={[0.16,0.88,0.86]}/><meshStandardMaterial color="#345a6d" metalness={0.62}/></mesh>
+        {/* Console desk with a thin surface and visible support frame. */}
+        <mesh position={[-0.25,0.88,0]}><boxGeometry args={[1.78,0.13,2.42]}/><meshStandardMaterial color="#263f50" metalness={0.72} roughness={0.3}/></mesh>
+        <mesh position={[-0.25,0.955,0]}><boxGeometry args={[1.58,0.018,2.18]}/><meshStandardMaterial color="#7896a2" metalness={0.55} roughness={0.35}/></mesh>
+        {[-0.95,0.95].map(side=><mesh key={side} position={[-0.25+side*0.68,0.56,0]}><boxGeometry args={[0.055,0.62,0.055]}/><meshStandardMaterial color="#506d7a" metalness={0.82}/></mesh>)}
+        {/* Thin-bezel display with luminous interface, chart bars and data rows. */}
+        <group position={[-1.05,1.48,0]} rotation={[0,0,-0.08]}>
+          <mesh><boxGeometry args={[0.075,0.92,2.02]}/><meshStandardMaterial color="#101d29" metalness={0.82} roughness={0.22}/></mesh>
+          <mesh position={[0.041,0,0]}><planeGeometry args={[0.82,1.9]}/><meshBasicMaterial color="#061b2a" side={THREE.DoubleSide}/></mesh>
+          <mesh position={[0.043,0.29,0]}><planeGeometry args={[0.68,0.012]}/><meshBasicMaterial color="#46dfff" side={THREE.DoubleSide}/></mesh>
+          {[-0.28,-0.08,0.12].map((y,n)=><mesh key={y} position={[0.044,y,-0.48]}><planeGeometry args={[0.48,0.012]}/><meshBasicMaterial color={n===1?"#7df0d0":"#4d9fca"} side={THREE.DoubleSide}/></mesh>)}
+          {[-0.58,-0.38,-0.18,0.02,0.22,0.42].map((x,n)=><mesh key={x} position={[0.045,-0.12,x]}><planeGeometry args={[0.012,0.18+(n%2)*0.12]}/><meshBasicMaterial color={n%2?"#43d7e8":"#72e5c5"} side={THREE.DoubleSide}/></mesh>)}
+          <mesh position={[0.046,-0.32,0.42]}><planeGeometry args={[0.58,0.012]}/><meshBasicMaterial color="#f0c778" side={THREE.DoubleSide}/></mesh>
+        </group>
+        {/* Keyboard and secondary control pad */}
+        <mesh position={[-0.12,1.01,0.62]} rotation={[-0.08,0,0]}><boxGeometry args={[0.025,0.035,0.72]}/><meshStandardMaterial color="#101c25" metalness={0.4}/></mesh>
+        {Array.from({length:5},(_,n)=><mesh key={n} position={[-0.095,1.035,0.34+n*0.14]}><boxGeometry args={[0.008,0.012,0.09]}/><meshBasicMaterial color="#78cddd"/></mesh>)}
+        <mesh position={[-0.05,1.01,-0.72]}><boxGeometry args={[0.025,0.035,0.34]}/><meshStandardMaterial color="#172b38"/></mesh>
+        {/* Ergonomic pilot chair with pedestal, cushion, backrest and arm supports. */}
+        <mesh position={[1.55,0.12,0]}><cylinderGeometry args={[0.34,0.38,0.09,24]}/><meshStandardMaterial color="#263d4c" metalness={0.78}/></mesh>
+        <mesh position={[1.55,0.43,0]}><cylinderGeometry args={[0.075,0.09,0.56,16]}/><meshStandardMaterial color="#8aa3ad" metalness={0.86}/></mesh>
+        <mesh position={[1.55,0.75,0]}><RoundedBox args={[0.92,0.2,0.9]} radius={0.12} smoothness={5}><meshStandardMaterial color="#263f51" metalness={0.58} roughness={0.3}/></RoundedBox></mesh>
+        <mesh position={[1.9,1.25,0]} rotation={[0,0,-0.08]}><RoundedBox args={[0.2,0.98,0.9]} radius={0.1} smoothness={5}><meshStandardMaterial color="#345a6d" metalness={0.58} roughness={0.3}/></RoundedBox></mesh>
+        {[-0.42,0.42].map(side=><mesh key={side} position={[1.55,0.98,side*0.43]}><RoundedBox args={[0.78,0.09,0.1]} radius={0.035} smoothness={3}><meshStandardMaterial color="#506c79" metalness={0.72}/></RoundedBox></mesh>)}
       </group>)}
       {/* Overhead straight beams, leaving the center open and preserving the original camera */}
       {[-8.78,8.78].map(z=><mesh key={z} position={[0,3.28,z]}><boxGeometry args={[6.95,0.14,0.18]}/><meshStandardMaterial color="#203c50" metalness={0.82}/></mesh>)}
