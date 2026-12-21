@@ -22,7 +22,8 @@ const taskSummaryFromPrompt = (prompt:string) => {
 const localDayKey = (date:string) => { const d=new Date(date); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`; };
 
 
-export default function App() {\n  const sharedBrain = useSharedBrain();
+export default function App() {
+  const sharedBrain = useSharedBrain();
   const [selected, setSelected] = useState<AreaId>(null);
   const [dispatches, setDispatches] = useState<{ from: RoomId; to: RoomId; key: number }[]>([]);
   const [broadcastKey, setBroadcastKey] = useState<number | null>(null);
