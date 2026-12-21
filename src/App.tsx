@@ -13,6 +13,7 @@ export default function App() {
   const [lastCodexEvent, setLastCodexEvent] = useState("");
   const [page, setPage] = useState<"office" | "reports" | "knowledge">("office");
   const [compact, setCompact] = useState(false);
+  const [adminSection, setAdminSection] = useState<"training" | "agents" | "workflow" | "tasks" | "reports" | "knowledge" | "settings" | null>(null);
   const [computer, setComputer] = useState<number | null>(null);
   const [computerStage, setComputerStage] = useState<"zooming" | "screen" | "returning" | null>(null);
   const [testPrompt, setTestPrompt] = useState("Tóm tắt mục tiêu và các phòng ban AVP AI Office từ ngữ cảnh hiện tại. Chỉ trả lời trong app, không sửa file.");
@@ -86,6 +87,31 @@ export default function App() {
         
         <div className="top-actions"><div className="live-state"><i /> {codexThread ? "CODEX · ĐÃ KẾT NỐI" : "LOCAL · CHƯA KẾT NỐI"}</div><button className="connect-button" onClick={connectCodex} disabled={codexBusy}>{codexBusy ? "ĐANG NỐI…" : codexThread ? "CODEX ✓" : "NỐI CODEX"}</button></div>
       </header>
+      {page === "office" && compact && <aside className="admin-sidebar" aria-label="Quản trị AVP AI Office">
+        <nav className="admin-sidebar-rail" aria-label="Danh mục quản trị">
+          <div className="admin-sidebar-mark">AVP</div>
+          {([
+            ["training","✧","Đào tạo Agent","LEARN"],
+            ["agents","◉","Danh sách Agent","AGENTS"],
+            ["workflow","⇄","Quy trình","FLOW"],
+            ["tasks","▤","Nhiệm vụ","TASKS"],
+            ["reports","▥","Báo cáo","REPORTS"],
+            ["knowledge","▣","Kho tri thức","KNOWLEDGE"],
+            ["settings","⚙","Cài đặt","SETTINGS"]
+          ] as const).map(([id,icon,label,tag])=><button key={id} className={adminSection===id?"active":""} onClick={()=>setAdminSection((current)=>current===id?null:id)} aria-label={label} aria-pressed={adminSection===id}><span className="admin-nav-icon">{icon}</span><span className="admin-nav-label">{label}</span><small>{tag}</small></button>)}
+        </nav>
+        {adminSection && <section className="admin-sidebar-content">
+          <header className="admin-content-header"><div><small>AVP · CONTROL CENTER</small><h2>{{training:"ĐÀO TẠO AGENT",agents:"DANH SÁCH AGENT",workflow:"ĐIỀU PHỐI QUY TRÌNH",tasks:"QUẢN LÝ NHIỆM VỤ",reports:"BÁO CÁO",knowledge:"KHO TRI THỨC",settings:"CÀI ĐẶT HỆ THỐNG"}[adminSection]}</h2></div><button onClick={()=>setAdminSection(null)} aria-label="Đóng bảng điều khiển">×</button></header>
+          {adminSection==="training" && <div className="admin-content-body"><p className="admin-section-intro">Quản lý năng lực và quy tắc làm việc của từng Agent.</p><article className="admin-feature-card"><b>THƯ VIỆN KỸ NĂNG</b><span>Kiến thức · SOP · Quy trình chuyên môn</span><small>KHUNG GIAO DIỆN · CHƯA KẾT NỐI</small></article><article className="admin-feature-card"><b>ĐÁNH GIÁ NĂNG LỰC</b><span>Bài kiểm tra · Kết quả · Lịch sử đào tạo</span><small>KHUNG GIAO DIỆN · CHƯA KẾT NỐI</small></article><article className="admin-feature-card"><b>QUY TẮC VÀ PHẠM VI</b><span>Vai trò · Quyền hạn · Tiêu chuẩn đầu ra</span><small>KHUNG GIAO DIỆN · CHƯA KẾT NỐI</small></article></div>}
+          {adminSection==="agents" && <div className="admin-content-body"><p className="admin-section-intro">Hồ sơ và phân công chuyên môn của các đơn vị trong văn phòng.</p><div className="admin-agent-list"><article><i className={codexThread?"online":""}/><div><b>CEO / AI Director</b><span>Điều phối trung tâm</span></div><small>{codexThread?"CONNECTED":"LOCAL"}</small></article>{departments.map(agent=><article key={agent.id}><i className={agent.locked?"locked":""}/><div><b>{agent.title}</b><span>{agent.locked?"Phòng dự trữ":"Agent · Phòng ban"}</span></div><small>{agent.locked?"LOCKED":"READY"}</small></article>)}</div></div>}
+          {adminSection==="workflow" && <div className="admin-content-body"><p className="admin-section-intro">Luồng xử lý mục tiêu dự kiến của AVP AI Office.</p><div className="admin-flow-list">{[["01","BOSS","Tiếp nhận và phân rã yêu cầu"],["02","RESEARCH","Nghiên cứu và xác minh"],["03","PLANNER","Lập kế hoạch và phân công"],["04","SPECIALISTS","Thực hiện tại phòng ban"],["05","QC","Kiểm tra và trả lỗi nếu cần"],["06","BOSS","Tổng hợp và trình kết quả"]].map(([n,name,desc])=><article key={n}><b>{n}</b><div><strong>{name}</strong><span>{desc}</span></div></article>)}</div><small className="admin-not-live">SƠ ĐỒ ĐỊNH HƯỚNG · CHƯA PHẢI WORKFLOW ĐANG CHẠY</small></div>}
+          {adminSection==="tasks" && <div className="admin-content-body"><p className="admin-section-intro">Theo dõi hàng đợi, mức ưu tiên và bàn giao công việc.</p><div className="admin-empty-state"><span>▤</span><b>Chưa có hàng đợi nhiệm vụ được đồng bộ</b><small>Nhiệm vụ sẽ xuất hiện tại đây khi Workflow Engine được triển khai.</small></div></div>}
+          {adminSection==="reports" && <div className="admin-content-body"><p className="admin-section-intro">Tổng hợp hiệu suất và chất lượng hoạt động của Agent.</p><div className="admin-metric-grid"><article><small>TỔNG AGENT</small><b>{departments.length}</b></article><article><small>CODEX</small><b>{codexThread?"ON":"LOCAL"}</b></article><article><small>NHIỆM VỤ</small><b>—</b></article><article><small>HOÀN THÀNH</small><b>—</b></article></div><small className="admin-not-live">CHƯA CÓ DỮ LIỆU HIỆU SUẤT THỰC TẾ</small></div>}
+          {adminSection==="knowledge" && <div className="admin-content-body"><p className="admin-section-intro">Nguồn tri thức dùng chung và tài liệu chuyên môn theo phòng ban.</p><article className="admin-feature-card"><b>TÀI LIỆU CHUNG</b><span>Quy định · Hướng dẫn · Tài liệu nền</span><small>CHƯA KẾT NỐI KHO DỮ LIỆU</small></article><article className="admin-feature-card"><b>TÀI LIỆU THEO AGENT</b><span>Kiến thức riêng theo vai trò và phòng ban</span><small>CHƯA KẾT NỐI KHO DỮ LIỆU</small></article></div>}
+          {adminSection==="settings" && <div className="admin-content-body"><p className="admin-section-intro">Thiết lập môi trường vận hành và kết nối.</p><article className="admin-setting-row"><div><b>Chế độ hiện tại</b><span>Giao diện quản trị · Local</span></div><small>LOCAL</small></article><article className="admin-setting-row"><div><b>Kết nối Codex</b><span>{codexThread?"Đã có phiên kết nối":"Chưa kết nối trong môi trường web"}</span></div><small>{codexThread?"ON":"OFF"}</small></article><article className="admin-setting-row"><div><b>Workflow Engine</b><span>Chưa triển khai bộ điều phối giả lập</span></div><small>PLANNED</small></article><small className="admin-not-live">CÁC THIẾT LẬP KẾT NỐI CHƯA ĐƯỢC THAY ĐỔI</small></div>}
+          <footer className="admin-content-footer">AVP AI OFFICE <span>ADMIN WORKSPACE</span></footer>
+        </section>}
+      </aside>}
       {page === "office" && compact && <aside className="live-operations-panel" aria-label="Giám sát hoạt động Agent">
         <header className="live-operations-header">
           <div><span className="live-operations-kicker">AVP · LIVE OPERATIONS</span><h2>GIÁM SÁT HOẠT ĐỘNG</h2></div>
