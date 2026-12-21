@@ -602,10 +602,9 @@ function CockpitShell() {
             <boxGeometry args={[0.76, 0.018, 1.42]} />
             <meshStandardMaterial color="#102b3d" metalness={0.52} roughness={0.25} />
           </mesh>
-          <mesh position={[0.12, 1.43, 0]} rotation={[0, Math.PI / 2, 0]}>
-            <RoundedBox args={[1.22, 0.72, 0.075]} radius={0.055} smoothness={3} />
+          <RoundedBox args={[1.22, 0.72, 0.075]} radius={0.055} smoothness={3} position={[0.12, 1.43, 0]} rotation={[0, Math.PI / 2, 0]}>
             <meshStandardMaterial color="#071723" metalness={0.78} roughness={0.18} />
-          </mesh>
+          </RoundedBox>
           <mesh position={[0.165, 1.43, 0]} rotation={[0, Math.PI / 2, 0]}>
             <planeGeometry args={[1.08, 0.58]} />
             <meshBasicMaterial color={i % 2 ? "#0b4963" : "#103b5a"} />
@@ -667,10 +666,9 @@ function CockpitShell() {
           <RoundedBox args={[1.35, 0.15, 2.05]} radius={0.11} smoothness={4} position={[0, 1.02, 0]}>
             <meshPhysicalMaterial color="#294b5e" metalness={0.74} roughness={0.26} />
           </RoundedBox>
-          <mesh position={[-0.1, 1.39, 0]} rotation={[0, Math.PI / 2, 0]}>
-            <RoundedBox args={[1.18, 0.7, 0.075]} radius={0.055} smoothness={3} />
+          <RoundedBox args={[1.18, 0.7, 0.075]} radius={0.055} smoothness={3} position={[-0.1, 1.39, 0]} rotation={[0, Math.PI / 2, 0]}>
             <meshStandardMaterial color="#071824" metalness={0.8} roughness={0.18} />
-          </mesh>
+          </RoundedBox>
           <mesh position={[-0.055, 1.39, 0]} rotation={[0, Math.PI / 2, 0]}>
             <planeGeometry args={[1.04, 0.56]} />
             <meshBasicMaterial color="#10415a" />
