@@ -267,6 +267,9 @@
 .office-app .detail-panel,
 .office-app .compact-dashboard,
 .office-app .statusbar { display:none !important; }
+
+/* Re-enable the Boss console inside the office view. */
+.office-app .detail-panel.detail-open:has(.boss-console) { display:flex !important; flex-direction:column !important; }
 .office-app .top-actions { display:none !important; }
 .office-app .topbar { grid-template-columns:1fr auto 1fr; }
 .office-app .main-nav { justify-self:center; }
