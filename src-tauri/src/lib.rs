@@ -66,7 +66,10 @@ fn codex_connect(app: AppHandle, bridge: State<'_, CodexBridge>) -> Result<Strin
     send(&mut stdin, json!({"method":"initialize","id":0,"params":{"clientInfo":{"name":"avp_ai_office","title":"AVP AI OFFICE","version":"0.1.0"}}}))?;
     response(&mut reader, 0)?;
     send(&mut stdin, json!({"method":"initialized","params":{}}))?;
-    send(&mut stdin, json!({"method":"thread/start","id":1,"params":{}}))?;
+    let workspace = env::var("AVP_WORKSPACE")
+        .map(PathBuf::from)
+        .unwrap_or_else(|_| env::var("USERPROFILE").map(|home| PathBuf::from(home).join("Documents/Codex/2026-12-21/t/avp-ai-office")).unwrap_or_else(|_| env::current_dir().unwrap_or_default()));
+    send(&mut stdin, json!({"method":"thread/start","id":1,"params":{"cwd":workspace}}))?;
     let result = response(&mut reader, 1)?;
     let id = result.pointer("/thread/id").and_then(Value::as_str).ok_or("Codex không trả thread id")?.to_string();
     let app_for_events = app.clone();
