@@ -508,9 +508,23 @@ function HallCourier({ index, color, label, task, onComplete }: { index: number;
     const current=position.current.clone();
     if(task&&activeTaskKey.current!==task.key){
       activeTaskKey.current=task.key;completedKey.current=null;stopIndices.current=[];
-      const returningHome=current.x>9.6
-        ? [...[current],...loungePath(current,new THREE.Vector3(10.0,.16,-1.0)),new THREE.Vector3(8.7,.16,-2.35),home.clone()]
-        : [current,home.clone()];
+      // Return along the corridor the agent actually used; never draw a
+      // straight line from an arbitrary position through department glass walls.
+      let returningHome: THREE.Vector3[];
+      if(current.x>9.6){
+        returningHome=[current,...loungePath(current,new THREE.Vector3(10.0,.16,-1.0)),new THREE.Vector3(8.7,.16,-2.35),...buildHallRoute(activeRobots[index],"lounge").slice(0,3).reverse(),home.clone()];
+      }else if(route.current.length>1 && routeIndex.current>0){
+        const oldRoute=route.current;
+        const oldIndex=Math.min(routeIndex.current,oldRoute.length);
+        const oldDestination=destinationIndex.current;
+        const headingHome=activeTaskKey.current!==null && oldDestination!==null && oldIndex>oldDestination;
+        returningHome=headingHome
+          ? [current,...oldRoute.slice(oldIndex)]
+          : [current,...oldRoute.slice(0,oldIndex).reverse()];
+        if(returningHome.length<2 || returningHome[returningHome.length-1].distanceTo(home)>.35) returningHome.push(home.clone());
+      }else{
+        returningHome=[current,home.clone()];
+      }
       const outward=buildHallRoute(activeRobots[index],task.to);
       route.current=[...returningHome,...outward.slice(1),...outward.slice(0,-1).reverse().map(p=>p.clone())];
       destinationIndex.current=returningHome.length+outward.length-2;
