@@ -99,6 +99,125 @@ function Desk({ position, color = "#c58d58", facing = 0 }: { position: [number, 
   );
 }
 
+function DepartmentFitout({ room, backZ }: { room: (typeof departments)[number]; backZ: number }) {
+  const face = room.side === "north" ? 1 : -1;
+  const panelZ = backZ + face * 0.14;
+  const accent = room.color;
+  return <group>
+    {/* A recessed information wall, with actual display glass and status lighting. */}
+    <group position={[0, 0, panelZ]}>
+      <RoundedBox args={[2.55, 0.98, 0.12]} radius={0.09} smoothness={5} position={[0, 0.93, 0]}>
+        <meshStandardMaterial color="#101f2a" metalness={0.72} roughness={0.25} />
+      </RoundedBox>
+      <mesh position={[0, 0.94, face * 0.067]}>
+        <planeGeometry args={[2.34, 0.76]} />
+        <meshPhysicalMaterial color="#102c3b" emissive={accent} emissiveIntensity={0.12} roughness={0.22} metalness={0.3} clearcoat={1} />
+      </mesh>
+      <mesh position={[0, 0.51, face * 0.073]}>
+        <boxGeometry args={[2.1, 0.018, 0.012]} />
+        <meshBasicMaterial color={accent} />
+      </mesh>
+      {[-0.94, -0.62, -0.3, 0.02, 0.34, 0.66, 0.98].map((x, i) => <mesh key={i} position={[x, 0.72 + (i % 3) * 0.075, face * 0.076]}>
+        <boxGeometry args={[0.12, 0.025 + (i % 3) * 0.04, 0.012]} />
+        <meshBasicMaterial color={accent} transparent opacity={0.62} />
+      </mesh>)}
+      {[-1, 1].map(side => <mesh key={side} position={[side * 1.19, 0.94, face * 0.078]}>
+        <circleGeometry args={[0.025, 16]} /><meshBasicMaterial color={accent} />
+      </mesh>)}
+    </group>
+
+    {room.id === "research" && <group>
+      {/* Research: paired data terminals, floating analysis plots and reference archive. */}
+      {[-1.95, 1.95].map((x, i) => <group key={x} position={[x, 0, backZ + face * 0.48]}>
+        <mesh position={[0, 0.72, 0]} rotation={[-0.12, 0, 0]}><RoundedBox args={[0.78, 0.55, 0.055]} radius={0.035}><meshStandardMaterial color="#172d3b" metalness={0.5} /></RoundedBox></mesh>
+        <mesh position={[0, 0.72, face * 0.031]} rotation={[-0.12, 0, 0]}><planeGeometry args={[0.68, 0.43]} /><meshBasicMaterial color={i ? "#174a59" : "#183c55"} /></mesh>
+        {[0,1,2,3].map(n=><mesh key={n} position={[-0.23+n*.15, 0.61+(n%2)*.09, face*.036]}><boxGeometry args={[.055,.018+(n%2)*.08,.008]}/><meshBasicMaterial color={accent}/></mesh>)}
+        <mesh position={[0, 0.35, 0]}><cylinderGeometry args={[0.035,0.05,0.65,12]}/><meshStandardMaterial color="#607781" metalness={.7}/></mesh>
+      </group>)}
+      <mesh position={[0, 0.42, backZ + face * 0.52]}><boxGeometry args={[4.2, .035, .42]}/><meshStandardMaterial color="#263c48" metalness={.65}/></mesh>
+      {[-1.7,-1.15,-.6,.6,1.15,1.7].map(x=><mesh key={x} position={[x,.58,backZ+face*.74]}><boxGeometry args={[.36,.25,.24]}/><meshStandardMaterial color="#263b48" roughness={.45}/></mesh>)}
+    </group>}
+
+    {room.id === "content" && <group>
+      {/* Content planning: editorial moodboard, pinned concepts and colour chips. */}
+      <RoundedBox args={[3.9, 0.82, 0.09]} radius={0.045} position={[0, 0.95, backZ + face*.42]}>
+        <meshStandardMaterial color="#263b3d" roughness={.75}/>
+      </RoundedBox>
+      {[-1.35,-.45,.45,1.35].map((x,i)=><group key={x} position={[x,.96,backZ+face*.475]}>
+        <mesh><planeGeometry args={[.66,.56]}/><meshStandardMaterial color={["#e7d8bd","#b7d9ce","#d5c2e8","#e6c49d"][i]} roughness={.9}/></mesh>
+        <mesh position={[0,-.2,face*.006]}><boxGeometry args={[.42,.025,.01]}/><meshBasicMaterial color="#26343b"/></mesh>
+        <mesh position={[0,.04,face*.007]}><boxGeometry args={[.5,.018,.01]}/><meshBasicMaterial color={accent}/></mesh>
+      </group>)}
+      {[-1.55,-.95,-.35,.35,.95,1.55].map((x,i)=><mesh key={x} position={[x,.35,backZ+face*.62]} rotation={[0,0,(i%2?-.16:.16)]}><boxGeometry args={[.22,.28,.035]}/><meshStandardMaterial color={["#e9c76f","#a5c5d2","#d9a9a4"][i%3]} roughness={.7}/></mesh>)}
+    </group>}
+
+    {room.id === "media" && <group>
+      {/* Studio: broadcast camera, lens, softbox and acoustic treatment. */}
+      <group position={[-1.55,0,backZ+face*.68]}>
+        <mesh position={[0,.9,0]}><boxGeometry args={[.55,.62,.12]}/><meshStandardMaterial color="#202e38" metalness={.65}/></mesh>
+        <mesh position={[0,.9,face*.075]}><circleGeometry args={[.17,32]}/><meshPhysicalMaterial color="#0c1a22" metalness={.75} roughness={.16}/></mesh>
+        <mesh position={[0,.9,face*.09]}><circleGeometry args={[.105,32]}/><meshBasicMaterial color="#6bc9ed"/></mesh>
+        <mesh position={[0,.48,0]}><cylinderGeometry args={[.035,.055,.78,12]}/><meshStandardMaterial color="#687a85" metalness={.7}/></mesh>
+        {[-.2,.2].map(x=><mesh key={x} position={[x,.12,0]} rotation={[0,0,x*1.8]}><boxGeometry args={[.045,.34,.045]}/><meshStandardMaterial color="#687a85" metalness={.7}/></mesh>)}
+      </group>
+      <group position={[1.45,1.02,backZ+face*.62]}>
+        <mesh><boxGeometry args={[.76,.9,.08]}/><meshStandardMaterial color="#f0e9d9" emissive="#f6e6c5" emissiveIntensity={.35} roughness={.5}/></mesh>
+        <mesh position={[0,0,face*.05]}><planeGeometry args={[.6,.74]}/><meshBasicMaterial color="#fff2d5"/></mesh>
+        <mesh position={[0,-.55,0]}><cylinderGeometry args={[.025,.035,.85,10]}/><meshStandardMaterial color="#526572" metalness={.65}/></mesh>
+      </group>
+      {[-1.8,-1.25,1.1,1.65].map((x,i)=><mesh key={x} position={[x,1.15,backZ+face*.105]}><boxGeometry args={[.18,.52,.08]}/><meshStandardMaterial color="#253642" roughness={.95}/></mesh>)}
+    </group>}
+
+    {room.id === "customer" && <group>
+      {/* Client desk: welcoming reception console, service bell and waiting seats. */}
+      <RoundedBox args={[1.7,.78,.42]} radius={.1} position={[0,.47,backZ+face*.62]}>
+        <meshPhysicalMaterial color="#293b49" roughness={.32} metalness={.48} clearcoat={.8}/>
+      </RoundedBox>
+      <mesh position={[0,.88,backZ+face*.62]}><boxGeometry args={[1.72,.045,.45]}/><meshStandardMaterial color={accent} metalness={.45} roughness={.3}/></mesh>
+      <mesh position={[0,.67,backZ+face*.84]}><planeGeometry args={[.92,.22]}/><meshBasicMaterial color="#9bd8e0"/></mesh>
+      <mesh position={[.58,.94,backZ+face*.7]}><cylinderGeometry args={[.07,.09,.08,20]}/><meshStandardMaterial color="#d7bd82" metalness={.65}/></mesh>
+      {[-1,1].map(x=><group key={x} position={[x*1.85,0,backZ+face*.82]}>
+        <mesh position={[0,.34,0]}><RoundedBox args={[.66,.16,.62]} radius={.08}><meshStandardMaterial color="#9aacc0" roughness={.7}/></RoundedBox></mesh>
+        <mesh position={[0,.67,-face*.22]}><RoundedBox args={[.66,.62,.13]} radius={.07}><meshStandardMaterial color="#b9c8d1" roughness={.75}/></RoundedBox></mesh>
+        {[-.22,.22].map(z=><mesh key={z} position={[0,.12,z]}><cylinderGeometry args={[.025,.025,.24,10]}/><meshStandardMaterial color="#687781" metalness={.6}/></mesh>)}
+      </group>)}
+    </group>}
+
+    {room.id === "technology" && <group>
+      {/* Quality lab: precision inspection microscope, sample stage and instrument rack. */}
+      <group position={[-1.7,0,backZ+face*.58]}>
+        <mesh position={[0,.52,0]}><cylinderGeometry args={[.24,.28,.12,24]}/><meshStandardMaterial color="#657a83" metalness={.75}/></mesh>
+        <mesh position={[0,.9,0]} rotation={[0,0,-.18]}><cylinderGeometry args={[.09,.13,.62,18]}/><meshStandardMaterial color="#c1d0d2" metalness={.68} roughness={.24}/></mesh>
+        <mesh position={[.08,1.19,face*.08]} rotation={[0,0,-.55]}><cylinderGeometry args={[.065,.08,.32,18]}/><meshStandardMaterial color="#273c48" metalness={.72}/></mesh>
+        <mesh position={[.08,1.36,face*.16]}><cylinderGeometry args={[.1,.1,.06,24]}/><meshStandardMaterial color={accent} emissive={accent} emissiveIntensity={.18}/></mesh>
+      </group>
+      <group position={[1.55,0,backZ+face*.58]}>
+        <RoundedBox args={[.72,1.1,.5]} radius={.06}><meshStandardMaterial color="#263b47" metalness={.6}/></RoundedBox>
+        {[0,1,2].map(i=><mesh key={i} position={[0,.34-i*.3,face*.26]}><boxGeometry args={[.52,.018,.018]}/><meshBasicMaterial color={accent}/></mesh>)}
+        <mesh position={[0,.58,face*.27]}><circleGeometry args={[.08,24]}/><meshBasicMaterial color="#69f2d4"/></mesh>
+      </group>
+      <mesh position={[0,.28,backZ+face*.56]}><boxGeometry args={[1.05,.12,.58]}/><meshStandardMaterial color="#b8c6c9" metalness={.52}/></mesh>
+      {[-.32,0,.32].map(x=><mesh key={x} position={[x,.37,backZ+face*.7]}><cylinderGeometry args={[.09,.09,.09,20]}/><meshStandardMaterial color={["#c9d8dc","#d8c08c","#9bc9d2"][Math.round((x+.32)*3)]} metalness={.4}/></mesh>)}
+    </group>}
+
+    {room.id === "social" && <group>
+      {/* Channel operations: on-air camera, ring light and acoustic wall panels. */}
+      <group position={[-1.55,0,backZ+face*.65]}>
+        <mesh position={[0,.85,0]}><boxGeometry args={[.42,.36,.3]}/><meshStandardMaterial color="#1b2d39" metalness={.7}/></mesh>
+        <mesh position={[0,.85,face*.17]}><cylinderGeometry args={[.12,.12,.08,24]}/><meshStandardMaterial color="#101b25" metalness={.8}/></mesh>
+        <mesh position={[0,.85,face*.22]}><circleGeometry args={[.075,24]}/><meshBasicMaterial color="#76d9f4"/></mesh>
+        <mesh position={[0,.48,0]}><cylinderGeometry args={[.035,.045,.7,12]}/><meshStandardMaterial color="#71818a" metalness={.7}/></mesh>
+      </group>
+      <mesh position={[1.45,1.05,backZ+face*.56]}><torusGeometry args={[.42,.055,12,48]}/><meshStandardMaterial color="#d6c18f" metalness={.65} roughness={.24}/></mesh>
+      <mesh position={[1.45,1.05,backZ+face*.56+face*.035]}><torusGeometry args={[.32,.025,10,48]}/><meshBasicMaterial color="#ffe6a8"/></mesh>
+      {[-2.1,-1.45,-.8,.8,1.45,2.1].map((x,i)=><group key={x} position={[x,1.05,backZ+face*.12]}>
+        <mesh><boxGeometry args={[.34,.58,.08]}/><meshStandardMaterial color={i%2?"#263b47":"#304957"} roughness={.96}/></mesh>
+        <mesh position={[0,0,face*.045]}><boxGeometry args={[.12,.42,.012]}/><meshBasicMaterial color={accent} transparent opacity={.35}/></mesh>
+      </group>)}
+    </group>}
+  </group>;
+}
+
 function Room({ room, selected, onSelect, dispatched, menuMode }: { room: (typeof departments)[number]; selected: boolean; onSelect: () => void; dispatched: boolean; menuMode: boolean }) {
   const frontZ = room.side === "north" ? ROOM_D / 2 : -ROOM_D / 2;
   const backZ = -frontZ;
@@ -141,6 +260,7 @@ function Room({ room, selected, onSelect, dispatched, menuMode }: { room: (typeo
       {[-1, 1].map((side) => <mesh key={side} position={[side * (ROOM_W / 2 - 0.42), 0.145, frontZ + (room.side === "north" ? 0.38 : -0.38)]} rotation={[-Math.PI / 2, 0, 0]}>
         <circleGeometry args={[0.055, 20]} /><meshBasicMaterial color={room.color} />
       </mesh>)}
+      <DepartmentFitout room={room} backZ={backZ} />
       {!room.locked && <>
         <Desk position={[-0.45, 0.09, room.side === "north" ? -0.55 : 0.45]} color={room.color} facing={room.side === "north" ? 0 : Math.PI} />
         {!dispatched && <Robot position={[-0.45, 0.15, room.side === "north" ? 0.28 : -0.38]} facing={room.side === "north" ? Math.PI : 0} working color={room.color} label={room.title} selected={selected} onClick={onSelect} interactive={!menuMode} showLabel={!menuMode} />}
