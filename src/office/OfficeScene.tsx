@@ -218,45 +218,35 @@ function DepartmentFitout({ room, backZ }: { room: (typeof departments)[number];
   </group>;
 }
 
+
+function makeTileTexture(grout: string, tile: string) {
+  const canvas=document.createElement("canvas");canvas.width=512;canvas.height=512;
+  const ctx=canvas.getContext("2d")!;ctx.fillStyle=grout;ctx.fillRect(0,0,512,512);
+  for(let y=0;y<512;y+=128)for(let x=0;x<512;x+=128){ctx.fillStyle=tile;ctx.fillRect(x+3,y+3,122,122);ctx.strokeStyle="rgba(255,255,255,.16)";ctx.lineWidth=2;ctx.strokeRect(x+6,y+6,116,116);ctx.fillStyle="rgba(255,255,255,.06)";ctx.fillRect(x+10,y+10,108,2);}
+  const t=new THREE.CanvasTexture(canvas);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(3,2);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=8;return t;
+}
+
 function Room({ room, selected, onSelect, dispatched, menuMode }: { room: (typeof departments)[number]; selected: boolean; onSelect: () => void; dispatched: boolean; menuMode: boolean }) {
   const frontZ = room.side === "north" ? ROOM_D / 2 : -ROOM_D / 2;
   const backZ = -frontZ;
+  const tileTexture = useMemo(() => makeTileTexture("#263944", room.color), [room.color]);
+  const glassMaterial = <meshPhysicalMaterial color="#a8d8e2" transparent opacity={0.2} roughness={0.12} metalness={0.16} clearcoat={1} clearcoatRoughness={0.06} side={THREE.DoubleSide} depthWrite={false} />;
   return (
     <group position={room.position} onClick={(event) => { event.stopPropagation(); onSelect(); }}>
-      <RoundedBox args={[ROOM_W + 0.16, 0.24, ROOM_D + 0.16]} radius={0.16} smoothness={4} position={[0, -0.015, 0]} receiveShadow castShadow>
-        <meshStandardMaterial color="#172b37" roughness={0.38} metalness={0.62} />
-      </RoundedBox>
-      <RoundedBox args={[ROOM_W, 0.16, ROOM_D]} radius={0.12} smoothness={4} position={[0, 0.045, 0]} receiveShadow>
-        <meshPhysicalMaterial color={room.locked ? "#26343b" : room.color} roughness={0.36} metalness={0.22} clearcoat={0.68} clearcoatRoughness={0.22} />
-      </RoundedBox>
-      <mesh position={[0, 0.132, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-        <planeGeometry args={[ROOM_W - 0.34, ROOM_D - 0.34]} />
-        <meshPhysicalMaterial color={room.locked ? "#222e33" : room.color} roughness={0.42} metalness={0.12} clearcoat={0.8} clearcoatRoughness={0.2} />
-      </mesh>
-      <mesh position={[0, 0.137, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-        <planeGeometry args={[ROOM_W - 0.72, ROOM_D - 0.72]} />
-        <meshBasicMaterial color={room.color} transparent opacity={0.075} />
-      </mesh>
-      <RoundedBox args={[ROOM_W, WALL_H, 0.18]} radius={0.07} smoothness={3} position={[0, WALL_H / 2, backZ]}>
-        <meshPhysicalMaterial color={room.locked ? "#53636a" : room.color} roughness={0.4} metalness={0.18} clearcoat={0.48} />
-      </RoundedBox>
-      <mesh position={[0, WALL_H * 0.57, backZ + (room.side === "north" ? 0.101 : -0.101)]}>
-        <planeGeometry args={[ROOM_W - 0.48, 0.62]} />
-        <meshStandardMaterial color="#102a37" roughness={0.3} metalness={0.48} />
-      </mesh>
-      <mesh position={[0, WALL_H * 0.57, backZ + (room.side === "north" ? 0.112 : -0.112)]}>
-        <planeGeometry args={[ROOM_W - 0.68, 0.045]} />
-        <meshBasicMaterial color={room.color} transparent opacity={0.92} />
-      </mesh>
-      {[-1, 1].map((side) => <group key={side} position={[side * (ROOM_W / 2 - 0.08), WALL_H / 2, 0]}>
-        <RoundedBox args={[0.2, WALL_H, ROOM_D]} radius={0.055} smoothness={3}>
-          <meshPhysicalMaterial color={room.locked ? "#53636a" : room.color} roughness={0.42} metalness={0.16} clearcoat={0.4} />
-        </RoundedBox>
-        <mesh position={[0, 0, 0]}><boxGeometry args={[0.205, WALL_H - 0.18, 0.055]} /><meshStandardMaterial color="#142b37" roughness={0.32} metalness={0.4} /></mesh>
-        <mesh position={[side * -0.108, 0, 0]}><boxGeometry args={[0.018, WALL_H - 0.3, ROOM_D - 0.46]} /><meshBasicMaterial color={room.color} transparent opacity={0.55} /></mesh>
+      <RoundedBox args={[ROOM_W+0.18,.24,ROOM_D+.18]} radius={.16} smoothness={4} position={[0,-.015,0]} receiveShadow castShadow><meshStandardMaterial color="#172b37" roughness={.34} metalness={.66}/></RoundedBox>
+      <mesh position={[0,.112,0]} rotation={[-Math.PI/2,0,0]} receiveShadow><planeGeometry args={[ROOM_W-.22,ROOM_D-.22]}/><meshPhysicalMaterial map={tileTexture} roughness={.29} metalness={.12} clearcoat={.55} clearcoatRoughness={.2}/></mesh>
+      {/* Transparent architectural glass walls with slim alloy mullions. */}
+      <mesh position={[0,WALL_H/2,backZ]}><boxGeometry args={[ROOM_W-.12,WALL_H-.08,.045]}/>{glassMaterial}</mesh>
+      <mesh position={[0,.12,backZ]}><boxGeometry args={[ROOM_W-.12,.055,.12]}/><meshStandardMaterial color="#263e4b" metalness={.78} roughness={.24}/></mesh>
+      <mesh position={[0,WALL_H-.035,backZ]}><boxGeometry args={[ROOM_W,.07,.15]}/><meshStandardMaterial color="#263e4b" metalness={.82} roughness={.2}/></mesh>
+      {[-1,1].map(side=><group key={side} position={[side*(ROOM_W/2-.035),0,0]}>
+        <mesh position={[0,WALL_H/2,0]}><boxGeometry args={[.045,WALL_H-.08,ROOM_D-.1]}/>{glassMaterial}</mesh>
+        <mesh position={[0,.12,0]}><boxGeometry args={[.12,.055,ROOM_D-.08]}/><meshStandardMaterial color="#263e4b" metalness={.78} roughness={.24}/></mesh>
+        <mesh position={[0,WALL_H-.035,0]}><boxGeometry args={[.15,.07,ROOM_D]}/><meshStandardMaterial color="#263e4b" metalness={.82} roughness={.2}/></mesh>
+        <mesh position={[0,WALL_H/2,0]}><boxGeometry args={[.025,WALL_H-.16,.035]}/><meshStandardMaterial color={room.color} metalness={.48} roughness={.24}/></mesh>
       </group>)}
-      <mesh position={[0, WALL_H + 0.018, backZ]}><boxGeometry args={[ROOM_W - 0.16, 0.045, 0.22]} /><meshBasicMaterial color={room.color} /></mesh>
-      {[-1, 1].map((side) => <mesh key={side} position={[side * (ROOM_W / 2 - 0.08), WALL_H + 0.018, 0]}><boxGeometry args={[0.22, 0.045, ROOM_D - 0.18]} /><meshBasicMaterial color={room.color} /></mesh>)}
+      {[-2.02,0,2.02].map(x=><mesh key={x} position={[x,WALL_H/2,backZ]}><boxGeometry args={[.035,WALL_H-.08,.07]}/><meshStandardMaterial color="#263e4b" metalness={.82} roughness={.2}/></mesh>)}
+      <mesh position={[0,WALL_H-.13,backZ+(room.side==="north"?.035:-.035)]}><boxGeometry args={[ROOM_W-.28,.018,.012]}/><meshBasicMaterial color={room.color}/></mesh>
       {[-1, 1].map((side) => <mesh key={side} position={[side * (ROOM_W / 2 - 0.42), 0.145, frontZ + (room.side === "north" ? 0.38 : -0.38)]} rotation={[-Math.PI / 2, 0, 0]}>
         <circleGeometry args={[0.055, 20]} /><meshBasicMaterial color={room.color} />
       </mesh>)}
@@ -287,14 +277,19 @@ function BilliardsTable() {
 
 function Lounge({ selected, onSelect, menuMode }: { selected: boolean; onSelect: () => void; menuMode: boolean }) {
   const w = 5.4; const d = 7.15; const h = 1.42; const opening = 1.45; const side = (d - opening) / 2;
+  const loungeTiles = useMemo(() => makeTileTexture("#38291f", "#9b7658"), []);
+  const brownGlass = <meshPhysicalMaterial color="#b88960" transparent opacity={0.25} roughness={0.14} metalness={0.12} clearcoat={1} side={THREE.DoubleSide} depthWrite={false}/>;
   return (
     <group position={[13.25, 0, 0]} onClick={(event) => { event.stopPropagation(); onSelect(); }}>
-      <mesh><boxGeometry args={[w, 0.16, d]} /><meshStandardMaterial color="#33473d" /></mesh>
-      <mesh position={[0, 0.09, 0]} rotation={[-Math.PI / 2, 0, 0]}><planeGeometry args={[w - 0.2, d - 0.2]} /><meshStandardMaterial color="#477b5c" /></mesh>
-      <mesh position={[w / 2, h / 2, 0]}><boxGeometry args={[0.16, h, d]} /><meshStandardMaterial color="#c69d64" /></mesh>
-      <mesh position={[0, h / 2, -d / 2]}><boxGeometry args={[w, h, 0.16]} /><meshStandardMaterial color="#c69d64" /></mesh>
-      <mesh position={[0, h / 2, d / 2]}><boxGeometry args={[w, h, 0.16]} /><meshStandardMaterial color="#c69d64" /></mesh>
-      {[-1, 1].map((s) => <mesh key={s} position={[-w / 2, h / 2, s * (opening / 2 + side / 2)]}><boxGeometry args={[0.16, h, side]} /><meshStandardMaterial color="#c69d64" /></mesh>)}
+      <RoundedBox args={[w+.18,.24,d+.18]} radius={.15} smoothness={4} position={[0,-.015,0]} receiveShadow castShadow><meshStandardMaterial color="#30251e" roughness={.35} metalness={.58}/></RoundedBox>
+      <mesh position={[0,.112,0]} rotation={[-Math.PI/2,0,0]} receiveShadow><planeGeometry args={[w-.2,d-.2]}/><meshPhysicalMaterial map={loungeTiles} roughness={.3} metalness={.08} clearcoat={.5}/></mesh>
+      <mesh position={[w/2,h/2,0]}><boxGeometry args={[.045,h-.08,d-.08]}/>{brownGlass}</mesh>
+      <mesh position={[0,h/2,-d/2]}><boxGeometry args={[w-.08,h-.08,.045]}/>{brownGlass}</mesh>
+      <mesh position={[0,h/2,d/2]}><boxGeometry args={[w-.08,h-.08,.045]}/>{brownGlass}</mesh>
+      {[-1,1].map(v=><mesh key={v} position={[-w/2,h/2,v*(opening/2+side/2)]}><boxGeometry args={[.045,h-.08,side]}/>{brownGlass}</mesh>)}
+      <mesh position={[w/2,h-.035,0]}><boxGeometry args={[.14,.07,d]}/><meshStandardMaterial color="#493426" metalness={.72} roughness={.25}/></mesh>
+      <mesh position={[0,h-.035,-d/2]}><boxGeometry args={[w,.07,.14]}/><meshStandardMaterial color="#493426" metalness={.72} roughness={.25}/></mesh>
+      {[-1,1].map(v=><mesh key={v} position={[v*(w/2-.03),h/2,0]}><boxGeometry args={[.035,h-.08,.045]}/><meshStandardMaterial color="#6f4b32" metalness={.72} roughness={.22}/></mesh>)}
       <BilliardsTable />
       <group position={[1.65, 0, -2.25]}>
         <mesh position={[0, 1.5, 0]}><cylinderGeometry args={[0.045, 0.05, 2.8, 14]} /><meshStandardMaterial color="#77868a" metalness={0.45} /></mesh>
