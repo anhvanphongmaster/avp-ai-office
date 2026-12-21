@@ -513,6 +513,8 @@ function HallCourier({ index, color, label, task, onComplete }: { index: number;
         : [current,home.clone()];
       const outward=buildHallRoute(activeRobots[index],task.to);
       route.current=[...returningHome,...outward.slice(1),...outward.slice(0,-1).reverse().map(p=>p.clone())];
+      destinationIndex.current=returningHome.length+outward.length-2;
+      stopPhase.current=null;setGesture(null);
       routeIndex.current=1;waitUntil.current=0;
     }else if(!task&&activeTaskKey.current!==null){
       activeTaskKey.current=null;
@@ -544,10 +546,12 @@ function HallCourier({ index, color, label, task, onComplete }: { index: number;
     if(distance<.055){
       position.current.copy(target);
       const reached=routeIndex.current++;
-      if(activeTaskKey.current===null&&stopIndices.current.includes(reached))waitUntil.current=now+20;
+      if(activeTaskKey.current!==null&&reached===destinationIndex.current){stopPhase.current="destination";setGesture("handoff");waitUntil.current=now+3;}
+      else if(activeTaskKey.current!==null&&routeIndex.current>=route.current.length){stopPhase.current="home";setGesture("receive");waitUntil.current=now+3;}
+      else if(activeTaskKey.current===null&&stopIndices.current.includes(reached))waitUntil.current=now+20;
       if(routeIndex.current>=route.current.length){
-        if(activeTaskKey.current!==null&&task&&completedKey.current!==task.key){
-          completedKey.current=task.key;onComplete(task.key);
+        if(activeTaskKey.current!==null&&task){
+          if(stopPhase.current!=="home"){stopPhase.current="home";setGesture("receive");waitUntil.current=now+3;}
         }else if(activeTaskKey.current===null){
           // Return to stop one, then repeat the three-stop circuit.
           routeIndex.current=stopIndices.current[0]+1;
