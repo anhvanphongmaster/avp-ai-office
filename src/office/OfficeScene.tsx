@@ -98,19 +98,18 @@ function Robot({ position, color, label, ceo = false, selected = false, onClick,
       </mesh>
       <group ref={head} position={[0, 0.49, 0]}>
         {/* Wraparound black optical visor: visible from either camera-facing side. */}
-        {[0, Math.PI / 2, Math.PI, Math.PI * 1.5].map((side) => (
+        {[0, Math.PI].map((side) => (
           <group key={side} rotation={[0, side, 0]}>
-            {/* Black optical housing wraps around the head so the protruding eye pod is never left white in profile view. */}
-            <mesh position={[0, -0.035, 0.292]}>
-              <RoundedBox args={[0.48, 0.235, 0.075]} radius={0.09} smoothness={8} />
-              <meshPhysicalMaterial color="#010204" metalness={0.78} roughness={0.13} clearcoat={1} clearcoatRoughness={0.06} />
+            <mesh position={[0, -0.025, 0.326]}>
+              <RoundedBox args={[0.43, 0.205, 0.055]} radius={0.082} smoothness={6} />
+              <meshPhysicalMaterial color="#010306" metalness={0.72} roughness={0.16} clearcoat={1} clearcoatRoughness={0.08} />
             </mesh>
-            <mesh position={[-0.082, -0.025, 0.337]}>
-              <sphereGeometry args={[0.034, 20, 16]} />
+            <mesh position={[-0.082, -0.02, 0.359]}>
+              <sphereGeometry args={[0.032, 20, 16]} />
               <meshBasicMaterial color={color} toneMapped={false} />
             </mesh>
-            <mesh position={[0.082, -0.025, 0.337]}>
-              <sphereGeometry args={[0.034, 20, 16]} />
+            <mesh position={[0.082, -0.02, 0.359]}>
+              <sphereGeometry args={[0.032, 20, 16]} />
               <meshBasicMaterial color={color} toneMapped={false} />
             </mesh>
           </group>
@@ -370,71 +369,49 @@ function Lounge({ selected, onSelect, menuMode }: { selected: boolean; onSelect:
   );
 }
 
-function HallCourier({ index, color, label, destinations, onComplete }: { index: number; color: string; label: string; destinations: { to: AreaId; key: number }[]; onComplete: (keys: number[]) => void }) {
+function HallCourier({ index, color, label, destination = "ceo", onComplete }: { index: number; color: string; label: string; destination?: AreaId; onComplete: () => void }) {
   const root = useRef<THREE.Group>(null);
-  const route = useRef<THREE.CatmullRomCurve3 | null>(null);
   const startedAt = useRef(0);
-  const leisure = useRef(false);
-  const current = useRef(new THREE.Vector3());
-  const destinationSignature = destinations.map((item) => item.key).join(",");
-  useEffect(() => {
-    if (!root.current) return;
-    current.current.copy(root.current.position);
+  const route = useMemo(() => {
     const room = departments.find((item) => item.id === activeRobots[index])!;
-    const points: THREE.Vector3[] = [current.current.clone()];
-    const laneZ = room.side === "north" ? -2.35 : 2.35;
-    const addDestination = (to: AreaId) => {
-      if (to === "ceo") {
-        points.push(new THREE.Vector3(-3.25, .16, laneZ), new THREE.Vector3(-3.25, .16, 0), new THREE.Vector3(-2.05, .16, 0));
-      } else if (to === "lounge") {
-        points.push(new THREE.Vector3(8.4, .16, laneZ), new THREE.Vector3(10.6, .16, 0), new THREE.Vector3(12.1, .16, -1.3));
-      } else if (to) {
-        const target = departments.find((item) => item.id === to);
-        if (!target) return;
-        points.push(new THREE.Vector3(target.position[0], .16, laneZ));
-        if (room.side !== target.side) points.push(new THREE.Vector3(target.position[0], .16, 0));
-        points.push(new THREE.Vector3(target.position[0] - .45, .16, target.side === "north" ? -3.1 : 3.1));
-      }
-    };
-    if (destinations.length) {
-      leisure.current = false;
-      destinations.forEach((item) => addDestination(item.to));
-      const last = destinations[destinations.length - 1].to;
-      if (last && last !== "lounge") {
-        const homeZ = room.side === "north" ? -2.35 : 2.35;
-        points.push(new THREE.Vector3(room.position[0], .16, homeZ), new THREE.Vector3(room.position[0] - .45, .16, room.side === "north" ? -4.87 : 4.77));
-      }
+    const north = room.side === "north";
+    const doorZ = north ? -3.1 : 3.1;
+    const laneZ = north ? -2.35 : 2.35;
+    const points = [
+      new THREE.Vector3(room.position[0] - 0.45, 0.16, north ? -4.87 : 4.77),
+      new THREE.Vector3(room.position[0] - 0.45, 0.16, doorZ),
+      new THREE.Vector3(room.position[0], 0.16, laneZ),
+    ];
+    if (destination === "ceo") {
+      points.push(new THREE.Vector3(-3.25, 0.16, laneZ), new THREE.Vector3(-3.25, 0.16, 0), new THREE.Vector3(-2.05, 0.16, 0));
+    } else if (destination === "lounge") {
+      points.push(new THREE.Vector3(8.45, 0.16, laneZ), new THREE.Vector3(10.6, 0.16, 0));
     } else {
-      leisure.current = true;
-      points.push(new THREE.Vector3(9.1,.16,2.1), new THREE.Vector3(11.5,.16,2.6), new THREE.Vector3(13.2,.16,1.3), new THREE.Vector3(13.4,.16,-1.6), new THREE.Vector3(11.3,.16,-2.8), new THREE.Vector3(9.3,.16,-1.8), new THREE.Vector3(10.4,.16,.1));
+      const targetRoom = departments.find((item) => item.id === destination)!;
+      const targetNorth = targetRoom.side === "north";
+      const targetLane = targetNorth ? -2.35 : 2.35;
+      if (north !== targetNorth) points.push(new THREE.Vector3(3.35, 0.16, laneZ), new THREE.Vector3(3.35, 0.16, 0), new THREE.Vector3(3.35, 0.16, targetLane));
+      points.push(new THREE.Vector3(targetRoom.position[0], 0.16, targetLane), new THREE.Vector3(targetRoom.position[0] - 0.45, 0.16, targetNorth ? -3.1 : 3.1), new THREE.Vector3(targetRoom.position[0] - 0.45, 0.16, targetNorth ? -4.87 : 4.77));
     }
-    route.current = new THREE.CatmullRomCurve3(points, false, "centripetal");
-    startedAt.current = 0;
-  }, [destinationSignature, index]);
+    return new THREE.CatmullRomCurve3(points, false, "centripetal");
+  }, [destination, index]);
   useFrame(({ clock }) => {
-    if (!root.current || !route.current) return;
+    if (!root.current) return;
     if (!startedAt.current) startedAt.current = clock.getElapsedTime();
     const elapsed = clock.getElapsedTime() - startedAt.current;
-    const duration = route.current.getLength() / (leisure.current ? 1.05 : .78);
-    const t = Math.min(1, elapsed / duration);
-    const point = route.current.getPointAt(t);
-    const tangent = route.current.getTangentAt(t);
-    root.current.position.set(point.x, point.y + Math.abs(Math.sin(clock.getElapsedTime() * 4.2)) * .035, point.z);
+    const journey = route.getLength() / 0.78;
+    const turnaround = 1.5;
+    if (elapsed >= journey * 2 + turnaround) { onComplete(); startedAt.current = clock.getElapsedTime(); return; }
+    const returning = elapsed > journey + turnaround;
+    const t = returning ? Math.max(0, 1 - (elapsed - journey - turnaround) / journey) : Math.min(1, elapsed / journey);
+    const point = route.getPointAt(t);
+    const tangent = route.getTangentAt(t).multiplyScalar(returning ? -1 : 1);
+    root.current.position.set(point.x, point.y + Math.abs(Math.sin(clock.getElapsedTime() * 4.2)) * 0.035, point.z);
     root.current.rotation.y = Math.atan2(tangent.x, tangent.z);
-    if (t >= 1) {
-      if (!leisure.current && destinations.length) {
-        const completedKeys = destinations.map((item) => item.key);
-        onComplete(completedKeys);
-      } else {
-        const angle = clock.getElapsedTime() * .32;
-        root.current.position.set(11.25 + Math.cos(angle) * 2.0, .16 + Math.abs(Math.sin(clock.getElapsedTime() * 4.2)) * .035, .15 + Math.sin(angle) * 2.25);
-        root.current.rotation.y = -angle;
-      }
-    }
   });
-  const home = departments.find((item) => item.id === activeRobots[index])!;
-  return <group ref={root} position={[home.position[0] - .45, .16, home.side === "north" ? -4.87 : 4.77]}><Robot position={[0, 0, 0]} color={color} label={label} walking showLabel /></group>;
+  return <group ref={root}><Robot position={[0, 0, 0]} color={color} label={label} walking showLabel /></group>;
 }
+
 function makeGlobeTexture() {
   const canvas=document.createElement("canvas");canvas.width=1024;canvas.height=512;
   const ctx=canvas.getContext("2d")!;
@@ -737,7 +714,7 @@ function OfficeFloor() {
   </group>;
 }
 
-function Scene({ selected, onSelect, onBackground, dispatches, onDispatchComplete, compact }: { selected: AreaId; onSelect: (id: AreaId) => void; onBackground: () => void; dispatches: { from: RoomId; to: AreaId; key: number; completed?: boolean }[]; onDispatchComplete: (keys: number[]) => void; compact: boolean }) {
+function Scene({ selected, onSelect, onBackground, dispatches, onDispatchComplete, compact }: { selected: AreaId; onSelect: (id: AreaId) => void; onBackground: () => void; dispatches: { from: RoomId; to: AreaId; key: number }[]; onDispatchComplete: (key: number) => void; compact: boolean }) {
   return <Canvas
     shadows
     dpr={[0.9, 1.35]}
@@ -757,7 +734,7 @@ function Scene({ selected, onSelect, onBackground, dispatches, onDispatchComplet
     <ShipCabin />
     <OfficeFloor />
     {departments.map((room) => <Room key={room.id} room={room} selected={selected === room.id} dispatched={dispatches.some((item) => item.from === room.id)} onSelect={() => onSelect(room.id)} menuMode={compact} />)}
-    {[...new Set(dispatches.map((item) => item.from))].map((from) => <HallCourier key={from} index={activeRobots.indexOf(from)} color={departments.find((r) => r.id === from)!.color} label={departments.find((r) => r.id === from)!.title} destinations={dispatches.filter((item) => item.from === from && !item.completed).map(({to,key}) => ({to,key}))} onComplete={onDispatchComplete} />)}
+    {dispatches.map((dispatch) => <HallCourier key={dispatch.key} index={activeRobots.indexOf(dispatch.from)} color={departments.find((r) => r.id === dispatch.from)!.color} label={departments.find((r) => r.id === dispatch.from)!.title} destination={dispatch.to} onComplete={() => onDispatchComplete(dispatch.key)} />)}
     <Hub selected={selected === "ceo"} onSelect={() => onSelect("ceo")} menuMode={compact} />
     <Lounge selected={selected === "lounge"} onSelect={() => onSelect("lounge")} menuMode={compact} />
     <mesh position={[-12.45, 0.55, 0]}><boxGeometry args={[0.12, 1.1, 1.75]} /><meshStandardMaterial color="#62d9bc" emissive="#328a86" emissiveIntensity={0.5} /></mesh>
@@ -799,7 +776,7 @@ function CameraRig({ selected, compact }: { selected: AreaId; compact: boolean }
   return <OrbitControls ref={orbit} makeDefault enableDamping dampingFactor={0.08} minDistance={7} maxDistance={90} minPolarAngle={0.25} maxPolarAngle={Math.PI / 2.08} autoRotate={selected === null && !compact} autoRotateSpeed={0.12} />;
 }
 
-export default function OfficeScene({ selected, onSelect, onBackground, dispatches, onDispatchComplete, compact = false }: { selected: AreaId; onSelect: (id: AreaId) => void; onBackground: () => void; dispatches: { from: RoomId; to: AreaId; key: number; completed?: boolean }[]; onDispatchComplete: (keys: number[]) => void; compact?: boolean }) {
+export default function OfficeScene({ selected, onSelect, onBackground, dispatches, onDispatchComplete, compact = false }: { selected: AreaId; onSelect: (id: AreaId) => void; onBackground: () => void; dispatches: { from: RoomId; to: AreaId; key: number }[]; onDispatchComplete: (key: number) => void; compact?: boolean }) {
   return <Scene selected={selected} onSelect={onSelect} onBackground={onBackground} dispatches={dispatches} onDispatchComplete={onDispatchComplete} compact={compact} />;
 }
 
