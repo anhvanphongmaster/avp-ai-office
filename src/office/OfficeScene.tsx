@@ -1061,7 +1061,7 @@ function OfficeFloor() {
   </group>;
 }
 
-function Scene({ agentMode, selected, onSelect, onBackground, dispatches, onDispatchComplete, compact, onComputerSelect, computerFocus, onComputerFocusComplete, onComputerReturnComplete }: { agentMode: "manual" | "automatic"; selected: AreaId; onSelect: (id: AreaId) => void; onBackground: () => void; dispatches: { from: RoomId; to: AreaId; key: number; returnHome?: boolean }[]; onDispatchComplete: (keys: number[]) => void; compact: boolean; onComputerSelect: (station: number) => void; computerFocus: number | null; onComputerFocusComplete: () => void; onComputerReturnComplete: () => void }) {
+function Scene({ agentModes, selected, onSelect, onBackground, dispatches, onDispatchComplete, compact, onComputerSelect, computerFocus, onComputerFocusComplete, onComputerReturnComplete }: { agentModes: Partial<Record<RoomId, "manual" | "automatic">>; selected: AreaId; onSelect: (id: AreaId) => void; onBackground: () => void; dispatches: { from: RoomId; to: AreaId; key: number; returnHome?: boolean }[]; onDispatchComplete: (keys: number[]) => void; compact: boolean; onComputerSelect: (station: number) => void; computerFocus: number | null; onComputerFocusComplete: () => void; onComputerReturnComplete: () => void }) {
   const agentQueues = activeRobots.map((from) => dispatches.filter((task) => task.from === from));
   return <Canvas
     // Keep the 3D office responsive on integrated GPUs and laptop displays.
@@ -1082,7 +1082,7 @@ function Scene({ agentMode, selected, onSelect, onBackground, dispatches, onDisp
     <ShipCabin onComputerSelect={onComputerSelect} />
     <OfficeFloor />
     {departments.map((room) => <Room key={room.id} room={room} onSelect={() => onSelect(room.id)} />)}
-    {agentQueues.map((tasks,index) => <HallCourier key={activeRobots[index]} index={index} color={departments[index].color} label={departments[index].title} autoMode={agentMode === "automatic"} task={tasks[0] ? {to:tasks[0].to,key:tasks[0].key,returnHome:tasks[0].returnHome} : undefined} onComplete={(key) => onDispatchComplete([key])} />)}
+    {agentQueues.map((tasks,index) => <HallCourier key={activeRobots[index]} index={index} color={departments[index].color} label={departments[index].title} autoMode={agentModes[activeRobots[index]] === "automatic"} task={tasks[0] ? {to:tasks[0].to,key:tasks[0].key,returnHome:tasks[0].returnHome} : undefined} onComplete={(key) => onDispatchComplete([key])} />)}
     <Hub selected={selected === "ceo"} onSelect={() => onSelect("ceo")} menuMode={compact} />
     <Lounge selected={selected === "lounge"} onSelect={() => onSelect("lounge")} menuMode={compact} />
     <SideEngines />
@@ -1143,7 +1143,7 @@ function CameraRig({ selected, compact, computerFocus, onComputerFocusComplete, 
   return <OrbitControls ref={orbit} makeDefault enableDamping dampingFactor={0.08} minDistance={1} maxDistance={90} minPolarAngle={0.25} maxPolarAngle={Math.PI / 2.08} autoRotate={selected === null && !compact && computerFocus === null} autoRotateSpeed={0.12} />;
 }
 
-export default function OfficeScene({ agentMode = "manual", selected, onSelect, onBackground, dispatches, onDispatchComplete, compact = false, onComputerSelect, computerFocus = null, onComputerFocusComplete = () => undefined, onComputerReturnComplete = () => undefined }: { agentMode?: "manual" | "automatic"; selected: AreaId; onSelect: (id: AreaId) => void; onBackground: () => void; dispatches: { from: RoomId; to: AreaId; key: number; returnHome?: boolean }[]; onDispatchComplete: (keys: number[]) => void; compact?: boolean; onComputerSelect: (station: number) => void; computerFocus?: number | null; onComputerFocusComplete?: () => void; onComputerReturnComplete?: () => void }) {
-  return <Scene agentMode={agentMode} selected={selected} onSelect={onSelect} onBackground={onBackground} dispatches={dispatches} onDispatchComplete={onDispatchComplete} compact={compact} onComputerSelect={onComputerSelect} computerFocus={computerFocus} onComputerFocusComplete={onComputerFocusComplete} onComputerReturnComplete={onComputerReturnComplete} />;
+export default function OfficeScene({ agentModes = {}, selected, onSelect, onBackground, dispatches, onDispatchComplete, compact = false, onComputerSelect, computerFocus = null, onComputerFocusComplete = () => undefined, onComputerReturnComplete = () => undefined }: { agentModes?: Partial<Record<RoomId, "manual" | "automatic">>; selected: AreaId; onSelect: (id: AreaId) => void; onBackground: () => void; dispatches: { from: RoomId; to: AreaId; key: number; returnHome?: boolean }[]; onDispatchComplete: (keys: number[]) => void; compact?: boolean; onComputerSelect: (station: number) => void; computerFocus?: number | null; onComputerFocusComplete?: () => void; onComputerReturnComplete?: () => void }) {
+  return <Scene agentModes={agentModes} selected={selected} onSelect={onSelect} onBackground={onBackground} dispatches={dispatches} onDispatchComplete={onDispatchComplete} compact={compact} onComputerSelect={onComputerSelect} computerFocus={computerFocus} onComputerFocusComplete={onComputerFocusComplete} onComputerReturnComplete={onComputerReturnComplete} />;
 }
 
