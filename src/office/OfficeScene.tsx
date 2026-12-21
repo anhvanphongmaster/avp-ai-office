@@ -102,13 +102,13 @@ function Desk({ position, color = "#c58d58", facing = 0 }: { position: [number, 
 function Room({ room, selected, onSelect, dispatched }: { room: (typeof departments)[number]; selected: boolean; onSelect: () => void; dispatched: boolean }) {
   const frontZ = room.side === "north" ? ROOM_D / 2 : -ROOM_D / 2;
   const backZ = -frontZ;
-  const roomFloor = room.locked ? "#313e43" : "#263f45";
+  const roomFloor = room.locked ? "#14262c" : "#102d35";
   return (
     <group position={room.position} onClick={(event) => { event.stopPropagation(); onSelect(); }}>
       <mesh position={[0, 0, 0]} receiveShadow><boxGeometry args={[ROOM_W, 0.16, ROOM_D]} /><meshStandardMaterial color={roomFloor} roughness={0.72} /></mesh>
       <mesh position={[0, 0.092, 0]} rotation={[-Math.PI / 2, 0, 0]}><planeGeometry args={[ROOM_W - 0.2, ROOM_D - 0.2]} /><meshStandardMaterial color={room.locked ? "#222e33" : room.color} roughness={0.82} metalness={0.04} /></mesh>
-      <mesh position={[0, WALL_H / 2, backZ]}><boxGeometry args={[ROOM_W, WALL_H, 0.16]} /><meshStandardMaterial color={room.locked ? "#607078" : room.color} roughness={0.72} /></mesh>
-      {[-1, 1].map((s) => <mesh key={s} position={[s * ROOM_W / 2, WALL_H / 2, 0]}><boxGeometry args={[0.16, WALL_H, ROOM_D]} /><meshStandardMaterial color={room.locked ? "#607078" : room.color} roughness={0.72} /></mesh>)}
+      <mesh position={[0, WALL_H / 2, backZ]}><boxGeometry args={[ROOM_W, WALL_H, 0.13]} /><meshPhysicalMaterial color={room.color} roughness={0.22} metalness={0.18} transparent opacity={0.48} clearcoat={0.9} /></mesh><mesh position={[0, WALL_H, backZ]}><boxGeometry args={[ROOM_W, 0.055, 0.19]} /><meshBasicMaterial color={room.color} /></mesh>
+      {[-1, 1].map((s) => <group key={s}><mesh position={[s * ROOM_W / 2, WALL_H / 2, 0]}><boxGeometry args={[0.13, WALL_H, ROOM_D]} /><meshPhysicalMaterial color={room.color} roughness={0.22} metalness={0.18} transparent opacity={0.38} clearcoat={0.9} /></mesh><mesh position={[s * ROOM_W / 2, WALL_H, 0]}><boxGeometry args={[0.19, 0.055, ROOM_D]} /><meshBasicMaterial color={room.color} /></mesh></group>)}
       {!room.locked && <>
         <Desk position={[-0.45, 0.09, room.side === "north" ? -0.55 : 0.45]} color={room.color} facing={room.side === "north" ? 0 : Math.PI} />
         {!dispatched && <Robot position={[-0.45, 0.15, room.side === "north" ? 0.28 : -0.38]} facing={room.side === "north" ? Math.PI : 0} working color={room.color} label={room.title} selected={selected} onClick={onSelect} />}
@@ -236,6 +236,8 @@ function Hub({ selected, onSelect }: { selected: boolean; onSelect: () => void }
   </group>;
 }
 
+function SpaceStars() { const geometry = useMemo(() => { const positions = new Float32Array(2700); let seed = 731; const rand = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; }; for (let i = 0; i < 900; i++) { const radius = 28 + rand() * 42; const theta = rand() * Math.PI * 2; const phi = 0.18 + rand() * 1.1; positions[i*3] = Math.cos(theta)*Math.sin(phi)*radius; positions[i*3+1] = Math.cos(phi)*radius*0.72+9; positions[i*3+2] = Math.sin(theta)*Math.sin(phi)*radius; } const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.BufferAttribute(positions,3)); return g; }, []); return <points geometry={geometry}><pointsMaterial color="#a4ffe8" size={0.13} transparent opacity={0.82} sizeAttenuation /></points>; }
+
 function Scene({ selected, onSelect, onBackground, dispatch, onDispatchComplete }: { selected: AreaId; onSelect: (id: AreaId) => void; onBackground: () => void; dispatch?: { from: RoomId; to: AreaId; key: number } | null; onDispatchComplete: () => void }) {
   return <Canvas
     shadows
@@ -246,11 +248,11 @@ function Scene({ selected, onSelect, onBackground, dispatch, onDispatchComplete 
   >
     <color attach="background" args={["#09151f"]} />
     <fog attach="fog" args={["#09151f", 45, 90]} />
-    <ambientLight intensity={1.45} />
+    <ambientLight intensity={0.85} /><hemisphereLight args={["#a8fff0", "#07151e", 1.25]} /><SpaceStars />
     <hemisphereLight args={["#d3f5ff", "#1b2930", 1.1]} />
     <directionalLight position={[10, 19, 10]} intensity={2.45} castShadow shadow-mapSize={[1024, 1024]} />
     <pointLight position={[0, 6, 0]} intensity={18} distance={19} color="#52d8e4" />
-    <mesh position={[0, -0.25, 0]} receiveShadow><boxGeometry args={[31, 0.4, 19.2]} /><meshStandardMaterial color="#123447" roughness={0.78} /></mesh>
+    <mesh position={[0, -0.25, 0]} receiveShadow><boxGeometry args={[31, 0.4, 19.2]} /><meshStandardMaterial color="#071c25" roughness={0.46} metalness={0.42} /></mesh>
     <mesh position={[0, -0.035, 0]} rotation={[-Math.PI / 2, 0, 0]}><planeGeometry args={[29.8, 18]} /><meshStandardMaterial color="#15516c" roughness={0.72} /></mesh>
     <mesh position={[0, 0.005, 0]} rotation={[-Math.PI / 2, 0, 0]}><planeGeometry args={[24.2, 3.05]} /><meshStandardMaterial color="#248cb2" roughness={0.64} /></mesh>
     {[-1, 1].map((s) => <mesh key={s} position={[0, 0.018, s * 1.42]} rotation={[-Math.PI / 2, 0, 0]}><planeGeometry args={[23.8, 0.045]} /><meshBasicMaterial color="#68e7db" /></mesh>)}
