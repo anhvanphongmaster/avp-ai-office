@@ -1027,6 +1027,8 @@ function ShipCabin({ onComputerSelect }: { onComputerSelect: (station: number) =
       {Array.from({length: 9}, (_, i) => <mesh key={i} position={[-9.6 + i * 2.4, 0.52, 0.68]}><boxGeometry args={[0.78, 0.045, 0.035]} /><meshBasicMaterial color={i % 2 ? "#68dfe8" : "#f2b96d"} /></mesh>)}
       <mesh position={[0, -0.48, 0.12]}><boxGeometry args={[19.8, 0.14, 1.35]} /><meshStandardMaterial color="#101f2d" metalness={0.9} roughness={0.28} /></mesh>
     </group>
+    {/* Regression guard: removing this Html node previously made all Robot Html labels disappear.
+        Keep it until the Drei Html overlay behavior is independently refactored and regression-tested. */}
     <Html position={[-12.25, 2.55, 0]} center distanceFactor={22} zIndexRange={[15, 0]}>
       <div style={{ color: "#8ce8df", fontSize: "10px", letterSpacing: "5px", fontWeight: 800, textShadow: "0 0 14px #3ccfc0" }}>AVP · DEEP SPACE OPERATIONS</div>
     </Html>
