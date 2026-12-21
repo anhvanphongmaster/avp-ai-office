@@ -612,7 +612,6 @@ function FrontBridge() {
         </mesh>)}
       </group>)}
       <group position={[-1.05, 0.76, 0]}>
-        <cylinderGeometry args={[0.01, 0.01, 0.01, 8]} />
         <mesh position={[0, 0.48, 0]}>
           <cylinderGeometry args={[0.78, 0.92, 0.18, 32]} />
           <meshPhysicalMaterial color="#163e56" metalness={0.9} roughness={0.18} emissive="#087da4" emissiveIntensity={0.25} />
