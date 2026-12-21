@@ -387,6 +387,7 @@ function Hub({ selected, onSelect, menuMode }: { selected: boolean; onSelect: ()
   const core = useRef<THREE.Group>(null);
   const rings = useRef<THREE.Group>(null);
   const aura = useRef<THREE.Mesh>(null);
+  const globeTexture = useMemo(() => makeGlobeTexture(), []);
   useFrame(({ clock }) => {
     const t = clock.getElapsedTime();
     if (core.current) { core.current.rotation.y = t * 0.22; core.current.rotation.x = Math.sin(t * 0.18) * 0.08; }
