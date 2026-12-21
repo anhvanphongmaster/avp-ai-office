@@ -20,7 +20,7 @@ const ROOM_D = 4.1;
 const WALL_H = 1.42;
 const activeRobots: RoomId[] = ["research", "content", "media", "customer", "technology", "social"];
 
-function Robot({ position, color, label, ceo = false, selected = false, onClick, walking = false, facing = 0, working = false }: { position: [number, number, number]; color: string; label: string; ceo?: boolean; selected?: boolean; onClick?: () => void; walking?: boolean; facing?: number; working?: boolean }) {
+function Robot({ position, color, label, ceo = false, selected = false, onClick, walking = false, facing = 0, working = false, interactive = true, showLabel = true }: { position: [number, number, number]; color: string; label: string; ceo?: boolean; selected?: boolean; onClick?: () => void; walking?: boolean; facing?: number; working?: boolean; interactive?: boolean; showLabel?: boolean }) {
   const root = useRef<THREE.Group>(null);
   const head = useRef<THREE.Group>(null);
   const leftArm = useRef<THREE.Group>(null);
@@ -37,7 +37,7 @@ function Robot({ position, color, label, ceo = false, selected = false, onClick,
   });
   const body = ceo ? "#f0eadc" : "#e8f1ed";
   return (
-    <group ref={root} position={position} rotation={[0, facing, 0]} scale={ceo ? 1.42 : 1.12} onClick={(event) => { event.stopPropagation(); onClick?.(); }}>
+    <group ref={root} position={position} rotation={[0, facing, 0]} scale={ceo ? 1.42 : 1.12} onClick={interactive ? (event) => { event.stopPropagation(); onClick?.(); } : undefined}>
       <mesh position={[0, 0.18, 0]} castShadow>
         <cylinderGeometry args={[0.24, 0.29, 0.46, 20]} />
         <meshStandardMaterial color={body} roughness={0.34} metalness={0.18} />
@@ -73,11 +73,11 @@ function Robot({ position, color, label, ceo = false, selected = false, onClick,
       <mesh position={[-0.105, -0.11, 0]}><capsuleGeometry args={[0.09, 0.18, 5, 10]} /><meshStandardMaterial color="#b8c7c1" /></mesh>
       <mesh position={[0.105, -0.11, 0]}><capsuleGeometry args={[0.09, 0.18, 5, 10]} /><meshStandardMaterial color="#b8c7c1" /></mesh>
       {selected && <pointLight position={[0, 0.7, 0.5]} color={color} intensity={1.4} distance={2.8} />}
-      <Html position={[0, 1.12, 0]} center distanceFactor={15} zIndexRange={[30, 0]}>
+      {showLabel && <Html position={[0, 1.12, 0]} center distanceFactor={15} zIndexRange={[30, 0]}>
         <div className={`bot-label ${ceo ? "bot-ceo" : ""}`} style={{ "--bot-color": color } as React.CSSProperties}>
           <i />{label}
         </div>
-      </Html>
+      </Html>}
     </group>
   );
 }
@@ -99,7 +99,7 @@ function Desk({ position, color = "#c58d58", facing = 0 }: { position: [number, 
   );
 }
 
-function Room({ room, selected, onSelect, dispatched }: { room: (typeof departments)[number]; selected: boolean; onSelect: () => void; dispatched: boolean }) {
+function Room({ room, selected, onSelect, dispatched, menuMode }: { room: (typeof departments)[number]; selected: boolean; onSelect: () => void; dispatched: boolean; menuMode: boolean }) {
   const frontZ = room.side === "north" ? ROOM_D / 2 : -ROOM_D / 2;
   const backZ = -frontZ;
   const roomFloor = room.locked ? "#313e43" : "#263f45";
@@ -111,12 +111,12 @@ function Room({ room, selected, onSelect, dispatched }: { room: (typeof departme
       {[-1, 1].map((s) => <mesh key={s} position={[s * ROOM_W / 2, WALL_H / 2, 0]}><boxGeometry args={[0.16, WALL_H, ROOM_D]} /><meshStandardMaterial color={room.locked ? "#607078" : room.color} roughness={0.72} /></mesh>)}
       {!room.locked && <>
         <Desk position={[-0.45, 0.09, room.side === "north" ? -0.55 : 0.45]} color={room.color} facing={room.side === "north" ? 0 : Math.PI} />
-        {!dispatched && <Robot position={[-0.45, 0.15, room.side === "north" ? 0.28 : -0.38]} facing={room.side === "north" ? Math.PI : 0} working color={room.color} label={room.title} selected={selected} onClick={onSelect} />}
+        {!dispatched && <Robot position={[-0.45, 0.15, room.side === "north" ? 0.28 : -0.38]} facing={room.side === "north" ? Math.PI : 0} working color={room.color} label={room.title} selected={selected} onClick={onSelect} interactive={!menuMode} showLabel={!menuMode} />}
       </>}
       <mesh position={[0, 0.13, frontZ + (room.side === "north" ? 0.12 : -0.12)]}><boxGeometry args={[1.44, 0.035, 0.4]} /><meshBasicMaterial color={room.color} /></mesh>
-      <Html position={[0, 2.1, 0]} center distanceFactor={17} zIndexRange={[20, 0]}>
+      {menuMode && <Html position={[0, 2.1, 0]} center distanceFactor={17} zIndexRange={[20, 0]}>
         <div className={`room-tag ${selected ? "room-tag-selected" : ""} ${room.locked ? "room-tag-locked" : ""}`} style={{ "--accent": room.color } as React.CSSProperties}><i />{room.title}{room.locked && <small>LOCKED</small>}</div>
-      </Html>
+      </Html>}
     </group>
   );
 }
@@ -133,7 +133,7 @@ function BilliardsTable() {
   );
 }
 
-function Lounge({ selected, onSelect }: { selected: boolean; onSelect: () => void }) {
+function Lounge({ selected, onSelect, menuMode }: { selected: boolean; onSelect: () => void; menuMode: boolean }) {
   const w = 5.4; const d = 7.15; const h = 1.42; const opening = 1.45; const side = (d - opening) / 2;
   return (
     <group position={[13.25, 0, 0]} onClick={(event) => { event.stopPropagation(); onSelect(); }}>
@@ -201,7 +201,7 @@ function HallCourier({ index, color, destination = "ceo", onComplete }: { index:
   return <group ref={root}><Robot position={[0, 0, 0]} color={color} label="" walking /></group>;
 }
 
-function Hub({ selected, onSelect }: { selected: boolean; onSelect: () => void }) {
+function Hub({ selected, onSelect, menuMode }: { selected: boolean; onSelect: () => void; menuMode: boolean }) {
   const core = useRef<THREE.Group>(null);
   const rings = useRef<THREE.Group>(null);
   const aura = useRef<THREE.Mesh>(null);
@@ -232,7 +232,7 @@ function Hub({ selected, onSelect }: { selected: boolean; onSelect: () => void }
       </group>
     </group>
     {selected && <pointLight position={[0, 1.2, 0]} color="#55e4ed" intensity={3.5} distance={5} />}
-    <Html position={[0, 2.65, -0.1]} center distanceFactor={16} zIndexRange={[25, 0]}><div className="ceo-sign">BOSS · AI CORE <span>TRUNG TÂM ĐIỀU PHỐI</span></div></Html>
+    {menuMode && <Html position={[0, 2.65, -0.1]} center distanceFactor={16} zIndexRange={[25, 0]}><div className="ceo-sign">BOSS · AI CORE <span>TRUNG TÂM ĐIỀU PHỐI</span></div></Html>}
   </group>;
 }
 
@@ -464,14 +464,13 @@ function Scene({ selected, onSelect, onBackground, dispatch, onDispatchComplete,
     <mesh position={[0, -0.035, 0]} rotation={[-Math.PI / 2, 0, 0]}><planeGeometry args={[29.8, 18]} /><meshStandardMaterial color="#15516c" roughness={0.72} /></mesh>
     <mesh position={[0, 0.005, 0]} rotation={[-Math.PI / 2, 0, 0]}><planeGeometry args={[24.2, 3.05]} /><meshStandardMaterial color="#248cb2" roughness={0.64} /></mesh>
     {[-1, 1].map((s) => <mesh key={s} position={[0, 0.018, s * 1.42]} rotation={[-Math.PI / 2, 0, 0]}><planeGeometry args={[23.8, 0.045]} /><meshBasicMaterial color="#68e7db" /></mesh>)}
-    {departments.map((room) => <Room key={room.id} room={room} selected={selected === room.id} dispatched={dispatch?.from === room.id} onSelect={() => onSelect(room.id)} />)}
+    {departments.map((room) => <Room key={room.id} room={room} selected={selected === room.id} dispatched={dispatch?.from === room.id} onSelect={() => onSelect(room.id)} menuMode={compact} />)}
     {dispatch && <HallCourier key={dispatch.key} index={activeRobots.indexOf(dispatch.from)} color={departments.find((r) => r.id === dispatch.from)!.color} destination={dispatch.to} onComplete={onDispatchComplete} />}
-    <Hub selected={selected === "ceo"} onSelect={() => onSelect("ceo")} />
-    <Lounge selected={selected === "lounge"} onSelect={() => onSelect("lounge")} />
+    <Hub selected={selected === "ceo"} onSelect={() => onSelect("ceo")} menuMode={compact} />
+    <Lounge selected={selected === "lounge"} onSelect={() => onSelect("lounge")} menuMode={compact} />
     <mesh position={[-12.45, 0.55, 0]}><boxGeometry args={[0.12, 1.1, 1.75]} /><meshStandardMaterial color="#62d9bc" emissive="#328a86" emissiveIntensity={0.5} /></mesh>
     <mesh position={[11.15, 0.55, 0]}><boxGeometry args={[0.12, 1.1, 1.75]} /><meshStandardMaterial color="#62d9bc" emissive="#328a86" emissiveIntensity={0.4} /></mesh>
-    <Html position={[-12.2, 1.65, 0]} center distanceFactor={15} zIndexRange={[24, 0]}><div className="entry-sign">MAIN ENTRANCE</div></Html>
-    <Html position={[10.9, 1.65, 0]} center distanceFactor={15} zIndexRange={[24, 0]}><div className="entry-sign">LOUNGE · EXIT</div></Html>
+    {compact && <><Html position={[-12.2, 1.65, 0]} center distanceFactor={15} zIndexRange={[24, 0]}><div className="entry-sign">MAIN ENTRANCE</div></Html><Html position={[10.9, 1.65, 0]} center distanceFactor={15} zIndexRange={[24, 0]}><div className="entry-sign">LOUNGE · EXIT</div></Html></>}
     <CameraRig selected={selected} compact={compact} />
   </Canvas>;
 }
@@ -489,7 +488,7 @@ function CameraRig({ selected, compact }: { selected: AreaId; compact: boolean }
   ]), []);
   useEffect(() => {
     if (compact) {
-      destination.current.set(22.4, 23.5, 25.8);
+      destination.current.set(29, 31, 34);
       target.current.set(0, 0, 0);
       return;
     }
