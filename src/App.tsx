@@ -6,7 +6,7 @@ import ReportsWorkspace from "./ReportsWorkspace";
 
 export default function App() {
   const [selected, setSelected] = useState<AreaId>(null);
-  const [dispatches, setDispatches] = useState<{ from: RoomId; to: AreaId; key: number }[]>([]);
+  const [dispatches, setDispatches] = useState<{ from: RoomId; to: AreaId; key: number; completed?: boolean }[]>([]);
   const [codexThread, setCodexThread] = useState<string | null>(null);
   const [codexBusy, setCodexBusy] = useState(false);
   const [codexError, setCodexError] = useState("");
@@ -76,7 +76,7 @@ export default function App() {
 
   return (
     <main className={`office-app ${compact ? "compact-mode" : "expanded-mode"}`}>
-      <OfficeScene selected={selected} onSelect={setSelected} onBackground={() => setSelected(null)} dispatches={dispatches} onDispatchComplete={(key) => setDispatches((items) => items.filter((item) => item.key !== key))} compact={compact} />
+      <OfficeScene selected={selected} onSelect={setSelected} onBackground={() => setSelected(null)} dispatches={dispatches} onDispatchComplete={(keys) => setDispatches((items) => items.map((item) => keys.includes(item.key) ? { ...item, completed: true } : item))} compact={compact} />
       <button className={`office-menu-button ${compact ? "menu-open" : ""}`} onClick={() => { setCompact((value) => !value); setSelected(null); setPage("office"); }} aria-pressed={compact} aria-label={compact ? "Đóng menu, trở về văn phòng" : "Mở menu văn phòng"}><span className="menu-button-icon">{compact ? "×" : "☰"}</span><span>{compact ? "ĐÓNG MENU" : "MENU"}</span></button>
       <header className="topbar">
         <div className="brand"><span className="brand-icon">AVP</span><div><small>ANH VĂN PHÒNG</small><strong>AI OFFICE</strong></div></div>
