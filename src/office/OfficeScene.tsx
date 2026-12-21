@@ -559,7 +559,7 @@ function HallCourier({ index, color, label, task, workTask, onWorkComplete, warn
       activeWorkKey.current=workTask.key;
       idleStarted.current=false;
       idleWalkingState(true);
-      route.current=[position.current.clone(),new THREE.Vector3(home.x,.16,room.side==="north"?-3.1:3.1),new THREE.Vector3(room.position[0]-.45,.16,room.side==="north"?-3.65:3.65),desk.clone()];
+      route.current=position.current.x>8||position.current.x< -8?[...loungeRoute(position.current,true),new THREE.Vector3(room.position[0]-.45,.16,room.side==="north"?-3.65:3.65),desk.clone()]:[position.current.clone(),new THREE.Vector3(home.x,.16,room.side==="north"?-3.1:3.1),new THREE.Vector3(room.position[0]-.45,.16,room.side==="north"?-3.65:3.65),desk.clone()];
       routeIndex.current=1;
       workUntil.current=0;
       workReturning.current=false;
@@ -637,7 +637,7 @@ function HallCourier({ index, color, label, task, workTask, onWorkComplete, warn
     if(!idleStarted.current){
       idleStarted.current=true;
       idleMode.current="working";
-      workingUntil.current=now+randomBetween(30,50);
+      workingUntil.current=now+randomBetween(8,90);
       route.current=[];
       routeIndex.current=0;
       setIdleWalking(false);
