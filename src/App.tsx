@@ -253,10 +253,35 @@ export default function App() {
         <h1>{title}</h1><p className="detail-subtitle">{subtitle}</p>
         {!selected && <button className="open-ceo" onClick={() => setSelected("ceo")}>Mở bàn CEO <span>↗</span></button>}
         {selectedRoom?.locked && <div className="locked-note"><span>🔒</span><div><b>Phòng đang khóa</b><small>Sẽ mở khi có nhu cầu mở rộng.</small></div></div>}
-        {selectedRoom && !selectedRoom.locked && <div className="agent-control">
-          <div className="agent-live-status"><span className="agent-live-dot"/><b>{dispatches.some(item=>item.from===selectedRoom.id)?"ĐANG BÀN GIAO TÀI LIỆU":"ĐANG LÀM VIỆC TẠI PHÒNG"}</b><span className="agent-queue-count">{dispatches.filter(item=>item.from===selectedRoom.id).length} LƯỢT BÀN GIAO</span></div>
-          <div className="agent-work-policy"><b>WORKSTATION · {selectedRoom.title.toUpperCase()}</b><p>Agent xử lý nhiệm vụ tại phòng này. Chỉ rời vị trí khi cần chuyển tài liệu sang phòng liên quan hoặc nhận/trả tài liệu để sửa. Hoàn tất bàn giao, Agent tự quay về đúng vị trí làm việc.</p><small>{dispatches.some(item=>item.from===selectedRoom.id)?"Đang có lượt bàn giao trong hàng đợi.":"Hiện không có yêu cầu di chuyển."}</small></div>
-        </div>}
+        {selectedRoom && !selectedRoom.locked && (() => {
+          const activeTask = tasks.find(task => task.status === "running" || task.status === "queued");
+          const stageIndex = activeTask?.mode === "simulation" ? Math.max(0, Math.min(5, activeTask.progress)) : -1;
+          const stages = [
+            { room:"research", name:"Research", action:"Tiếp nhận tín hiệu, nghiên cứu và xác minh đầu vào", place:"Đang làm việc tại workstation Research", next:"Chuyển kết quả cho Planner / Content" },
+            { room:"content", name:"Planner & Content", action:"Lập kế hoạch và xử lý nội dung", place:"Đang làm việc trực tiếp tại văn phòng", next:"Chuyển bản nháp sang Production Studio" },
+            { room:"media", name:"Production Studio", action:"Sản xuất và hoàn thiện tài liệu", place:"Đang làm việc tại workstation Production", next:"Gửi sản phẩm sang Quality Control" },
+            { room:"technology", name:"Quality Control", action:"Kiểm tra lỗi và đối chiếu tiêu chuẩn", place:"Đang kiểm tra tại phòng QC", next:"Nếu có lỗi: trả về phòng phụ trách để chỉnh sửa" },
+            { room:"social", name:"Channel Operator", action:"Chuẩn bị bàn giao / triển khai đầu ra", place:"Đang xử lý tại workstation Channel", next:"Bàn giao kết quả cho Boss" },
+            { room:"customer", name:"Client Desk", action:"Tổng hợp phản hồi và xác nhận bàn giao", place:"Đang làm việc tại Client Desk", next:"Trở về vị trí hoặc khu giải trí khi rảnh" }
+          ];
+          const stage = stageIndex > 0 ? stages[stageIndex-1] : null;
+          const isCurrent = stage?.room === selectedRoom.id;
+          const handoff = dispatches.find(item => item.from === selectedRoom.id);
+          const signalState = activeTask ? (isCurrent ? "ĐANG THỰC HIỆN NHIỆM VỤ" : "ĐÃ NHẬN TÍN HIỆU · CHỜ ĐIỀU PHỐI") : "ĐANG CHỜ NHIỆM VỤ";
+          const activity = isCurrent ? stage!.action : handoff ? "Đang di chuyển để bàn giao tài liệu" : activeTask ? "Đã nhận thông báo nhiệm vụ, chưa được Boss phân công" : "Không có nhiệm vụ đang hoạt động";
+          const location = handoff ? "Đang di chuyển trên hành lang" : isCurrent ? stage!.place : "Tại workstation · đang chờ";
+          const destination = handoff ? `Phòng ${departments.find(room => room.id === handoff.to)?.title ?? handoff.to}` : isCurrent ? stage!.next : "Chưa có điểm đến";
+          return <div className="agent-control">
+            <div className="agent-live-status"><span className="agent-live-dot"/><b>{signalState}</b><span className="agent-queue-count">{activeTask ? activeTask.mode.toUpperCase() : "IDLE"}</span></div>
+            <div className="agent-detail-grid">
+              <section><small>TÍN HIỆU / NHIỆM VỤ ĐÃ NHẬN</small><b>{activeTask?.title ?? "Chưa nhận nhiệm vụ mới"}</b><p>{activeTask?.summary ?? "Agent đang ở trạng thái sẵn sàng."}</p></section>
+              <section><small>ĐANG THỰC HIỆN</small><b>{isCurrent ? stage!.action : activity}</b><p>{activeTask ? `Tiến độ mô phỏng: ${Math.min(100, Math.round(activeTask.progress/6*100))}%` : "Chưa có công việc được giao."}</p></section>
+              <section><small>VỊ TRÍ HIỆN TẠI</small><b>{location}</b></section>
+              <section><small>ĐIỂM ĐẾN TIẾP THEO</small><b>{destination}</b></section>
+            </div>
+            <div className="agent-work-policy"><b>NGUYÊN TẮC DI CHUYỂN</b><p>Agent chỉ rời workstation khi được giao bàn giao tài liệu, nhận tài liệu cần sửa hoặc chuyển sang phòng liên quan. Khi không còn nhiệm vụ, Agent mới được về khu giải trí. Không tự ý bỏ dở nhiệm vụ đang làm.</p><small>{activeTask?.mode === "codex" ? "CODEX: trạng thái thực tế cần được xác nhận từ runtime; không dùng tiến độ giả lập." : activeTask ? "LOCAL SIMULATION · trạng thái minh họa theo từng giai đoạn." : "ĐANG Ở TRẠNG THÁI CHỜ."}</small></div>
+          </div>;
+        })()}
         {selected === "ceo" && <div className="boss-console">
           <div className="boss-identity"><span className="boss-core-icon">✦</span><div><b>AVP · BOSS AI</b><small>CEO / AI DIRECTOR · TRUNG TÂM CHỈ HUY</small></div><i className={codexThread ? "connected" : ""}>{codexThread ? "CONNECTED" : "LOCAL DEMO"}</i></div>
           <div className="boss-command boss-task-composer"><label>TẠO NHIỆM VỤ MỚI · {activeTasks.length}/5 ĐANG CHỜ / XỬ LÝ</label><textarea value={taskDraft} onChange={e=>setTaskDraft(e.target.value)} placeholder="Mô tả mục tiêu, đầu ra mong muốn, dữ liệu đầu vào và yêu cầu cần Boss điều phối…"/><div className="task-mode-picker"><button className={taskMode==="simulation"?"active":""} onClick={()=>setTaskMode("simulation")}>GIẢ LẬP</button><button className={taskMode==="local"?"active":""} onClick={()=>setTaskMode("local")}>LOCAL</button><button className={taskMode==="codex"?"active":""} onClick={()=>setTaskMode("codex")}>CODEX</button></div><button className="task-start-button" onClick={addBossTask} disabled={activeTasks.length>=5||codexBusy}>{codexBusy?"ĐANG GỬI…":"BẮT ĐẦU NHIỆM VỤ ↗"}</button><small>{taskMode==="simulation"?"Giả lập vòng đời nhiệm vụ và cập nhật nhật ký hoạt động.":taskMode==="local"?"Đưa vào hàng đợi Local; cần Local runtime được kết nối để thực thi.":"Gửi prompt tới phiên Codex đang kết nối trong ứng dụng desktop."}</small>{taskError&&<small className="boss-error">{taskError}</small>}</div><div className="boss-queue-preview"><div className="boss-section-title"><b>HÀNG ĐỢI NHIỆM VỤ</b><span>{activeTasks.length}/5</span></div>{activeTasks.length===0?<div className="boss-empty">Chưa có nhiệm vụ. Có thể tạo tối đa 5 nhiệm vụ.</div>:activeTasks.map((task,index)=><article className={task.priority?"priority":""} key={task.id}><div><b>{index+1}. {task.title}</b><small>{task.mode.toUpperCase()} · {task.status==="running"?"ĐANG CHẠY":"ĐANG CHỜ"}</small></div>{!task.priority&&<button onClick={()=>prioritizeTask(task.id)}>↑ ƯU TIÊN</button>}</article>)}</div><div className="boss-history-link"><button onClick={()=>{setAdminSection("history");setCompact(true);setSelected(null);}}>XEM LỊCH SỬ HOÀN THÀNH HÔM NAY · {todayTasks.length} ↗</button></div>

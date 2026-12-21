@@ -359,3 +359,12 @@
 
 /* Clear head beacon for Agents that are actively handling a handoff. */
 .bot-label i{box-shadow:0 0 8px var(--bot-color),0 0 16px var(--bot-color)}
+
+.agent-detail-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;min-height:0;overflow:auto;padding-right:3px}
+.agent-detail-grid section{padding:11px;border:1px solid #4c8d9270;border-radius:8px;background:linear-gradient(145deg,#102c3bde,#0a1b2bdc);min-width:0}
+.agent-detail-grid section small,.agent-detail-grid section b{display:block}
+.agent-detail-grid section small{font-size:8px;letter-spacing:.9px;color:#76cfc5;margin-bottom:7px}
+.agent-detail-grid section b{font-size:11px;line-height:1.5;color:#e1f3ee;overflow-wrap:anywhere}
+.agent-detail-grid section p{font-size:9px;line-height:1.5;color:#9cb9ba;margin:6px 0 0;overflow-wrap:anywhere}
+.agent-work-policy{flex:none}
+@media(max-width:600px){.agent-detail-grid{grid-template-columns:1fr}}

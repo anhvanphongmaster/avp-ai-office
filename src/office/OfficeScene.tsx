@@ -97,9 +97,9 @@ function Robot({ position, color, label, ceo = false, selected = false, onClick,
         <meshStandardMaterial color={body} roughness={0.32} metalness={0.16} />
       </mesh>
       <group position={[0, 1.015, 0]}>
-        <mesh><sphereGeometry args={[0.075, 20, 16]} /><meshBasicMaterial color={working ? "#8dffcf" : "#536b70"} toneMapped={false} /></mesh>
-        <mesh><sphereGeometry args={[0.125, 20, 16]} /><meshBasicMaterial color={working ? "#48ffc1" : "#31474c"} transparent opacity={working ? 0.24 : 0.08} toneMapped={false} depthWrite={false} /></mesh>
-        {working && <pointLight color="#55ffc4" intensity={1.25} distance={2.2} />}
+        <mesh><sphereGeometry args={[0.075, 20, 16]} /><meshBasicMaterial color={working ? new THREE.Color(color).multiplyScalar(1.65) : color} toneMapped={false} /></mesh>
+        <mesh><sphereGeometry args={[0.125, 20, 16]} /><meshBasicMaterial color={color} transparent opacity={working ? 0.42 : 0.08} toneMapped={false} depthWrite={false} /></mesh>
+        {working && <pointLight color={color} intensity={1.65} distance={2.35} />}
       </group>
       <group ref={head} position={[0, 0.49, 0]}>
         {/* Wraparound black optical visor: visible from either camera-facing side. */}
