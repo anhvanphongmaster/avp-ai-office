@@ -528,6 +528,7 @@ function HallCourier({ index, color, label, task, workTask, onWorkComplete, warn
   const activeTaskKey=useRef<number|null>(null);
   const activeWorkKey=useRef<number|null>(null);
   const workUntil=useRef(0);
+  const workReturning=useRef(false);
   const destinationIndex=useRef<number|null>(null);
   const stopPhase=useRef<"destination"|"home"|null>(null);
   const idleMode=useRef<"working"|"toBreak"|"resting"|"returning">("working");
@@ -561,6 +562,7 @@ function HallCourier({ index, color, label, task, workTask, onWorkComplete, warn
       route.current=[position.current.clone(),new THREE.Vector3(home.x,.16,room.side==="north"?-3.1:3.1),new THREE.Vector3(room.position[0]-.45,.16,room.side==="north"?-3.65:3.65),desk.clone()];
       routeIndex.current=1;
       workUntil.current=0;
+      workReturning.current=false;
       setGesture(null);
     }
     if(!workTask && activeWorkKey.current!==null){activeWorkKey.current=null;workUntil.current=0;route.current=[];routeIndex.current=0;}
@@ -584,7 +586,7 @@ function HallCourier({ index, color, label, task, workTask, onWorkComplete, warn
       setGesture(null);
       idleStarted.current=false;
     }
-  },[task?.key,task?.to,index,home]);
+  },[task?.key,task?.to,workTask?.key,index,home,desk]);
 
   useFrame(({clock},delta)=>{
     if(!root.current)return;
@@ -592,8 +594,8 @@ function HallCourier({ index, color, label, task, workTask, onWorkComplete, warn
     if(workTask && !task){
       if(route.current.length>1){
         const target=route.current[routeIndex.current];
-        if(target){const direction=target.clone().sub(position.current),distance=direction.length();if(distance<.07){position.current.copy(target);routeIndex.current++;if(routeIndex.current>=route.current.length){route.current=[];routeIndex.current=0;workUntil.current=now+30+Math.random()*20;setIdleWalking(false);}}else{direction.normalize();position.current.addScaledVector(direction,Math.min(distance,speed*delta));root.current.rotation.y=Math.atan2(direction.x,direction.z);}}
-      }else if(workUntil.current>0 && now>=workUntil.current){const completed=activeWorkKey.current;activeWorkKey.current=null;workUntil.current=0;onWorkComplete(workTask.key);}
+        if(target){const direction=target.clone().sub(position.current),distance=direction.length();if(distance<.07){position.current.copy(target);routeIndex.current++;if(routeIndex.current>=route.current.length){route.current=[];routeIndex.current=0;if(workReturning.current){workReturning.current=false;activeWorkKey.current=null;onWorkComplete(workTask.key);idleStarted.current=false;}else{workUntil.current=now+30+Math.random()*20;setIdleWalking(false);}}}else{direction.normalize();position.current.addScaledVector(direction,Math.min(distance,speed*delta));root.current.rotation.y=Math.atan2(direction.x,direction.z);}}
+      }else if(workUntil.current>0 && now>=workUntil.current){workUntil.current=0;workReturning.current=true;route.current=[position.current.clone(),new THREE.Vector3(room.position[0]-.45,.16,room.side==="north"?-3.65:3.65),new THREE.Vector3(home.x,.16,room.side==="north"?-3.1:3.1),home.clone()];routeIndex.current=1;setIdleWalking(true);}
       root.current.position.copy(position.current);root.current.position.y+=Math.abs(Math.sin(now*3.8+index))*.02;return;
     }
     if(task){
