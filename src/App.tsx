@@ -6,7 +6,8 @@ import ReportsWorkspace from "./ReportsWorkspace";
 
 export default function App() {
   const [selected, setSelected] = useState<AreaId>(null);
-  const [dispatches, setDispatches] = useState<{ from: RoomId; to: AreaId; key: number; returnHome?: boolean }[]>([]);\n  const [agentMode, setAgentMode] = useState<"manual" | "automatic">("manual");
+  const [dispatches, setDispatches] = useState<{ from: RoomId; to: AreaId; key: number; returnHome?: boolean }[]>([]);
+  const [agentMode, setAgentMode] = useState<"manual" | "automatic">("manual");
   const [codexThread, setCodexThread] = useState<string | null>(null);
   const [codexBusy, setCodexBusy] = useState(false);
   const [codexError, setCodexError] = useState("");
