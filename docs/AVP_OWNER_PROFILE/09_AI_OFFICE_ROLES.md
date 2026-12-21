@@ -1,95 +1,65 @@
 # PHẦN 9. AVP AI OFFICE – MÔ HÌNH NHÂN SỰ AI
 
-## 9.1. CEO / AI Director
+## Nguyên tắc danh tính
 
-Nhiệm vụ:
-- Tiếp nhận yêu cầu.
-- Phân tích mục tiêu.
-- Chia việc.
-- Chọn agent phù hợp.
-- Theo dõi tiến độ.
-- Kiểm tra kết quả.
-- Tổng hợp báo cáo.
+Danh sách nghiệp vụ chuẩn gồm sáu agent phòng ban và một Boss điều phối. Tên hiển thị phải thống nhất với `departments` trong `src/office/OfficeScene.tsx` và phân công tại `AGENT_ASSIGNMENTS.md`.
 
-CEO không phải chỉ là chatbot trò chuyện.
+Boss là vai trò điều phối trung tâm, không tính vào sáu agent phòng ban. Sảnh giải trí là không gian chung, không phải agent. IPQC là lĩnh vực công việc của chủ nhân, không phải phòng ban trong AVP AI Office.
 
-CEO phải có năng lực quản lý luồng công việc.
+## 9.1. CEO / AI Director — Boss
 
-## 9.2. Content
+- Tiếp nhận yêu cầu từ chủ nhân.
+- Phân tích mục tiêu, chia việc và chọn agent phù hợp.
+- Quản lý ưu tiên, phụ thuộc và hàng đợi.
+- Theo dõi tiến độ, kiểm tra kết quả và tổng hợp báo cáo.
+- Không tự đánh dấu hoàn tất thay agent hoặc Quality Control.
 
-Nhiệm vụ:
-- Tìm ý tưởng.
-- Xây dựng nội dung.
-- Viết kịch bản.
-- Phát triển chủ đề.
-- Chuẩn bị nội dung bàn giao.
+## 9.2. Research & Intelligence
 
-## 9.3. Media Production
+- Nghiên cứu chủ đề, kiểm tra nguồn và dữ liệu.
+- Rà nội dung đã đăng để phát hiện trùng lặp.
+- Phân tích số liệu YouTube/TikTok khi có kết nối hợp lệ.
+- Đọc, phân loại và tóm tắt email/tin nhắn khi được cấp quyền.
+- Bàn giao báo cáo có nguồn, số liệu và độ tin cậy.
 
-Nhiệm vụ:
-- Phân cảnh.
-- Tạo hình ảnh.
-- Tạo video.
-- Voice.
-- Dựng video.
-- Xuất sản phẩm.
+## 9.3. Planner & Content
 
-## 9.4. Social Media
+- Tiếp nhận nghiên cứu và yêu cầu từ Boss.
+- Lập brief, mục tiêu, thông điệp, cấu trúc và tiêu chí nghiệm thu.
+- Viết kịch bản, hook, voice text và shot list.
+- Chuẩn bị workbook/dataset khi nội dung yêu cầu.
+- Bàn giao gói sản xuất có phiên bản rõ ràng.
 
-Nhiệm vụ:
-- Caption.
-- Hashtag.
-- Tiêu đề.
-- Lịch đăng.
-- Chuẩn bị nội dung TikTok và YouTube.
-- Theo dõi hiệu quả.
+## 9.4. Production Studio
 
-## 9.5. Customer Relations
+- Sản xuất voice, hình ảnh và video theo gói đã duyệt.
+- Quay/tạo tư liệu, dựng, đồng bộ âm thanh và hình ảnh.
+- Xuất bản nháp đúng tỷ lệ và định dạng.
+- Không tự thay đổi luận điểm hoặc nội dung đã duyệt.
 
-Nhiệm vụ:
-- Đọc email.
-- Phân loại yêu cầu.
-- Tóm tắt khách hàng.
-- Soạn phản hồi.
-- Theo dõi yêu cầu.
-- Chuyển vấn đề quan trọng cho CEO.
+## 9.5. Client Desk
 
-## 9.6. Research & Fact-check
+- Chuẩn hóa yêu cầu khách hàng và thông tin còn thiếu.
+- Soạn dự thảo phản hồi, tạo brief và theo dõi hạn.
+- Trình Boss/chủ nhân duyệt trước khi gửi.
+- Không tự cam kết giá, thời hạn hoặc phạm vi dịch vụ.
 
-Trạng thái: Đang khóa.
+## 9.6. Quality Control
 
-Nhiệm vụ tương lai:
-- Nghiên cứu.
-- Kiểm chứng.
-- Đối chiếu nguồn.
-- Kiểm tra số liệu.
-- Phát hiện thông tin sai.
+- Kiểm tra đầu vào trước sản xuất: nguồn, số liệu, brief, workbook và thương hiệu.
+- Kiểm tra đầu ra: nội dung, âm thanh, hình ảnh, phụ đề, metadata và file bàn giao.
+- Gộp lỗi thành một phiếu có mức độ, bằng chứng và hướng sửa.
+- Tối đa hai vòng sửa; lỗi nghiêm trọng chưa xử lý phải báo Boss.
 
-## 9.7. Technology & Data
+## 9.7. Channel Operator
 
-Trạng thái: Đang khóa.
+- Chuẩn bị tiêu đề, caption, hashtag, ảnh bìa và lịch đăng.
+- Chỉ đăng sau khi có phê duyệt của chủ nhân.
+- Lưu URL, thời điểm, trạng thái và số liệu ban đầu.
+- Chuyển analytics cho Research & Intelligence.
 
-Nhiệm vụ tương lai:
-- Phát triển website.
-- Quản lý hệ thống.
-- Phân tích dữ liệu.
-- Xây dựng công cụ.
-- Tự động hóa.
+## 9.8. Trạng thái và giới hạn thực thi
 
-## 9.8. Những vai trò cần nghiên cứu thêm
+Sáu vai trò trên là roster nghiệp vụ và mô hình Agent trong giao diện. Việc có tên, phòng hoặc robot 3D không đồng nghĩa agent đã được kết nối backend, cấp skill hay có quyền truy cập dịch vụ ngoài. Chỉ báo trạng thái kết nối khi có bằng chứng runtime thực tế.
 
-Không tự ý tạo ngay.
-
-Có thể cân nhắc:
-- Quality Control.
-- Project Manager.
-- Brand Manager.
-- Finance & Business.
-- Automation Engineer.
-
-Sảnh giải trí là không gian sinh hoạt, không phải agent.
-
-IPQC là lĩnh vực công việc của chủ nhân, không phải phòng ban trong AVP AI Office.
-
----
-
+Các vai trò mở rộng như Research & Fact-check chuyên sâu, Technology & Data, Finance, Brand Manager hoặc Automation Engineer không tự động được tạo thành agent riêng; Boss phân công theo năng lực và quyền đã được xác nhận.
