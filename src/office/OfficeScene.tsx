@@ -378,6 +378,73 @@ function Lounge({ selected, onSelect, menuMode }: { selected: boolean; onSelect:
   );
 }
 
+function SideEngine({ side }: { side: -1 | 1 }) {
+  const z = side * 6.65;
+  const glow = side < 0 ? "#59dff5" : "#63e8d1";
+  return (
+    <group position={[13.25, 0, z]}>
+      {/* Floor-mounted propulsion assembly: 1.42 units tall, matching the lounge glass walls. */}
+      <RoundedBox args={[6.15,.14,3.55]} radius={.16} smoothness={5} position={[0,.182,0]} castShadow receiveShadow>
+        <meshStandardMaterial color="#203846" metalness={.82} roughness={.3}/>
+      </RoundedBox>
+      <mesh position={[0,.263,0]}>
+        <boxGeometry args={[5.82,.025,3.24]}/>
+        <meshStandardMaterial color="#314e5c" metalness={.72} roughness={.34}/>
+      </mesh>
+      {/* Longitudinal turbine shaft, kept fully inside the side bay. */}
+      <mesh position={[0,.762,0]} rotation={[0,0,Math.PI/2]} castShadow>
+        <cylinderGeometry args={[.645,.645,5.48,40,1,true]}/>
+        <meshPhysicalMaterial color="#425f6c" metalness={.9} roughness={.22} clearcoat={.7} side={THREE.DoubleSide}/>
+      </mesh>
+      <mesh position={[0,.762,0]} rotation={[0,0,Math.PI/2]}>
+        <cylinderGeometry args={[.29,.29,5.22,32]}/>
+        <meshStandardMaterial color="#102a38" metalness={.82} roughness={.2} emissive={glow} emissiveIntensity={.16}/>
+      </mesh>
+      <mesh position={[0,.762,0]} rotation={[0,0,Math.PI/2]}>
+        <cylinderGeometry args={[.12,.12,5.34,24]}/>
+        <meshBasicMaterial color={glow} transparent opacity={.82}/>
+      </mesh>
+      {[-2.78,2.78].map((x) => <group key={x} position={[x,.762,0]} rotation={[0,0,Math.PI/2]}>
+        <mesh>
+          <torusGeometry args={[.62,.105,12,40]}/>
+          <meshStandardMaterial color="#8aaeba" metalness={.86} roughness={.2} emissive={glow} emissiveIntensity={.22}/>
+        </mesh>
+        <mesh>
+          <torusGeometry args={[.43,.035,8,36]}/>
+          <meshBasicMaterial color={glow}/>
+        </mesh>
+        <mesh rotation={[0,0,0]}>
+          <circleGeometry args={[.34,32]}/>
+          <meshBasicMaterial color="#0b1b27" transparent opacity={.92}/>
+        </mesh>
+        {Array.from({length:8},(_,i) => {
+          const a = i * Math.PI / 4;
+          return <mesh key={i} position={[0,Math.cos(a)*.34,Math.sin(a)*.34]} rotation={[a,0,0]}>
+            <boxGeometry args={[.075,.13,.035]}/>
+            <meshStandardMaterial color="#7896a2" metalness={.78} roughness={.25}/>
+          </mesh>;
+        })}
+      </group>)}
+      {[-2.35,-1.55,-.75,.75,1.55,2.35].map((x,i) => <mesh key={x} position={[x,.34,side*.0]} rotation={[0,0,0]}>
+        <boxGeometry args={[.11,.32,2.72]}/>
+        <meshStandardMaterial color={i%2 ? "#526f7c" : "#344e5b"} metalness={.78} roughness={.28}/>
+      </mesh>)}
+      {[-1,1].map((edge) => <mesh key={edge} position={[0,.29,edge*1.58]}>
+        <boxGeometry args={[5.82,.08,.08]}/>
+        <meshStandardMaterial color={glow} emissive={glow} emissiveIntensity={.48} metalness={.5}/>
+      </mesh>)}
+      <pointLight position={[0,.82,0]} color={glow} intensity={.8} distance={5}/>
+    </group>
+  );
+}
+
+function SideEngines() {
+  return <group>
+    <SideEngine side={-1}/>
+    <SideEngine side={1}/>
+  </group>;
+}
+
 function buildHallRoute(from: RoomId, to: AreaId) {
   const room = departments.find((item) => item.id === from)!;
   const north = room.side === "north";
@@ -893,6 +960,7 @@ function Scene({ selected, onSelect, onBackground, dispatches, onDispatchComplet
     {agentQueues.map((tasks,index) => <HallCourier key={activeRobots[index]} index={index} color={departments[index].color} label={departments[index].title} task={tasks[0] ? {to:tasks[0].to,key:tasks[0].key} : undefined} onComplete={(key) => onDispatchComplete([key])} />)}
     <Hub selected={selected === "ceo"} onSelect={() => onSelect("ceo")} menuMode={compact} />
     <Lounge selected={selected === "lounge"} onSelect={() => onSelect("lounge")} menuMode={compact} />
+    <SideEngines />
 
     <CameraRig selected={selected} compact={compact} />
   </Canvas>;
