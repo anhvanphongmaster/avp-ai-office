@@ -391,7 +391,6 @@ function HallCourier({ index, color, label, destinations, onComplete }: { index:
       } else if (to) {
         const target = departments.find((item) => item.id === to);
         if (!target) return;
-        const targetLane = target.side === "north" ? -2.35 : 2.35;
         points.push(new THREE.Vector3(target.position[0], .16, laneZ));
         if (room.side !== target.side) points.push(new THREE.Vector3(target.position[0], .16, 0));
         points.push(new THREE.Vector3(target.position[0] - .45, .16, target.side === "north" ? -3.1 : 3.1));
@@ -427,7 +426,6 @@ function HallCourier({ index, color, label, destinations, onComplete }: { index:
         const completedKeys = destinations.map((item) => item.key);
         onComplete(completedKeys);
       } else {
-        const p = root.current.position;
         const angle = clock.getElapsedTime() * .32;
         root.current.position.set(11.25 + Math.cos(angle) * 2.0, .16 + Math.abs(Math.sin(clock.getElapsedTime() * 4.2)) * .035, .15 + Math.sin(angle) * 2.25);
         root.current.rotation.y = -angle;
