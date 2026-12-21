@@ -760,7 +760,9 @@ function OfficeFloor() {
   </group>;
 }
 
-function Scene({ selected, onSelect, onBackground, dispatches, onDispatchComplete, compact }: { selected: AreaId; onSelect: (id: AreaId) => void; onBackground: () => void; dispatches: { from: RoomId; to: AreaId; key: number }[]; onDispatchComplete: (keys: number[]) => void; compact: boolean }) {\n  const agentQueues = activeRobots.map((from) => dispatches.filter((task) => task.from === from));\n  return <Canvas
+function Scene({ selected, onSelect, onBackground, dispatches, onDispatchComplete, compact }: { selected: AreaId; onSelect: (id: AreaId) => void; onBackground: () => void; dispatches: { from: RoomId; to: AreaId; key: number }[]; onDispatchComplete: (keys: number[]) => void; compact: boolean }) {
+  const agentQueues = activeRobots.map((from) => dispatches.filter((task) => task.from === from));
+  return <Canvas
     shadows
     dpr={[0.9, 1.35]}
     camera={{ position: [20, 21, 23], fov: 38, near: 0.1, far: 260 }}
