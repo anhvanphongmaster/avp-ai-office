@@ -616,6 +616,7 @@ function makeGlobeTexture() {
 }
 
 function Hub({ selected, onSelect, menuMode }: { selected: boolean; onSelect: () => void; menuMode: boolean }) {
+  const root = useRef<THREE.Group>(null);
   const core = useRef<THREE.Group>(null);
   const rings = useRef<THREE.Group>(null);
   const aura = useRef<THREE.Mesh>(null);
@@ -626,18 +627,13 @@ function Hub({ selected, onSelect, menuMode }: { selected: boolean; onSelect: ()
     if (rings.current) { rings.current.rotation.y = -t * 0.13; rings.current.rotation.x = Math.sin(t * 0.2) * 0.12; }
     if (aura.current) aura.current.scale.setScalar(1.62 + Math.sin(t * 1.05) * 0.045);
   });
-  return <group onClick={(event) => { event.stopPropagation(); if (!menuMode) onSelect(); }} onPointerOver={(event)=>{event.stopPropagation(); if(!menuMode) document.body.style.cursor="pointer";}} onPointerOut={()=>{document.body.style.cursor="auto";}}>
-    {/* Dedicated invisible hit target prevents the Boss nameplate from blocking clicks on the core. */}
-    <mesh position={[0, 1.12, 0]} onClick={(event)=>{event.stopPropagation(); if(!menuMode) onSelect();}}>
-      <sphereGeometry args={[1.72, 24, 18]}/>
-      <meshBasicMaterial transparent opacity={0} depthWrite={false} color="#ffffff"/>
-    </mesh>
-    <mesh position={[0, 0.16, 0]}><cylinderGeometry args={[1.82, 1.82, 0.22, 56]} /><meshStandardMaterial color="#224b59" roughness={0.58} metalness={0.18} /></mesh>
+  return <group ref={root} onClick={(event) => { event.stopPropagation(); if (!menuMode) onSelect(); }}>
+    <mesh position={[0, 0.16, 0]} onClick={(event)=>{event.stopPropagation(); if(!menuMode) onSelect();}}><cylinderGeometry args={[1.82, 1.82, 0.22, 56]} /><meshStandardMaterial color="#224b59" roughness={0.58} metalness={0.18} /></mesh>
     <mesh position={[0, 0.29, 0]}><torusGeometry args={[1.52, 0.045, 12, 56]} /><meshBasicMaterial color="#69e3cc" /></mesh>
     <group position={[0, 1.2, 0]}>
       <mesh ref={aura} scale={1.62}><sphereGeometry args={[0.76, 40, 32]} /><meshBasicMaterial color="#32d8e8" transparent opacity={0.075} depthWrite={false} /></mesh>
       <group ref={core}>
-        <mesh castShadow><sphereGeometry args={[0.76,64,48]}/><meshPhysicalMaterial map={globeTexture} emissive="#063c58" emissiveIntensity={.12} metalness={.28} roughness={.38} clearcoat={.95} clearcoatRoughness={.14}/></mesh>
+        <mesh castShadow onClick={(event)=>{event.stopPropagation(); if(!menuMode) onSelect();}}><sphereGeometry args={[0.76,64,48]}/><meshPhysicalMaterial map={globeTexture} emissive="#063c58" emissiveIntensity={.12} metalness={.28} roughness={.38} clearcoat={.95} clearcoatRoughness={.14}/></mesh>
         {/* Geographic globe: raised latitude/longitude lines and luminous continental silhouettes. */}
         <mesh rotation={[0,0,0]}><sphereGeometry args={[.766,64,48]}/><meshBasicMaterial color="#4bc9c5" wireframe transparent opacity={.13}/></mesh>
         <mesh rotation={[.32,.4,.08]}><torusGeometry args={[.77,.012,8,96]}/><meshBasicMaterial color="#b6fff1" transparent opacity={.9}/></mesh>
