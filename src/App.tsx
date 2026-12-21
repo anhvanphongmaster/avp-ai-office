@@ -77,7 +77,7 @@ export default function App() {
 
   return (
     <main className={`office-app ${compact ? "compact-mode" : "expanded-mode"}`}>
-      <OfficeScene selected={selected} onSelect={setSelected} onBackground={() => setSelected(null)} dispatches={dispatches} onDispatchComplete={(keys) => setDispatches((items) => items.filter((item) => !keys.includes(item.key)))} compact={compact} onComputerSelect={setComputer} />
+      <OfficeScene selected={selected} onSelect={setSelected} onBackground={() => setSelected(null)} dispatches={dispatches} onDispatchComplete={(keys) => setDispatches((items) => items.filter((item) => !keys.includes(item.key)))} compact={compact} onComputerSelect={setComputer} computerFocus={computer} />
       <button className={`office-menu-button ${compact ? "menu-open" : ""}`} onClick={() => { setCompact((value) => !value); setSelected(null); setPage("office"); }} aria-pressed={compact} aria-label={compact ? "Đóng menu, trở về văn phòng" : "Mở menu văn phòng"}><span className="menu-button-icon">{compact ? "×" : "☰"}</span><span>{compact ? "ĐÓNG MENU" : "MENU"}</span></button>
       <header className="topbar">
         <div className="brand"><span className="brand-icon">AVP</span><div><small>ANH VĂN PHÒNG</small><strong>AI OFFICE</strong></div></div>
@@ -103,10 +103,10 @@ export default function App() {
       </>}
       {compact && page === "office" && <section className="compact-dashboard" aria-label="Dashboard quản trị"><div className="compact-dashboard-heading"><span>AVP · OPERATIONS</span><strong>Dashboard văn phòng</strong><small>Không gian quản trị · Agent vẫn hoạt động nền</small></div><article><small>AGENT</small><b>06</b><span>Sẵn sàng</span></article><article><small>ĐIỀU PHỐI</small><b>01</b><span>BOSS trung tâm</span></article><article><small>KHU VỰC</small><b>06</b><span>Phòng ban</span></article><article><small>KẾT NỐI</small><b>{codexThread ? "ON" : "LOCAL"}</b><span>{codexThread ? "Codex đã kết nối" : "Chưa kết nối Codex"}</span></article></section>}
       {page !== "office" && <ReportsWorkspace page={page} />}
-      {computer !== null && <section className="cockpit-workstation" role="dialog" aria-modal="true" aria-label={`Máy điều hành ${computer+1}`}>
+      {computer !== null && <section className="cockpit-workstation monitor-immersive" role="dialog" aria-modal="true" aria-label={`Máy điều hành ${computer+1}`}>
         <header className="cockpit-workstation-head">
           <div><span className="cockpit-eyebrow">AVP AI OFFICE · COCKPIT TERMINAL 0{computer+1}</span><h1>{["Operations Control","Business & Content","Quality Control"][computer]}</h1><p>{["Điều phối nhiệm vụ, agent, lỗi và phê duyệt","Báo cáo hoạt động, khách hàng và kế hoạch nội dung","Kiểm tra đầu vào, đối chiếu kết quả và nghiệm thu đầu ra"][computer]}</p></div>
-          <div className="cockpit-head-actions"><span className="cockpit-demo"><i/> SIMULATION DATA</span><button onClick={()=>setComputer(null)} aria-label="Đóng máy tính">×</button></div>
+          <div className="cockpit-head-actions"><span className="cockpit-demo"><i/> SIMULATION DATA</span><button onClick={()=>setComputer(null)} aria-label="Quay lại buồng lái">↩</button></div>
         </header>
         <nav className="cockpit-terminal-tabs">{["01 · OPERATIONS","02 · BUSINESS","03 · QUALITY"].map((name,index)=><button key={name} className={computer===index?"active":""} onClick={()=>setComputer(index)}>{name}</button>)}</nav>
         {computer===0 && <div className="cockpit-terminal-body">
