@@ -33,6 +33,7 @@ const agentsMentioned = (text:string) => agentNames.filter((name)=>text.toLocale
 export default function App() {
   const [selected, setSelected] = useState<AreaId>(null);
   const [dispatches, setDispatches] = useState<{ from: RoomId; to: RoomId; key: number }[]>([]);
+  const [simulationJobs, setSimulationJobs] = useState<{ agent: RoomId; key: number }[]>([]);
   const [broadcastKey, setBroadcastKey] = useState<number | null>(null);
   const [prioritySignalKey, setPrioritySignalKey] = useState<number | null>(null);
   const [agentBrain, setAgentBrain] = useState<AgentBrain>(() => { try { return JSON.parse(window.localStorage.getItem("avp-agent-brain-v1") || "{}") as AgentBrain; } catch { return {} as AgentBrain; } });
@@ -125,6 +126,20 @@ export default function App() {
     if(activeTasks.length>=5){setTaskError("Đã đủ 5 nhiệm vụ đang chờ/xử lý. Hoàn tất hoặc xóa một nhiệm vụ trước.");return;}
     const task:BossTask={id:`task-${Date.now()}-${Math.random().toString(36).slice(2,7)}`,title:taskTitleFromPrompt(prompt),prompt,mode:taskMode,status:taskMode==="codex"?"queued":"queued",priority:false,createdAt:new Date().toISOString(),progress:0,summary:taskSummaryFromPrompt(prompt)};
     setTasks((current)=>[...current,task]);
+    if(taskMode==="simulation"){
+      const p=prompt.toLocaleLowerCase();
+      const selectedAgents: RoomId[] = [];
+      const add=(id:RoomId)=>{if(!selectedAgents.includes(id))selectedAgents.push(id);};
+      if(/nghiên cứu|research|tìm hiểu|phân tích|so sánh|thông tin|dữ liệu|nguồn/.test(p)) add("research");
+      if(/kế hoạch|lập kế hoạch|chiến lược|quy trình|tổ chức|ý tưởng|nội dung|viết|bài viết|kịch bản/.test(p)) add("content");
+      if(/thiết kế|ảnh|hình ảnh|video|dựng|edit|sản xuất|media|thumbnail/.test(p)) add("media");
+      if(/khách hàng|phản hồi|email|tin nhắn|chăm sóc|hỗ trợ|tư vấn/.test(p)) add("customer");
+      if(/kiểm tra|kiểm soát|chất lượng|lỗi|đối chiếu|đánh giá|rà soát|excel|bảng tính|công thức/.test(p)) add("technology");
+      if(/đăng bài|kênh|tiktok|youtube|facebook|phân phối|lịch đăng|truyền thông|marketing/.test(p)) add("social");
+      if(selectedAgents.length===0) selectedAgents.push("research","content","media","technology","social");
+      const jobKey=Date.now();
+      setSimulationJobs((current)=>[...current,...selectedAgents.map((agent,index)=>({agent,key:jobKey+index}))]);
+    }
     setBroadcastKey(Date.now());
     const receivedAt = new Date().toISOString();
     setAgentBrain((brain) => Object.fromEntries(departments.map((room) => [room.id, [...(brain[room.id] ?? []), { id:`signal-${task.id}-${room.id}`, taskId:task.id, taskTitle:task.title, content:`BOSS BROADCAST · CHỈ ĐÁNH GIÁ MỨC ĐỘ LIÊN QUAN, CHƯA PHẢI LỆNH TRIỂN KHAI.\n${task.prompt}`, kind:"signal" as const, priority:false, createdAt:receivedAt }].slice(-100)])) as AgentBrain);
@@ -233,7 +248,7 @@ export default function App() {
 
   return (
     <main className={`office-app ${compact ? "compact-mode" : "expanded-mode"}`}>
-      <OfficeScene prioritySignalKey={prioritySignalKey} selected={selected} onSelect={setSelected} onBackground={() => setSelected(null)} dispatches={dispatches} onDispatchComplete={(keys) => setDispatches((items) => items.filter((item) => !keys.includes(item.key)))} broadcastKey={broadcastKey} compact={compact} onComputerSelect={(station) => { setComputer(station); setComputerStage("zooming"); }} computerFocus={computerStage === "zooming" || computerStage === "screen" ? computer : null} onComputerFocusComplete={() => setComputerStage((stage) => stage === "zooming" ? "screen" : stage)} onComputerReturnComplete={() => { setComputer(null); setComputerStage(null); }} />
+      <OfficeScene prioritySignalKey={prioritySignalKey} selected={selected} onSelect={setSelected} onBackground={() => setSelected(null)} dispatches={dispatches} onDispatchComplete={(keys) => setDispatches((items) => items.filter((item) => !keys.includes(item.key)))} simulationJobs={simulationJobs} onSimulationJobComplete={(key) => setSimulationJobs((items) => items.filter((item) => item.key !== key))} broadcastKey={broadcastKey} compact={compact} onComputerSelect={(station) => { setComputer(station); setComputerStage("zooming"); }} computerFocus={computerStage === "zooming" || computerStage === "screen" ? computer : null} onComputerFocusComplete={() => setComputerStage((stage) => stage === "zooming" ? "screen" : stage)} onComputerReturnComplete={() => { setComputer(null); setComputerStage(null); }} />
       <button className={`office-menu-button ${compact ? "menu-open" : ""}`} onClick={() => { setCompact((value) => !value); setSelected(null); setPage("office"); }} aria-pressed={compact} aria-label={compact ? "Đóng menu, trở về văn phòng" : "Mở menu văn phòng"}><span className="menu-button-icon">{compact ? "×" : "☰"}</span><span>{compact ? "ĐÓNG MENU" : "MENU"}</span></button>
       <header className="topbar">
         <div className="brand"><span className="brand-icon">AVP</span><div><small>ANH VĂN PHÒNG</small><strong>AI OFFICE</strong></div></div>
