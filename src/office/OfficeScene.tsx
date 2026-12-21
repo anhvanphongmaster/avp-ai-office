@@ -379,7 +379,7 @@ function Lounge({ selected, onSelect, menuMode }: { selected: boolean; onSelect:
         <mesh position={[0,.315,0]}><boxGeometry args={[1.18,.035,.58]}/><meshStandardMaterial color="#101e27" metalness={.35} roughness={.42}/></mesh>
         {[-.38,.38].map(x=><group key={x} position={[x,.36,0]}>
           <mesh><cylinderGeometry args={[.19,.19,.035,32]}/><meshStandardMaterial color="#142b34" metalness={.65}/></mesh>
-          <mesh position={[0,.025,0]}><torusGeometry args={[.145,.018,8,32]}/><meshBasicMaterial color="#55e5d4" emissive="#35d9d0" emissiveIntensity={1.1}/></mesh>
+          <mesh position={[0,.025,0]}><torusGeometry args={[.145,.018,8,32]}/><meshStandardMaterial color="#55e5d4" emissive="#35d9d0" emissiveIntensity={1.1}/></mesh>
           <mesh position={[0,.13,-.2]}><boxGeometry args={[.12,.28,.06]}/><meshStandardMaterial color="#6e8589" metalness={.8}/></mesh>
         </group>)}
         <mesh position={[0,.34,.39]}><boxGeometry args={[.42,.035,.035]}/><meshBasicMaterial color="#62e9d8"/></mesh>
