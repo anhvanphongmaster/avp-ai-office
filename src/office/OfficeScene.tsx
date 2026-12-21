@@ -445,6 +445,62 @@ function SideEngines() {
   </group>;
 }
 
+function CockpitShell() {
+  const width = 7.1;
+  const length = 17.2;
+  return <group position={[-13.5325, 0, 0]}>
+    {/* A sealed decorative bridge module: no interior, furniture, controls or openings. */}
+    <RoundedBox args={[6.92, 1.28, 16.98]} radius={0.24} smoothness={3} position={[0, 0.68, 0]} castShadow receiveShadow>
+      <meshPhysicalMaterial color="#17394d" metalness={0.82} roughness={0.29} clearcoat={0.72} clearcoatRoughness={0.24}/>
+    </RoundedBox>
+    {/* Continuous armored roof, flush with the existing wall height. */}
+    <RoundedBox args={[width, 0.16, length]} radius={0.2} smoothness={3} position={[0, 1.34, 0]}>
+      <meshPhysicalMaterial color="#28556c" metalness={0.76} roughness={0.26} clearcoat={0.9}/>
+    </RoundedBox>
+    <RoundedBox args={[6.42, 0.018, 16.48]} radius={0.12} smoothness={3} position={[0, 1.414, 0]}>
+      <meshStandardMaterial color="#102b3e" metalness={0.72} roughness={0.3}/>
+    </RoundedBox>
+    {/* Subtle roof armor panels add scale without clutter. */}
+    {[-1.58, 1.58].map((x) => [-6.1, -3.05, 0, 3.05, 6.1].map((z) =>
+      <RoundedBox key={x + ":" + z} args={[2.72, 0.012, 2.55]} radius={0.08} smoothness={2} position={[x, 1.426, z]}>
+        <meshStandardMaterial color="#315f75" metalness={0.68} roughness={0.32}/>
+      </RoundedBox>
+    ))}
+    {/* Continuous cyan seams on the long sides and end caps. */}
+    {[-1, 1].map((side) => <group key={side}>
+      <mesh position={[side * 3.48, 0.82, 0]}>
+        <boxGeometry args={[0.035, 0.045, 15.9]}/>
+        <meshBasicMaterial color="#70e5e6"/>
+      </mesh>
+      <mesh position={[side * 3.48, 0.2, 0]}>
+        <boxGeometry args={[0.055, 0.12, 16.5]}/>
+        <meshStandardMaterial color="#4b8295" metalness={0.82} roughness={0.24}/>
+      </mesh>
+    </group>)}
+    {[-1, 1].map((end) => <group key={end}>
+      <mesh position={[0, 0.82, end * 8.48]}>
+        <boxGeometry args={[6.15, 0.045, 0.035]}/>
+        <meshBasicMaterial color="#70e5e6"/>
+      </mesh>
+      <mesh position={[0, 0.2, end * 8.48]}>
+        <boxGeometry args={[6.55, 0.12, 0.055]}/>
+        <meshStandardMaterial color="#4b8295" metalness={0.82} roughness={0.24}/>
+      </mesh>
+    </group>)}
+    {/* Recessed dark armor insets make the sealed sides read as a designed hull. */}
+    {[-1, 1].map((side) => [-5.4, -1.8, 1.8, 5.4].map((z, index) =>
+      <RoundedBox key={side + ":" + z} args={[0.028, 0.56, 2.75]} radius={0.06} smoothness={2} position={[side * 3.47, 0.69, z]}>
+        <meshStandardMaterial color={index % 2 ? "#21475c" : "#1b3d52"} metalness={0.78} roughness={0.3}/>
+      </RoundedBox>
+    ))}
+    {/* Small illuminated identity mark on the outer end; no text billboard. */}
+    <mesh position={[0, 0.92, -8.54]}>
+      <boxGeometry args={[1.35, 0.025, 0.025]}/>
+      <meshBasicMaterial color="#8df4e7"/>
+    </mesh>
+  </group>;
+}
+
 function buildHallRoute(from: RoomId, to: AreaId) {
   const room = departments.find((item) => item.id === from)!;
   const north = room.side === "north";
@@ -956,6 +1012,7 @@ function Scene({ selected, onSelect, onBackground, dispatches, onDispatchComplet
     <directionalLight position={[10, 19, 10]} intensity={2.1} />
     <ShipCabin />
     <OfficeFloor />
+    <CockpitShell />
     {departments.map((room) => <Room key={room.id} room={room} onSelect={() => onSelect(room.id)} />)}
     {agentQueues.map((tasks,index) => <HallCourier key={activeRobots[index]} index={index} color={departments[index].color} label={departments[index].title} task={tasks[0] ? {to:tasks[0].to,key:tasks[0].key} : undefined} onComplete={(key) => onDispatchComplete([key])} />)}
     <Hub selected={selected === "ceo"} onSelect={() => onSelect("ceo")} menuMode={compact} />
