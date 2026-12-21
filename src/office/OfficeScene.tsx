@@ -442,6 +442,41 @@ function ShipCabin() {
   </group>;
 }
 
+
+function OfficeFloor() {
+  const deckTexture = useMemo(() => {
+    const canvas = document.createElement("canvas"); canvas.width = 512; canvas.height = 512;
+    const ctx = canvas.getContext("2d")!;
+    const gradient = ctx.createLinearGradient(0, 0, 512, 512);
+    gradient.addColorStop(0, "#263f50"); gradient.addColorStop(.5, "#1d3445"); gradient.addColorStop(1, "#142b3b");
+    ctx.fillStyle = gradient; ctx.fillRect(0, 0, 512, 512);
+    const pixels = ctx.getImageData(0, 0, 512, 512); let seed = 9371;
+    for (let i = 0; i < pixels.data.length; i += 4) { seed = seed * 16807 % 2147483647; const n = (seed / 2147483647 - .5) * 13; pixels.data[i] += n; pixels.data[i+1] += n; pixels.data[i+2] += n; }
+    ctx.putImageData(pixels, 0, 0);
+    for (let y=0;y<512;y+=128) for(let x=0;x<512;x+=128) {
+      ctx.strokeStyle="rgba(3,12,21,.72)";ctx.lineWidth=3;ctx.strokeRect(x+1.5,y+1.5,125,125);
+      ctx.strokeStyle="rgba(151,211,224,.14)";ctx.lineWidth=1;ctx.strokeRect(x+4,y+4,120,120);
+      ctx.fillStyle="rgba(118,190,204,.07)";ctx.fillRect(x+8,y+8,1,112);
+    }
+    for(let i=0;i<1450;i++){seed=seed*16807%2147483647;const x=seed/2147483647*512;seed=seed*16807%2147483647;const y=seed/2147483647*512;ctx.fillStyle=i%5===0?"rgba(120,220,224,.16)":"rgba(190,220,230,.055)";ctx.fillRect(x,y,1+i%5,1);}
+    const texture=new THREE.CanvasTexture(canvas);texture.wrapS=texture.wrapT=THREE.RepeatWrapping;texture.repeat.set(6,4);texture.colorSpace=THREE.SRGBColorSpace;texture.anisotropy=8;return texture;
+  }, []);
+  return <group>
+    <mesh position={[0,-.25,0]} receiveShadow><boxGeometry args={[31,.4,19.2]}/><meshStandardMaterial color="#102432" roughness={.48} metalness={.58}/></mesh>
+    <mesh position={[0,-.035,0]} rotation={[-Math.PI/2,0,0]} receiveShadow><planeGeometry args={[29.8,18]}/><meshPhysicalMaterial map={deckTexture} color="#b5c8d0" roughness={.31} metalness={.34} clearcoat={.62} clearcoatRoughness={.24}/></mesh>
+    <mesh position={[0,.006,0]} rotation={[-Math.PI/2,0,0]}><planeGeometry args={[24.2,3.05]}/><meshPhysicalMaterial color="#12627b" roughness={.19} metalness={.48} clearcoat={1} clearcoatRoughness={.12}/></mesh>
+    {[-1,1].map(side=><group key={side}>
+      <mesh position={[0,.014,side*1.48]} rotation={[-Math.PI/2,0,0]}><planeGeometry args={[24.1,.035]}/><meshBasicMaterial color="#71f4e3" transparent opacity={.82}/></mesh>
+      <mesh position={[0,.012,side*1.55]} rotation={[-Math.PI/2,0,0]}><planeGeometry args={[24.1,.11]}/><meshBasicMaterial color="#2bb6bb" transparent opacity={.13}/></mesh>
+    </group>)}
+    {[-8.55,8.55].map(z=><mesh key={z} position={[0,.004,z]} rotation={[-Math.PI/2,0,0]}><planeGeometry args={[28.6,.018]}/><meshBasicMaterial color="#8ad8e0" transparent opacity={.34}/></mesh>)}
+    {Array.from({length:12},(_,i)=><group key={i} position={[-12.4+i*2.25,.018,i%2?-8.15:8.15]}>
+      <mesh rotation={[-Math.PI/2,0,0]}><circleGeometry args={[.055,20]}/><meshBasicMaterial color="#83f5e4"/></mesh>
+      <pointLight position={[0,.12,0]} color="#35d8ce" intensity={.22} distance={1.1}/>
+    </group>)}
+  </group>;
+}
+
 function Scene({ selected, onSelect, onBackground, dispatch, onDispatchComplete, compact }: { selected: AreaId; onSelect: (id: AreaId) => void; onBackground: () => void; dispatch?: { from: RoomId; to: AreaId; key: number } | null; onDispatchComplete: () => void; compact: boolean }) {
   return <Canvas
     shadows
@@ -460,10 +495,7 @@ function Scene({ selected, onSelect, onBackground, dispatch, onDispatchComplete,
     <directionalLight position={[10, 19, 10]} intensity={2.45} castShadow shadow-mapSize={[1024, 1024]} />
     <pointLight position={[0, 6, 0]} intensity={18} distance={19} color="#52d8e4" />
     <ShipCabin />
-    <mesh position={[0, -0.25, 0]} receiveShadow><boxGeometry args={[31, 0.4, 19.2]} /><meshStandardMaterial color="#123447" roughness={0.78} /></mesh>
-    <mesh position={[0, -0.035, 0]} rotation={[-Math.PI / 2, 0, 0]}><planeGeometry args={[29.8, 18]} /><meshStandardMaterial color="#15516c" roughness={0.72} /></mesh>
-    <mesh position={[0, 0.005, 0]} rotation={[-Math.PI / 2, 0, 0]}><planeGeometry args={[24.2, 3.05]} /><meshStandardMaterial color="#248cb2" roughness={0.64} /></mesh>
-    {[-1, 1].map((s) => <mesh key={s} position={[0, 0.018, s * 1.42]} rotation={[-Math.PI / 2, 0, 0]}><planeGeometry args={[23.8, 0.045]} /><meshBasicMaterial color="#68e7db" /></mesh>)}
+    <OfficeFloor />
     {departments.map((room) => <Room key={room.id} room={room} selected={selected === room.id} dispatched={dispatch?.from === room.id} onSelect={() => onSelect(room.id)} menuMode={compact} />)}
     {dispatch && <HallCourier key={dispatch.key} index={activeRobots.indexOf(dispatch.from)} color={departments.find((r) => r.id === dispatch.from)!.color} destination={dispatch.to} onComplete={onDispatchComplete} />}
     <Hub selected={selected === "ceo"} onSelect={() => onSelect("ceo")} menuMode={compact} />
