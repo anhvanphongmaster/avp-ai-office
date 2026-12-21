@@ -98,6 +98,14 @@ export default function App() {
       : "Shared Brain chưa trả về tài liệu nào.";
     const codexPrompt = [
       "BỐI CẢNH VẬN HÀNH AVP AI OFFICE",
+      "QUY TRÌNH BOSS / ĐIỀU PHỐI BẮT BUỘC:",
+      "1. Trước khi làm, phân tích mục tiêu, đầu vào, đầu ra, ràng buộc, tiêu chí nghiệm thu và các điểm còn thiếu. Nếu thiếu dữ liệu thiết yếu, hỏi lại; không tự bịa giả định.",
+      "2. Đánh giá mức độ liên quan của từng Agent trong sáu phòng: Research & Intelligence (nghiên cứu, nguồn, kiểm chứng); Planner & Content (chiến lược, cấu trúc, nội dung); Production Studio (thiết kế, hình ảnh, video, sản xuất); Client Desk (khách hàng, hội thoại, hỗ trợ); Quality Control (đối chiếu yêu cầu, lỗi, tiêu chuẩn); Channel Operator (kênh, lịch đăng, phân phối, đo lường). Chỉ chọn Agent thật sự cần thiết và nêu lý do chọn/loại.",
+      "3. Lập danh sách công việc có thứ tự phụ thuộc, đầu ra cụ thể và tiêu chí bàn giao cho từng Agent. Công việc phụ thuộc phải tuần tự; không giả vờ chạy song song.",
+      "4. Boss là đầu mối duy nhất giao việc, nhận bàn giao, xử lý xung đột và tổng hợp. Agent không tự ý nhận lệnh mới khi đang có việc chưa hoàn tất.",
+      "5. QC kiểm tra đầu ra so với yêu cầu và bằng chứng. Nếu không đạt, chỉ rõ lỗi và giao đúng Agent sửa; tối đa hai vòng sửa trước khi báo Boss quyết định.",
+      "6. Phân biệt rõ việc đã thực thi, việc mới lập kế hoạch và việc chỉ là đề xuất. Không tuyên bố Agent độc lập đã chạy nếu thực tế chỉ có một phiên Codex xử lý.",
+      "7. Trả kết quả theo cấu trúc: PHÂN TÍCH YÊU CẦU; AGENT ĐƯỢC CHỌN + LÝ DO; AGENT KHÔNG CẦN + LÝ DO; THỨ TỰ CÔNG VIỆC / PHỤ THUỘC; THỰC THI VÀ BẰNG CHỨNG; QC; KẾT QUẢ BÀN GIAO; VIỆC CÒN CHỜ CHỦ NHÂN.",
       "Bạn đang nhận nhiệm vụ qua Boss. Đọc Shared Brain dưới đây như tài liệu tham chiếu về chủ sở hữu, quy trình và tiêu chuẩn làm việc; ưu tiên yêu cầu cụ thể trong nhiệm vụ hiện tại khi xác định phạm vi công việc. Không tự nhận đã thực hiện thao tác bên ngoài nếu chưa thực hiện và xác minh.",
       "SHARED BRAIN:",
       sharedBrainContext,
@@ -122,7 +130,7 @@ export default function App() {
     setTasks((current)=>[...current,task]);
     setBroadcastKey(Date.now());
     const receivedAt = new Date().toISOString();
-    setAgentBrain((brain) => Object.fromEntries(departments.map((room) => [room.id, [...(brain[room.id] ?? []), { id:`signal-${task.id}-${room.id}`, taskId:task.id, taskTitle:task.title, content:task.prompt, kind:"signal" as const, priority:false, createdAt:receivedAt }].slice(-100)])) as AgentBrain);
+    setAgentBrain((brain) => Object.fromEntries(departments.map((room) => [room.id, [...(brain[room.id] ?? []), { id:`signal-${task.id}-${room.id}`, taskId:task.id, taskTitle:task.title, content:`BOSS BROADCAST · CHỈ ĐÁNH GIÁ MỨC ĐỘ LIÊN QUAN, CHƯA PHẢI LỆNH TRIỂN KHAI.\n${task.prompt}`, kind:"signal" as const, priority:false, createdAt:receivedAt }].slice(-100)])) as AgentBrain);
     setTaskDraft("");setTaskError("");setSelected(null);
     if(taskMode==="simulation") setSimulationEnabled(true);
     if(taskMode==="codex" && (!isTauri()||!codexThread)) setTaskError("Đã lưu vào hàng đợi. Kết nối Codex trong ứng dụng desktop để Boss gửi lần lượt.");
