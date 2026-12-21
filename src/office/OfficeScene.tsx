@@ -105,10 +105,43 @@ function Room({ room, selected, onSelect, dispatched, menuMode }: { room: (typeo
   const roomFloor = room.locked ? "#313e43" : "#263f45";
   return (
     <group position={room.position} onClick={(event) => { event.stopPropagation(); onSelect(); }}>
-      <mesh position={[0, 0, 0]} receiveShadow><boxGeometry args={[ROOM_W, 0.16, ROOM_D]} /><meshStandardMaterial color={roomFloor} roughness={0.72} /></mesh>
-      <mesh position={[0, 0.092, 0]} rotation={[-Math.PI / 2, 0, 0]}><planeGeometry args={[ROOM_W - 0.2, ROOM_D - 0.2]} /><meshStandardMaterial color={room.locked ? "#222e33" : room.color} roughness={0.82} metalness={0.04} /></mesh>
-      <mesh position={[0, WALL_H / 2, backZ]}><boxGeometry args={[ROOM_W, WALL_H, 0.16]} /><meshStandardMaterial color={room.locked ? "#607078" : room.color} roughness={0.72} /></mesh>
-      {[-1, 1].map((s) => <mesh key={s} position={[s * ROOM_W / 2, WALL_H / 2, 0]}><boxGeometry args={[0.16, WALL_H, ROOM_D]} /><meshStandardMaterial color={room.locked ? "#607078" : room.color} roughness={0.72} /></mesh>)}
+      <RoundedBox args={[ROOM_W + 0.16, 0.24, ROOM_D + 0.16]} radius={0.16} smoothness={4} position={[0, -0.015, 0]} receiveShadow castShadow>
+        <meshStandardMaterial color="#172b37" roughness={0.38} metalness={0.62} />
+      </RoundedBox>
+      <RoundedBox args={[ROOM_W, 0.16, ROOM_D]} radius={0.12} smoothness={4} position={[0, 0.045, 0]} receiveShadow>
+        <meshPhysicalMaterial color={room.locked ? "#26343b" : room.color} roughness={0.36} metalness={0.22} clearcoat={0.68} clearcoatRoughness={0.22} />
+      </RoundedBox>
+      <mesh position={[0, 0.132, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+        <planeGeometry args={[ROOM_W - 0.34, ROOM_D - 0.34]} />
+        <meshPhysicalMaterial color={room.locked ? "#222e33" : room.color} roughness={0.42} metalness={0.12} clearcoat={0.8} clearcoatRoughness={0.2} />
+      </mesh>
+      <mesh position={[0, 0.137, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+        <planeGeometry args={[ROOM_W - 0.72, ROOM_D - 0.72]} />
+        <meshBasicMaterial color={room.color} transparent opacity={0.075} />
+      </mesh>
+      <RoundedBox args={[ROOM_W, WALL_H, 0.18]} radius={0.07} smoothness={3} position={[0, WALL_H / 2, backZ]}>
+        <meshPhysicalMaterial color={room.locked ? "#53636a" : room.color} roughness={0.4} metalness={0.18} clearcoat={0.48} />
+      </RoundedBox>
+      <mesh position={[0, WALL_H * 0.57, backZ + (room.side === "north" ? 0.101 : -0.101)]}>
+        <planeGeometry args={[ROOM_W - 0.48, 0.62]} />
+        <meshStandardMaterial color="#102a37" roughness={0.3} metalness={0.48} />
+      </mesh>
+      <mesh position={[0, WALL_H * 0.57, backZ + (room.side === "north" ? 0.112 : -0.112)]}>
+        <planeGeometry args={[ROOM_W - 0.68, 0.045]} />
+        <meshBasicMaterial color={room.color} transparent opacity={0.92} />
+      </mesh>
+      {[-1, 1].map((side) => <group key={side} position={[side * (ROOM_W / 2 - 0.08), WALL_H / 2, 0]}>
+        <RoundedBox args={[0.2, WALL_H, ROOM_D]} radius={0.055} smoothness={3}>
+          <meshPhysicalMaterial color={room.locked ? "#53636a" : room.color} roughness={0.42} metalness={0.16} clearcoat={0.4} />
+        </RoundedBox>
+        <mesh position={[0, 0, 0]}><boxGeometry args={[0.205, WALL_H - 0.18, 0.055]} /><meshStandardMaterial color="#142b37" roughness={0.32} metalness={0.4} /></mesh>
+        <mesh position={[side * -0.108, 0, 0]}><boxGeometry args={[0.018, WALL_H - 0.3, ROOM_D - 0.46]} /><meshBasicMaterial color={room.color} transparent opacity={0.55} /></mesh>
+      </group>)}
+      <mesh position={[0, WALL_H + 0.018, backZ]}><boxGeometry args={[ROOM_W - 0.16, 0.045, 0.22]} /><meshBasicMaterial color={room.color} /></mesh>
+      {[-1, 1].map((side) => <mesh key={side} position={[side * (ROOM_W / 2 - 0.08), WALL_H + 0.018, 0]}><boxGeometry args={[0.22, 0.045, ROOM_D - 0.18]} /><meshBasicMaterial color={room.color} /></mesh>)}
+      {[-1, 1].map((side) => <mesh key={side} position={[side * (ROOM_W / 2 - 0.42), 0.145, frontZ + (room.side === "north" ? 0.38 : -0.38)]} rotation={[-Math.PI / 2, 0, 0]}>
+        <circleGeometry args={[0.055, 20]} /><meshBasicMaterial color={room.color} />
+      </mesh>)}
       {!room.locked && <>
         <Desk position={[-0.45, 0.09, room.side === "north" ? -0.55 : 0.45]} color={room.color} facing={room.side === "north" ? 0 : Math.PI} />
         {!dispatched && <Robot position={[-0.45, 0.15, room.side === "north" ? 0.28 : -0.38]} facing={room.side === "north" ? Math.PI : 0} working color={room.color} label={room.title} selected={selected} onClick={onSelect} interactive={!menuMode} showLabel={!menuMode} />}
