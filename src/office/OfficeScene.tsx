@@ -496,7 +496,7 @@ function FrontBridge() {
   return <group>
     {/* BOW: the ship points toward negative X. Keep the cockpit fully ahead
         of the office deck; the two shoulders spread sideways on the Z axis. */}
-    <group position={[-22.35, 0.28, 0]} rotation={[0, 0, Math.PI / 2]}>
+    <group position={[-30.1, 0.28, 0]} rotation={[0, 0, Math.PI / 2]}>
       <mesh castShadow receiveShadow>
         <coneGeometry args={[2.45, 5.2, 10, 1]} />
         <meshPhysicalMaterial color="#17364f" metalness={0.92} roughness={0.2} clearcoat={1} />
@@ -513,7 +513,7 @@ function FrontBridge() {
 
     {/* INTEGRATED COMMAND BRIDGE: a full-width, armored cockpit spanning the
         empty bow-to-office gap. The aft collar lands at the office deck edge. */}
-    <group position={[-16.25, 0.18, 0]}>
+    <group position={[-22.9, 0.18, 0]}>
       {/* Continuous load-bearing keel and broad landing deck. */}
       <RoundedBox args={[11.35, 0.72, 7.05]} radius={0.48} smoothness={8} position={[0, 0.05, 0]} castShadow receiveShadow>
         <meshPhysicalMaterial color="#102a40" metalness={0.94} roughness={0.2} clearcoat={1} />
