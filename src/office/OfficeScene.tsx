@@ -360,10 +360,7 @@ function Lounge({ selected, onSelect, menuMode }: { selected: boolean; onSelect:
         <mesh position={[0,.82,0]}><cylinderGeometry args={[.25,.3,.09,32]}/><meshStandardMaterial color="#3c2b22" metalness={.45}/></mesh>
         <pointLight position={[0,1.5,.48]} color="#d99a6d" intensity={.32} distance={2}/>
       </group>
-      <group position={[-2.25, 0, -.15]}>
-        <mesh position={[0, 0.68, 0]}><boxGeometry args={[1.8, 0.2, 0.75]} /><meshStandardMaterial color="#d5bd9a" /></mesh>
-        <mesh position={[-0.78, 1.05, 0]}><boxGeometry args={[0.22, 0.85, 0.78]} /><meshStandardMaterial color="#d5bd9a" /></mesh>
-      </group>
+      {/* Lounge entrance furniture removed to leave the access zone clear. */}
       {/* Rest bunk removed to keep the lounge entrance unobstructed. */}
       {/* Two-bay robot charging dock with illuminated contact rails. */}
       <group position={[-2.45,0,-2.65]}>
@@ -786,11 +783,11 @@ function ShipCabin() {
     {[-1, 1].map((side) => <group key={side} position={[side * 14.8, -0.48, 0]}>
       <mesh rotation={[0, side * -0.08, 0]}>
         <boxGeometry args={[8.4, 0.48, 17.8]} />
-        <meshStandardMaterial color="#263f50" metalness={0.82} roughness={0.3} />
+        <meshStandardMaterial color="#547b91" metalness={0.72} roughness={0.26} emissive="#173e56" emissiveIntensity={0.22} />
       </mesh>
       <mesh position={[side * 2.8, 0.18, -1.5]} rotation={[0, 0, side * -0.06]}>
         <boxGeometry args={[2.1, 0.32, 13.4]} />
-        <meshStandardMaterial color="#3b5b6b" metalness={0.76} roughness={0.27} />
+        <meshStandardMaterial color="#78a9bc" metalness={0.68} roughness={0.24} emissive="#245b76" emissiveIntensity={0.28} />
       </mesh>
       <mesh position={[side * 2.9, 0.15, 7.2]}>
         <cylinderGeometry args={[0.88, 1.08, 3.6, 20]} />
@@ -895,7 +892,7 @@ function Scene({ selected, onSelect, onBackground, dispatches, onDispatchComplet
     {agentQueues.map((tasks,index) => <HallCourier key={activeRobots[index]} index={index} color={departments[index].color} label={departments[index].title} task={tasks[0] ? {to:tasks[0].to,key:tasks[0].key} : undefined} onComplete={(key) => onDispatchComplete([key])} />)}
     <Hub selected={selected === "ceo"} onSelect={() => onSelect("ceo")} menuMode={compact} />
     <Lounge selected={selected === "lounge"} onSelect={() => onSelect("lounge")} menuMode={compact} />
-    {!compact && <><Html position={[-12.2, 1.65, 0]} center distanceFactor={15} zIndexRange={[24, 0]}><div className="entry-sign">MAIN ENTRANCE</div></Html><Html position={[10.9, 1.65, 0]} center distanceFactor={15} zIndexRange={[24, 0]}><div className="entry-sign">LOUNGE · EXIT</div></Html></>}
+
     <CameraRig selected={selected} compact={compact} />
   </Canvas>;
 }
