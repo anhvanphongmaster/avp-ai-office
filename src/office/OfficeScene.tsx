@@ -776,17 +776,10 @@ function ShipCabin() {
   return <group>
     {/* Lower armored keel: sits below the existing office floor and never covers the rooms. */}
     <mesh position={[0, -0.82, 0]} scale={[1, 1, 1]}>
-      <boxGeometry args={[32.8, 0.72, 20.8]} />
+      <boxGeometry args={[35.2, 0.72, 20.8]} />
       <meshStandardMaterial color="#172c3b" metalness={0.86} roughness={0.28} />
     </mesh>
-    <mesh position={[0, -0.78, -13.1]} rotation={[Math.PI / 2, 0, 0]}>
-      <coneGeometry args={[5.9, 9.2, 8]} />
-      <meshStandardMaterial color="#203d51" metalness={0.82} roughness={0.24} />
-    </mesh>
-    <mesh position={[0, -0.8, 12.6]} rotation={[-Math.PI / 2, 0, 0]}>
-      <coneGeometry args={[5.4, 5.6, 8]} />
-      <meshStandardMaterial color="#203d51" metalness={0.82} roughness={0.25} />
-    </mesh>
+    {/* Removed the two dark cone-shaped protrusions from the bow and stern. */}
     {/* Swept wings and side engine nacelles create a readable spacecraft silhouette from outside. */}
     {[-1, 1].map((side) => <group key={side} position={[side * 14.8, -0.48, 0]}>
       <mesh rotation={[0, side * -0.08, 0]}>
@@ -811,7 +804,7 @@ function ShipCabin() {
       </mesh>
     </group>)}
     {/* Panoramic observation windows: transparent glazing leaves the office visible. */}
-    {[-1, 1].map((side) => <group key={side} position={[side * 16.15, 1.42, 0]}>
+    {[-1, 1].map((side) => <group key={side} position={[side * 17.35, 1.42, 0]}>
       <mesh>
         <boxGeometry args={[0.12, 2.25, 18.6]} />
         <meshPhysicalMaterial color="#5bbbd7" emissive="#174a67" emissiveIntensity={0.34} roughness={0.08} metalness={0.18} transmission={0.72} transparent opacity={0.2} thickness={0.08} depthWrite={false} side={THREE.DoubleSide} />
@@ -827,11 +820,11 @@ function ShipCabin() {
     </group>)}
     {/* Reinforced bow and stern frames, kept low enough to preserve the office sightlines. */}
     {[-1, 1].map((side) => <mesh key={side} position={[0, 0.08, side * 10.55]}>
-      <boxGeometry args={[31.5, 0.22, 0.52]} />
+      <boxGeometry args={[34.8, 0.22, 0.52]} />
       <meshStandardMaterial color="#29495b" metalness={0.82} roughness={0.28} />
     </mesh>)}
     <mesh position={[0, 0.28, -10.45]}>
-      <boxGeometry args={[26, 0.09, 0.1]} />
+      <boxGeometry args={[28.8, 0.09, 0.1]} />
       <meshStandardMaterial color="#6de0d3" emissive="#3cc7bd" emissiveIntensity={0.9} />
     </mesh>
     <group ref={engineLights}>
@@ -866,9 +859,9 @@ function OfficeFloor() {
     const texture=new THREE.CanvasTexture(canvas);texture.wrapS=texture.wrapT=THREE.RepeatWrapping;texture.repeat.set(6,4);texture.colorSpace=THREE.SRGBColorSpace;texture.anisotropy=8;return texture;
   }, []);
   return <group>
-    <mesh position={[0,-.25,0]} receiveShadow><boxGeometry args={[31,.4,19.2]}/><meshStandardMaterial color="#102432" roughness={.48} metalness={.58}/></mesh>
-    <mesh position={[0,-.035,0]} rotation={[-Math.PI/2,0,0]} receiveShadow><planeGeometry args={[29.8,18]}/><meshPhysicalMaterial map={deckTexture} color="#b5c8d0" roughness={.31} metalness={.34} clearcoat={.62} clearcoatRoughness={.24}/></mesh>
-    {[-8.55,8.55].map(z=><mesh key={z} position={[0,.004,z]} rotation={[-Math.PI/2,0,0]}><planeGeometry args={[28.6,.018]}/><meshBasicMaterial color="#8ad8e0" transparent opacity={.34}/></mesh>)}
+    <mesh position={[0,-.25,0]} receiveShadow><boxGeometry args={[34.8,.4,19.2]}/><meshStandardMaterial color="#102432" roughness={.48} metalness={.58}/></mesh>
+    <mesh position={[0,-.035,0]} rotation={[-Math.PI/2,0,0]} receiveShadow><planeGeometry args={[33.4,18]}/><meshPhysicalMaterial map={deckTexture} color="#b5c8d0" roughness={.31} metalness={.34} clearcoat={.62} clearcoatRoughness={.24}/></mesh>
+    {[-8.55,8.55].map(z=><mesh key={z} position={[0,.004,z]} rotation={[-Math.PI/2,0,0]}><planeGeometry args={[32.2,.018]}/><meshBasicMaterial color="#8ad8e0" transparent opacity={.34}/></mesh>)}
     {Array.from({length:12},(_,i)=><group key={i} position={[-12.4+i*2.25,.018,i%2?-8.15:8.15]}>
       <mesh rotation={[-Math.PI/2,0,0]}><circleGeometry args={[.055,16]}/><meshBasicMaterial color="#83f5e4"/></mesh>
       <mesh position={[0,.012,0]} rotation={[-Math.PI/2,0,0]}><circleGeometry args={[.13,16]}/><meshBasicMaterial color="#35d8ce" transparent opacity={.12} depthWrite={false}/></mesh>
