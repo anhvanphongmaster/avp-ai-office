@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
-import type { Session } from "@supabase/supabase-js";
 import { supabase } from "./lib/supabase";
 
 const OWNER_EMAIL = "anhvanphongmaster@gmail.com";
@@ -7,7 +6,6 @@ const OWNER_EMAIL = "anhvanphongmaster@gmail.com";
 type GateState = "checking" | "signed-out" | "checking-owner" | "denied" | "ready";
 
 export default function AuthGate({ children }: { children: ReactNode }) {
-  const [session, setSession] = useState<Session | null>(null);
   const [state, setState] = useState<GateState>("checking");
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
@@ -15,11 +13,9 @@ export default function AuthGate({ children }: { children: ReactNode }) {
 
   const verifyOwner = useCallback(async (activeSession: Session | null) => {
     if (!activeSession) {
-      setSession(null);
       setState("signed-out");
       return;
     }
-    setSession(activeSession);
     if ((activeSession.user.email ?? "").toLowerCase() !== OWNER_EMAIL) {
       await supabase.auth.signOut();
       setState("denied");
@@ -57,7 +53,6 @@ export default function AuthGate({ children }: { children: ReactNode }) {
     });
     const { data: listener } = supabase.auth.onAuthStateChange((_event, nextSession) => {
       if (alive) {
-        setSession(nextSession);
         window.setTimeout(() => {
           if (alive) void verifyOwner(nextSession);
         }, 0);
@@ -87,7 +82,6 @@ export default function AuthGate({ children }: { children: ReactNode }) {
 
   const signOut = async () => {
     await supabase.auth.signOut();
-    setSession(null);
     setState("signed-out");
   };
 
