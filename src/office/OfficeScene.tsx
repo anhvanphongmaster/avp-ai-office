@@ -550,7 +550,7 @@ function FrontBridge() {
           <boxGeometry args={[5.65, 0.88, 0.1]} />
           <meshPhysicalMaterial color="#08243a" metalness={0.72} roughness={0.1} transparent opacity={0.86} emissive={side < 0 ? "#075d83" : "#075b68"} emissiveIntensity={0.22} clearcoat={1} />
         </mesh>
-        {[-4.45, -2.7, -0.95, 0.8].map((x, i) => <mesh key={x} position={[x, 1.73, side * 3.09]} rotation={[0, 0, 0.08]}>
+        {[-4.45, -2.7, -0.95, 0.8].map((x) => <mesh key={x} position={[x, 1.73, side * 3.09]} rotation={[0, 0, 0.08]}>
           <boxGeometry args={[0.075, 1.18, 0.16]} />
           <meshStandardMaterial color="#83aebe" metalness={0.92} roughness={0.18} />
         </mesh>)}
