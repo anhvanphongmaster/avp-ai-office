@@ -524,70 +524,64 @@ function CockpitShell() {
         </mesh>
       ))}
 
-      {/* Panoramic forward glazing: seven large panes looking out into deep space. */}
-      <group>
-        {windowPanels.map((z) => (
-          <group key={z} position={[-3.08, 2.02, z]}>
+      {/* Open entrance toward the office; panoramic curved windshield faces outward. */}
+      {Array.from({ length: 9 }, (_, i) => {
+        const z = -7.35 + i * 1.8375;
+        const x = -3.08 - 1.18 * Math.cos((z / 8.2) * Math.PI / 2);
+        const slope = (1.18 * Math.PI / 16.4) * Math.sin((z / 8.2) * Math.PI / 2);
+        const angle = Math.atan2(-1, slope);
+        return (
+          <group key={i} position={[x, 1.78, z]} rotation={[0, angle, 0]}>
             <mesh>
-              <boxGeometry args={[0.075, 2.58, 1.98]} />
-              <meshPhysicalMaterial color="#0b3450" metalness={0.35} roughness={0.12} transparent opacity={0.42} transmission={0.22} thickness={0.08} />
+              <planeGeometry args={[1.9, 2.35]} />
+              <meshPhysicalMaterial color="#75dfff" metalness={0.12} roughness={0.08} transparent opacity={0.12} transmission={0.72} thickness={0.035} side={THREE.DoubleSide} />
             </mesh>
-            <mesh position={[0.045, 0, 0]}>
-              <boxGeometry args={[0.025, 2.42, 1.82]} />
-              <meshBasicMaterial color="#168fc0" transparent opacity={0.12} />
+            <mesh position={[0, 1.2, 0]}>
+              <boxGeometry args={[1.94, 0.075, 0.09]} />
+              <meshStandardMaterial color="#739eaf" metalness={0.9} roughness={0.2} />
             </mesh>
-            <mesh position={[0.055, 1.31, 0]}>
-              <boxGeometry args={[0.13, 0.09, 2.08]} />
-              <meshStandardMaterial color="#789cac" metalness={0.88} roughness={0.2} />
+            <mesh position={[0, -1.2, 0]}>
+              <boxGeometry args={[1.94, 0.065, 0.09]} />
+              <meshStandardMaterial color="#426f84" metalness={0.86} roughness={0.22} />
             </mesh>
-            <mesh position={[0.065, -1.31, 0]}>
-              <boxGeometry args={[0.12, 0.09, 2.08]} />
-              <meshStandardMaterial color="#456f84" metalness={0.84} roughness={0.24} />
-            </mesh>
-            <mesh position={[0.075, 0, 1.0]}>
-              <boxGeometry args={[0.13, 2.66, 0.09]} />
-              <meshStandardMaterial color="#7595a5" metalness={0.9} roughness={0.2} />
-            </mesh>
-            <mesh position={[0.12, 0, 0.94]}>
-              <boxGeometry args={[0.035, 2.42, 0.018]} />
-              <meshBasicMaterial color="#66eaff" />
+            <mesh position={[0, 0, 0.045]}>
+              <boxGeometry args={[0.035, 2.28, 0.035]} />
+              <meshBasicMaterial color="#61eaff" />
             </mesh>
           </group>
-        ))}
-        <mesh position={[-3.06, 3.35, 0]}>
-          <boxGeometry args={[0.22, 0.16, 15.3]} />
-          <meshStandardMaterial color="#3e7189" metalness={0.88} roughness={0.22} />
-        </mesh>
-        <mesh position={[-3.0, 3.45, 0]}>
-          <boxGeometry args={[0.045, 0.025, 14.9]} />
-          <meshBasicMaterial color="#7beeff" />
-        </mesh>
-      </group>
-
-      {/* Rear bulkhead and side framing create a cockpit enclosure without closing the view. */}
-      <RoundedBox args={[0.32, 2.85, 16.2]} radius={0.1} smoothness={3} position={[3.12, 1.78, 0]}>
-        <meshStandardMaterial color="#1a3b50" metalness={0.86} roughness={0.25} />
-      </RoundedBox>
-      <mesh position={[2.94, 3.22, 0]}>
-        <boxGeometry args={[0.07, 0.055, 15.8]} />
-        <meshBasicMaterial color="#67e6ef" />
-      </mesh>
+        );
+      })}
+      {/* Continuous curved top/bottom rails follow the panoramic glass arc. */}
+      {(() => {
+        const arcPoints = Array.from({ length: 25 }, (_, i) => {
+          const z = -7.7 + (15.4 * i) / 24;
+          const x = -3.08 - 1.18 * Math.cos((z / 8.2) * Math.PI / 2);
+          return new THREE.Vector3(x, 1.78, z);
+        });
+        const top = new THREE.CatmullRomCurve3(arcPoints.map(p => new THREE.Vector3(p.x, 2.98, p.z)));
+        const bottom = new THREE.CatmullRomCurve3(arcPoints.map(p => new THREE.Vector3(p.x, 0.58, p.z)));
+        return (
+          <group>
+            <mesh><tubeGeometry args={[top, 64, 0.075, 8, false]} /><meshStandardMaterial color="#8ab7c5" metalness={0.9} roughness={0.18} /></mesh>
+            <mesh><tubeGeometry args={[top, 64, 0.025, 8, false]} /><meshBasicMaterial color="#70eaff" /></mesh>
+            <mesh><tubeGeometry args={[bottom, 64, 0.065, 8, false]} /><meshStandardMaterial color="#527f92" metalness={0.88} roughness={0.22} /></mesh>
+          </group>
+        );
+      })()}
+      {/* Slim transparent side rails only — no tall side walls or entrance bulkhead. */}
       {[-1, 1].map((side) => (
-        <group key={side} position={[0, 0, side * 8.05]}>
-          <RoundedBox args={[6.2, 2.15, 0.18]} radius={0.09} smoothness={3} position={[0, 1.32, 0]}>
-            <meshPhysicalMaterial color="#18384d" metalness={0.82} roughness={0.26} transparent opacity={0.84} />
-          </RoundedBox>
-          <mesh position={[0, 2.42, 0]}>
-            <boxGeometry args={[6.12, 0.055, 0.12]} />
-            <meshStandardMaterial color="#7199a9" metalness={0.9} roughness={0.2} />
+        <group key={side} position={[0, 0, side * 7.92]}>
+          <mesh position={[0.15, 0.76, 0]}>
+            <boxGeometry args={[5.55, 0.78, 0.11]} />
+            <meshPhysicalMaterial color="#9cecff" transparent opacity={0.13} roughness={0.12} metalness={0.1} />
           </mesh>
-          <mesh position={[0, 2.46, 0]}>
-            <boxGeometry args={[5.8, 0.018, 0.035]} />
-            <meshBasicMaterial color="#70e9f3" />
+          <mesh position={[0.15, 1.16, 0]}>
+            <boxGeometry args={[5.6, 0.045, 0.13]} />
+            <meshStandardMaterial color="#789eae" metalness={0.9} roughness={0.2} />
           </mesh>
-          <mesh position={[0, 0.72, 0]}>
-            <boxGeometry args={[6.05, 0.055, 0.12]} />
-            <meshStandardMaterial color="#416b80" metalness={0.82} roughness={0.24} />
+          <mesh position={[0.15, 1.2, 0]}>
+            <boxGeometry args={[5.4, 0.018, 0.035]} />
+            <meshBasicMaterial color="#66eaff" />
           </mesh>
         </group>
       ))}
