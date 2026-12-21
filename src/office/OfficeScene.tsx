@@ -531,7 +531,8 @@ function HallCourier({ index, color, label, task, workTask, onWorkComplete, warn
   const workReturning=useRef(false);
   const destinationIndex=useRef<number|null>(null);
   const stopPhase=useRef<"destination"|"home"|null>(null);
-  const idleMode=useRef<"working"|"toBreak"|"resting"|"returning">("working");
+  const idleMode=useRef<"working"|"toBreak"|"resting"|"returning"|"visiting"|"returningVisit">("working");
+  const idleTargetRoom=useRef<RoomId|null>(null);
   const idleStarted=useRef(false);
   const workingUntil=useRef(0);
   const [gesture,setGesture]=useState<"handoff"|"receive"|null>(null);
@@ -644,22 +645,38 @@ function HallCourier({ index, color, label, task, workTask, onWorkComplete, warn
     }
     if(now>=workingUntil.current && route.current.length===0){
       if(idleMode.current==="working"){
-        idleMode.current="toBreak";
-        route.current=loungeRoute(position.current,false);
+        const otherRooms=departments.map(item=>item.id).filter(id=>id!==activeRobots[index]);
+        if(Math.random()<.72 && otherRooms.length){
+          const destination=otherRooms[Math.floor(Math.random()*otherRooms.length)];
+          idleTargetRoom.current=destination;
+          idleMode.current="visiting";
+          route.current=buildHallRoute(activeRobots[index],destination);
+        }else{
+          idleTargetRoom.current=null;
+          idleMode.current="toBreak";
+          route.current=loungeRoute(position.current,false);
+        }
         routeIndex.current=1;
         setIdleWalking(true);
       }else if(idleMode.current==="resting"){
-        idleMode.current="returning";
-        route.current=loungeRoute(position.current,true);
-        routeIndex.current=1;
-        setIdleWalking(true);
+        if(idleTargetRoom.current){
+          idleMode.current="returningVisit";
+          route.current=buildHallRoute(idleTargetRoom.current,activeRobots[index]);
+          routeIndex.current=1;
+          setIdleWalking(true);
+        }else{
+          idleMode.current="returning";
+          route.current=loungeRoute(position.current,true);
+          routeIndex.current=1;
+          setIdleWalking(true);
+        }
       }else if(idleMode.current==="toBreak"){
         idleMode.current="resting";
         workingUntil.current=now+randomBetween(18,32);
         setIdleWalking(false);
       }else{
         idleMode.current="working";
-        workingUntil.current=now+randomBetween(30,50);
+        workingUntil.current=now+randomBetween(12,85);
         setIdleWalking(false);
       }
     }
@@ -673,12 +690,13 @@ function HallCourier({ index, color, label, task, workTask, onWorkComplete, warn
           if(routeIndex.current>=route.current.length){
             route.current=[];
             routeIndex.current=0;
-            if(idleMode.current==="toBreak"){
+            if(idleMode.current==="toBreak" || idleMode.current==="visiting"){
               idleMode.current="resting";
-              workingUntil.current=now+randomBetween(18,32);
-            }else if(idleMode.current==="returning"){
+              workingUntil.current=now+randomBetween(12,38);
+            }else if(idleMode.current==="returning" || idleMode.current==="returningVisit"){
               idleMode.current="working";
-              workingUntil.current=now+randomBetween(30,50);
+              idleTargetRoom.current=null;
+              workingUntil.current=now+randomBetween(12,85);
             }
             setIdleWalking(false);
           }
