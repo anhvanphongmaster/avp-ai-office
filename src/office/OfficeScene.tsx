@@ -877,7 +877,7 @@ function MeteorStreams() {
 }
 
 
-function ShipCabin() {
+function ShipCabin({ onComputerSelect }: { onComputerSelect: (station: number) => void }) {
   const engineLights = useRef<THREE.Group>(null);
   useFrame(({ clock }) => {
     if (engineLights.current) {
@@ -959,14 +959,14 @@ function ShipCabin() {
       <mesh position={[3.43,2.98,0]}><boxGeometry args={[0.18,0.14,5.35]}/><meshStandardMaterial color="#385d70" metalness={0.82}/></mesh>
       {[-8.8,8.8].map(z=><mesh key={z} position={[3.43,1.58,z]}><boxGeometry args={[0.2,3.18,0.18]}/><meshStandardMaterial color="#385d70" metalness={0.82}/></mesh>)}
       {/* Three forward-facing command stations, screens, keyboards and angular pilot chairs */}
-      {[-5.55,0,5.55].map((z)=><group key={z} position={[0.72,0,z]}>
+      {[-5.55,0,5.55].map((z,i)=><group key={z} position={[0.72,0,z]}>
         {/* Console desk with a thin surface and visible support frame. */}
         <mesh position={[-0.25,0.88,0]}><boxGeometry args={[1.78,0.13,2.42]}/><meshStandardMaterial color="#263f50" metalness={0.72} roughness={0.3}/></mesh>
         <mesh position={[-0.25,0.955,0]}><boxGeometry args={[1.58,0.018,2.18]}/><meshStandardMaterial color="#7896a2" metalness={0.55} roughness={0.35}/></mesh>
         {[-0.95,0.95].map(side=><mesh key={side} position={[-0.25+side*0.68,0.56,0]}><boxGeometry args={[0.055,0.62,0.055]}/><meshStandardMaterial color="#506d7a" metalness={0.82}/></mesh>)}
         {/* Thin-bezel display with luminous interface, chart bars and data rows. */}
         <group position={[-1.05,1.48,0]} rotation={[0,0,-0.08]}>
-          <mesh><boxGeometry args={[0.075,0.92,2.02]}/><meshStandardMaterial color="#101d29" metalness={0.82} roughness={0.22}/></mesh>
+          <mesh onClick={(event)=>{event.stopPropagation();onComputerSelect(i);}} onPointerOver={(event)=>{event.stopPropagation();document.body.style.cursor="pointer";}} onPointerOut={()=>{document.body.style.cursor="auto";}}><boxGeometry args={[0.075,0.92,2.02]}/><meshStandardMaterial color="#101d29" metalness={0.82} roughness={0.22}/></mesh>
           <mesh position={[0.041,0,0]} rotation={[0,Math.PI/2,0]}><planeGeometry args={[0.82,1.9]}/><meshBasicMaterial color="#061b2a" side={THREE.DoubleSide}/></mesh>
           <mesh position={[0.043,0.29,0]} rotation={[0,Math.PI/2,0]}><planeGeometry args={[0.68,0.012]}/><meshBasicMaterial color="#46dfff" side={THREE.DoubleSide}/></mesh>
           {[-0.28,-0.08,0.12].map((y,n)=><mesh key={y} position={[0.044,y,-0.48]}><planeGeometry args={[0.48,0.012]}/><meshBasicMaterial color={n===1?"#7df0d0":"#4d9fca"} side={THREE.DoubleSide}/></mesh>)}
@@ -1042,7 +1042,7 @@ function OfficeFloor() {
   </group>;
 }
 
-function Scene({ selected, onSelect, onBackground, dispatches, onDispatchComplete, compact }: { selected: AreaId; onSelect: (id: AreaId) => void; onBackground: () => void; dispatches: { from: RoomId; to: AreaId; key: number }[]; onDispatchComplete: (keys: number[]) => void; compact: boolean }) {
+function Scene({ selected, onSelect, onBackground, dispatches, onDispatchComplete, compact, onComputerSelect }: { selected: AreaId; onSelect: (id: AreaId) => void; onBackground: () => void; dispatches: { from: RoomId; to: AreaId; key: number }[]; onDispatchComplete: (keys: number[]) => void; compact: boolean; onComputerSelect: (station: number) => void }) {
   const agentQueues = activeRobots.map((from) => dispatches.filter((task) => task.from === from));
   return <Canvas
     // Keep the 3D office responsive on integrated GPUs and laptop displays.
@@ -1060,7 +1060,7 @@ function Scene({ selected, onSelect, onBackground, dispatches, onDispatchComplet
     <ambientLight intensity={1.45} />
     <hemisphereLight args={["#d3f5ff", "#1b2930", 1.1]} />
     <directionalLight position={[10, 19, 10]} intensity={2.1} />
-    <ShipCabin />
+    <ShipCabin onComputerSelect={onComputerSelect} />
     <OfficeFloor />
     {departments.map((room) => <Room key={room.id} room={room} onSelect={() => onSelect(room.id)} />)}
     {agentQueues.map((tasks,index) => <HallCourier key={activeRobots[index]} index={index} color={departments[index].color} label={departments[index].title} task={tasks[0] ? {to:tasks[0].to,key:tasks[0].key} : undefined} onComplete={(key) => onDispatchComplete([key])} />)}
@@ -1105,7 +1105,7 @@ function CameraRig({ selected, compact }: { selected: AreaId; compact: boolean }
   return <OrbitControls ref={orbit} makeDefault enableDamping dampingFactor={0.08} minDistance={7} maxDistance={90} minPolarAngle={0.25} maxPolarAngle={Math.PI / 2.08} autoRotate={selected === null && !compact} autoRotateSpeed={0.12} />;
 }
 
-export default function OfficeScene({ selected, onSelect, onBackground, dispatches, onDispatchComplete, compact = false }: { selected: AreaId; onSelect: (id: AreaId) => void; onBackground: () => void; dispatches: { from: RoomId; to: AreaId; key: number }[]; onDispatchComplete: (keys: number[]) => void; compact?: boolean }) {
-  return <Scene selected={selected} onSelect={onSelect} onBackground={onBackground} dispatches={dispatches} onDispatchComplete={onDispatchComplete} compact={compact} />;
+export default function OfficeScene({ selected, onSelect, onBackground, dispatches, onDispatchComplete, compact = false, onComputerSelect }: { selected: AreaId; onSelect: (id: AreaId) => void; onBackground: () => void; dispatches: { from: RoomId; to: AreaId; key: number }[]; onDispatchComplete: (keys: number[]) => void; compact?: boolean; onComputerSelect: (station: number) => void }) {
+  return <Scene selected={selected} onSelect={onSelect} onBackground={onBackground} dispatches={dispatches} onDispatchComplete={onDispatchComplete} compact={compact} onComputerSelect={onComputerSelect} />;
 }
 
