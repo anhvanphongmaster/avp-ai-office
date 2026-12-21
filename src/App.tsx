@@ -84,7 +84,7 @@ export default function App() {
       <header className="topbar">
         <div className="brand"><span className="brand-icon">AVP</span><div><small>ANH VĂN PHÒNG</small><strong>AI OFFICE</strong></div></div>
         <nav className="main-nav" aria-label="Khu vực quản trị"><button className={page === "office" ? "nav-active" : ""} onClick={() => setPage("office")}>Văn phòng 3D</button><button className={page === "reports" ? "nav-active" : ""} onClick={() => setPage("reports")}>Báo cáo</button><button className={page === "knowledge" ? "nav-active" : ""} onClick={() => setPage("knowledge")}>Kho tri thức</button></nav>
-        <div className="top-actions"><div className="live-state"><i /> {codexThread ? "CODEX · ĐÃ KẾT NỐI" : "LOCAL · CHƯA KẾT NỐI"}</div><button className="connect-button" onClick={connectCodex} disabled={codexBusy}>{codexBusy ? "ĐANG NỐI…" : codexThread ? "CODEX ✓" : "NỐI CODEX"}</button></div>
+        <div className="top-actions" aria-hidden="true" />
       </header>
       {page === "office" && <><div className="view-caption"><span className="caption-orbit">◌</span><div><strong>{selected ? "ĐANG XEM KHU VỰC" : "TOÀN CẢNH VĂN PHÒNG"}</strong><small>Kéo để xoay · Lăn chuột để thu phóng</small></div></div>
       <div className="workflow-path"><small>LUỒNG CÔNG VIỆC</small><span className="signal-led" /><b>BOSS</b><i /> <b>RESEARCH</b><i /> <b>PLANNER</b><i /> <b>STUDIO</b><i /> <b>QC</b><i /> <b>CHANNEL</b></div>
