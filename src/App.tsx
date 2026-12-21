@@ -12,6 +12,7 @@ export default function App() {
   const [codexError, setCodexError] = useState("");
   const [lastCodexEvent, setLastCodexEvent] = useState("");
   const [page, setPage] = useState<"office" | "reports" | "knowledge">("office");
+  const [compact, setCompact] = useState(false);
   const [testPrompt, setTestPrompt] = useState("Tóm tắt mục tiêu và các phòng ban AVP AI Office từ ngữ cảnh hiện tại. Chỉ trả lời trong app, không sửa file.");
   useEffect(() => {
     if (!isTauri()) return;
@@ -74,12 +75,12 @@ export default function App() {
           : "Toàn cảnh · 6 agent sẵn sàng · Boss điều phối";
 
   return (
-    <main className="office-app">
-      {page === "office" && <OfficeScene selected={selected} onSelect={setSelected} onBackground={() => setSelected(null)} dispatch={dispatch} onDispatchComplete={() => setDispatch(null)} />}
+    <main className={`office-app ${compact ? "compact-mode" : "expanded-mode"}`}>
+      <OfficeScene selected={selected} onSelect={setSelected} onBackground={() => setSelected(null)} dispatch={dispatch} onDispatchComplete={() => setDispatch(null)} compact={compact} />
       <header className="topbar">
         <div className="brand"><span className="brand-icon">AVP</span><div><small>ANH VĂN PHÒNG</small><strong>AI OFFICE</strong></div></div>
-        <nav className="main-nav"><button className={page === "office" ? "nav-active" : ""} onClick={() => setPage("office")}>Văn phòng 3D</button><button className={page === "reports" ? "nav-active" : ""} onClick={() => setPage("reports")}>Báo cáo</button><button className={page === "knowledge" ? "nav-active" : ""} onClick={() => setPage("knowledge")}>Kho tri thức</button></nav>
-        <div className="top-actions"><div className="live-state"><i /> {codexThread ? "CODEX · ĐÃ KẾT NỐI" : "LOCAL · CHƯA KẾT NỐI"}</div><button className="connect-button" onClick={connectCodex} disabled={codexBusy}>{codexBusy ? "ĐANG NỐI…" : codexThread ? "CODEX ✓" : "NỐI CODEX"}</button></div>
+        <nav className="main-nav" aria-label="Khu vực quản trị"><button className={page === "office" ? "nav-active" : ""} onClick={() => setPage("office")}>Dashboard</button><button className={page === "reports" ? "nav-active" : ""} onClick={() => setPage("reports")}>Báo cáo</button><button className={page === "knowledge" ? "nav-active" : ""} onClick={() => setPage("knowledge")}>Kho tri thức</button></nav>
+        <div className="top-actions"><button className="mode-toggle" onClick={() => { const next = !compact; setCompact(next); if (!next) setPage("office"); setSelected(null); }}>{compact ? "PHÓNG TO" : "THU GỌN"}</button><div className="live-state"><i /> {codexThread ? "CODEX · ĐÃ KẾT NỐI" : "LOCAL · CHƯA KẾT NỐI"}</div><button className="connect-button" onClick={connectCodex} disabled={codexBusy}>{codexBusy ? "ĐANG NỐI…" : codexThread ? "CODEX ✓" : "NỐI CODEX"}</button></div>
       </header>
       {page === "office" && <><div className="view-caption"><span className="caption-orbit">◌</span><div><strong>{selected ? "ĐANG XEM KHU VỰC" : "TOÀN CẢNH VĂN PHÒNG"}</strong><small>Kéo để xoay · Lăn chuột để thu phóng</small></div></div>
       <div className="workflow-path"><small>LUỒNG CÔNG VIỆC</small><span className="signal-led" /><b>BOSS</b><i /> <b>RESEARCH</b><i /> <b>PLANNER</b><i /> <b>STUDIO</b><i /> <b>QC</b><i /> <b>CHANNEL</b></div>
@@ -98,7 +99,8 @@ export default function App() {
       </aside>
       <footer className="statusbar"><span><i /> 6 AGENT SẴN SÀNG</span><b /> <span>BOSS ĐIỀU PHỐI</span><b /> <span>CODEX LOCAL</span><small>AVP · WORKSPACE</small></footer>
       </>}
-      {page !== "office" && <ReportsWorkspace page={page} />}
+      {compact && page === "office" && <section className="compact-dashboard" aria-label="Dashboard quản trị"><div className="compact-dashboard-heading"><span>AVP · OPERATIONS</span><strong>Dashboard văn phòng</strong><small>Không gian quản trị · Agent vẫn hoạt động nền</small></div><article><small>AGENT</small><b>06</b><span>Sẵn sàng</span></article><article><small>ĐIỀU PHỐI</small><b>01</b><span>BOSS trung tâm</span></article><article><small>KHU VỰC</small><b>06</b><span>Phòng ban</span></article><article><small>KẾT NỐI</small><b>{codexThread ? "ON" : "LOCAL"}</b><span>{codexThread ? "Codex đã kết nối" : "Chưa kết nối Codex"}</span></article></section>}
+      {compact && page !== "office" && <ReportsWorkspace page={page} />}
       {codexError && <div className="connection-error">{codexError}</div>}
       {page === "office" && codexThread && <div className="connection-event"><input aria-label="Prompt Codex" value={testPrompt} onChange={(event) => setTestPrompt(event.target.value)} /><button onClick={sendTestPrompt}>Gửi thử</button><small>{lastCodexEvent || "Thread đã mở · chưa gửi lượt làm việc"}</small></div>}
     </main>
