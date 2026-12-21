@@ -38,10 +38,6 @@ function Robot({ position, color, label, ceo = false, selected = false, onClick,
   return (
     <group ref={root} position={position} rotation={[0, facing, 0]} scale={ceo ? 1.42 : 1.12} onClick={(event) => { event.stopPropagation(); if (interactive) onClick?.(); }}>
       {/* Refined service-robot shell: layered chest armor, identity light and precision joints. */}
-      <mesh position={[0,0.18,0]} scale={[1.08,1.12,1.08]}>
-        <cylinderGeometry args={[0.245,0.295,0.47,32]}/>
-        <meshPhysicalMaterial color={body} roughness={.28} metalness={.28} clearcoat={.85}/>
-      </mesh>
       <mesh position={[0,.245,.255]}>
         <RoundedBox args={[.29,.23,.035]} radius={.055} smoothness={5}/>
         <meshStandardMaterial color="#152b36" metalness={.72} roughness={.2}/>
@@ -57,10 +53,6 @@ function Robot({ position, color, label, ceo = false, selected = false, onClick,
       <mesh position={[0,.405,0]}>
         <torusGeometry args={[.105,.025,10,28]}/>
         <meshStandardMaterial color="#9fb4b3" metalness={.82} roughness={.22}/>
-      </mesh>
-      <mesh position={[0,.49,0]}>
-        <sphereGeometry args={[.295,32,24]}/>
-        <meshPhysicalMaterial color={body} roughness={.25} metalness={.24} clearcoat={.9}/>
       </mesh>
       <mesh position={[0,.49,.275]}>
         <RoundedBox args={[.39,.19,.045]} radius={.075} smoothness={6}/>
