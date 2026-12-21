@@ -673,7 +673,7 @@ function FrontBridge() {
 
 
 function EnergyPods() {
-  // Twin axial reactors shifted 2.5 units aft (+X) so their aft ends meet the first office-glass edge, aligned with the cockpit entry.
+  // Twin axial reactors pulled 0.8 units back toward the cockpit to keep the first office-glass panel visible.
   return <group>
     {([-1, 1] as const).map((side) => {
       const conduit = (fromZ: number, toZ: number, key: string) => {
@@ -687,7 +687,7 @@ function EnergyPods() {
           <meshPhysicalMaterial color="#17658f" metalness={0.9} roughness={0.2} emissive="#087fd8" emissiveIntensity={0.48} clearcoat={1} />
         </mesh>;
       };
-      return <group key={side} position={[-12.35, 0.04, side * 6.12]}>
+      return <group key={side} position={[-13.15, 0.04, side * 6.12]}>
         <RoundedBox args={[7.45, 0.34, 4.55]} radius={0.22} smoothness={8} position={[0, 0.18, 0]} castShadow receiveShadow>
           <meshPhysicalMaterial color="#12344e" metalness={0.94} roughness={0.22} clearcoat={1} />
         </RoundedBox>
