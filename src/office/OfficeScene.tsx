@@ -83,20 +83,22 @@ function Robot({ position, color, label, ceo = false, selected = false, onClick,
 }
 
 function Desk({ position, color = "#c58d58", facing = 0 }: { position: [number, number, number]; color?: string; facing?: number }) {
-  return (
-    <group position={position} rotation={[0, facing, 0]}>
-      <mesh position={[0, 0.64, 0]} castShadow><boxGeometry args={[1.62, 0.13, 0.82]} /><meshStandardMaterial color={color} roughness={0.6} /></mesh>
-      {[-0.68, 0.68].flatMap((x) => [-0.29, 0.29].map((z) => <mesh key={`${x}-${z}`} position={[x, 0.31, z]} castShadow><boxGeometry args={[0.09, 0.62, 0.09]} /><meshStandardMaterial color="#65442e" /></mesh>))}
-      <mesh position={[0.05, 1.02, -0.22]}><boxGeometry args={[0.56, 0.37, 0.045]} /><meshStandardMaterial color="#17272e" roughness={0.2} metalness={0.3} /></mesh>
-      <mesh position={[0.05, 1.02, -0.191]}><planeGeometry args={[0.48, 0.29]} /><meshBasicMaterial color={color} /></mesh>
-      <mesh position={[0.05, 0.82, -0.2]}><boxGeometry args={[0.11, 0.07, 0.1]} /><meshStandardMaterial color="#313b3d" /></mesh>
-      <group position={[0, 0, 0.83]}>
-        <mesh position={[0, 0.35, 0]}><cylinderGeometry args={[0.06, 0.07, 0.7, 14]} /><meshStandardMaterial color="#59666a" metalness={0.35} /></mesh>
-        <mesh position={[0, 0.72, 0.12]}><RoundedBox args={[0.43, 0.1, 0.43]} radius={0.05} smoothness={3}><meshStandardMaterial color="#39484a" /></RoundedBox></mesh>
-        <mesh position={[0, 0.48, -0.18]}><boxGeometry args={[0.45, 0.1, 0.1]} /><meshStandardMaterial color="#39484a" /></mesh>
-      </group>
-    </group>
-  );
+  return <group position={position} rotation={[0,facing,0]}>
+    <RoundedBox args={[1.78,.13,.94]} radius={.075} smoothness={5} position={[0,.67,0]} castShadow receiveShadow><meshPhysicalMaterial color={color} roughness={.34} metalness={.12} clearcoat={.65}/></RoundedBox>
+    <mesh position={[0,.738,0]}><boxGeometry args={[1.58,.012,.72]}/><meshStandardMaterial color="#263b42" roughness={.76}/></mesh>
+    {[-.69,.69].map(x=><group key={x} position={[x,.32,0]}><RoundedBox args={[.085,.61,.76]} radius={.025} smoothness={3}><meshStandardMaterial color="#43545b" metalness={.72} roughness={.28}/></RoundedBox><mesh position={[0,-.285,0]}><boxGeometry args={[.13,.035,.82]}/><meshStandardMaterial color="#253943" metalness={.68}/></mesh></group>)}
+    <mesh position={[0,.54,-.34]}><boxGeometry args={[1.42,.045,.045]}/><meshStandardMaterial color="#243943" metalness={.72}/></mesh>
+    <RoundedBox args={[.72,.48,.055]} radius={.035} smoothness={5} position={[.02,1.075,-.27]} castShadow><meshStandardMaterial color="#101b24" metalness={.78} roughness={.2}/></RoundedBox>
+    <mesh position={[.02,1.075,-.239]}><planeGeometry args={[.65,.405]}/><meshBasicMaterial color="#102e3b"/></mesh>
+    <mesh position={[-.13,1.13,-.235]}><boxGeometry args={[.28,.012,.006]}/><meshBasicMaterial color={color}/></mesh>
+    {[-.22,-.12,-.02,.08,.18].map((x,i)=><mesh key={x} position={[x,.99+(i%2)*.045,-.234]}><boxGeometry args={[.045,.06+(i%2)*.05,.006]}/><meshBasicMaterial color={i%2?"#65d9cb":"#8db8d1"}/></mesh>)}
+    <mesh position={[.02,.82,-.27]}><boxGeometry args={[.055,.13,.06]}/><meshStandardMaterial color="#71858c" metalness={.76}/></mesh>
+    <RoundedBox args={[.34,.025,.18]} radius={.025} smoothness={3} position={[.02,.755,-.23]}><meshStandardMaterial color="#52656c" metalness={.7}/></RoundedBox>
+    <RoundedBox args={[.48,.025,.16]} radius={.025} smoothness={3} position={[.02,.765,.16]}><meshStandardMaterial color="#17232b" roughness={.5}/></RoundedBox>
+    {Array.from({length:4},(_,r)=><mesh key={r} position={[.02,.78,.105+r*.035]}><boxGeometry args={[.4,.004,.004]}/><meshBasicMaterial color="#7b9298"/></mesh>)}
+    <mesh position={[.42,.78,.12]}><sphereGeometry args={[.045,16,12]}/><meshStandardMaterial color="#263943" roughness={.35}/></mesh>
+    <group position={[0,0,.88]}><mesh position={[0,.35,0]}><cylinderGeometry args={[.055,.065,.7,20]}/><meshStandardMaterial color="#596d75" metalness={.72} roughness={.26}/></mesh><RoundedBox args={[.52,.1,.5]} radius={.08} smoothness={4} position={[0,.72,.1]}><meshStandardMaterial color="#34464e" roughness={.4}/></RoundedBox><mesh position={[0,.49,-.17]}><boxGeometry args={[.48,.12,.12]}/><meshStandardMaterial color="#34464e"/></mesh></group>
+  </group>;
 }
 
 function DepartmentFitout({ room, backZ }: { room: (typeof departments)[number]; backZ: number }) {
@@ -264,15 +266,17 @@ function Room({ room, selected, onSelect, dispatched, menuMode }: { room: (typeo
 }
 
 function BilliardsTable() {
-  return (
-    <group position={[0.2, 0.14, 1.5]}>
-      <mesh position={[0, 0.65, 0]} castShadow><boxGeometry args={[2.35, 0.2, 1.3]} /><meshStandardMaterial color="#7d5233" roughness={0.56} /></mesh>
-      <mesh position={[0, 0.77, 0]}><boxGeometry args={[2.15, 0.08, 1.1]} /><meshStandardMaterial color="#19735f" roughness={0.72} /></mesh>
-      {[-0.92, 0.92].flatMap((x) => [-0.44, 0.44].map((z) => <mesh key={`${x}-${z}`} position={[x, 0.31, z]}><cylinderGeometry args={[0.08, 0.1, 0.6, 12]} /><meshStandardMaterial color="#68442c" /></mesh>))}
-      {[-0.72, -0.36, 0, 0.36, 0.72].map((x, i) => <mesh key={x} position={[x, 0.84, i % 2 ? 0.1 : -0.08]}><sphereGeometry args={[0.072, 16, 12]} /><meshStandardMaterial color={["#fff0ce", "#d66e43", "#dbb74f", "#385ba4", "#f4e7c6"][i]} roughness={0.35} /></mesh>)}
-      {[-1, 1].map((s) => <mesh key={s} position={[s * 1.12, 0.78, 0]}><torusGeometry args={[0.12, 0.04, 10, 18]} /><meshStandardMaterial color="#101d20" /></mesh>)}
-    </group>
-  );
+  return <group position={[.2,.14,1.5]}>
+    <RoundedBox args={[2.55,.22,1.48]} radius={.13} smoothness={5} position={[0,.68,0]} castShadow receiveShadow><meshPhysicalMaterial color="#4b3022" roughness={.3} metalness={.18} clearcoat={.72}/></RoundedBox>
+    <mesh position={[0,.805,0]}><boxGeometry args={[2.25,.055,1.18]}/><meshStandardMaterial color="#c3a06c" metalness={.42} roughness={.3}/></mesh>
+    <mesh position={[0,.842,0]}><boxGeometry args={[2.12,.035,1.05]}/><meshStandardMaterial color="#17634f" roughness={.78}/></mesh>
+    {[-1,1].map(x=><group key={x}><RoundedBox args={[.13,.13,1.2]} radius={.035} smoothness={3} position={[x*1.12,.88,0]}><meshStandardMaterial color="#70472d" roughness={.32}/></RoundedBox><mesh position={[x*1.045,.895,0]}><boxGeometry args={[.018,.045,1.02]}/><meshStandardMaterial color="#182c29"/></mesh></group>)}
+    {[-1,1].map(z=><RoundedBox key={z} args={[2.22,.13,.13]} radius={.035} smoothness={3} position={[0,.88,z*.57]}><meshStandardMaterial color="#70472d" roughness={.32}/></RoundedBox>)}
+    {[-1,0,1].flatMap(x=>[-1,1].map(z=><group key={x+":"+z} position={[x*1.08,.91,z*.55]}><mesh><cylinderGeometry args={[.095,.095,.035,28]}/><meshStandardMaterial color="#b58a4e" metalness={.78} roughness={.22}/></mesh><mesh position={[0,.02,0]}><cylinderGeometry args={[.067,.067,.04,28]}/><meshBasicMaterial color="#101b1b"/></mesh></group>))}
+    {[-.72,-.36,0,.36,.72].map((x,i)=><mesh key={x} position={[x,.91,i%2?.12:-.1]}><sphereGeometry args={[.067,24,18]}/><meshPhysicalMaterial color={["#f2ead6","#d65b3c","#d8b64c","#315b9a","#eee2c6"][i]} roughness={.2} metalness={.12} clearcoat={.8}/></mesh>)}
+    {[-.92,.92].flatMap(x=>[-.48,.48].map(z=><group key={x+":"+z} position={[x,.34,z]}><mesh><cylinderGeometry args={[.075,.105,.58,20]}/><meshStandardMaterial color="#4b3022" roughness={.3}/></mesh><mesh position={[0,-.28,0]}><cylinderGeometry args={[.11,.11,.045,20]}/><meshStandardMaterial color="#b58a4e" metalness={.65}/></mesh></group>))}
+    <mesh position={[0,.28,0]}><boxGeometry args={[1.9,.07,.08]}/><meshStandardMaterial color="#533622"/></mesh>
+  </group>;
 }
 
 function Lounge({ selected, onSelect, menuMode }: { selected: boolean; onSelect: () => void; menuMode: boolean }) {
