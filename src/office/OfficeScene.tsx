@@ -386,7 +386,13 @@ function buildHallRoute(from: RoomId, to: AreaId) {
   const laneZ = north ? -2.35 : 2.35;
   const points: THREE.Vector3[] = [home, exit, new THREE.Vector3(room.position[0], .16, laneZ)];
   if (to === "ceo") {
-    points.push(new THREE.Vector3(-3.35,.16,laneZ),new THREE.Vector3(-3.35,.16,0),new THREE.Vector3(-2.05,.16,0));
+    // Keep a wide berth around the central holographic globe and its pedestal.
+    // Orthogonal waypoints prevent interpolation from cutting the globe's collision radius.
+    points.push(
+      new THREE.Vector3(-4.25,.16,laneZ),
+      new THREE.Vector3(-4.25,.16,0),
+      new THREE.Vector3(-2.15,.16,0)
+    );
     return points;
   }
   if (to === "lounge") {
@@ -398,8 +404,10 @@ function buildHallRoute(from: RoomId, to: AreaId) {
   const targetLane = targetNorth ? -2.35 : 2.35;
   if (north !== targetNorth) {
     // Cross the central hall on the east or west bypass, never through the globe.
-    const bypassX = Math.abs(room.position[0] - 3.35) + Math.abs(target.position[0] - 3.35)
-      <= Math.abs(room.position[0] + 3.35) + Math.abs(target.position[0] + 3.35) ? 3.35 : -3.35;
+    // The globe and its illuminated base occupy the middle of the hall.
+    // Route agents around a wider outer corridor (not the globe's near edge).
+    const bypassX = Math.abs(room.position[0] - 4.25) + Math.abs(target.position[0] - 4.25)
+      <= Math.abs(room.position[0] + 4.25) + Math.abs(target.position[0] + 4.25) ? 4.25 : -4.25;
     points.push(new THREE.Vector3(bypassX,.16,laneZ),new THREE.Vector3(bypassX,.16,0),new THREE.Vector3(bypassX,.16,targetLane));
   }
   points.push(new THREE.Vector3(target.position[0],.16,targetLane),new THREE.Vector3(target.position[0]-.45,.16,targetNorth?-3.1:3.1),new THREE.Vector3(target.position[0]-.45,.16,targetNorth?-4.87:4.77));
