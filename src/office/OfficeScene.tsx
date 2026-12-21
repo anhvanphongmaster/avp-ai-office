@@ -671,6 +671,69 @@ function FrontBridge() {
   </group>;
 }
 
+
+function EnergyBanks() {
+  // Twin energy reservoirs fill the two empty tiled side lanes.
+  // Their top remains below the cockpit roof and above the office glass line.
+  return <group>
+    {[-1, 1].map((side) => <group key={side} position={[1.05, 1.12, side * 7.05]}>
+      <RoundedBox args={[21.0, 1.42, 1.72]} radius={0.42} smoothness={8} castShadow receiveShadow>
+        <meshPhysicalMaterial color="#142f45" metalness={0.94} roughness={0.2} clearcoat={1} />
+      </RoundedBox>
+      <RoundedBox args={[20.45, 0.92, 1.38]} radius={0.34} smoothness={8} position={[0, 0.02, 0]}>
+        <meshPhysicalMaterial color="#1b4964" metalness={0.88} roughness={0.17} clearcoat={1} />
+      </RoundedBox>
+      <mesh position={[0, 0.03, 0]} rotation={[0, 0, Math.PI / 2]}>
+        <cylinderGeometry args={[0.48, 0.48, 19.65, 32]} />
+        <meshPhysicalMaterial color={side < 0 ? "#2bdbf4" : "#42e6c8"} emissive={side < 0 ? "#087da7" : "#087e69"} emissiveIntensity={0.72} metalness={0.42} roughness={0.16} transparent opacity={0.78} />
+      </mesh>
+      <mesh position={[0, 0.03, 0]} rotation={[0, 0, Math.PI / 2]}>
+        <cylinderGeometry args={[0.18, 0.18, 19.9, 20]} />
+        <meshBasicMaterial color="#b8fbff" transparent opacity={0.72} />
+      </mesh>
+      {Array.from({ length: 11 }, (_, i) => <group key={i} position={[-9.55 + i * 1.91, 0, 0]}>
+        <mesh rotation={[0, 0, Math.PI / 2]}>
+          <torusGeometry args={[0.66, 0.075, 12, 32]} />
+          <meshStandardMaterial color="#9abac8" metalness={0.96} roughness={0.18} />
+        </mesh>
+        <mesh position={[0, 0.58, 0]}>
+          <boxGeometry args={[0.58, 0.055, 0.055]} />
+          <meshBasicMaterial color={i % 2 ? "#6ce8f3" : "#f1bd70"} />
+        </mesh>
+      </group>)}
+      {[-1, 1].map((end) => <group key={end} position={[end * 10.38, 0, 0]}>
+        <mesh rotation={[0, 0, Math.PI / 2]}>
+          <torusGeometry args={[0.62, 0.16, 14, 36]} />
+          <meshStandardMaterial color="#b4cbd2" metalness={0.96} roughness={0.16} emissive="#174e67" emissiveIntensity={0.3} />
+        </mesh>
+        <mesh rotation={[0, 0, Math.PI / 2]}>
+          <cylinderGeometry args={[0.42, 0.42, 0.18, 28]} />
+          <meshBasicMaterial color={side < 0 ? "#5ceaff" : "#62f0d0"} />
+        </mesh>
+      </group>)}
+      <mesh position={[0, -0.62, 0]}>
+        <boxGeometry args={[19.7, 0.12, 1.48]} />
+        <meshStandardMaterial color="#0b1c2a" metalness={0.9} roughness={0.24} />
+      </mesh>
+      <pointLight position={[0, 0.25, 0]} color={side < 0 ? "#36cbed" : "#35d9b9"} intensity={1.05} distance={10} />
+    </group>)}
+    {[-1, 1].map((side) => {
+      const path = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(-10.0, 0.82, side * 3.15),
+        new THREE.Vector3(-9.55, 0.82, side * 4.45),
+        new THREE.Vector3(-9.05, 0.82, side * 6.95),
+        new THREE.Vector3(11.15, 0.82, side * 6.95),
+        new THREE.Vector3(12.15, 0.82, side * 7.35),
+        new THREE.Vector3(16.7, 0.82, side * 6.65)
+      ], false, "centripetal", 0.35);
+      return <group key={side}>
+        <mesh><tubeGeometry args={[path, 100, 0.19, 14, false]} /><meshStandardMaterial color="#274b60" metalness={0.92} roughness={0.2} /></mesh>
+        <mesh><tubeGeometry args={[path, 100, 0.075, 10, false]} /><meshBasicMaterial color={side < 0 ? "#67eaff" : "#65f0d2"} /></mesh>
+      </group>;
+    })}
+  </group>;
+}
+
 function buildHallRoute(from: RoomId, to: AreaId) {
   const room = departments.find((item) => item.id === from)!;
   const north = room.side === "north";
@@ -1175,6 +1238,7 @@ function Scene({ selected, onSelect, onBackground, dispatches, onDispatchComplet
     <Lounge selected={selected === "lounge"} onSelect={() => onSelect("lounge")} menuMode={compact} />
     <SideEngines />
     <PowerConduits />
+    <EnergyBanks />
 
     <CameraRig selected={selected} compact={compact} />
   </Canvas>;
