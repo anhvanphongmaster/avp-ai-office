@@ -511,8 +511,8 @@ function FrontBridge() {
       </mesh>
     </group>
 
-    {/* Enclosed cockpit pod: its aft face is aligned flush with the forward edge of the main deck. */}
-    <group position={[-20.075, 0.12, 0]}>
+    {/* Move the cockpit pod toward +X so its aft section physically overlaps the office deck edge. */}
+    <group position={[-18.075, 0.12, 0]}>
       <RoundedBox args={[5.35, 1.42, 4.75]} radius={0.62} smoothness={9} position={[0, 0.7, 0]} castShadow receiveShadow>
         <meshPhysicalMaterial color="#102b40" metalness={0.92} roughness={0.18} clearcoat={1} />
       </RoundedBox>
