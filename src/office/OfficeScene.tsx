@@ -165,7 +165,7 @@ function DepartmentFitout({ room, backZ }: { room: (typeof departments)[number];
         <mesh position={[0,0,face*.05]}><planeGeometry args={[.6,.74]}/><meshBasicMaterial color="#fff2d5"/></mesh>
         <mesh position={[0,-.55,0]}><cylinderGeometry args={[.025,.035,.85,10]}/><meshStandardMaterial color="#526572" metalness={.65}/></mesh>
       </group>
-      {[-1.8,-1.25,1.1,1.65].map((x,i)=><mesh key={x} position={[x,1.15,backZ+face*.105]}><boxGeometry args={[.18,.52,.08]}/><meshStandardMaterial color="#253642" roughness={.95}/></mesh>)}
+      {[-1.8,-1.25,1.1,1.65].map((x)=><mesh key={x} position={[x,1.15,backZ+face*.105]}><boxGeometry args={[.18,.52,.08]}/><meshStandardMaterial color="#253642" roughness={.95}/></mesh>)}
     </group>}
 
     {room.id === "customer" && <group>
