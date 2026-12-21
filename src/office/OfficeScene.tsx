@@ -295,10 +295,18 @@ function Lounge({ selected, onSelect, menuMode }: { selected: boolean; onSelect:
       <mesh position={[0,h-.035,-d/2]}><boxGeometry args={[w,.07,.14]}/><meshStandardMaterial color="#493426" metalness={.72} roughness={.25}/></mesh>
       {[-1,1].map(v=><mesh key={v} position={[v*(w/2-.03),h/2,0]}><boxGeometry args={[.035,h-.08,.045]}/><meshStandardMaterial color="#6f4b32" metalness={.72} roughness={.22}/></mesh>)}
       <BilliardsTable />
-      <group position={[1.65, 0, -2.25]}>
-        <mesh position={[0, 1.5, 0]}><cylinderGeometry args={[0.045, 0.05, 2.8, 14]} /><meshStandardMaterial color="#77868a" metalness={0.45} /></mesh>
-        <mesh position={[0, 0.74, 0]}><cylinderGeometry args={[0.32, 0.36, 0.95, 20]} /><meshStandardMaterial color="#c95648" roughness={0.6} /></mesh>
-        <mesh position={[0, 1.25, 0]}><torusGeometry args={[0.34, 0.035, 10, 22]} /><meshStandardMaterial color="#dab779" metalness={0.35} /></mesh>
+      {/* Heavy bag: reinforced ceiling mount, chain links, stitched leather shell and weighted base. */}
+      <group position={[1.65,0,-2.25]}>
+        <mesh position={[0,2.88,0]}><cylinderGeometry args={[.19,.19,.12,32]}/><meshStandardMaterial color="#5e6d70" metalness={.82} roughness={.22}/></mesh>
+        <mesh position={[0,2.48,0]}><cylinderGeometry args={[.028,.028,.72,12]}/><meshStandardMaterial color="#9ba9a9" metalness={.9} roughness={.2}/></mesh>
+        {[-.12,0,.12].map(x=><mesh key={x} position={[x,2.08,0]}><torusGeometry args={[.055,.012,8,16]}/><meshStandardMaterial color="#b6c3c0" metalness={.9}/></mesh>)}
+        <mesh position={[0,1.43,0]}><cylinderGeometry args={[.34,.39,1.12,32]}/><meshPhysicalMaterial color="#75452f" roughness={.38} metalness={.08} clearcoat={.5}/></mesh>
+        <mesh position={[0,2.0,0]}><sphereGeometry args={[.34,32,16,0,Math.PI*2,0,Math.PI/2]}/><meshPhysicalMaterial color="#8d5939" roughness={.4} clearcoat={.4}/></mesh>
+        <mesh position={[0,.87,0]} rotation={[Math.PI,0,0]}><sphereGeometry args={[.39,32,16,0,Math.PI*2,0,Math.PI/2]}/><meshPhysicalMaterial color="#593522" roughness={.42}/></mesh>
+        {Array.from({length:12},(_,i)=>{const a=i*Math.PI/6;return <mesh key={i} position={[Math.cos(a)*.345,1.43,Math.sin(a)*.345]}><boxGeometry args={[.012,.92,.012]}/><meshBasicMaterial color="#d3a77b" transparent opacity={.72}/></mesh>;})}
+        {[1.02,1.82].map(y=><mesh key={y} position={[0,y,0]}><torusGeometry args={[.36,.018,8,40]}/><meshStandardMaterial color="#c69a65" metalness={.65} roughness={.28}/></mesh>)}
+        <mesh position={[0,.82,0]}><cylinderGeometry args={[.25,.3,.09,32]}/><meshStandardMaterial color="#3c2b22" metalness={.45}/></mesh>
+        <pointLight position={[0,1.5,.48]} color="#d99a6d" intensity={.32} distance={2}/>
       </group>
       <group position={[-1.5, 0, -2.3]}>
         <mesh position={[0, 0.68, 0]}><boxGeometry args={[1.8, 0.2, 0.75]} /><meshStandardMaterial color="#d5bd9a" /></mesh>
@@ -368,10 +376,12 @@ function Hub({ selected, onSelect, menuMode }: { selected: boolean; onSelect: ()
     <group position={[0, 1.2, 0]}>
       <mesh ref={aura} scale={1.62}><sphereGeometry args={[0.76, 40, 32]} /><meshBasicMaterial color="#32d8e8" transparent opacity={0.075} depthWrite={false} /></mesh>
       <group ref={core}>
-        <mesh castShadow><icosahedronGeometry args={[0.76, 4]} /><meshPhysicalMaterial color="#4ac6d1" emissive="#087995" emissiveIntensity={0.9} metalness={0.72} roughness={0.16} clearcoat={1} clearcoatRoughness={0.08} /></mesh>
-        <mesh rotation={[0.32, 0.4, 0]} scale={0.78}><icosahedronGeometry args={[0.76, 2]} /><meshBasicMaterial color="#c8fff5" wireframe transparent opacity={0.34} /></mesh>
-        <mesh rotation={[0.8, 0.15, 0.4]}><sphereGeometry args={[0.76, 32, 22]} /><meshBasicMaterial color="#60e4ec" wireframe transparent opacity={0.1} /></mesh>
-        <mesh><sphereGeometry args={[0.25, 32, 24]} /><meshBasicMaterial color="#eaffff" /></mesh>
+        <mesh castShadow><sphereGeometry args={[0.76,64,48]}/><meshPhysicalMaterial color="#2e91a8" emissive="#063c58" emissiveIntensity={.18} metalness={.34} roughness={.42} clearcoat={.9} clearcoatRoughness={.18}/></mesh>
+        {/* Geographic globe: raised latitude/longitude lines and luminous continental silhouettes. */}
+        <mesh rotation={[0,0,0]}><sphereGeometry args={[.766,64,48]}/><meshBasicMaterial color="#4bc9c5" wireframe transparent opacity={.13}/></mesh>
+        <mesh rotation={[.32,.4,.08]}><torusGeometry args={[.77,.012,8,96]}/><meshBasicMaterial color="#b6fff1" transparent opacity={.9}/></mesh>
+        <mesh rotation={[Math.PI/2,.25,.2]}><torusGeometry args={[.77,.009,8,96]}/><meshBasicMaterial color="#6ee6f1" transparent opacity={.72}/></mesh>
+        <mesh><sphereGeometry args={[.2,32,24]}/><meshBasicMaterial color="#eaffff" transparent opacity={.28}/></mesh>
         <pointLight color="#4deaff" intensity={2.8} distance={3.8} />
       </group>
       <group ref={rings}>
