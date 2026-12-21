@@ -492,27 +492,13 @@ function PowerConduits() {
 }
 
 
-function buildHallRoute(from: RoomId, to: AreaId) {
+function buildHallRoute(from: RoomId, to: RoomId) {
   const room = departments.find((item) => item.id === from)!;
   const north = room.side === "north";
   const home = new THREE.Vector3(room.position[0] - .45, .16, north ? -4.87 : 4.77);
   const exit = new THREE.Vector3(room.position[0] - .45, .16, north ? -3.1 : 3.1);
   const laneZ = north ? -2.35 : 2.35;
   const points: THREE.Vector3[] = [home, exit, new THREE.Vector3(room.position[0], .16, laneZ)];
-  if (to === "ceo") {
-    // Keep a wide berth around the central holographic globe and its pedestal.
-    // Orthogonal waypoints prevent interpolation from cutting the globe's collision radius.
-    points.push(
-      new THREE.Vector3(-4.25,.16,laneZ),
-      new THREE.Vector3(-4.25,.16,0),
-      new THREE.Vector3(-2.15,.16,0)
-    );
-    return points;
-  }
-  if (to === "lounge") {
-    points.push(new THREE.Vector3(3.45,.16,laneZ),new THREE.Vector3(8.7,.16,laneZ),new THREE.Vector3(9.35,.16,0),new THREE.Vector3(10.0,.16,-1.0));
-    return points;
-  }
   const target = departments.find((item) => item.id === to)!;
   const targetNorth = target.side === "north";
   const targetLane = targetNorth ? -2.35 : 2.35;
@@ -528,65 +514,12 @@ function buildHallRoute(from: RoomId, to: AreaId) {
   return points;
 }
 
-function loungePath(fromWorld: THREE.Vector3, toWorld: THREE.Vector3) {
-  const cell=.35, minX=-3.15, minZ=-4.0, cols=19, rows=23;
-  const toGrid=(p:THREE.Vector3)=>({x:Math.max(0,Math.min(cols-1,Math.round((p.x-13.25-minX)/cell))),z:Math.max(0,Math.min(rows-1,Math.round((p.z-minZ)/cell)))});
-  const toWorldPoint=(x:number,z:number)=>new THREE.Vector3(13.25+minX+x*cell,.16,minZ+z*cell);
-  const blocked=(x:number,z:number)=>{
-    const lx=minX+x*cell,lz=minZ+z*cell;
-    const rect=(cx:number,cz:number,hw:number,hd:number)=>Math.abs(lx-cx)<hw&&Math.abs(lz-cz)<hd;
-    if(rect(.2,1.5,1.48,1.02)) return true; // billiards table + safety clearance
-    if(rect(-2.25,-.15,1.08,.68)) return true; // sofa
-    if(rect(2.05,2.85,1.08,1.38)) return true; // rest bed
-    if(rect(-2.45,-2.65,.98,.72)) return true; // charging dock
-    if(Math.hypot(lx-1.65,lz+2.25)<.82) return true; // boxing bag
-    return false;
-  };
-  const start=toGrid(fromWorld), goal=toGrid(toWorld);
-  const key=(x:number,z:number)=>z*cols+x;
-  const open=[{...start,g:0,f:0}], came=new Map<number,number>(), cost=new Map<number,number>([[key(start.x,start.z),0]]);
-  const dirs=[[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]];
-  let found=false,guard=0;
-  while(open.length&&guard++<3000){
-    open.sort((a,b)=>a.f-b.f);
-    const cur=open.shift()!;
-    if(cur.x===goal.x&&cur.z===goal.z){found=true;break;}
-    for(const [dx,dz] of dirs){
-      const x=cur.x+dx,z=cur.z+dz;
-      if(x<0||x>=cols||z<0||z>=rows||blocked(x,z))continue;
-      if(dx&&dz&&(blocked(cur.x+dx,cur.z)||blocked(cur.x,cur.z+dz)))continue;
-      const k=key(x,z),g=cur.g+(dx&&dz?1.414:1);
-      if(g>=(cost.get(k)??Infinity))continue;
-      cost.set(k,g);came.set(k,key(cur.x,cur.z));
-      const h=Math.hypot(goal.x-x,goal.z-z);
-      open.push({x,z,g,f:g+h});
-    }
-  }
-  if(!found)return [toWorld.clone()];
-  const keys=[key(goal.x,goal.z)];let k=keys[0];
-  while(k!==key(start.x,start.z)&&came.has(k)){k=came.get(k)!;keys.push(k);}
-  keys.reverse();
-  // Keep each grid waypoint: the route stays inside the A* corridor around furniture.
-  return keys.slice(1).map(v=>toWorldPoint(v%cols,Math.floor(v/cols)));
-}
-
-const loungePatrols: [number,number][][] = [
-  [[-2.8,2.8],[2.9,.8],[0,-3.8]],
-  [[2.9,.8],[0,-3.8],[-2.8,2.8]],
-  [[0,-3.8],[-2.8,2.8],[2.9,.8]],
-  [[-2.8,3.7],[2.9,-3.7],[0,3.8]],
-  [[2.9,-3.7],[0,3.8],[-2.8,3.7]],
-  [[0,3.8],[-2.8,3.7],[2.9,-3.7]],
-];
-
-function HallCourier({ index, color, label, task, autoMode, warningCount, onComplete }: { index: number; color: string; label: string; task?: { to: AreaId; key: number; returnHome?: boolean }; autoMode: boolean; warningCount: number; onComplete: (key: number) => void }) {
+function HallCourier({ index, color, label, task, warningCount, onComplete }: { index: number; color: string; label: string; task?: { to: RoomId; key: number }; warningCount: number; onComplete: (key: number) => void }) {
   const root=useRef<THREE.Group>(null);
   const position=useRef(new THREE.Vector3());
   const route=useRef<THREE.Vector3[]>([]);
-  const stopIndices=useRef<number[]>([]);
   const routeIndex=useRef(0);
   const waitUntil=useRef(0);
-  const completedKey=useRef<number|null>(null);
   const activeTaskKey=useRef<number|null>(null);
   const destinationIndex=useRef<number|null>(null);
   const stopPhase=useRef<"destination"|"home"|null>(null);
@@ -597,88 +530,33 @@ function HallCourier({ index, color, label, task, autoMode, warningCount, onComp
     return new THREE.Vector3(room.position[0]-.45,.16,room.side==="north"?-4.87:4.77);
   },[index]);
 
-  const makeLeisureRoute=(from:THREE.Vector3)=>{
-    const commute=buildHallRoute(activeRobots[index],"lounge");
-    const points=[from.clone(),...commute.slice(1)];
-    const stops:number[]=[];
-    let current=commute[commute.length-1].clone();
-    loungePatrols[index].forEach(([x,z])=>{
-      const target=new THREE.Vector3(13.25+x,.16,z);
-      points.push(...loungePath(current,target));
-      current=target;
-      stops.push(points.length-1);
-    });
-    const first=new THREE.Vector3(13.25+loungePatrols[index][0][0],.16,loungePatrols[index][0][1]);
-    points.push(...loungePath(current,first));
-    stops.push(points.length-1);
-    return {points,stops};
-  };
-
   useEffect(()=>{
-    if(position.current.lengthSq()<.001)position.current.copy(home);
-    const current=position.current.clone();
-    if(task&&activeTaskKey.current!==task.key){
-      activeTaskKey.current=task.key;completedKey.current=null;stopIndices.current=[];
-      // Return along the corridor the agent actually used; never draw a
-      // straight line from an arbitrary position through department glass walls.
-      let returningHome: THREE.Vector3[];
-      if(current.x>9.6){
-        returningHome=[current,...loungePath(current,new THREE.Vector3(10.0,.16,-1.0)),new THREE.Vector3(8.7,.16,-2.35),...buildHallRoute(activeRobots[index],"lounge").slice(0,3).reverse(),home.clone()];
-      }else if(route.current.length>1 && routeIndex.current>0){
-        const oldRoute=route.current;
-        const oldIndex=Math.min(routeIndex.current,oldRoute.length);
-        const oldDestination=destinationIndex.current;
-        const headingHome=activeTaskKey.current!==null && oldDestination!==null && oldIndex>oldDestination;
-        returningHome=headingHome
-          ? [current,...oldRoute.slice(oldIndex)]
-          : [current,...oldRoute.slice(0,oldIndex).reverse()];
-        if(returningHome.length<2 || returningHome[returningHome.length-1].distanceTo(home)>.35) returningHome.push(home.clone());
-      }else{
-        returningHome=[current,home.clone()];
-      }
-      if(task.returnHome){
-        route.current=returningHome;
-        destinationIndex.current=null;
-      }else{
-        const outward=buildHallRoute(activeRobots[index],task.to);
-        route.current=[...returningHome,...outward.slice(1),...outward.slice(0,-1).reverse().map(p=>p.clone())];
-        destinationIndex.current=returningHome.length+outward.length-2;
-      }
-      stopPhase.current=null;setGesture(null);
-      routeIndex.current=1;waitUntil.current=0;
-    }else if(!task&&activeTaskKey.current!==null){
+    if(position.current.lengthSq()<.001) position.current.copy(home);
+    if(task && activeTaskKey.current!==task.key){
+      activeTaskKey.current=task.key;
+      const outward=buildHallRoute(activeRobots[index],task.to);
+      route.current=[...outward,...outward.slice(0,-1).reverse().map(point=>point.clone())];
+      destinationIndex.current=outward.length-1;
+      routeIndex.current=1;
+      waitUntil.current=0;
+      stopPhase.current=null;
+      setGesture(null);
+    }else if(!task){
       activeTaskKey.current=null;
-      if(autoMode){
-        const idle=makeLeisureRoute(current.distanceTo(home)<.6?home.clone():current);
-        route.current=idle.points;stopIndices.current=idle.stops;routeIndex.current=1;waitUntil.current=0;
-      }else{
-        route.current=[current,home.clone()];stopIndices.current=[];routeIndex.current=1;waitUntil.current=0;
-      }
-    }else if(!task&&autoMode&&stopIndices.current.length===0){
-      // Entering automatic mode from manual mode must start the leisure circuit
-      // immediately; the manual idle route contains a single home waypoint.
-      const idle=makeLeisureRoute(current.distanceTo(home)<.6?home.clone():current);
-      route.current=idle.points;stopIndices.current=idle.stops;routeIndex.current=1;waitUntil.current=0;
-    }else if(!task&&route.current.length===0){
+      destinationIndex.current=null;
+      route.current=[home.clone()];
+      routeIndex.current=0;
+      waitUntil.current=0;
+      stopPhase.current=null;
+      setGesture(null);
       position.current.copy(home);
-      if(autoMode){
-        const idle=makeLeisureRoute(home);
-        route.current=idle.points;stopIndices.current=idle.stops;routeIndex.current=1;
-      }else{route.current=[home.clone()];stopIndices.current=[];}
-    }else if(!task&&!autoMode&&route.current.length>1){
-      const current=position.current.clone();
-      if(current.x>9.6){
-        route.current=[current,...loungePath(current,new THREE.Vector3(10.0,.16,-1.0)),new THREE.Vector3(8.7,.16,-2.35),...buildHallRoute(activeRobots[index],"lounge").slice(0,3).reverse(),home.clone()];
-      }else{
-        route.current=[current,...route.current.slice(0,Math.max(1,routeIndex.current)).reverse().slice(1),home.clone()];
-      }
-      stopIndices.current=[];routeIndex.current=1;waitUntil.current=0;
+      if(root.current) root.current.position.copy(home);
     }
-  },[task?.key,task?.to,task?.returnHome,index,home,autoMode]);
+  },[task?.key,task?.to,index,home]);
 
   useFrame(({clock},delta)=>{
     if(!root.current)return;
-    if(route.current.length<2){position.current.copy(home);root.current.position.copy(position.current);return;}
+    if(route.current.length<2){root.current.position.copy(home);return;}
     const now=clock.getElapsedTime();
     if(now<waitUntil.current){root.current.position.copy(position.current);return;}
     if(waitUntil.current>0){
@@ -686,7 +564,7 @@ function HallCourier({ index, color, label, task, autoMode, warningCount, onComp
       if(stopPhase.current==="destination"){stopPhase.current=null;setGesture(null);}
       else if(stopPhase.current==="home"){
         stopPhase.current=null;setGesture(null);
-        if(task&&completedKey.current!==task.key){completedKey.current=task.key;onComplete(task.key);return;}
+        if(task && activeTaskKey.current===task.key){onComplete(task.key);return;}
       }
     }
     const target=route.current[routeIndex.current];
@@ -695,16 +573,13 @@ function HallCourier({ index, color, label, task, autoMode, warningCount, onComp
     if(distance<.055){
       position.current.copy(target);
       const reached=routeIndex.current++;
-      if(activeTaskKey.current!==null&&reached===destinationIndex.current){stopPhase.current="destination";setGesture("handoff");waitUntil.current=now+3;}
-      else if(activeTaskKey.current!==null&&routeIndex.current>=route.current.length){stopPhase.current="home";setGesture("receive");waitUntil.current=now+3;}
-      else if(activeTaskKey.current===null&&stopIndices.current.includes(reached))waitUntil.current=now+20;
-      if(routeIndex.current>=route.current.length){
-        if(activeTaskKey.current!==null&&task){
-          if(stopPhase.current!=="home"){stopPhase.current="home";setGesture("receive");waitUntil.current=now+3;}
-        }else if(activeTaskKey.current===null){
-          // Return to stop one, then repeat the three-stop circuit.
-          routeIndex.current=stopIndices.current[0]+1;
-        }
+      if(activeTaskKey.current!==null&&reached===destinationIndex.current){
+        stopPhase.current="destination";setGesture("handoff");waitUntil.current=now+3;
+      }else if(activeTaskKey.current!==null&&routeIndex.current>=route.current.length){
+        stopPhase.current="home";setGesture("receive");waitUntil.current=now+3;
+      }
+      if(routeIndex.current>=route.current.length && stopPhase.current!=="home"){
+        stopPhase.current="home";setGesture("receive");waitUntil.current=now+3;
       }
     }else{
       const step=Math.min(distance,speed*delta);direction.normalize();
@@ -714,7 +589,7 @@ function HallCourier({ index, color, label, task, autoMode, warningCount, onComp
       root.current.position.y+=Math.abs(Math.sin(now*4+index))*.022;
     }
   });
-  return <group ref={root} position={[home.x,home.y,home.z]}><Robot position={[0,0,0]} color={color} label={label} walking showLabel warningCount={warningCount} gesture={gesture}/></group>;
+  return <group ref={root} position={[home.x,home.y,home.z]}><Robot position={[0,0,0]} color={color} label={label} walking={Boolean(task)} showLabel warningCount={warningCount} gesture={gesture}/></group>;
 }
 
 function makeGlobeTexture() {
@@ -1071,7 +946,7 @@ function OfficeFloor() {
   </group>;
 }
 
-function Scene({ agentModes, selected, onSelect, onBackground, dispatches, onDispatchComplete, compact, onComputerSelect, computerFocus, onComputerFocusComplete, onComputerReturnComplete }: { agentModes: Partial<Record<RoomId, "manual" | "automatic">>; selected: AreaId; onSelect: (id: AreaId) => void; onBackground: () => void; dispatches: { from: RoomId; to: AreaId; key: number; returnHome?: boolean }[]; onDispatchComplete: (keys: number[]) => void; compact: boolean; onComputerSelect: (station: number) => void; computerFocus: number | null; onComputerFocusComplete: () => void; onComputerReturnComplete: () => void }) {
+function Scene({ selected, onSelect, onBackground, dispatches, onDispatchComplete, compact, onComputerSelect, computerFocus, onComputerFocusComplete, onComputerReturnComplete }: { selected: AreaId; onSelect: (id: AreaId) => void; onBackground: () => void; dispatches: { from: RoomId; to: RoomId; key: number }[]; onDispatchComplete: (keys: number[]) => void; compact: boolean; onComputerSelect: (station: number) => void; computerFocus: number | null; onComputerFocusComplete: () => void; onComputerReturnComplete: () => void }) {
   const agentQueues = activeRobots.map((from) => dispatches.filter((task) => task.from === from));
   return <Canvas
     // Keep the 3D office responsive on integrated GPUs and laptop displays.
@@ -1092,7 +967,7 @@ function Scene({ agentModes, selected, onSelect, onBackground, dispatches, onDis
     <ShipCabin onComputerSelect={onComputerSelect} />
     <OfficeFloor />
     {departments.map((room) => <Room key={room.id} room={room} onSelect={() => onSelect(room.id)} />)}
-    {agentQueues.map((tasks,index) => <HallCourier key={activeRobots[index]} index={index} color={departments[index].color} label={departments[index].title} autoMode={agentModes[activeRobots[index]] === "automatic"} warningCount={tasks.length} task={tasks[0] ? {to:tasks[0].to,key:tasks[0].key,returnHome:tasks[0].returnHome} : undefined} onComplete={(key) => onDispatchComplete([key])} />)}
+    {agentQueues.map((tasks,index) => <HallCourier key={activeRobots[index]} index={index} color={departments[index].color} label={departments[index].title} warningCount={tasks.length} task={tasks[0] ? {to:tasks[0].to,key:tasks[0].key} : undefined} onComplete={(key) => onDispatchComplete([key])} />)}
     <Hub selected={selected === "ceo"} onSelect={() => onSelect("ceo")} menuMode={compact} />
     <Lounge selected={selected === "lounge"} onSelect={() => onSelect("lounge")} menuMode={compact} />
     <SideEngines />
@@ -1153,7 +1028,7 @@ function CameraRig({ selected, compact, computerFocus, onComputerFocusComplete, 
   return <OrbitControls ref={orbit} makeDefault enableDamping dampingFactor={0.08} minDistance={1} maxDistance={90} minPolarAngle={0.25} maxPolarAngle={Math.PI / 2.08} autoRotate={selected === null && !compact && computerFocus === null} autoRotateSpeed={0.12} />;
 }
 
-export default function OfficeScene({ agentModes = {}, selected, onSelect, onBackground, dispatches, onDispatchComplete, compact = false, onComputerSelect, computerFocus = null, onComputerFocusComplete = () => undefined, onComputerReturnComplete = () => undefined }: { agentModes?: Partial<Record<RoomId, "manual" | "automatic">>; selected: AreaId; onSelect: (id: AreaId) => void; onBackground: () => void; dispatches: { from: RoomId; to: AreaId; key: number; returnHome?: boolean }[]; onDispatchComplete: (keys: number[]) => void; compact?: boolean; onComputerSelect: (station: number) => void; computerFocus?: number | null; onComputerFocusComplete?: () => void; onComputerReturnComplete?: () => void }) {
-  return <Scene agentModes={agentModes} selected={selected} onSelect={onSelect} onBackground={onBackground} dispatches={dispatches} onDispatchComplete={onDispatchComplete} compact={compact} onComputerSelect={onComputerSelect} computerFocus={computerFocus} onComputerFocusComplete={onComputerFocusComplete} onComputerReturnComplete={onComputerReturnComplete} />;
+export default function OfficeScene({ selected, onSelect, onBackground, dispatches, onDispatchComplete, compact = false, onComputerSelect, computerFocus = null, onComputerFocusComplete = () => undefined, onComputerReturnComplete = () => undefined }: { selected: AreaId; onSelect: (id: AreaId) => void; onBackground: () => void; dispatches: { from: RoomId; to: RoomId; key: number }[]; onDispatchComplete: (keys: number[]) => void; compact?: boolean; onComputerSelect: (station: number) => void; computerFocus?: number | null; onComputerFocusComplete?: () => void; onComputerReturnComplete?: () => void }) {
+  return <Scene selected={selected} onSelect={onSelect} onBackground={onBackground} dispatches={dispatches} onDispatchComplete={onDispatchComplete} compact={compact} onComputerSelect={onComputerSelect} computerFocus={computerFocus} onComputerFocusComplete={onComputerFocusComplete} onComputerReturnComplete={onComputerReturnComplete} />;
 }
 
