@@ -1,8 +1,22 @@
-import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useState, type FormEvent, type ReactNode } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { supabase } from "./lib/supabase";
 
 const OWNER_EMAIL = "anhvanphongmaster@gmail.com";
+
+export type SharedBrainDocument = {
+  id: string;
+  source_path: string;
+  source_sha: string;
+  title: string;
+  document_type: string;
+  evidence_status: string;
+  visibility: string;
+  content: string;
+  updated_at: string;
+};
+const SharedBrainContext = createContext<SharedBrainDocument[]>([]);
+export const useSharedBrain = () => useContext(SharedBrainContext);
 
 type GateState = "checking" | "signed-out" | "checking-owner" | "denied" | "ready";
 
@@ -10,7 +24,7 @@ export default function AuthGate({ children }: { children: ReactNode }) {
   const [state, setState] = useState<GateState>("checking");
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
-  const [documentCount, setDocumentCount] = useState(0);
+  const [brainDocuments, setBrainDocuments] = useState<SharedBrainDocument[]>([]);
 
   const verifyOwner = useCallback(async (activeSession: Session | null) => {
     if (!activeSession) {
@@ -36,7 +50,7 @@ export default function AuthGate({ children }: { children: ReactNode }) {
       setMessage("Đăng nhập thành công nhưng chưa tải được Shared Brain: " + brainError.message);
       return;
     }
-    setDocumentCount(Array.isArray(documents) ? documents.length : 0);
+    setBrainDocuments(Array.isArray(documents) ? documents as SharedBrainDocument[] : []);
     setState("ready");
     setMessage("");
   }, []);
