@@ -32,7 +32,7 @@ export default function App() {
     void listen<Record<string, unknown>>("codex://event", (event) => {
       const p = event.payload;
       if (p.id === 2) {
-        if (p.error) setCodexError(\`Codex từ chối lượt: \${JSON.stringify(p.error)}\`);
+        if (p.error) setCodexError(`Codex từ chối lượt: ${JSON.stringify(p.error)}`);
         else setLastCodexEvent("Codex đã xác nhận nhận lượt làm việc.");
       } else if (p.method === "item/agentMessage/delta") {
         const params = p.params as Record<string, unknown> | undefined;
@@ -40,13 +40,13 @@ export default function App() {
       } else if (p.method === "item/completed") {
         const params = p.params as Record<string, unknown> | undefined;
         const item = params?.item as Record<string, unknown> | undefined;
-        if (item?.type === "agentMessage" && typeof item.text === "string") setLastCodexEvent(\`Codex: \${item.text}\`);
+        if (item?.type === "agentMessage" && typeof item.text === "string") setLastCodexEvent(`Codex: ${item.text}`);
       } else if (p.method === "turn/completed") {
         const params = p.params as Record<string, unknown> | undefined;
         const turn = params?.turn as Record<string, unknown> | undefined;
         const items = Array.isArray(turn?.items) ? turn.items as Record<string, unknown>[] : [];
         const answer = items.find((item) => item.type === "agentMessage" && typeof item.text === "string");
-        setLastCodexEvent(answer ? \`Codex: \${answer.text}\` : \`Codex kết thúc lượt: \${String(turn?.status ?? "xong")}\`);
+        setLastCodexEvent(answer ? `Codex: ${answer.text}` : `Codex kết thúc lượt: ${String(turn?.status ?? "xong")}`);
       }
     }).then((stop) => { unlisten = stop; });
     return () => unlisten?.();
@@ -56,7 +56,7 @@ export default function App() {
     if (!isTauri()) return;
     const timer = window.setInterval(() => {
       void invoke<string | null>("codex_poll").then((message) => {
-        if (message) setLastCodexEvent(\`Codex: \${message}\`);
+        if (message) setLastCodexEvent(`Codex: ${message}`);
       }).catch(() => undefined);
     }, 800);
     return () => window.clearInterval(timer);
@@ -78,7 +78,7 @@ export default function App() {
 
   const selectedRoom = departments.find((room) => room.id === selected);
   const title = selectedRoom?.title ?? (selected === "ceo" ? "CEO · AI Director" : selected === "lounge" ? "Sảnh giải trí" : "Văn phòng AVP");
-  const subtitle = selectedRoom?.locked ? "Phòng dự trữ · chưa nhận công việc" : selectedRoom ? \`Phòng \${selectedRoom.title} · mô hình robot minh họa\` : selected === "lounge" ? "Không gian chung · Bi-a · Boxing" : "Trung tâm giao việc và kết nối các phòng ban";
+  const subtitle = selectedRoom?.locked ? "Phòng dự trữ · chưa nhận công việc" : selectedRoom ? `Phòng ${selectedRoom.title} · mô hình robot minh họa` : selected === "lounge" ? "Không gian chung · Bi-a · Boxing" : "Trung tâm giao việc và kết nối các phòng ban";
 
   return (
     <main className="office-app galaxy-app">
@@ -94,7 +94,7 @@ export default function App() {
             <button className={page === "knowledge" ? "side-link active" : "side-link"} onClick={() => setPage("knowledge")}><span>▣</span>Kho tri thức</button>
           </div>
           <div className="side-group"><label>KHU VỰC LÀM VIỆC</label>
-            {agents.map((agent) => <button className="side-link compact" key={agent.id} onClick={() => { setPage("office"); setSelected(agent.id === "ceo" ? "ceo" : agent.id as RoomId); }}><span className={\`mini-agent \${agent.color}\`}>{agent.icon}</span>{agent.name} <small>{agent.id === "ceo" ? "(Điều phối)" : agent.id === "research" ? "(Nghiên cứu)" : agent.id === "content" ? "(Kế hoạch)" : agent.id === "media" ? "(Sản xuất)" : agent.id === "technology" ? "(Kiểm tra)" : "(Xuất bản)"}</small></button>)}
+            {agents.map((agent) => <button className="side-link compact" key={agent.id} onClick={() => { setPage("office"); setSelected(agent.id === "ceo" ? "ceo" : agent.id as RoomId); }}><span className={`mini-agent ${agent.color}`}>{agent.icon}</span>{agent.name} <small>{agent.id === "ceo" ? "(Điều phối)" : agent.id === "research" ? "(Nghiên cứu)" : agent.id === "content" ? "(Kế hoạch)" : agent.id === "media" ? "(Sản xuất)" : agent.id === "technology" ? "(Kiểm tra)" : "(Xuất bản)"}</small></button>)}
           </div>
           <div className="side-group utility-group"><label>TIỆN ÍCH</label>
             <button className="side-link compact"><span>▦</span>Lịch & Công việc</button>
@@ -147,7 +147,7 @@ export default function App() {
         </section>
         <section className="agents-section">
           <div className="agents-heading"><h2><span>♧</span> Agent của tôi</h2><button onClick={() => setSelected("ceo")}>Quản lý agent <b>→</b></button></div>
-          <div className="agent-grid">{agents.map((agent) => <button className="agent-card" key={agent.id} onClick={() => setSelected(agent.id === "ceo" ? "ceo" : agent.id as RoomId)}><i className={\`agent-icon \${agent.color}\`}>{agent.icon}</i><span><strong>{agent.name}</strong><small>{agent.role}</small><em><i />{codexThread ? "Connected" : "Online · Demo"}</em></span></button>)}</div>
+          <div className="agent-grid">{agents.map((agent) => <button className="agent-card" key={agent.id} onClick={() => setSelected(agent.id === "ceo" ? "ceo" : agent.id as RoomId)}><i className={`agent-icon ${agent.color}`}>{agent.icon}</i><span><strong>{agent.name}</strong><small>{agent.role}</small><em><i />{codexThread ? "Connected" : "Online · Demo"}</em></span></button>)}</div>
         </section>
       </> : <div className="workspace-shell"><ReportsWorkspace page={page} /></div>}
 
