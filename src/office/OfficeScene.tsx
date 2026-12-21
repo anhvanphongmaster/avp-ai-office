@@ -1035,7 +1035,7 @@ function ShipCabin() {
     </mesh>
     {/* Removed the two dark cone-shaped protrusions from the bow and stern. */}
     {/* Swept wings and side engine nacelles create a readable spacecraft silhouette from outside. */}
-    {[-1, 1].map((side) => <group key={side} position={[side * 14.8, -0.48, 0]}>
+    {[-1, 1].map((side) => <group key={side} position={[0, -0.48, side * 14.8]} rotation={[0, Math.PI / 2, 0]}>
       <mesh rotation={[0, side * -0.08, 0]}>
         <boxGeometry args={[8.4, 0.48, 17.8]} />
         <meshStandardMaterial color="#547b91" metalness={0.72} roughness={0.26} emissive="#173e56" emissiveIntensity={0.22} />
@@ -1058,7 +1058,7 @@ function ShipCabin() {
       </mesh>
     </group>)}
     {/* Replace the old continuous glass perimeter with a low, armored spacecraft hull. */}
-    {[-1, 1].map((side) => <group key={side} position={[side * 16.85, -0.02, 0]}>
+    {[-1, 1].map((side) => <group key={side} position={[0, -0.02, side * 9.1]} rotation={[0, Math.PI / 2, 0]}>
       <RoundedBox args={[0.72, 0.72, 18.2]} radius={0.16} smoothness={5}>
         <meshStandardMaterial color="#203e53" metalness={0.88} roughness={0.27} />
       </RoundedBox>
@@ -1074,7 +1074,7 @@ function ShipCabin() {
     </group>)}
 
     {/* BOW · TOP-DOWN PROW: a visible pointed planform, not a side-profile slab. */}
-    <group position={[0, 0.08, -9.65]}>
+    <group position={[-12.25, 0.08, 0]} rotation={[0, Math.PI / 2, 0]}>
       <BowArmor />
       {/* Forward keel light and segmented amber/cyan service markers. */}
       <mesh position={[0, 0.62, -3.95]}>
@@ -1088,7 +1088,7 @@ function ShipCabin() {
     </group>
 
     {/* STERN: armored transverse bulkhead framing the twin aft engines. */}
-    <group position={[0, -0.02, 10.25]}>
+    <group position={[17.4, -0.02, 0]} rotation={[0, Math.PI / 2, 0]}>
       <RoundedBox args={[24.5, 0.82, 1.25]} radius={0.22} smoothness={5}>
         <meshStandardMaterial color="#1c3549" metalness={0.9} roughness={0.24} />
       </RoundedBox>
@@ -1101,12 +1101,12 @@ function ShipCabin() {
       <mesh position={[0, -0.48, 0.12]}><boxGeometry args={[19.8, 0.14, 1.35]} /><meshStandardMaterial color="#101f2d" metalness={0.9} roughness={0.28} /></mesh>
     </group>
     <group ref={engineLights}>
-      {[-1, 1].map((side) => <mesh key={side} position={[side * 17.7, 0.15, 9.15]}>
+      {[-1, 1].map((side) => <mesh key={side} position={[17.8, 0.15, side * 6.65]}>
         <circleGeometry args={[0.48, 24]} />
         <meshBasicMaterial color="#79eaff" transparent opacity={0.8} />
       </mesh>)}
     </group>
-    <Html position={[0, 2.55, -10.25]} center distanceFactor={22} zIndexRange={[15, 0]}>
+    <Html position={[-12.25, 2.55, 0]} center distanceFactor={22} zIndexRange={[15, 0]}>
       <div style={{ color: "#8ce8df", fontSize: "10px", letterSpacing: "5px", fontWeight: 800, textShadow: "0 0 14px #3ccfc0" }}>AVP · DEEP SPACE OPERATIONS</div>
     </Html>
   </group>;
