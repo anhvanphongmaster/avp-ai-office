@@ -954,7 +954,7 @@ function MidshipConnector() {
   // Low-profile central spine fills the gap between the bow cockpit and the office deck.
   // X runs bow-to-stern; Z spans port-to-starboard. All details stay below the office walls.
   const ribs = [-2.7, -1.35, 0, 1.35, 2.7];
-  return <group position={[-13.05, 0, 0]}>
+  return <group position={[-14.25, 0, 0]}>
     {/* Continuous armored deck, flush with the existing floor. */}
     <mesh position={[0, -0.045, 0]} receiveShadow castShadow>
       <boxGeometry args={[6.35, 0.22, 16.35]} />
