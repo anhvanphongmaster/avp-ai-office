@@ -238,22 +238,44 @@
 .agent-auto-note>i{display:inline-block;width:7px;height:7px;margin-right:7px;border-radius:50%;background:#77ef9e;box-shadow:0 0 9px #77ef9e}
 .agent-auto-note small{display:block;margin-top:7px;color:#9ab0bb;font-size:8px;font-weight:400;line-height:1.5;letter-spacing:0}
 
-/* Wide translucent agent monitor HUD */
-.detail-panel.detail-open:has(.agent-control){position:fixed!important;left:50%!important;right:auto!important;top:12px!important;bottom:auto!important;transform:translateX(-50%)!important;width:min( min(1180px, calc(100vw - 32px)), 96vw)!important;max-width:calc(100vw - 32px)!important;max-height:26vh!important;overflow:auto!important;padding:12px 16px!important;background:linear-gradient(110deg,rgba(5,17,29,.88),rgba(10,31,46,.76) 55%,rgba(8,20,35,.88))!important;backdrop-filter:blur(18px) saturate(145%)!important;-webkit-backdrop-filter:blur(18px) saturate(145%)!important;border:1px solid rgba(105,218,220,.32)!important;border-radius:12px!important;box-shadow:0 12px 44px #0008,inset 0 1px #d7ffff1b!important;z-index:100!important}
+/* Agent monitor: fixed left-half workstation panel, no internal scrolling */
+.detail-panel.detail-open:has(.agent-control){
+  position:fixed!important;left:16px!important;right:auto!important;top:86px!important;bottom:48px!important;
+  transform:none!important;width:min(50vw,700px)!important;max-width:calc(100vw - 32px)!important;
+  max-height:none!important;overflow:hidden!important;padding:clamp(12px,1.15vw,18px)!important;
+  display:flex!important;flex-direction:column!important;gap:5px!important;
+  background:linear-gradient(135deg,rgba(5,17,29,.94),rgba(10,31,46,.88) 55%,rgba(8,20,35,.94))!important;
+  backdrop-filter:blur(18px) saturate(145%)!important;-webkit-backdrop-filter:blur(18px) saturate(145%)!important;
+  border:1px solid rgba(105,218,220,.36)!important;border-radius:14px!important;
+  box-shadow:0 16px 48px #0009,inset 0 1px #d7ffff1b!important;z-index:100!important
+}
 .detail-panel:has(.agent-control) .panel-handle{display:none}
-.detail-panel:has(.agent-control) .detail-eyebrow{font-size:8px;letter-spacing:1.5px;color:#70dcd5}
-.detail-panel:has(.agent-control)>h1{font-size:17px;margin:3px 0}
-.detail-panel:has(.agent-control)>.detail-subtitle{font-size:9px;margin:0 0 8px}
-.agent-control{display:grid!important;grid-template-columns:minmax(210px, .8fr) minmax(0,2.2fr);gap:10px!important;align-items:start}
-.agent-live-status{grid-column:1/-1;display:flex;align-items:center;gap:9px;padding:7px 10px;border:1px solid #5acbc344;background:#0c2536a8;color:#bfe9ed;font:9px ui-monospace,monospace;letter-spacing:.5px}
-.agent-live-dot{width:7px;height:7px;border-radius:50%;background:#66efb0;box-shadow:0 0 9px #66efb0}
+.detail-panel:has(.agent-control) .detail-eyebrow{font-size:clamp(8px,.65vw,10px);letter-spacing:1.5px;color:#70dcd5}
+.detail-panel:has(.agent-control)>h1{font-size:clamp(19px,1.55vw,25px);margin:4px 0}
+.detail-panel:has(.agent-control)>.detail-subtitle{font-size:clamp(10px,.78vw,12px);margin:0 0 8px;line-height:1.4}
+.detail-panel:has(.agent-control) .agent-state{margin-top:6px;padding:9px 11px}
+.agent-control{display:grid!important;grid-template-columns:minmax(0,1fr)!important;grid-template-rows:auto auto minmax(0,1fr)!important;gap:9px!important;align-items:stretch;flex:1;min-height:0;margin-top:5px}
+.agent-live-status{grid-column:1;display:flex;align-items:center;gap:9px;padding:10px 12px;border:1px solid #5acbc344;background:#0c2536a8;color:#bfe9ed;font:clamp(9px,.75vw,11px) ui-monospace,monospace;letter-spacing:.5px}
+.agent-live-dot{width:8px;height:8px;flex:none;border-radius:50%;background:#66efb0;box-shadow:0 0 9px #66efb0}
 .agent-queue-count{margin-left:auto;color:#9cc4d2}
-.agent-overload{padding:4px 8px;background:#57252c;border:1px solid #ff6874;color:#ff9ba2;font-size:9px}
-.agent-control .agent-mode-switch{grid-column:1}
-.agent-control .ceo-actions{grid-column:2;display:flex;flex-wrap:wrap;gap:5px;align-items:center}
-.agent-control .ceo-actions p{width:100%;margin:0 0 3px}
-.agent-control .ceo-actions>button{width:auto!important;flex:1 1 130px;margin:0!important;padding:8px!important;font-size:8px!important}
-.agent-control .agent-auto-note{grid-column:2}
-@media(max-width:700px){.detail-panel.detail-open:has(.agent-control){top:8px!important;width:calc(100vw - 16px)!important;max-height:29vh!important;padding:9px!important}.agent-control{grid-template-columns:1fr 1.5fr!important;gap:6px!important}.agent-control .ceo-actions>button{flex-basis:100px}}
-
+.agent-overload{padding:5px 9px;background:#57252c;border:1px solid #ff6874;color:#ff9ba2;font-size:9px}
+.agent-control .agent-mode-switch{grid-column:1;padding:11px 12px}
+.agent-mode-switch>span{font-size:clamp(9px,.72vw,11px);margin-bottom:9px}
+.agent-mode-switch button{padding:10px 8px;font-size:clamp(9px,.72vw,11px)}
+.agent-control .ceo-actions{grid-column:1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-content:start;gap:7px;min-height:0;margin:0}
+.agent-control .ceo-actions p{grid-column:1/-1;width:auto;margin:0 0 2px;font-size:clamp(9px,.72vw,11px);line-height:1.4}
+.agent-control .ceo-actions>button{width:100%!important;min-width:0;min-height:38px;margin:0!important;padding:9px 10px!important;font-size:clamp(8px,.68vw,10px)!important;line-height:1.35;justify-content:center;text-align:center;white-space:normal}
+.agent-control .agent-auto-note{grid-column:1;align-self:start;padding:12px;font-size:10px;line-height:1.4}
+.agent-control .agent-auto-note small{font-size:clamp(9px,.7vw,10px);line-height:1.55}
+.detail-panel:has(.agent-control) .panel-divider{margin-top:8px}
+.detail-panel:has(.agent-control) .panel-foot{margin-top:7px}
+@media(max-width:900px){
+  .detail-panel.detail-open:has(.agent-control){left:10px!important;top:74px!important;bottom:44px!important;width:min(52vw,560px)!important;padding:10px!important}
+  .agent-control{gap:7px!important}
+  .agent-control .ceo-actions>button{min-height:34px;padding:7px!important}
+}
+@media(max-width:600px){
+  .detail-panel.detail-open:has(.agent-control){left:8px!important;top:68px!important;bottom:40px!important;width:calc(100vw - 16px)!important}
+  .agent-control .ceo-actions{grid-template-columns:1fr 1fr}
+}
 .bot-overload-mark{display:inline-grid;place-items:center;width:13px;height:13px;margin-left:5px;border-radius:50%;background:#ff5264;color:#fff;font:900 10px/1 Arial;box-shadow:0 0 10px #ff5264aa;vertical-align:middle}
