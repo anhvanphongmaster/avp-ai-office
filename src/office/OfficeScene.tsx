@@ -663,7 +663,6 @@ function HallCourier({ index, color, label, task, warningCount, onComplete }: { 
           direction.normalize();
           position.current.addScaledVector(direction,Math.min(distance,speed*delta));
           root.current.rotation.y=Math.atan2(direction.x,direction.z);
-          setIdleWalking(true);
         }
       }
     }
