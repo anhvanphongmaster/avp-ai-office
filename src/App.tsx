@@ -86,7 +86,7 @@ export default function App() {
         
         <div className="top-actions"><div className="live-state"><i /> {codexThread ? "CODEX · ĐÃ KẾT NỐI" : "LOCAL · CHƯA KẾT NỐI"}</div><button className="connect-button" onClick={connectCodex} disabled={codexBusy}>{codexBusy ? "ĐANG NỐI…" : codexThread ? "CODEX ✓" : "NỐI CODEX"}</button></div>
       </header>
-      {page === "office" && !compact && <aside className="live-operations-panel" aria-label="Giám sát hoạt động Agent">
+      {page === "office" && compact && <aside className="live-operations-panel" aria-label="Giám sát hoạt động Agent">
         <header className="live-operations-header">
           <div><span className="live-operations-kicker">AVP · LIVE OPERATIONS</span><h2>GIÁM SÁT HOẠT ĐỘNG</h2></div>
           <span className="live-mode-indicator"><i/> LOCAL</span>
