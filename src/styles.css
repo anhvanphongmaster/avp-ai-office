@@ -223,3 +223,52 @@
 @media(max-width:620px){.avp-dashboard .ai-mascot{width:45px;height:45px;right:10px;bottom:112px;border-radius:15px;font-size:21px}.avp-dashboard .search-results{left:75px;right:8px;top:112px;width:auto}}
 
 /* Deploy trigger: dashboard stylesheet finalized after component update. */
+
+
+/* AVP AI OFFICE — reference dashboard composition */
+.avp-dashboard{
+  background:
+    radial-gradient(ellipse 48% 58% at 48% 44%,rgba(0,112,91,.20),transparent 72%),
+    radial-gradient(ellipse 32% 36% at 76% 8%,rgba(16,117,92,.22),transparent 75%),
+    radial-gradient(ellipse 35% 45% at 8% 100%,rgba(0,112,82,.18),transparent 70%),
+    linear-gradient(135deg,#020d12 0%,#04191d 48%,#031014 100%)!important;
+}
+.avp-dashboard:before{content:"";position:absolute;inset:0;z-index:0;pointer-events:none;background:
+ radial-gradient(2px 2px at 12% 18%,#b8ffe8aa 45%,transparent 70%),
+ radial-gradient(1px 1px at 28% 70%,#8dffdc99 45%,transparent 70%),
+ radial-gradient(2px 2px at 72% 24%,#b8ffe899 45%,transparent 70%),
+ radial-gradient(1px 1px at 91% 64%,#8dffdc88 45%,transparent 70%),
+ radial-gradient(1px 1px at 58% 83%,#b8ffe877 45%,transparent 70%),
+ radial-gradient(ellipse at 50% 0%,rgba(25,111,93,.14),transparent 45%);
+}
+.avp-dashboard>canvas{z-index:1!important}
+.avp-dashboard .dashboard-header{grid-template-columns:minmax(270px,1fr) minmax(300px,480px) 130px}
+.avp-dashboard .dashboard-sidebar{width:250px}
+.avp-dashboard .dashboard-welcome{left:280px;top:96px}
+.avp-dashboard .dashboard-right{right:10px;top:100px;bottom:199px;width:386px}
+.avp-dashboard .dashboard-metrics{left:280px;right:410px;bottom:196px}
+.avp-dashboard .dashboard-agents{left:280px;right:10px;bottom:7px}
+.avp-dashboard .dashboard-flow{display:none}
+.avp-dashboard .ai-mascot{display:none}
+.avp-dashboard .dashboard-sidebar>button{flex-shrink:0}
+.avp-dashboard .office-overlay-backdrop{z-index:40;background:rgba(1,8,12,.56);backdrop-filter:blur(8px) saturate(.7)}
+.avp-dashboard .office-agent-panel{width:min(470px,100%);border-radius:20px}
+@media(max-width:1250px){
+ .avp-dashboard .dashboard-sidebar{width:205px}
+ .avp-dashboard .dashboard-welcome,.avp-dashboard .dashboard-metrics,.avp-dashboard .dashboard-agents{left:225px}
+ .avp-dashboard .dashboard-right{width:320px}
+ .avp-dashboard .dashboard-metrics{right:335px}
+}
+@media(max-width:900px){
+ .avp-dashboard .dashboard-sidebar{width:64px}
+ .avp-dashboard .dashboard-welcome,.avp-dashboard .dashboard-metrics,.avp-dashboard .dashboard-agents{left:78px}
+ .avp-dashboard .dashboard-right{right:9px;width:280px}
+}
+@media(max-width:620px){
+ .avp-dashboard .dashboard-header{height:65px;grid-template-columns:1fr 50px}
+ .avp-dashboard .dashboard-sidebar{top:119px;bottom:6px;width:58px}
+ .avp-dashboard .dashboard-welcome{left:77px;right:10px;top:126px}
+ .avp-dashboard .dashboard-right{top:auto;bottom:177px;left:77px;right:8px;width:auto;height:112px}
+ .avp-dashboard .dashboard-metrics{left:77px;right:8px;bottom:118px}
+ .avp-dashboard .dashboard-agents{left:77px;right:8px;bottom:5px}
+}
