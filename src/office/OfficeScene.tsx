@@ -528,12 +528,25 @@ function HallCourier({ index, color, label, task, warningCount, onComplete }: { 
   const activeTaskKey=useRef<number|null>(null);
   const destinationIndex=useRef<number|null>(null);
   const stopPhase=useRef<"destination"|"home"|null>(null);
+  const idleMode=useRef<"working"|"toBreak"|"resting"|"returning">("working");
+  const idleStarted=useRef(false);
+  const workingUntil=useRef(0);
   const [gesture,setGesture]=useState<"handoff"|"receive"|null>(null);
+  const [idleWalking,setIdleWalking]=useState(false);
   const speed=.62;
-  const home=useMemo(()=>{
-    const room=departments.find(item=>item.id===activeRobots[index])!;
-    return new THREE.Vector3(room.position[0]-.45,.16,room.side==="north"?-4.87:4.77);
-  },[index]);
+  const room=departments.find(item=>item.id===activeRobots[index])!;
+  const home=useMemo(()=>new THREE.Vector3(room.position[0]-.45,.16,room.side==="north"?-4.87:4.77),[room]);
+  const randomBetween=(min:number,max:number)=>min+Math.random()*(max-min);
+  const loungeRoute=(from:THREE.Vector3, returning:boolean)=>{
+    const laneZ=room.side==="north"?-2.35:2.35;
+    const points=[from.clone()];
+    if(returning){
+      points.push(new THREE.Vector3(9.35,.16,0),new THREE.Vector3(8.65,.16,0),new THREE.Vector3(8.65,.16,laneZ),new THREE.Vector3(room.position[0],.16,laneZ),new THREE.Vector3(room.position[0]-.45,.16,room.side==="north"?-3.1:3.1),home.clone());
+    }else{
+      points.push(new THREE.Vector3(room.position[0]-.45,.16,room.side==="north"?-3.1:3.1),new THREE.Vector3(room.position[0],.16,laneZ),new THREE.Vector3(8.65,.16,laneZ),new THREE.Vector3(8.65,.16,0),new THREE.Vector3(9.35,.16,0),new THREE.Vector3(11.1,.16,-2.35));
+    }
+    return points;
+  };
 
   useEffect(()=>{
     if(position.current.lengthSq()<.001) position.current.copy(home);
@@ -546,55 +559,119 @@ function HallCourier({ index, color, label, task, warningCount, onComplete }: { 
       waitUntil.current=0;
       stopPhase.current=null;
       setGesture(null);
-    }else if(!task){
+      setIdleWalking(false);
+    }else if(!task && activeTaskKey.current!==null){
       activeTaskKey.current=null;
       destinationIndex.current=null;
-      route.current=[home.clone()];
+      route.current=[];
       routeIndex.current=0;
       waitUntil.current=0;
       stopPhase.current=null;
       setGesture(null);
-      position.current.copy(home);
-      if(root.current) root.current.position.copy(home);
+      idleStarted.current=false;
     }
   },[task?.key,task?.to,index,home]);
 
   useFrame(({clock},delta)=>{
     if(!root.current)return;
-    if(route.current.length<2){root.current.position.copy(home);return;}
     const now=clock.getElapsedTime();
-    if(now<waitUntil.current){root.current.position.copy(position.current);return;}
-    if(waitUntil.current>0){
-      waitUntil.current=0;
-      if(stopPhase.current==="destination"){stopPhase.current=null;setGesture(null);}
-      else if(stopPhase.current==="home"){
-        stopPhase.current=null;setGesture(null);
-        if(task && activeTaskKey.current===task.key){onComplete(task.key);return;}
+    if(task){
+      if(route.current.length<2){root.current.position.copy(home);return;}
+      if(now<waitUntil.current){root.current.position.copy(position.current);return;}
+      if(waitUntil.current>0){
+        waitUntil.current=0;
+        if(stopPhase.current==="destination"){stopPhase.current=null;setGesture(null);}
+        else if(stopPhase.current==="home"){
+          stopPhase.current=null;setGesture(null);
+          if(activeTaskKey.current===task.key){onComplete(task.key);return;}
+        }
+      }
+      const target=route.current[routeIndex.current];
+      if(!target)return;
+      const direction=target.clone().sub(position.current),distance=direction.length();
+      if(distance<.055){
+        position.current.copy(target);
+        const reached=routeIndex.current++;
+        if(activeTaskKey.current!==null&&reached===destinationIndex.current){
+          stopPhase.current="destination";setGesture("handoff");waitUntil.current=now+3;
+        }else if(activeTaskKey.current!==null&&routeIndex.current>=route.current.length){
+          stopPhase.current="home";setGesture("receive");waitUntil.current=now+3;
+        }
+        if(routeIndex.current>=route.current.length && stopPhase.current!=="home"){
+          stopPhase.current="home";setGesture("receive");waitUntil.current=now+3;
+        }
+      }else{
+        const step=Math.min(distance,speed*delta);direction.normalize();
+        position.current.addScaledVector(direction,step);
+        root.current.position.copy(position.current);
+        root.current.rotation.y=Math.atan2(direction.x,direction.z);
+        root.current.position.y+=Math.abs(Math.sin(now*4+index))*.022;
+      }
+      return;
+    }
+
+    // Ambient office life: each robot follows its own work/rest cycle.
+    if(!idleStarted.current){
+      idleStarted.current=true;
+      idleMode.current="working";
+      workingUntil.current=now+randomBetween(30,50);
+      route.current=[];
+      routeIndex.current=0;
+      setIdleWalking(false);
+    }
+    if(now>=workingUntil.current && route.current.length===0){
+      if(idleMode.current==="working"){
+        idleMode.current="toBreak";
+        route.current=loungeRoute(position.current,false);
+        routeIndex.current=1;
+        setIdleWalking(true);
+      }else if(idleMode.current==="resting"){
+        idleMode.current="returning";
+        route.current=loungeRoute(position.current,true);
+        routeIndex.current=1;
+        setIdleWalking(true);
+      }else if(idleMode.current==="toBreak"){
+        idleMode.current="resting";
+        workingUntil.current=now+randomBetween(18,32);
+        setIdleWalking(false);
+      }else{
+        idleMode.current="working";
+        workingUntil.current=now+randomBetween(30,50);
+        setIdleWalking(false);
       }
     }
-    const target=route.current[routeIndex.current];
-    if(!target)return;
-    const direction=target.clone().sub(position.current),distance=direction.length();
-    if(distance<.055){
-      position.current.copy(target);
-      const reached=routeIndex.current++;
-      if(activeTaskKey.current!==null&&reached===destinationIndex.current){
-        stopPhase.current="destination";setGesture("handoff");waitUntil.current=now+3;
-      }else if(activeTaskKey.current!==null&&routeIndex.current>=route.current.length){
-        stopPhase.current="home";setGesture("receive");waitUntil.current=now+3;
+    if(route.current.length>1){
+      const target=route.current[routeIndex.current];
+      if(target){
+        const direction=target.clone().sub(position.current),distance=direction.length();
+        if(distance<.07){
+          position.current.copy(target);
+          routeIndex.current++;
+          if(routeIndex.current>=route.current.length){
+            route.current=[];
+            routeIndex.current=0;
+            if(idleMode.current==="toBreak"){
+              idleMode.current="resting";
+              workingUntil.current=now+randomBetween(18,32);
+            }else if(idleMode.current==="returning"){
+              idleMode.current="working";
+              workingUntil.current=now+randomBetween(30,50);
+            }
+            setIdleWalking(false);
+          }
+        }else{
+          direction.normalize();
+          position.current.addScaledVector(direction,Math.min(distance,speed*delta));
+          root.current.rotation.y=Math.atan2(direction.x,direction.z);
+          setIdleWalking(true);
+        }
       }
-      if(routeIndex.current>=route.current.length && stopPhase.current!=="home"){
-        stopPhase.current="home";setGesture("receive");waitUntil.current=now+3;
-      }
-    }else{
-      const step=Math.min(distance,speed*delta);direction.normalize();
-      position.current.addScaledVector(direction,step);
-      root.current.position.copy(position.current);
-      root.current.rotation.y=Math.atan2(direction.x,direction.z);
-      root.current.position.y+=Math.abs(Math.sin(now*4+index))*.022;
     }
+    root.current.position.copy(position.current);
+    root.current.position.y+=Math.abs(Math.sin(now*3.1+index*1.7))*.018;
   });
-  return <group ref={root} position={[home.x,home.y,home.z]}><Robot position={[0,0,0]} color={color} label={label} walking={Boolean(task)} working={Boolean(task)} showLabel warningCount={warningCount} gesture={gesture}/></group>;
+  const isWorking=Boolean(task)||(!idleWalking&&idleMode.current==="working");
+  return <group ref={root} position={[home.x,home.y,home.z]}><Robot position={[0,0,0]} color={color} label={label} walking={Boolean(task)||idleWalking} working={isWorking} showLabel warningCount={warningCount} gesture={gesture}/></group>;
 }
 
 function makeGlobeTexture() {
