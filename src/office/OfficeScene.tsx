@@ -714,7 +714,7 @@ function OfficeFloor() {
   </group>;
 }
 
-function Scene({ selected, onSelect, onBackground, dispatch, onDispatchComplete, compact }: { selected: AreaId; onSelect: (id: AreaId) => void; onBackground: () => void; dispatch?: { from: RoomId; to: AreaId; key: number } | null; onDispatchComplete: () => void; compact: boolean }) {
+function Scene({ selected, onSelect, onBackground, dispatch, onDispatchComplete, compact }: { selected: AreaId; onSelect: (id: AreaId) => void; onBackground: () => void; dispatches: { from: RoomId; to: AreaId; key: number }[]; onDispatchComplete: (key: number) => void; compact: boolean }) {
   return <Canvas
     shadows
     dpr={[0.9, 1.35]}
@@ -733,8 +733,8 @@ function Scene({ selected, onSelect, onBackground, dispatch, onDispatchComplete,
     <pointLight position={[0, 6, 0]} intensity={18} distance={19} color="#52d8e4" />
     <ShipCabin />
     <OfficeFloor />
-    {departments.map((room) => <Room key={room.id} room={room} selected={selected === room.id} dispatched={dispatch?.from === room.id} onSelect={() => onSelect(room.id)} menuMode={compact} />)}
-    {dispatch && <HallCourier key={dispatch.key} index={activeRobots.indexOf(dispatch.from)} color={departments.find((r) => r.id === dispatch.from)!.color} label={departments.find((r) => r.id === dispatch.from)!.title} destination={dispatch.to} onComplete={onDispatchComplete} />}
+    {departments.map((room) => <Room key={room.id} room={room} selected={selected === room.id} dispatched={dispatches.some((item) => item.from === room.id)} onSelect={() => onSelect(room.id)} menuMode={compact} />)}
+    {dispatches.map((dispatch) => <HallCourier key={dispatch.key} index={activeRobots.indexOf(dispatch.from)} color={departments.find((r) => r.id === dispatch.from)!.color} label={departments.find((r) => r.id === dispatch.from)!.title} destination={dispatch.to} onComplete={() => onDispatchComplete(dispatch.key)} />)}
     <Hub selected={selected === "ceo"} onSelect={() => onSelect("ceo")} menuMode={compact} />
     <Lounge selected={selected === "lounge"} onSelect={() => onSelect("lounge")} menuMode={compact} />
     <mesh position={[-12.45, 0.55, 0]}><boxGeometry args={[0.12, 1.1, 1.75]} /><meshStandardMaterial color="#62d9bc" emissive="#328a86" emissiveIntensity={0.5} /></mesh>
@@ -777,6 +777,6 @@ function CameraRig({ selected, compact }: { selected: AreaId; compact: boolean }
 }
 
 export default function OfficeScene({ selected, onSelect, onBackground, dispatch, onDispatchComplete, compact = false }: { selected: AreaId; onSelect: (id: AreaId) => void; onBackground: () => void; dispatch?: { from: RoomId; to: AreaId; key: number } | null; onDispatchComplete: () => void; compact?: boolean }) {
-  return <Scene selected={selected} onSelect={onSelect} onBackground={onBackground} dispatch={dispatch} onDispatchComplete={onDispatchComplete} compact={compact} />;
+  return <Scene selected={selected} onSelect={onSelect} onBackground={onBackground} dispatches={dispatches} onDispatchComplete={onDispatchComplete} compact={compact} />;
 }
 
