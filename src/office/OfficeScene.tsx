@@ -348,7 +348,6 @@ function HallCourier({ index, color, label, destination = "ceo", onComplete }: {
     if (elapsed >= journey * 2 + turnaround) { onComplete(); startedAt.current = clock.getElapsedTime(); return; }
     const returning = elapsed > journey + turnaround;
     const t = returning ? Math.max(0, 1 - (elapsed - journey - turnaround) / journey) : Math.min(1, elapsed / journey);
-    const distanceT = route.getUtoTmapping(t);
     const point = route.getPointAt(t);
     const tangent = route.getTangentAt(t).multiplyScalar(returning ? -1 : 1);
     root.current.position.set(point.x, point.y + Math.abs(Math.sin(clock.getElapsedTime() * 4.2)) * 0.035, point.z);
