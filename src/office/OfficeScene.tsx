@@ -37,6 +37,59 @@ function Robot({ position, color, label, ceo = false, selected = false, onClick,
   const body = ceo ? "#f0eadc" : "#e8f1ed";
   return (
     <group ref={root} position={position} rotation={[0, facing, 0]} scale={ceo ? 1.42 : 1.12} onClick={(event) => { event.stopPropagation(); if (interactive) onClick?.(); }}>
+      {/* Refined service-robot shell: layered chest armor, identity light and precision joints. */}
+      <mesh position={[0,0.18,0]} scale={[1.08,1.12,1.08]}>
+        <cylinderGeometry args={[0.245,0.295,0.47,32]}/>
+        <meshPhysicalMaterial color={body} roughness={.28} metalness={.28} clearcoat={.85}/>
+      </mesh>
+      <mesh position={[0,.245,.255]}>
+        <RoundedBox args={[.29,.23,.035]} radius={.055} smoothness={5}/>
+        <meshStandardMaterial color="#152b36" metalness={.72} roughness={.2}/>
+      </mesh>
+      <mesh position={[0,.25,.278]}>
+        <boxGeometry args={[.17,.018,.008]}/>
+        <meshBasicMaterial color={color}/>
+      </mesh>
+      <mesh position={[0,.055,.245]}>
+        <RoundedBox args={[.24,.055,.035]} radius={.018} smoothness={3}/>
+        <meshStandardMaterial color="#536a70" metalness={.78} roughness={.24}/>
+      </mesh>
+      <mesh position={[0,.405,0]}>
+        <torusGeometry args={[.105,.025,10,28]}/>
+        <meshStandardMaterial color="#9fb4b3" metalness={.82} roughness={.22}/>
+      </mesh>
+      <mesh position={[0,.49,0]}>
+        <sphereGeometry args={[.295,32,24]}/>
+        <meshPhysicalMaterial color={body} roughness={.25} metalness={.24} clearcoat={.9}/>
+      </mesh>
+      <mesh position={[0,.49,.275]}>
+        <RoundedBox args={[.39,.19,.045]} radius={.075} smoothness={6}/>
+        <meshPhysicalMaterial color="#0c202b" metalness={.78} roughness={.16} clearcoat={1}/>
+      </mesh>
+      <mesh position={[0,.49,.302]}>
+        <boxGeometry args={[.25,.012,.008]}/>
+        <meshBasicMaterial color={color}/>
+      </mesh>
+      <mesh position={[0,.79,0]}>
+        <cylinderGeometry args={[.075,.09,.1,24]}/>
+        <meshStandardMaterial color="#667c80" metalness={.78} roughness={.22}/>
+      </mesh>
+      <mesh position={[-.285,.34,0]}>
+        <sphereGeometry args={[.105,20,16]}/>
+        <meshPhysicalMaterial color="#8fa5a5" metalness={.65} roughness={.26}/>
+      </mesh>
+      <mesh position={[.285,.34,0]}>
+        <sphereGeometry args={[.105,20,16]}/>
+        <meshPhysicalMaterial color="#8fa5a5" metalness={.65} roughness={.26}/>
+      </mesh>
+      <mesh position={[-.11,-.285,.035]}>
+        <RoundedBox args={[.19,.09,.29]} radius={.035} smoothness={4}/>
+        <meshStandardMaterial color="#263d48" metalness={.58} roughness={.28}/>
+      </mesh>
+      <mesh position={[.11,-.285,.035]}>
+        <RoundedBox args={[.19,.09,.29]} radius={.035} smoothness={4}/>
+        <meshStandardMaterial color="#263d48" metalness={.58} roughness={.28}/>
+      </mesh>
       <mesh position={[0, 0.18, 0]} castShadow>
         <cylinderGeometry args={[0.24, 0.29, 0.46, 20]} />
         <meshStandardMaterial color={body} roughness={0.34} metalness={0.18} />
