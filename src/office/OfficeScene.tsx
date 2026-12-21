@@ -97,12 +97,12 @@ function Robot({ position, color, label, ceo = false, selected = false, onClick,
         <meshStandardMaterial color={body} roughness={0.32} metalness={0.16} />
       </mesh>
       <group ref={head} position={[0, 0.49, 0]}>
-        <mesh position={[0, -0.025, 0.247]}>
-          <RoundedBox args={[0.34, 0.17, 0.055]} radius={0.07} smoothness={3} />
+        <mesh position={[0, -0.025, 0.305]}>
+          <RoundedBox args={[0.39, 0.19, 0.045]} radius={0.075} smoothness={5} />
           <meshStandardMaterial color="#020407" metalness={0.82} roughness={0.12} />
         </mesh>
-        <mesh position={[-0.075, -0.02, 0.279]}><sphereGeometry args={[0.026, 16, 12]} /><meshBasicMaterial color={color} /></mesh>
-        <mesh position={[0.075, -0.02, 0.279]}><sphereGeometry args={[0.026, 16, 12]} /><meshBasicMaterial color={color} /></mesh>
+        <mesh position={[-0.075, -0.02, 0.338]}><sphereGeometry args={[0.026, 16, 12]} /><meshBasicMaterial color={color} /></mesh>
+        <mesh position={[0.075, -0.02, 0.338]}><sphereGeometry args={[0.026, 16, 12]} /><meshBasicMaterial color={color} /></mesh>
         <mesh position={[0, 0.29, 0]}><cylinderGeometry args={[0.025, 0.035, 0.18, 12]} /><meshStandardMaterial color="#ccd8d2" metalness={0.32} /></mesh>
         <mesh position={[0, 0.39, 0]}><sphereGeometry args={[0.055, 20, 14]} /><meshBasicMaterial color={color} /></mesh>
       </group>
