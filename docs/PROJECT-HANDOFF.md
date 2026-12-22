@@ -1,3 +1,11 @@
+## Correct Boss/Agent focus framing and fixed-size 3D labels — 2026-12-22
+- Follow-up to the failed close-up fix. The prior `minDistance={9.5}` change only constrained OrbitControls input; it did not constrain CameraRig's programmatic focus destinations.
+- Confirmed focus destinations were still too close: Boss `[7.3,7.5,8.1]` and Agents at offsets `[5.2,7.5,±6.2]`.
+- Corrected focus destinations: Boss `[12,12,14]`; Agents offset `[9.5,11.5,±11]`. Existing default camera `[20,21,23]`, room geometry, robot scale/positions, and camera target points remain unchanged.
+- Removed distanceFactor scaling from Boss/Agent Html labels so text remains at authored CSS size instead of expanding as the camera approaches. CSS font sizes and label content are unchanged.
+- This directly addresses the giant/cropped Boss and Agent labels in the user's screenshot. Verify build/deploy on exact SHA; mobile Safari QA still required.
+- Checkpoint: `docs/checkpoints/2026-12-22-boss-agent-focus-framing-fix.md`.
+
 ## 3D camera zoom clamp + Boss/Agent overlay stacking correction — 2026-12-22
 - User screenshot showed the 3D scene zoomed extremely close, clipping the office and enlarging Html labels.
 - Root cause confirmed in `src/office/OfficeScene.tsx`: OrbitControls allowed `minDistance={1}`, far below the intended room-view camera distances.

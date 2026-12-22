@@ -146,7 +146,7 @@ function Robot({ position, color, label, ceo = false, selected = false, onClick,
         <mesh position={[.13,.76,-.08]} rotation={[0,0,Math.PI/2]}><boxGeometry args={[.28,.045,.065]}/><meshStandardMaterial color="#263e49" metalness={.68}/></mesh>
       </group>}
       {selected && <pointLight position={[0, 0.7, 0.5]} color={color} intensity={1.4} distance={2.8} />}
-      {showLabel && <Html position={[0, 1.12, 0]} center distanceFactor={15} zIndexRange={[30, 0]}>
+      {showLabel && <Html position={[0, 1.12, 0]} center zIndexRange={[30, 0]}>
         <div className={`bot-label ${ceo ? "bot-ceo" : ""}`} style={{ "--bot-color": color } as React.CSSProperties}>
           <i />{label}{warningCount>3&&<strong className="bot-overload-mark">!</strong>}
         </div>
@@ -1350,7 +1350,7 @@ function Hub({ selected, onSelect, menuMode }: { selected: boolean; onSelect: ()
       </group>
     </group>
     {selected && <pointLight position={[0, 1.2, 0]} color="#55e4ed" intensity={3.5} distance={5} />}
-    {!menuMode && <Html position={[0, 2.65, -0.1]} center distanceFactor={16} zIndexRange={[25, 0]}><div className="ceo-sign" style={{pointerEvents:"none",userSelect:"none"}}>BOSS · AI CORE <span>TRUNG TÂM ĐIỀU PHỐI</span></div></Html>}
+    {!menuMode && <Html position={[0, 2.65, -0.1]} center zIndexRange={[25, 0]}><div className="ceo-sign" style={{pointerEvents:"none",userSelect:"none"}}>BOSS · AI CORE <span>TRUNG TÂM ĐIỀU PHỐI</span></div></Html>}
   </group>;
 }
 
@@ -1707,8 +1707,8 @@ function CameraRig({ selected, compact, computerFocus, onComputerFocusComplete, 
   const returnArrived = useRef(false);
   const destinations = useMemo(() => new Map<AreaId, [THREE.Vector3, THREE.Vector3]>([
     [null, [new THREE.Vector3(20, 21, 23), new THREE.Vector3(0, 0, 0)]],
-    ["ceo", [new THREE.Vector3(7.3, 7.5, 8.1), new THREE.Vector3(0, 0.6, 0)]],
-    ...departments.map((room) => [room.id, [new THREE.Vector3(room.position[0] + 5.2, 7.5, room.position[2] + (room.side === "north" ? 6.2 : -6.2)), new THREE.Vector3(room.position[0], 0.4, room.position[2])]] as [RoomId, [THREE.Vector3, THREE.Vector3]]),
+    ["ceo", [new THREE.Vector3(12, 12, 14), new THREE.Vector3(0, 0.6, 0)]],
+    ...departments.map((room) => [room.id, [new THREE.Vector3(room.position[0] + 9.5, 11.5, room.position[2] + (room.side === "north" ? 11 : -11)), new THREE.Vector3(room.position[0], 0.4, room.position[2])]] as [RoomId, [THREE.Vector3, THREE.Vector3]]),
   ]), []);
   useEffect(() => {
     if (computerFocus !== null) {
