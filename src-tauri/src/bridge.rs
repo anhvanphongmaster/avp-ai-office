@@ -186,7 +186,10 @@ async fn handle(req: Request<Incoming>, state: Arc<State>, peer: SocketAddr) -> 
             false,
         );
     }
-    let tailscale_login = match header(&req, HeaderName::from_static("tailscale-user-login")) {
+    let tailscale_login = match header(
+        &req,
+        HeaderName::from_static("tailscale-user-login"),
+    ) {
         Some(value) if valid_login(value) => value.to_string(),
         _ => {
             return error(
@@ -588,9 +591,7 @@ pub fn start(pairing: RemoteAccessManager) -> Result<(), String> {
                             .max_header_size(16 * 1024)
                             .max_buf_size(16 * 1024)
                             .keep_alive(false);
-                        let _ = http
-                            .serve_connection(TokioIo::new(stream), service)
-                            .await;
+                        let _ = http.serve_connection(TokioIo::new(stream), service).await;
                     });
                 }
             });
