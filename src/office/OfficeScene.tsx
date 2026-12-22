@@ -743,7 +743,7 @@ const CLEANING_ZONES:THREE.Vector3[]=[
 ];
 export const CLEANING_ZONE_COUNT=CLEANING_ZONES.length;
 
-function HallCourier({ index, color, label, task, workTask, commandSignalKey, cleaningJob, onCleaningEvent, onCommandReady, onWorkComplete, warningCount, onComplete }: { index: number; color: string; label: string; task?: { to: RoomId; key: number }; workTask?: { agent: RoomId; key: number; taskId: string }; commandSignalKey: number | null; cleaningJob:CleaningJob|null; onCleaningEvent:(event:CleaningEvent)=>void; onCommandReady: (agent:RoomId)=>void; onWorkComplete: (key: number, taskId: string) => void; warningCount: number; onComplete: (key: number) => void }) {
+function HallCourier({ index, color, label, task, workTask, commandSignalKey, cleaningJob, onCleaningEvent, onNavigationError, onCommandReady, onWorkComplete, warningCount, onComplete }: { index: number; color: string; label: string; task?: { to: RoomId; key: number }; workTask?: { agent: RoomId; key: number; taskId: string }; commandSignalKey: number | null; cleaningJob:CleaningJob|null; onCleaningEvent:(event:CleaningEvent)=>void; onNavigationError:(event:NavigationEvent)=>void; onCommandReady: (agent:RoomId)=>void; onWorkComplete: (key: number, taskId: string) => void; warningCount: number; onComplete: (key: number) => void }) {
   const root=useRef<THREE.Group>(null);
   const position=useRef(new THREE.Vector3());
   const route=useRef<THREE.Vector3[]>([]);
@@ -753,13 +753,13 @@ function HallCourier({ index, color, label, task, workTask, commandSignalKey, cl
   const activeWorkKey=useRef<number|null>(null);
   const workUntil=useRef(0);
   const workReturning=useRef(false);
-  const workStage=useRef<"idle"|"toDesk"|"starting"|"running"|"returningToDesk"|"finishing"|"done">("idle");
+  const workStage=useRef<"idle"|"toDesk"|"starting"|"running"|"returningToDesk"|"finishing"|"done"|"routeFailed">("idle");
   const seenCommandSignal=useRef<number|null>(null);
   const returningForCommand=useRef(false);
   const commandPauseUntil=useRef(0);
   const loungeIndex=useRef(0);
   const cleaningCycleKey=useRef<number|null>(null);
-  const cleaningState=useRef<"idle"|"toPickup"|"pickupWait"|"awaitSweep"|"toZone"|"zoneWait"|"toHub"|"dropWait"|"interruptedToHub"|"interruptedDropWait">("idle");
+  const cleaningState=useRef<"idle"|"toPickup"|"pickupWait"|"awaitSweep"|"toZone"|"zoneWait"|"toHub"|"dropWait"|"interruptedToHub"|"interruptedDropWait"|"routeFailed">("idle");
   const cleaningZoneIndex=useRef(0);
   const cleaningWaitUntil=useRef(0);
   const waitingCleaning=useRef(false);
@@ -796,20 +796,29 @@ function HallCourier({ index, color, label, task, workTask, commandSignalKey, cl
     loungeIndex.current=(loungeIndex.current+1)%points.length;
     return findOfficePath(from,target);
   };
+  const installRoute=(next:THREE.Vector3[],from:THREE.Vector3,to:THREE.Vector3,reason:string)=>{
+    if(next.length<2){
+      onNavigationError({agent:activeRobots[index],reason,from:from.toArray() as [number,number,number],to:to.toArray() as [number,number,number]});
+      route.current=[];routeIndex.current=0;idleWalkingState(false);
+      return false;
+    }
+    route.current=next;routeIndex.current=1;
+    return true;
+  };
   const beginCommandReturn=()=>{
     returningForCommand.current=true;
     commandPauseUntil.current=0;
-    route.current=findOfficePath(position.current,desk);
-    routeIndex.current=1;
     idleStarted.current=false;
-    idleWalkingState(true);
+    const from=position.current.clone();
+    if(!installRoute(findOfficePath(from,desk),from,desk,"Quay về workstation"))commandPauseUntil.current=-1;
     setGesture(null);
   };
   const beginLoungeAfterDesk=()=>{
     returningForCommand.current=false;commandPauseUntil.current=0;
     idleMode.current="toBreak";idleTargetRoom.current=null;idleStarted.current=true;
-    route.current=loungeRoute(position.current,false);routeIndex.current=1;
-    workingUntil.current=0;idleWalkingState(true);setGesture(null);
+    const from=position.current.clone(),next=loungeRoute(from,false),to=next[next.length-1]??from;
+    if(!installRoute(next,from,to,"Đi tới khu giải trí")){idleMode.current="working";workingUntil.current=0;}
+    workingUntil.current=0;setGesture(null);
   };
 
   useEffect(()=>{
@@ -822,26 +831,31 @@ function HallCourier({ index, color, label, task, workTask, commandSignalKey, cl
         cleaningZoneIndex.current=0;
         cleaningState.current="toPickup";
         cleaningWaitUntil.current=0;
-        route.current=findOfficePath(position.current,HUB_PICKUP_POINT);
-        routeIndex.current=1;
+        const from=position.current.clone();
+        if(installRoute(findOfficePath(from,HUB_PICKUP_POINT),from,HUB_PICKUP_POINT,"Đến quả địa cầu nhận máy hút bụi")){
+          cleaningState.current="toPickup";
+        }else{
+          cleaningState.current="routeFailed";
+        }
         returningForCommand.current=false;
         idleStarted.current=false;
-        idleWalkingState(true);
         setGesture(null);
       }else if(cleaningJob.phase==="sweeping" && cleaningState.current==="awaitSweep"){
         cleaningZoneIndex.current=cleaningJob.zoneIndex;
         const zone=CLEANING_ZONES[cleaningJob.zoneIndex];
-        route.current=zone?findOfficePath(position.current,zone):[];
-        routeIndex.current=1;
-        cleaningState.current="toZone";
-        cleaningWaitUntil.current=0;
-        idleWalkingState(true);
+        const from=position.current.clone();
+        if(zone&&installRoute(findOfficePath(from,zone),from,zone,`Vệ sinh khu vực ${cleaningJob.zoneIndex+1}`)){
+          cleaningState.current="toZone";cleaningWaitUntil.current=0;
+        }else{
+          cleaningState.current="routeFailed";
+        }
       }else if(cleaningJob.phase==="returning" && cleaningState.current!=="toHub" && cleaningState.current!=="dropWait"){
-        route.current=findOfficePath(position.current,HUB_PICKUP_POINT);
-        routeIndex.current=1;
-        cleaningState.current="toHub";
-        cleaningWaitUntil.current=0;
-        idleWalkingState(true);
+        const from=position.current.clone();
+        if(installRoute(findOfficePath(from,HUB_PICKUP_POINT),from,HUB_PICKUP_POINT,"Quay về quả địa cầu trả máy hút bụi")){
+          cleaningState.current="toHub";cleaningWaitUntil.current=0;
+        }else{
+          cleaningState.current="routeFailed";
+        }
       }
     }else if(cleaningJob && cleaningJob.agent!==self && !task && !workTask){
       if(commandSignalKey!==null)seenCommandSignal.current=commandSignalKey;
@@ -861,10 +875,12 @@ function HallCourier({ index, color, label, task, workTask, commandSignalKey, cl
       if(cleaningState.current!=="idle"){
         if(carryingVacuum){
           cleaningState.current="interruptedToHub";
-          route.current=findOfficePath(position.current,HUB_PICKUP_POINT);
-          routeIndex.current=1;
-          cleaningWaitUntil.current=0;
-          idleWalkingState(true);
+          const from=position.current.clone();
+          if(installRoute(findOfficePath(from,HUB_PICKUP_POINT),from,HUB_PICKUP_POINT,"Khẩn cấp trả máy hút bụi")){
+            cleaningState.current="interruptedToHub";cleaningWaitUntil.current=0;
+          }else{
+            cleaningState.current="routeFailed";
+          }
         }else{
           cleaningState.current="idle";cleaningCycleKey.current=null;route.current=[];routeIndex.current=0;
           if(commandSignalKey!==null && seenCommandSignal.current!==commandSignalKey && !task && !workTask){
@@ -880,8 +896,12 @@ function HallCourier({ index, color, label, task, workTask, commandSignalKey, cl
       workStage.current="toDesk";
       idleMode.current="working";idleTargetRoom.current=null;
       idleStarted.current=false;
-      route.current=findOfficePath(position.current,desk);
-      routeIndex.current=1;
+      const from=position.current.clone();
+      if(!installRoute(findOfficePath(from,desk),from,desk,"Đến workstation nhận nhiệm vụ")){
+        workStage.current="routeFailed";
+      }else{
+        workStage.current="toDesk";
+      }
       workUntil.current=0;
       workReturning.current=false;
       idleWalkingState(true);
@@ -899,10 +919,17 @@ function HallCourier({ index, color, label, task, workTask, commandSignalKey, cl
     }
     if(task && activeTaskKey.current!==task.key){
       activeTaskKey.current=task.key;
+      const targetRoom=departments.find(item=>item.id===task.to);
+      const destination=targetRoom?roomVisitPoint(targetRoom,Math.abs(Math.round(position.current.x*10))):position.current.clone();
       const outward=buildHallRoute(position.current,task.to);
-      route.current=[...outward,...outward.slice(0,-1).reverse().map(point=>point.clone())];
-      destinationIndex.current=outward.length-1;
-      routeIndex.current=1;
+      if(outward.length<2){
+        route.current=[];routeIndex.current=0;
+        onNavigationError({agent:activeRobots[index],reason:`Di chuyển tới phòng ${task.to}`,from:position.current.toArray() as [number,number,number],to:destination.toArray() as [number,number,number]});
+      }else{
+        route.current=[...outward,...outward.slice(0,-1).reverse().map(point=>point.clone())];
+        destinationIndex.current=outward.length-1;
+        routeIndex.current=1;
+      }
       waitUntil.current=0;
       stopPhase.current=null;
       setGesture(null);
