@@ -404,3 +404,40 @@
 .boss-inline-confirm:disabled{opacity:.4;cursor:not-allowed}
 .boss-queue-preview .boss-section-title span{font-size:6px;letter-spacing:.3px;white-space:nowrap}
 @media(max-width:600px){.boss-capacity-bars{gap:5px}.boss-capacity-bars>div{padding:7px}.boss-capacity-bars small{font-size:6px}.boss-queue-preview .boss-section-title span{font-size:6px}}
+
+
+/* Global modal layer: every modal flow floats above the office instead of expanding page content. */
+.avp-dialog-backdrop{
+  position:fixed;inset:0;z-index:120;display:grid;place-items:center;
+  padding:clamp(12px,3vw,32px);background:rgba(2,9,15,.72);
+  -webkit-backdrop-filter:blur(9px);backdrop-filter:blur(9px);
+  animation:avp-dialog-fade .16s ease-out;
+}
+.avp-dialog{
+  position:relative;width:min(640px,100%);max-height:min(88dvh,820px);
+  overflow:auto;border:1px solid #66d9ca88;border-radius:18px;
+  background:linear-gradient(145deg,#0b202cfa,#081521fa 72%,#10182afa);
+  box-shadow:0 28px 90px #000b,0 0 34px #43d8ce20,inset 0 1px #d9fffa20;
+  color:#e6f5f2;overscroll-behavior:contain;
+}
+.boss-mode-dialog{padding:0}
+.boss-mode-dialog .boss-inline-mode{
+  padding:clamp(18px,4vw,30px);border:0;border-radius:18px;background:transparent;
+  gap:16px;
+}
+.boss-mode-dialog .boss-inline-mode-title b{font-size:clamp(13px,2vw,17px);letter-spacing:1.4px}
+.boss-mode-dialog .boss-inline-mode-title small{font-size:12px}
+.boss-mode-dialog .boss-inline-mode-options{gap:12px}
+.boss-mode-dialog .boss-inline-mode-options button{padding:16px;min-height:112px}
+.boss-mode-dialog .boss-inline-mode-options b{font-size:13px}
+.boss-mode-dialog .boss-inline-mode-options strong{font-size:12px}
+.boss-mode-dialog .boss-inline-mode-options small{font-size:11px}
+.boss-mode-dialog .boss-inline-runtime-note{padding:13px 15px;font-size:11px}
+.boss-mode-dialog .boss-inline-confirm{padding:15px;font-size:11px}
+@keyframes avp-dialog-fade{from{opacity:0}to{opacity:1}}
+@media(max-width:600px){
+  .avp-dialog-backdrop{padding:12px}
+  .avp-dialog{width:100%;max-height:88dvh;border-radius:15px}
+  .boss-mode-dialog .boss-inline-mode{padding:17px}
+  .boss-mode-dialog .boss-inline-mode-options button{padding:12px;min-height:100px}
+}
