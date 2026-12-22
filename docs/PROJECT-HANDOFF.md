@@ -1,57 +1,40 @@
-## Correct Boss/Agent focus framing and fixed-size 3D labels — 2026-12-22
-- Follow-up to the failed close-up fix. The prior `minDistance={9.5}` change only constrained OrbitControls input; it did not constrain CameraRig's programmatic focus destinations.
-- Confirmed focus destinations were still too close: Boss `[7.3,7.5,8.1]` and Agents at offsets `[5.2,7.5,±6.2]`.
-- Corrected focus destinations: Boss `[12,12,14]`; Agents offset `[9.5,11.5,±11]`. Existing default camera `[20,21,23]`, room geometry, robot scale/positions, and camera target points remain unchanged.
-- Removed distanceFactor scaling from Boss/Agent Html labels so text remains at authored CSS size instead of expanding as the camera approaches. CSS font sizes and label content are unchanged.
-- This directly addresses the giant/cropped Boss and Agent labels in the user's screenshot. Verify build/deploy on exact SHA; mobile Safari QA still required.
-- Checkpoint: `docs/checkpoints/2026-12-22-boss-agent-focus-framing-fix.md`.
-
-## 3D camera zoom clamp + Boss/Agent overlay stacking correction — 2026-12-22
-- User screenshot showed the 3D scene zoomed extremely close, clipping the office and enlarging Html labels.
-- Root cause confirmed in `src/office/OfficeScene.tsx`: OrbitControls allowed `minDistance={1}`, far below the intended room-view camera distances.
-- Raised minimum camera distance to 9.5. This preserves the existing default camera, selected Boss/Agent camera destinations, room geometry, and agent transforms while preventing extreme close zoom.
-- Corrected Boss/Agent detail stacking: `.detail-backdrop` z-index 35, selected detail panel z-index 60, and active Menu button z-index 20 with pointer events disabled and reduced opacity. This puts the Menu control behind the dim/blur veil.
-- No visual redesign, scene geometry changes, or agent movement changes.
-- Checkpoint: `docs/checkpoints/2026-12-22-camera-zoom-and-detail-overlay-fix.md`.
-- Verify exact-SHA GitHub Pages build and deploy; physical iPhone Safari QA remains pending.
-
-## Menu toggle moves behind modal/tab overlay — 2026-12-22
-- Corrected the previous mistake: the menu toggle had been set to z-index 130, which placed it ABOVE the shared modal layers (120–126).
-- New rule: while `.avp-dialog-backdrop` exists, `.office-menu-button` uses z-index 100, below the global/admin/workspace/terminal overlays, with `pointer-events:none` and reduced opacity. It can no longer be tapped through the modal.
-- Its top offset remains 88px desktop / 76px mobile, but the overlay covers it; after the tab closes, the normal menu button returns.
-- No menu behavior, content layout, or 3D scene changes.
-- Checkpoint: `docs/checkpoints/2026-12-22-menu-toggle-behind-dialog-overlay.md`.
-- GitHub Pages deploy must be verified against the exact commit SHA before confirming production.
-
-## Codex selection + Boss/Agent detail blur + lounge zoom removal — 2026-12-22
-- Applied as one atomic multi-file commit on `main`.
-- Web Codex option is selectable. Actual submission remains blocked with `CHỜ KẾT NỐI DESKTOP` until an authenticated Desktop bridge exists; no browser-side fake execution.
-- Boss Core and Agent detail panels mount a dedicated dim/blur backdrop. Menu mode stays clear because the backdrop exists only while `selected` is non-null and the Menu toggle clears selection.
-- Menu toggle shifts to 88px desktop / 76px mobile while Boss/Agent detail is open, then returns to the standard position.
-- Removed the `Sảnh giải trí` label, Lounge click handler, Lounge detail panel branch and Lounge camera-focus destination. Physical lounge space and autonomous Agent leisure routing remain.
-- No 3D room geometry, Agent transforms, office layout or default camera changes.
-- Checkpoint: `docs/checkpoints/2026-12-22-codex-agent-backdrop-lounge-removal.md`.
-- Verify exact-commit GitHub Pages build and deployment before confirming production.
-
-## Menu toggle modal offset — 2026-12-22
-- Code commit: `05ea30500b59730eb9747a6dc0bf591e65f2c011`; checkpoint: `docs/checkpoints/2026-12-22-menu-toggle-modal-offset.md`.
-- When `.avp-dialog-backdrop` is present, move `.office-menu-button` down to 88px desktop / 76px mobile and raise its z-index to 130 so it remains visible and usable above the modal layer.
-- Shared rule covers Boss runtime picker, cancel confirmation and other dialogs using the common backdrop. No modal layout, office scene or blur rules changed.
-- Verify Pages deployment for the final handoff SHA and manually inspect on mobile.
-
-## Remove global scene blur veil — 2026-12-22
-- Code commit: `bba5be478925ed07f41729af1d055c52fc01cbc1`; checkpoint: `docs/checkpoints/2026-12-22-remove-global-scene-blur.md`.
-- Root cause was `.office-app:has(.detail-panel)::before` in `src/styles.css`: a full-screen fixed pseudo-element dimmed the office and applied `backdrop-filter: blur(8px)` whenever a detail panel existed.
-- Removed the full-screen veil; detail panels keep their own local contrast. Menu toggle no-blur rules remain.
-- No 3D geometry/camera/agent layout changes. Verify exact-SHA Pages deployment and manually inspect on iPhone Safari.
-
-## Production menu clarity correction — 2026-12-22
-- Applied directly to `main`; code HEAD before docs: `2d702569abdf6bf554b8b1b9b49e544b6ba380c0`.
-- Menu toggle backdrop blur disabled in closed/open states; office root and canvas explicitly remain unfiltered and opaque.
-- Compact camera pullback set to [25,26,29]. Canvas DPR [1,1.2], antialias on; monitor mobile GPU load.
-- No 3D geometry, agent transform, layout, or default camera changes.
-- Checkpoint: `docs/checkpoints/2026-12-22-production-menu-clarity.md`.
-- GitHub Pages workflow triggers on main push. Exact final-SHA deployment must be verified; manual iPhone Safari QA remains outstanding.
+## Main integration PR #14 blocked — 2026-12-23
+- Draft integration PR: https://github.com/anhvanphongmaster/avp-ai-office/pull/14, base `main`, head `feature/unified-control-plane-validation-base-v7`.
+- GitHub reports `mergeable=false`; not merged and no production deployment.
+- Main HEAD `2ab682bd901fe8b7faf05a54f7842efd7ca4511c`; staging HEAD `491058d3959f78a7cc105a03a927354de7f8e44c`; merge base `810f8ab04fec8062e5c861f7b7cc266b51f04c2f`.
+- Divergence: 73 commits staging-only, 37 commits main-only.
+- Five overlapping paths need three-way resolution: `docs/AI-RUNTIME-ARCHITECTURE.md`, `docs/MOBILE-DESKTOP-BRIDGE-CONTRACT.md`, `docs/PROJECT-HANDOFF.md`, `src/App.tsx`, `src/styles.css`.
+- Preserve main-only `src/office/OfficeScene.tsx`, Boss UI validation workflow and all production UI checkpoints. Do not replace main tree with staging tree or choose one side wholesale for App/styles.
+- No PR #14 CI runs returned at checkpoint. Full Windows + frontend CI required after conflict resolution.
+- Immutable checkpoint: `docs/checkpoints/2026-12-23-main-integration-pr14-conflict-analysis.md` (created in commit `545cadf900aa7e3ccc94341699ed2c9fd1dee1aa`).
+- Next: create an integration branch from main, three-way merge staging changes while preserving main-only changes, run CI, then update PR #14 to that integration branch. Do not merge/deploy before clean CI.
+ 
+## PR #13 merged — dual-machine runtime orchestration (2026-12-23)
+- PR #13: https://github.com/anhvanphongmaster/avp-ai-office/pull/13 — MERGED by squash into `feature/unified-control-plane-validation-base-v7`, not main.
+- Merge commit / current branch HEAD at merge: `62d0d974c83dae9390bcda6647cc05df12560e94`.
+- PR head validated: `b80474d554d677dbd1ee2dbdaa21932c255579fd`; Windows CI succeeded on that exact SHA for push run `51119314975` and pull_request run `51119336312`.
+- Checkpoint: `docs/checkpoints/2026-12-23-pr13-dual-machine-runtime-merged.md` (checkpoint commit `430de129e695448e84860cc7b67d3a02a01d8496`).
+- Implemented/merged: dual NORMAL/CODEX lane routing policy, Runtime Connection Center and confirmation UI, NORMAL default, fail-closed NORMAL submission guard, and related native bridge/task-store changes.
+- Not implemented: signed-in ChatGPT runtime adapter; cross-PC authenticated heartbeat/readiness; distributed leases/fencing and shared durable state; peer-PC CODEX execution; real failover/failback; runtime-loss agent freeze/Boss warning; physical two-PC/Tailscale validation.
+- Safety: Phone task API remains disabled. NORMAL submission must remain blocked until an approved supported signed-in adapter is implemented and verified. Do not claim real dual-PC runtime execution.
+- Production: `main` was unchanged; last verified main HEAD before this merge was `2ab682bd901fe8b7faf05a54f7842efd7ca4511c`. No Pages deployment claimed.
+- Integration blocker: staging base `feature/unified-control-plane-validation-base-v7` was divergent from main (70 commits ahead, 37 behind before PR #13 merge). Do not merge this staging branch wholesale into main. Create a dedicated integration branch, reconcile/review dependencies and conflicts, then run CI on the exact resulting SHA and open a separate PR to main.
+- Related PRs #12 and #7 remain open Draft. PR #13 head included the PR #12 implementation plus eight later commits; PR #12 was not closed by this merge.
+- Rollback: revert squash commit `62d0d974c83dae9390bcda6647cc05df12560e94` on the staging branch; pre-merge branch HEAD was `9ad296b688de617e96f05f098f33b7186b69f863`.
+ 
+## Desktop Task Service Phase 2 — revised split-pool contract (2026-12-22)
+- Active work branch: `feature/desktop-task-service-phase2`; based on `feature/desktop-task-store-phase1` at `30d0208f973a54f54dd624109c865ad9fae72d68`.
+- Latest code commit: `321fb2821dc4be67971fe5fe98050a0d558c5ac9`; fresh Windows CI required.
+- Checkpoints: `docs/checkpoints/2026-12-22-task-service-phase2-capacity-contract.md`; `docs/checkpoints/2026-12-22-task-service-phase2-mode-policy.md`; `docs/checkpoints/2026-12-22-task-service-phase2-split-pool-validation.md`; `docs/checkpoints/2026-12-22-task-service-phase2-rustfmt-correction.md`; `docs/checkpoints/2026-12-22-task-service-phase2-waitlist-transitions.md`; `docs/checkpoints/2026-12-22-task-service-phase2-native-per-task-operations.md`.
+- Updated Phase 2 contract, Mobile/Desktop bridge contract, AI runtime architecture and security review.
+- User-confirmed admission limits: Normal 5 + Codex 3 = 8 theoretical admitted active tasks. Current execution slots remain Normal 0 (runtime unavailable), Codex 1 (serialized app-server).
+- Over-capacity tasks are held in bounded `waiting_capacity`, not admitted/running, and never silently auto-start.
+- Scheduler design: one global priority task; checkpoint-and-park rather than assumed process freeze; dependency-aware subtasks; per-agent locks; durable/idempotent handoffs; ETA range/confidence from measured data.
+- Web Codex: remote typed task intent through authenticated paired Desktop bridge; process and credentials remain Desktop-local. Pairing/bridge not implemented.
+- Native per-task create/update operations added; admission checks execute under the store mutex, overflow becomes `waiting_capacity`, React Desktop now diffs individual tasks, and full-snapshot save IPC is no longer registered. Update still accepts a complete task record; see latest checkpoint for remaining hardening.
+- Rust + React code changed in `src-tauri/src/task_store.rs`, `src-tauri/src/lib.rs`, and `src/App.tsx`. CI run `51056571426` targets predecessor `5b5ec140...`, not latest HEAD. No deployment.
+- Next: verify CI for latest HEAD; add Windows tests for atomic create/admission; narrow per-task update into field-specific intents; then implement the authenticated phone bridge.
+- Production main baseline: `295db636b717a45a99e3212aed110c97198e0b8f`; no production changes in this branch.
 
 ## Global Web modal flows deployed — 2026-12-22
 - Main: `f4a805517fdeacbb8d0ee89cc34080b2bd3c0c61`; PR #6 merged.
@@ -187,5 +170,3 @@
 - Task Store Phase 1 CI pass: `docs/checkpoints/2026-12-22-task-store-phase1-ci-pass.md`
 - Handoff protocol checkpoint: `docs/checkpoints/2026-12-22-handoff-protocol.md`
 - Checkpoint template: `docs/checkpoints/CHECKPOINT-TEMPLATE.md`
-
-- Deployment note: earlier Pages runs for the global blur fix were cancelled because consecutive pushes superseded each other. Re-trigger Pages once from the final handoff commit and verify build + deploy success for its exact SHA.

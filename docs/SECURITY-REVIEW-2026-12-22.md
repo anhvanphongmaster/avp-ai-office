@@ -26,7 +26,7 @@ This review does not claim that the application has been penetrated or that a vu
 1. **Compromised public frontend:** malicious JavaScript served by a compromised deployment attempts to use an existing phone session.
 2. **Stolen or replayed pairing/session credential:** an attacker tries to impersonate the paired phone.
 3. **Cross-origin request abuse:** an unrelated site attempts to trigger authenticated actions in the phone browser.
-4. **Unauthorized task escalation:** a client attempts to read another task, bypass the five-active-task limit, change task ownership, or invoke a forbidden runtime.
+4. **Unauthorized task escalation:** a client attempts to read another task, bypass the separate Normal-5 / Codex-3 admission limits, change task ownership, or invoke a forbidden runtime.
 5. **Command injection / confused deputy:** a task prompt or remote request is treated as a shell command, filesystem path, executable name, or raw Codex protocol message.
 6. **Host/network exposure:** the bridge accidentally binds to a LAN/public interface, or Tailscale Funnel/port forwarding is enabled.
 7. **Crash and replay:** network retries or a Desktop restart create duplicate work or falsely report an interrupted task as completed.
@@ -76,7 +76,7 @@ This review does not claim that the application has been penetrated or that a vu
 - Provide a local emergency action to revoke all phone sessions and stop the bridge.
 - Log security events without recording secrets or full sensitive prompts.
 - Show Desktop, bridge, network, and AI runtime readiness as separate states.
-- Test phone loss, token revocation, expired sessions, bad origins, repeated idempotency keys, five-task limit, Desktop restart, Wi-Fi outage, Tailscale disconnect, and runtime failure.
+- Test phone loss, token revocation, expired sessions, bad origins, repeated idempotency keys, Normal-5 / Codex-3 pool limits, Desktop restart, Wi-Fi outage, Tailscale disconnect, and runtime failure.
 
 ## Required negative tests
 
@@ -87,7 +87,7 @@ Remote control must not be enabled until all of these tests pass:
 - Requests from an unapproved Origin are rejected.
 - A stolen/revoked device cannot submit, read, reprioritize, or cancel tasks.
 - Duplicate submissions with one idempotency key create exactly one task.
-- A sixth active task is rejected by Desktop even when requests come from multiple clients.
+- A sixth admitted Normal task and a fourth admitted Codex task are rejected by Desktop even when requests come from multiple clients; admission and execution concurrency are checked separately.
 - A client cannot change task owner, status, progress, agent assignment, or completion evidence.
 - No phone request can invoke shell, arbitrary file access, or raw Codex JSON-RPC.
 - Codex mode is rejected from Web/mobile and remains available only through the approved Desktop path.
@@ -110,3 +110,12 @@ Remote control must not be enabled until all of these tests pass:
 - No Windows build or iPhone test has been run as part of this review.
 - Pairing, session tokens, authorization middleware, durable task storage, and production remote task APIs are **not implemented** by this document.
 - SIWC integration remains blocked pending confirmation of applicable terms, license, and eligibility.
+
+
+## Capacity policy update — 2026-12-22
+
+The user-confirmed target is 5 admitted Normal tasks plus 3 admitted Codex tasks. Do not implement this as one undifferentiated eight-task pool:
+- Normal pool admission limit: 5; current execution limit 0 because no approved Normal runtime is connected.
+- Codex pool admission limit: 3; current execution limit 1 because the current app-server integration is serialized.
+- A separate bounded `waiting_capacity` list is not admitted and must not auto-run without an explicit Desktop admission event.
+- Required negative tests: reject Normal admission #6, reject Codex admission #4, reject a second Codex execution while runningLimit=1, and verify cross-client concurrency cannot race past either admission limit.
