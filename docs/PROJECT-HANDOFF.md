@@ -220,3 +220,19 @@
 - Windows CI runs #124 `51093809087` and #125 `51093818992` were both in progress for current HEAD. Verify exact-head results before claiming validation.
 - New immutable checkpoint: `docs/checkpoints/2026-12-22-native-lifecycle-validation-pass3.md`, commit `dd253ed126f35c05f3ce5b325a4621d3d9855139`.
 - No merge, deployment, bridge, or 3D scene changes.
+
+
+## Latest implementation — Correlated Codex interrupt (2026-12-22)
+- Code branch `feature/unified-control-plane-v1`; exact HEAD `8d1f42f1c61cb063991f6092fb0f6f1d66c25b54`.
+- Added an atomic active-turn record pairing AVP task ID with Codex turn ID; no separate-lock task/turn correlation race.
+- Captures turn ID from the `turn/start` response and `turn/started` event.
+- Added a pending JSON-RPC response dispatcher and a 10-second acknowledgement wait for `turn/interrupt`.
+- Desktop cancellation persists `cancel_requested` then interrupts only if requested task ID exactly matches the active task in the same atomic record. No thread-wide fallback. Final terminal state still waits for `turn/completed`.
+- If turn ID is not yet available or interrupt acknowledgement fails, task remains `cancel_requested`; UI refreshes native state and allows retry.
+- Added tests for wrong-task rejection and missing turn ID; corrected a prior test fixture that incorrectly used simulation mode when testing Codex cancellation semantics.
+- Runs #124/#125 passed frontend build and rustfmt but failed 1 test out of 23 due that test fixture mismatch. Current exact HEAD is being validated by Windows CI push run #135 `51094732704`; do not claim green until it completes.
+- Draft PR #12 remains unmerged; no production deployment.
+- New immutable checkpoint: `docs/checkpoints/2026-12-22-correlated-codex-interrupt.md`, commit `b8b7ea93a19f22196dc0eb26aefaaba78e6c1dc7`.
+- Remaining: renderer full-record task creation; authenticated loopback bridge and pairing; Tailscale Serve; Supabase shared queue; PC replication, lease/fencing and failover.
+- Next: validate exact HEAD, then implement native task creation intent with native ID/time and persistent idempotency.
+- Rollback: previous lifecycle HEAD `5a99a7501d99091c5b9f811d1d11ddee9f285269`.
