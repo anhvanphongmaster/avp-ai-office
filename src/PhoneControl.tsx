@@ -90,7 +90,7 @@ export default function PhoneControl({onClose}:{onClose:()=>void}) {
 
   const pair = async() => {
     if(!host)return;
-    if(!/^\d{6}$/.test(pairCode.trim())){setError("Mã ghép đôi phải gồm 6–8 chữ số.");return;}
+    if(!/^\d{6}$/.test(pairCode.trim())){setError("Mã ghép đôi phải gồm đúng 6 chữ số.");return;}
     setBusy(true);setError("");setNotice("");
     try {
       const result=await request("/pair/exchange",{method:"POST",body:JSON.stringify({code:pairCode.trim(),clientName:"iPhone · Safari",clientRequestId:crypto.randomUUID()})});

@@ -1,11 +1,15 @@
 use crate::remote_access::{PairPoll, RemoteAccessManager};
 use http_body_util::{BodyExt, Full};
 use hyper::body::{Bytes, Incoming};
-use hyper::header::{HeaderName, ACCESS_CONTROL_ALLOW_HEADERS, ACCESS_CONTROL_ALLOW_METHODS, ACCESS_CONTROL_ALLOW_ORIGIN, ACCESS_CONTROL_MAX_AGE, CONTENT_LENGTH, CONTENT_TYPE, HOST, ORIGIN, VARY};
+use hyper::header::{
+    HeaderName, ACCESS_CONTROL_ALLOW_HEADERS, ACCESS_CONTROL_ALLOW_METHODS,
+    ACCESS_CONTROL_ALLOW_ORIGIN, ACCESS_CONTROL_MAX_AGE, CONTENT_LENGTH, CONTENT_TYPE, HOST,
+    ORIGIN, VARY,
+};
 use hyper::server::conn::http1;
 use hyper::service::service_fn;
 use hyper::{Method, Request, Response, StatusCode};
-use hyper_util::rt::TokioIo;
+use hyper_util::rt::{TokioIo, TokioTimer};
 use serde_json::{json, Value};
 use std::collections::{HashMap, VecDeque};
 use std::convert::Infallible;
@@ -23,16 +27,31 @@ const MAX_PER_MINUTE: usize = 120;
 const MAX_CONNECTIONS: usize = 32;
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(10);
 
-struct CachedPair { request_id: String, client_name: String, expires: Instant }
+struct CachedPair {
+    request_id: String,
+    client_name: String,
+    expires: Instant,
+}
 #[derive(Default)]
-struct RateLimiter { buckets: Mutex<HashMap<IpAddr, VecDeque<Instant>>> }
+struct RateLimiter {
+    buckets: Mutex<HashMap<IpAddr, VecDeque<Instant>>>,
+}
 impl RateLimiter {
     fn allow(&self, ip: IpAddr) -> bool {
         let now = Instant::now();
-        let Ok(mut buckets) = self.buckets.lock() else { return false };
+        let Ok(mut buckets) = self.buckets.lock() else {
+            return false;
+        };
         let bucket = buckets.entry(ip).or_default();
-        while bucket.front().is_some_and(|t| now.duration_since(*t) >= Duration::from_secs(60)) { bucket.pop_front(); }
-        if bucket.len() >= MAX_PER_MINUTE { return false; }
+        while bucket
+            .front()
+            .is_some_and(|t| now.duration_since(*t) >= Duration::from_secs(60))
+        {
+            bucket.pop_front();
+        }
+        if bucket.len() >= MAX_PER_MINUTE {
+            return false;
+        }
         bucket.push_back(now);
         true
     }
@@ -45,51 +64,99 @@ struct State {
 }
 impl State {
     fn new(pairing: RemoteAccessManager) -> Self {
-        Self { pairing, limiter: RateLimiter::default(), cache: Mutex::new(HashMap::new()), sequence: AtomicU64::new(1) }
+        Self {
+            pairing,
+            limiter: RateLimiter::default(),
+            cache: Mutex::new(HashMap::new()),
+            sequence: AtomicU64::new(1),
+        }
     }
-    fn request_id(&self) -> String { format!("bridge-{}", self.sequence.fetch_add(1, Ordering::Relaxed)) }
+    fn request_id(&self) -> String {
+        format!("bridge-{}", self.sequence.fetch_add(1, Ordering::Relaxed))
+    }
 }
 type Reply = Response<Full<Bytes>>;
 
 fn reply(status: StatusCode, body: Value, origin: &str, id: &str) -> Reply {
-    Response::builder().status(status)
+    Response::builder()
+        .status(status)
         .header(CONTENT_TYPE, "application/json; charset=utf-8")
         .header("Cache-Control", "no-store")
         .header("X-Content-Type-Options", "nosniff")
         .header(ACCESS_CONTROL_ALLOW_ORIGIN, origin)
         .header(VARY, "Origin")
         .header("X-AVP-Request-Id", id)
-        .body(Full::new(Bytes::from(serde_json::to_vec(&body).unwrap_or_else(|_| b"{}".to_vec()))))
+        .body(Full::new(Bytes::from(
+            serde_json::to_vec(&body).unwrap_or_else(|_| b"{}".to_vec()),
+        )))
         .expect("static bridge response headers are valid")
 }
-fn error(status: StatusCode, code: &str, message: &str, origin: &str, id: &str, retryable: bool) -> Reply {
-    reply(status, json!({"error":{"code":code,"message":message,"retryable":retryable,"requestId":id}}), origin, id)
+fn error(
+    status: StatusCode,
+    code: &str,
+    message: &str,
+    origin: &str,
+    id: &str,
+    retryable: bool,
+) -> Reply {
+    reply(
+        status,
+        json!({"error":{"code":code,"message":message,"retryable":retryable,"requestId":id}}),
+        origin,
+        id,
+    )
 }
 fn header<'a>(req: &'a Request<Incoming>, name: HeaderName) -> Option<&'a str> {
     let all = req.headers().get_all(name);
-    if all.iter().count() != 1 { return None; }
+    if all.iter().count() != 1 {
+        return None;
+    }
     all.iter().next()?.to_str().ok()
 }
 fn valid_host(host: &str) -> bool {
-    if host.len() > 253 || host.contains(':') || host.ends_with('.') || !host.is_ascii() || !host.ends_with(".ts.net") { return false; }
+    if host.len() > 253
+        || host.contains(':')
+        || host.ends_with('.')
+        || !host.is_ascii()
+        || !host.ends_with(".ts.net")
+    {
+        return false;
+    }
     let labels: Vec<_> = host.split('.').collect();
-    labels.len() >= 4 && labels.iter().all(|label| !label.is_empty() && label.len() <= 63
-        && !label.starts_with('-') && !label.ends_with('-')
-        && label.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-'))
+    labels.len() >= 4
+        && labels.iter().all(|label| {
+            !label.is_empty()
+                && label.len() <= 63
+                && !label.starts_with('-')
+                && !label.ends_with('-')
+                && label
+                    .bytes()
+                    .all(|b| b.is_ascii_alphanumeric() || b == b'-')
+        })
 }
 fn valid_login(login: &str) -> bool {
-    !login.is_empty() && login.len() <= 254 && login.is_ascii()
-        && !login.bytes().any(|b| b.is_ascii_control() || b.is_ascii_whitespace())
+    !login.is_empty()
+        && login.len() <= 254
+        && login.is_ascii()
+        && !login
+            .bytes()
+            .any(|b| b.is_ascii_control() || b.is_ascii_whitespace())
 }
 fn valid_cors_headers(value: &str) -> bool {
-    value.split(',').all(|h| matches!(h.trim().to_ascii_lowercase().as_str(),
-        "authorization" | "content-type" | "idempotency-key"))
+    value.split(',').all(|h| {
+        matches!(
+            h.trim().to_ascii_lowercase().as_str(),
+            "authorization" | "content-type" | "idempotency-key"
+        )
+    })
 }
 async fn bounded_body(mut body: Incoming) -> Result<Vec<u8>, ()> {
     let mut out = Vec::new();
     while let Some(frame) = body.frame().await {
         let data = frame.map_err(|_| ())?.into_data().map_err(|_| ())?;
-        if out.len().saturating_add(data.len()) > MAX_BODY { return Err(()); }
+        if out.len().saturating_add(data.len()) > MAX_BODY {
+            return Err(());
+        }
         out.extend_from_slice(&data);
     }
     Ok(out)
@@ -98,156 +165,443 @@ async fn handle(req: Request<Incoming>, state: Arc<State>, peer: SocketAddr) -> 
     let id = state.request_id();
     let origin = match header(&req, ORIGIN) {
         Some(v) if v == ALLOWED_ORIGIN => v,
-        _ => return error(StatusCode::FORBIDDEN, "ORIGIN_NOT_ALLOWED", "Origin không được phép.", "", &id, false),
+        _ => {
+            return error(
+                StatusCode::FORBIDDEN,
+                "ORIGIN_NOT_ALLOWED",
+                "Origin không được phép.",
+                "",
+                &id,
+                false,
+            )
+        }
     };
     if !header(&req, HOST).is_some_and(valid_host) {
-        return error(StatusCode::BAD_REQUEST, "HOST_NOT_ALLOWED", "Chỉ chấp nhận Host thuộc Tailscale Serve.", origin, &id, false);
+        return error(
+            StatusCode::BAD_REQUEST,
+            "HOST_NOT_ALLOWED",
+            "Chỉ chấp nhận Host thuộc Tailscale Serve.",
+            origin,
+            &id,
+            false,
+        );
     }
-    if !header(&req, HeaderName::from_static("tailscale-user-login")).is_some_and(valid_login) {
-        return error(StatusCode::FORBIDDEN, "TAILSCALE_IDENTITY_REQUIRED", "Yêu cầu phải đi qua Tailscale Serve đã xác thực.", origin, &id, false);
-    }
+    let tailscale_login = match header(&req, HeaderName::from_static("tailscale-user-login")) {
+        Some(value) if valid_login(value) => value,
+        _ => {
+            return error(
+                StatusCode::FORBIDDEN,
+                "TAILSCALE_IDENTITY_REQUIRED",
+                "Yêu cầu phải đi qua Tailscale Serve đã xác thực.",
+                origin,
+                &id,
+                false,
+            )
+        }
+    };
     if !state.limiter.allow(peer.ip()) {
-        return error(StatusCode::TOO_MANY_REQUESTS, "RATE_LIMITED", "Quá nhiều yêu cầu; hãy thử lại sau.", origin, &id, true);
+        return error(
+            StatusCode::TOO_MANY_REQUESTS,
+            "RATE_LIMITED",
+            "Quá nhiều yêu cầu; hãy thử lại sau.",
+            origin,
+            &id,
+            true,
+        );
     }
     if req.method() == Method::OPTIONS {
-        let method = req.headers().get("access-control-request-method").and_then(|v| v.to_str().ok()).unwrap_or("");
-        let headers = req.headers().get("access-control-request-headers").and_then(|v| v.to_str().ok()).unwrap_or("");
+        let method = req
+            .headers()
+            .get("access-control-request-method")
+            .and_then(|v| v.to_str().ok())
+            .unwrap_or("");
+        let headers = req
+            .headers()
+            .get("access-control-request-headers")
+            .and_then(|v| v.to_str().ok())
+            .unwrap_or("");
         if !matches!(method, "GET" | "POST" | "DELETE") || !valid_cors_headers(headers) {
-            return error(StatusCode::FORBIDDEN, "PREFLIGHT_NOT_ALLOWED", "CORS preflight không được phép.", origin, &id, false);
+            return error(
+                StatusCode::FORBIDDEN,
+                "PREFLIGHT_NOT_ALLOWED",
+                "CORS preflight không được phép.",
+                origin,
+                &id,
+                false,
+            );
         }
-        return Response::builder().status(StatusCode::NO_CONTENT)
+        return Response::builder()
+            .status(StatusCode::NO_CONTENT)
             .header(ACCESS_CONTROL_ALLOW_ORIGIN, origin)
             .header(ACCESS_CONTROL_ALLOW_METHODS, "GET, POST, DELETE, OPTIONS")
-            .header(ACCESS_CONTROL_ALLOW_HEADERS, "Authorization, Content-Type, Idempotency-Key")
-            .header(ACCESS_CONTROL_MAX_AGE, "300").header(VARY, "Origin")
-            .header("Cache-Control", "no-store").body(Full::new(Bytes::new()))
+            .header(
+                ACCESS_CONTROL_ALLOW_HEADERS,
+                "Authorization, Content-Type, Idempotency-Key",
+            )
+            .header(ACCESS_CONTROL_MAX_AGE, "300")
+            .header(VARY, "Origin")
+            .header("Cache-Control", "no-store")
+            .body(Full::new(Bytes::new()))
             .expect("static preflight headers are valid");
     }
-    if req.uri().query().is_some() || req.uri().authority().is_some() || req.uri().scheme().is_some() {
-        return error(StatusCode::BAD_REQUEST, "INVALID_REQUEST_TARGET", "Request target không hợp lệ.", origin, &id, false);
+    if req.uri().query().is_some()
+        || req.uri().authority().is_some()
+        || req.uri().scheme().is_some()
+    {
+        return error(
+            StatusCode::BAD_REQUEST,
+            "INVALID_REQUEST_TARGET",
+            "Request target không hợp lệ.",
+            origin,
+            &id,
+            false,
+        );
     }
     let path = req.uri().path();
     if req.method() == Method::GET && path == "/api/v1/health" {
-        return reply(StatusCode::OK, json!({"status":"online","desktop":{"name":"AVP AI OFFICE Desktop"},"bridge":{"protocolVersion":1}}), origin, &id);
+        return reply(
+            StatusCode::OK,
+            json!({"status":"online","desktop":{"name":"AVP AI OFFICE Desktop"},"bridge":{"protocolVersion":1}}),
+            origin,
+            &id,
+        );
     }
     if req.method() == Method::POST && path == "/api/v1/pair/exchange" {
-        let content_type = req.headers().get(CONTENT_TYPE).and_then(|v| v.to_str().ok()).unwrap_or("");
+        let content_type = req
+            .headers()
+            .get(CONTENT_TYPE)
+            .and_then(|v| v.to_str().ok())
+            .unwrap_or("");
         if content_type.split(';').next().unwrap_or("").trim() != "application/json" {
-            return error(StatusCode::UNSUPPORTED_MEDIA_TYPE, "CONTENT_TYPE_REQUIRED", "Yêu cầu Content-Type application/json.", origin, &id, false);
+            return error(
+                StatusCode::UNSUPPORTED_MEDIA_TYPE,
+                "CONTENT_TYPE_REQUIRED",
+                "Yêu cầu Content-Type application/json.",
+                origin,
+                &id,
+                false,
+            );
         }
-        if req.headers().get(CONTENT_LENGTH).and_then(|v| v.to_str().ok()).and_then(|v| v.parse::<usize>().ok()).is_some_and(|n| n > MAX_BODY) {
-            return error(StatusCode::PAYLOAD_TOO_LARGE, "BODY_TOO_LARGE", "Nội dung yêu cầu vượt giới hạn.", origin, &id, false);
+        if req
+            .headers()
+            .get(CONTENT_LENGTH)
+            .and_then(|v| v.to_str().ok())
+            .and_then(|v| v.parse::<usize>().ok())
+            .is_some_and(|n| n > MAX_BODY)
+        {
+            return error(
+                StatusCode::PAYLOAD_TOO_LARGE,
+                "BODY_TOO_LARGE",
+                "Nội dung yêu cầu vượt giới hạn.",
+                origin,
+                &id,
+                false,
+            );
         }
         let bytes = match bounded_body(req.into_body()).await {
             Ok(v) => v,
-            Err(_) => return error(StatusCode::PAYLOAD_TOO_LARGE, "BODY_TOO_LARGE_OR_INVALID", "Nội dung quá lớn hoặc không hợp lệ.", origin, &id, false),
+            Err(_) => {
+                return error(
+                    StatusCode::PAYLOAD_TOO_LARGE,
+                    "BODY_TOO_LARGE_OR_INVALID",
+                    "Nội dung quá lớn hoặc không hợp lệ.",
+                    origin,
+                    &id,
+                    false,
+                )
+            }
         };
         let value: Value = match serde_json::from_slice(&bytes) {
             Ok(v) => v,
-            Err(_) => return error(StatusCode::BAD_REQUEST, "INVALID_JSON", "JSON không hợp lệ.", origin, &id, false),
+            Err(_) => {
+                return error(
+                    StatusCode::BAD_REQUEST,
+                    "INVALID_JSON",
+                    "JSON không hợp lệ.",
+                    origin,
+                    &id,
+                    false,
+                )
+            }
         };
         let Some(obj) = value.as_object() else {
-            return error(StatusCode::BAD_REQUEST, "INVALID_REQUEST", "Body phải là JSON object.", origin, &id, false);
+            return error(
+                StatusCode::BAD_REQUEST,
+                "INVALID_REQUEST",
+                "Body phải là JSON object.",
+                origin,
+                &id,
+                false,
+            );
         };
         let code = obj.get("code").and_then(Value::as_str).unwrap_or("");
         let name = obj.get("clientName").and_then(Value::as_str).unwrap_or("");
-        let client_id = obj.get("clientRequestId").and_then(Value::as_str).unwrap_or("");
-        if obj.len() != 3 || code.len() != 6 || !code.bytes().all(|b| b.is_ascii_digit())
-            || name.is_empty() || name.len() > 48 || name.chars().any(char::is_control)
+        let client_id = obj
+            .get("clientRequestId")
+            .and_then(Value::as_str)
+            .unwrap_or("");
+        if obj.len() != 3
+            || code.len() != 6
+            || !code.bytes().all(|b| b.is_ascii_digit())
+            || name.is_empty()
+            || name.len() > 48
+            || name.chars().any(char::is_control)
             || !(16..=64).contains(&client_id.len())
-            || !client_id.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-') {
-            return error(StatusCode::BAD_REQUEST, "INVALID_REQUEST", "Thông tin ghép đôi không hợp lệ.", origin, &id, false);
+            || !client_id
+                .bytes()
+                .all(|b| b.is_ascii_alphanumeric() || b == b'-')
+        {
+            return error(
+                StatusCode::BAD_REQUEST,
+                "INVALID_REQUEST",
+                "Thông tin ghép đôi không hợp lệ.",
+                origin,
+                &id,
+                false,
+            );
+        }
+        let mut client_label = format!("{} · {}", tailscale_login, name);
+        while client_label.len() > 64 {
+            client_label.pop();
         }
         let cached = {
             let now = Instant::now();
             let Ok(mut cache) = state.cache.lock() else {
-                return error(StatusCode::SERVICE_UNAVAILABLE, "PAIRING_UNAVAILABLE", "Dịch vụ ghép đôi tạm thời không khả dụng.", origin, &id, true);
+                return error(
+                    StatusCode::SERVICE_UNAVAILABLE,
+                    "PAIRING_UNAVAILABLE",
+                    "Dịch vụ ghép đôi tạm thời không khả dụng.",
+                    origin,
+                    &id,
+                    true,
+                );
             };
             cache.retain(|_, v| v.expires > now);
-            cache.get(client_id).map(|v| (v.request_id.clone(), v.client_name.clone()))
+            cache
+                .get(client_id)
+                .map(|v| (v.request_id.clone(), v.client_name.clone()))
         };
         if let Some((request_id, cached_name)) = cached {
-            if cached_name != name {
-                return error(StatusCode::CONFLICT, "IDEMPOTENCY_CONFLICT", "clientRequestId đã dùng cho yêu cầu khác.", origin, &id, false);
+            if cached_name != client_label {
+                return error(
+                    StatusCode::CONFLICT,
+                    "IDEMPOTENCY_CONFLICT",
+                    "clientRequestId đã dùng cho yêu cầu khác.",
+                    origin,
+                    &id,
+                    false,
+                );
             }
-            return reply(StatusCode::ACCEPTED, json!({"status":"pending","requestId":request_id}), origin, &id);
+            return reply(
+                StatusCode::ACCEPTED,
+                json!({"status":"pending","requestId":request_id}),
+                origin,
+                &id,
+            );
         }
-        match state.pairing.request_pair(code, name) {
+        match state.pairing.request_pair(code, &client_label) {
             Ok(pair_id) => {
                 if let Ok(mut cache) = state.cache.lock() {
-                    cache.insert(client_id.to_string(), CachedPair { request_id:pair_id.clone(), client_name:name.to_string(), expires:Instant::now()+Duration::from_secs(120) });
+                    cache.insert(
+                        client_id.to_string(),
+                        CachedPair {
+                            request_id: pair_id.clone(),
+                            client_name: client_label.clone(),
+                            expires: Instant::now() + Duration::from_secs(120),
+                        },
+                    );
                 }
-                reply(StatusCode::ACCEPTED, json!({"status":"pending","requestId":pair_id}), origin, &id)
+                reply(
+                    StatusCode::ACCEPTED,
+                    json!({"status":"pending","requestId":pair_id}),
+                    origin,
+                    &id,
+                )
             }
-            Err(_) => error(StatusCode::BAD_REQUEST, "PAIRING_CODE_REJECTED", "Mã ghép đôi không hợp lệ, hết hạn hoặc đang có yêu cầu chờ.", origin, &id, false),
+            Err(_) => error(
+                StatusCode::BAD_REQUEST,
+                "PAIRING_CODE_REJECTED",
+                "Mã ghép đôi không hợp lệ, hết hạn hoặc đang có yêu cầu chờ.",
+                origin,
+                &id,
+                false,
+            ),
         }
     } else if req.method() == Method::POST && path == "/api/v1/pair/poll" {
-        let content_type = req.headers().get(CONTENT_TYPE).and_then(|v| v.to_str().ok()).unwrap_or("");
+        let content_type = req
+            .headers()
+            .get(CONTENT_TYPE)
+            .and_then(|v| v.to_str().ok())
+            .unwrap_or("");
         if content_type.split(';').next().unwrap_or("").trim() != "application/json" {
-            return error(StatusCode::UNSUPPORTED_MEDIA_TYPE, "CONTENT_TYPE_REQUIRED", "Yêu cầu Content-Type application/json.", origin, &id, false);
+            return error(
+                StatusCode::UNSUPPORTED_MEDIA_TYPE,
+                "CONTENT_TYPE_REQUIRED",
+                "Yêu cầu Content-Type application/json.",
+                origin,
+                &id,
+                false,
+            );
         }
         let bytes = match bounded_body(req.into_body()).await {
             Ok(v) => v,
-            Err(_) => return error(StatusCode::PAYLOAD_TOO_LARGE, "BODY_TOO_LARGE_OR_INVALID", "Nội dung quá lớn hoặc không hợp lệ.", origin, &id, false),
+            Err(_) => {
+                return error(
+                    StatusCode::PAYLOAD_TOO_LARGE,
+                    "BODY_TOO_LARGE_OR_INVALID",
+                    "Nội dung quá lớn hoặc không hợp lệ.",
+                    origin,
+                    &id,
+                    false,
+                )
+            }
         };
         let value: Value = match serde_json::from_slice(&bytes) {
             Ok(v) => v,
-            Err(_) => return error(StatusCode::BAD_REQUEST, "INVALID_JSON", "JSON không hợp lệ.", origin, &id, false),
+            Err(_) => {
+                return error(
+                    StatusCode::BAD_REQUEST,
+                    "INVALID_JSON",
+                    "JSON không hợp lệ.",
+                    origin,
+                    &id,
+                    false,
+                )
+            }
         };
         let Some(obj) = value.as_object() else {
-            return error(StatusCode::BAD_REQUEST, "INVALID_REQUEST", "Body phải là JSON object.", origin, &id, false);
+            return error(
+                StatusCode::BAD_REQUEST,
+                "INVALID_REQUEST",
+                "Body phải là JSON object.",
+                origin,
+                &id,
+                false,
+            );
         };
         let pair_id = obj.get("requestId").and_then(Value::as_str).unwrap_or("");
-        if obj.len() != 1 || !pair_id.starts_with("pair-") || pair_id.len() != 37
-            || !pair_id[5..].bytes().all(|b| b.is_ascii_hexdigit()) {
-            return error(StatusCode::BAD_REQUEST, "INVALID_PAIR_REQUEST", "Mã yêu cầu ghép đôi không hợp lệ.", origin, &id, false);
+        if obj.len() != 1
+            || !pair_id.starts_with("pair-")
+            || pair_id.len() != 37
+            || !pair_id[5..].bytes().all(|b| b.is_ascii_hexdigit())
+        {
+            return error(
+                StatusCode::BAD_REQUEST,
+                "INVALID_PAIR_REQUEST",
+                "Mã yêu cầu ghép đôi không hợp lệ.",
+                origin,
+                &id,
+                false,
+            );
         }
         match state.pairing.poll_pair(pair_id) {
-            Ok(PairPoll::Pending) => reply(StatusCode::ACCEPTED, json!({"status":"pending"}), origin, &id),
-            Ok(PairPoll::Approved { session_token, expires_in_seconds }) =>
-                reply(StatusCode::OK, json!({"status":"approved","sessionToken":session_token,"expiresInSeconds":expires_in_seconds}), origin, &id),
-            Err(_) => error(StatusCode::GONE, "PAIR_REQUEST_EXPIRED_OR_CONSUMED", "Yêu cầu đã hết hạn, bị từ chối hoặc token đã được cấp.", origin, &id, false),
+            Ok(PairPoll::Pending) => reply(
+                StatusCode::ACCEPTED,
+                json!({"status":"pending"}),
+                origin,
+                &id,
+            ),
+            Ok(PairPoll::Approved {
+                session_token,
+                expires_in_seconds,
+            }) => reply(
+                StatusCode::OK,
+                json!({"status":"approved","sessionToken":session_token,"expiresInSeconds":expires_in_seconds}),
+                origin,
+                &id,
+            ),
+            Err(_) => error(
+                StatusCode::GONE,
+                "PAIR_REQUEST_EXPIRED_OR_CONSUMED",
+                "Yêu cầu đã hết hạn, bị từ chối hoặc token đã được cấp.",
+                origin,
+                &id,
+                false,
+            ),
         }
     } else {
-        error(StatusCode::NOT_FOUND, "NOT_FOUND", "Endpoint chưa được mở trong giai đoạn bridge hiện tại.", origin, &id, false)
+        error(
+            StatusCode::NOT_FOUND,
+            "NOT_FOUND",
+            "Endpoint chưa được mở trong giai đoạn bridge hiện tại.",
+            origin,
+            &id,
+            false,
+        )
     }
 }
 
 pub fn start(pairing: RemoteAccessManager) -> Result<(), String> {
-    let listener = StdTcpListener::bind(("127.0.0.1", LOOPBACK_BRIDGE_PORT)).map_err(|e| format!("Không mở được loopback bridge: {e}"))?;
-    listener.set_nonblocking(true).map_err(|e| format!("Không cấu hình được loopback bridge: {e}"))?;
-    let runtime = tokio::runtime::Builder::new_multi_thread().worker_threads(2).enable_all().build()
+    let listener = StdTcpListener::bind(("127.0.0.1", LOOPBACK_BRIDGE_PORT))
+        .map_err(|e| format!("Không mở được loopback bridge: {e}"))?;
+    listener
+        .set_nonblocking(true)
+        .map_err(|e| format!("Không cấu hình được loopback bridge: {e}"))?;
+    let runtime = tokio::runtime::Builder::new_multi_thread()
+        .worker_threads(2)
+        .enable_all()
+        .build()
         .map_err(|e| format!("Không khởi tạo được bridge runtime: {e}"))?;
     let state = Arc::new(State::new(pairing));
-    std::thread::Builder::new().name("avp-loopback-bridge".into()).spawn(move || {
-        runtime.block_on(async move {
-            let Ok(listener) = TcpListener::from_std(listener) else { return };
-            let slots = Arc::new(Semaphore::new(MAX_CONNECTIONS));
-            loop {
-                let Ok((stream, peer)) = listener.accept().await else { continue };
-                let Ok(permit) = slots.clone().try_acquire_owned() else { drop(stream); continue };
-                let state = state.clone();
-                tokio::spawn(async move {
-                    let service = service_fn(move |req: Request<Incoming>| {
-                        let state = state.clone();
-                        async move {
-                            let result = tokio::time::timeout(REQUEST_TIMEOUT, handle(req, state, peer)).await;
-                            let response = result.unwrap_or_else(|_| error(StatusCode::REQUEST_TIMEOUT, "REQUEST_TIMEOUT", "Yêu cầu quá thời gian xử lý.", ALLOWED_ORIGIN, "timeout", true));
-                            Ok::<Reply, Infallible>(response)
-                        }
+    std::thread::Builder::new()
+        .name("avp-loopback-bridge".into())
+        .spawn(move || {
+            runtime.block_on(async move {
+                let Ok(listener) = TcpListener::from_std(listener) else {
+                    return;
+                };
+                let slots = Arc::new(Semaphore::new(MAX_CONNECTIONS));
+                loop {
+                    let Ok((stream, peer)) = listener.accept().await else {
+                        continue;
+                    };
+                    let Ok(permit) = slots.clone().try_acquire_owned() else {
+                        drop(stream);
+                        continue;
+                    };
+                    let state = state.clone();
+                    tokio::spawn(async move {
+                        let service = service_fn(move |req: Request<Incoming>| {
+                            let state = state.clone();
+                            async move {
+                                let result =
+                                    tokio::time::timeout(REQUEST_TIMEOUT, handle(req, state, peer))
+                                        .await;
+                                let response = result.unwrap_or_else(|_| {
+                                    error(
+                                        StatusCode::REQUEST_TIMEOUT,
+                                        "REQUEST_TIMEOUT",
+                                        "Yêu cầu quá thời gian xử lý.",
+                                        ALLOWED_ORIGIN,
+                                        "timeout",
+                                        true,
+                                    )
+                                });
+                                Ok::<Reply, Infallible>(response)
+                            }
+                        });
+                        let _permit = permit;
+                        let mut http = http1::Builder::new();
+                        http.timer(TokioTimer::new())
+                            .header_read_timeout(Duration::from_secs(5))
+                            .max_headers(32)
+                            .max_header_size(16 * 1024)
+                            .max_buf_size(16 * 1024)
+                            .keep_alive(false);
+                        let _ = http
+                            .serve_connection(TokioIo::new(stream), service)
+                            .await;
                     });
-                    let _permit = permit;
-                    let _ = http1::Builder::new().max_buf_size(16 * 1024).serve_connection(TokioIo::new(stream), service).await;
-                });
-            }
-        });
-    }).map_err(|e| format!("Không khởi chạy được loopback bridge: {e}"))?;
+                }
+            });
+        })
+        .map_err(|e| format!("Không khởi chạy được loopback bridge: {e}"))?;
     Ok(())
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{valid_cors_headers, valid_host, valid_login};
+    use super::{valid_cors_headers, valid_host, valid_login, RateLimiter, MAX_PER_MINUTE};
     #[test]
     fn only_tailnet_fqdn_hosts_are_accepted() {
         assert!(valid_host("desktop.tailnet.ts.net"));
@@ -268,5 +622,15 @@ mod tests {
         assert!(valid_cors_headers("authorization, content-type"));
         assert!(valid_cors_headers(""));
         assert!(!valid_cors_headers("authorization, x-arbitrary-header"));
+    }
+
+    #[test]
+    fn rate_limiter_caps_requests_per_loopback_peer() {
+        let limiter = RateLimiter::default();
+        let peer = "127.0.0.1".parse().unwrap();
+        for _ in 0..MAX_PER_MINUTE {
+            assert!(limiter.allow(peer));
+        }
+        assert!(!limiter.allow(peer));
     }
 }
