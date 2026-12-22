@@ -52,7 +52,7 @@ export default function App() {
     try { return JSON.parse(window.localStorage.getItem("avp-boss-tasks-v1") || "[]") as BossTask[]; } catch { return []; }
   });
   const [simulationEnabled, setSimulationEnabled] = useState(false);
-  const [simulationStep, setSimulationStep] = useState(0);
+  const [simulationStep] = useState(0);
   const simulationStages = [
     { agent: "BOSS", action: "Tiếp nhận yêu cầu và phân rã mục tiêu", task: "Đang phân tích yêu cầu và chuẩn bị điều phối." },
     { agent: "RESEARCH", action: "Thu thập và xác minh thông tin", task: "Research đang nghiên cứu và xác minh dữ liệu đầu vào." },
