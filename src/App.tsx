@@ -60,6 +60,7 @@ export default function App() {
   const [selected, setSelected] = useState<AreaId>(null);
   const [dispatches, setDispatches] = useState<{ from: RoomId; to: RoomId; key: number }[]>([]);
   const [simulationJobs, setSimulationJobs] = useState<{ agent: RoomId; key: number; taskId: string }[]>([]);
+  const [workstationReadyTaskId, setWorkstationReadyTaskId] = useState<string | null>(null);
   const [broadcastKey, setBroadcastKey] = useState<number | null>(null);
   const [prioritySignalKey, setPrioritySignalKey] = useState<number | null>(null);
   const [agentBrain, setAgentBrain] = useState<AgentBrain>(() => { try { return JSON.parse(window.localStorage.getItem("avp-agent-brain-v1") || "{}") as AgentBrain; } catch { return {} as AgentBrain; } });
@@ -93,7 +94,8 @@ export default function App() {
   const activeTasks=tasks.filter((task)=>task.status==="queued"||task.status==="running").sort((x,y)=>Number(y.priority)-Number(x.priority)||x.createdAt.localeCompare(y.createdAt));
   useEffect(() => {
     const head=activeTasks[0];
-    if(!head || head.mode!=="codex" || head.status!=="queued" || !codexThread || codexSendingTaskId) return;
+    if(!head || head.mode!=="codex" || head.status!=="queued" || !codexThread || codexSendingTaskId || workstationReadyTaskId!==head.id) return;
+    setWorkstationReadyTaskId((current)=>current===head.id?null:current);
     setCodexSendingTaskId(head.id);
     setCodexBusy(true);
     setCodexError("");
@@ -118,7 +120,7 @@ export default function App() {
       setTasks((current)=>current.map((task)=>task.id===head.id?{...task,status:"failed"}:task));
       setTaskError(String(error));
     }).finally(()=>{setCodexSendingTaskId(null);setCodexBusy(false);});
-  },[activeTasks[0]?.id,activeTasks[0]?.status,codexThread,codexSendingTaskId]);
+  },[activeTasks[0]?.id,activeTasks[0]?.status,codexThread,codexSendingTaskId,workstationReadyTaskId]);
 
   const todayTasks=tasks.filter((task)=>(task.status==="completed"||task.status==="cancelled")&&localDayKey(task.completedAt??task.createdAt)===localDayKey(new Date().toISOString())).sort((x,y)=>(y.completedAt||"").localeCompare(x.completedAt||""));
   const addBossTask = async () => {
@@ -146,6 +148,7 @@ export default function App() {
       setSimulationJobs(current=>[...current,{agent:firstAgent,key:jobKey,taskId:task.id}]);
       setTasks(current=>[...current,{...task,status:"running",selectedAgents:workflow,progress:0}]);
     }
+    setWorkstationReadyTaskId(null);
     setBroadcastKey(Date.now());
     const receivedAt = new Date().toISOString();
     setAgentBrain((brain) => Object.fromEntries(departments.map((room) => [room.id, [...(brain[room.id] ?? []), { id:`signal-${task.id}-${room.id}`, taskId:task.id, taskTitle:task.title, content:`BOSS BROADCAST · THÔNG BÁO NHIỆM VỤ; CHỈ AGENT ĐƯỢC PHÂN CÔNG MỚI BẮT ĐẦU XỬ LÝ.\n${task.prompt}`, kind:"signal" as const, priority:false, createdAt:receivedAt }].slice(-100)])) as AgentBrain);
@@ -159,6 +162,8 @@ export default function App() {
     if(!window.confirm(`Bạn có chắc muốn huỷ nhiệm vụ “${target.title}” không?`)) return;
     setTasks(current=>current.map(task=>task.id===id?{...task,status:"cancelled"}:task));
     setSimulationJobs(current=>current.filter(job=>job.taskId!==id));
+    setWorkstationReadyTaskId((current)=>current===id?null:current);
+    setBroadcastKey(Date.now());
     setSimulationLogs(current=>[...current,{time:new Date().toLocaleTimeString("vi-VN",{hour12:false}),agent:"BOSS",action:`Đã huỷ nhiệm vụ “${target.title}”`}].slice(-30));
   };
   const prioritizeTask = (id:string) => {
@@ -171,6 +176,8 @@ export default function App() {
       setAgentBrain((brain) => Object.fromEntries(departments.map((room) => [room.id,[...(brain[room.id]??[]),{id:`checkpoint-${running.id}-${room.id}-${now}`,taskId:running.id,taskTitle:running.title,content:`Tạm dừng có checkpoint. Tiến độ ${running.progress}/6; ${checkpoint.stage}; tiếp theo: ${checkpoint.nextStep}`,kind:"checkpoint" as const,priority:true,createdAt:now,checkpoint}].slice(-100)])) as AgentBrain);
     }
     setTasks((current)=>current.map((task)=>task.id===id?{...task,priority:true,status:"queued"}:task.id===running?.id?{...task,status:"queued"}:task));
+    setWorkstationReadyTaskId(null);
+    setBroadcastKey(Date.now());
     setPrioritySignalKey(Date.now());
     setAgentBrain((brain) => Object.fromEntries(departments.map((room) => [room.id,[...(brain[room.id]??[]),{id:`priority-${id}-${room.id}-${now}`,taskId:id,taskTitle:target.title,content:target.prompt,kind:"signal" as const,priority:true,createdAt:now}].slice(-100)])) as AgentBrain);
   };
@@ -261,7 +268,13 @@ export default function App() {
 
   return (
     <main className={`office-app ${compact ? "compact-mode" : "expanded-mode"}`}>
-      <OfficeScene prioritySignalKey={prioritySignalKey} selected={selected} onSelect={(id) => { setSelected(id); const room=departments.find(item=>item.id===id); if(room && "speechSynthesis" in window){ const job=simulationJobs.find(item=>item.agent===room.id); const task=job?tasks.find(item=>item.id===job.taskId):undefined; const line=task?`Tôi là ${room.title}. Tôi đang xử lý nhiệm vụ ${task.title}. ${task.summary}`:`Tôi là ${room.title}. Hiện tại tôi ${activeTasks.length?"đang chờ Boss phân công":"đang sẵn sàng nhận nhiệm vụ"}.`; window.speechSynthesis.cancel(); const utterance=new SpeechSynthesisUtterance(line); utterance.lang="vi-VN"; utterance.rate=.96; window.speechSynthesis.speak(utterance); } }} onBackground={() => setSelected(null)} dispatches={dispatches} onDispatchComplete={(keys) => setDispatches((items) => items.filter((item) => !keys.includes(item.key)))} simulationJobs={simulationJobs} onSimulationJobComplete={(key, taskId) => { const finishedJob=simulationJobs.find(job=>job.key===key); setSimulationJobs(items=>items.filter(item=>item.key!==key)); const currentTask=tasks.find(task=>task.id===taskId); if(!finishedJob||!currentTask||currentTask.status==="cancelled")return; const workflow=(currentTask.selectedAgents??[]) as RoomId[]; const nextIndex=workflow.indexOf(finishedJob.agent)+1; if(nextIndex<workflow.length){ const nextAgent=workflow[nextIndex]; setTasks(items=>items.map(task=>task.id===taskId?{...task,progress:nextIndex}:task)); setSimulationJobs(items=>[...items,{agent:nextAgent,key:Date.now()+Math.floor(Math.random()*1000),taskId}]); } else { setTasks(items=>items.map(task=>task.id===taskId?{...task,status:"completed",progress:workflow.length,completedAt:new Date().toISOString()}:task)); } }} broadcastKey={broadcastKey} compact={compact} onComputerSelect={(station) => { setComputer(station); setComputerStage("zooming"); }} computerFocus={computerStage === "zooming" || computerStage === "screen" ? computer : null} onComputerFocusComplete={() => setComputerStage((stage) => stage === "zooming" ? "screen" : stage)} onComputerReturnComplete={() => { setComputer(null); setComputerStage(null); }} />
+      <OfficeScene prioritySignalKey={prioritySignalKey} selected={selected} onSelect={(id) => { setSelected(id); const room=departments.find(item=>item.id===id); if(room && "speechSynthesis" in window){ const job=simulationJobs.find(item=>item.agent===room.id); const task=job?tasks.find(item=>item.id===job.taskId):undefined; const line=task?`Tôi là ${room.title}. Tôi đang xử lý nhiệm vụ ${task.title}. ${task.summary}`:`Tôi là ${room.title}. Hiện tại tôi ${activeTasks.length?"đang chờ Boss phân công":"đang sẵn sàng nhận nhiệm vụ"}.`; window.speechSynthesis.cancel(); const utterance=new SpeechSynthesisUtterance(line); utterance.lang="vi-VN"; utterance.rate=.96; window.speechSynthesis.speak(utterance); } }} onBackground={() => setSelected(null)} dispatches={dispatches} onDispatchComplete={(keys) => setDispatches((items) => items.filter((item) => !keys.includes(item.key)))} simulationJobs={simulationJobs} onCommandReady={(agent)=>{ 
+        setSimulationLogs(logs=>[...logs,{time:new Date().toLocaleTimeString("vi-VN",{hour12:false}),agent:agent.toUpperCase(),action:"Đã về workstation và hoàn tất chu kỳ chờ 3 giây."}].slice(-30));
+        const pending=activeTasks.find(task=>task.status==="queued"&&task.mode==="codex");
+        if(pending) setWorkstationReadyTaskId(current=>current??pending.id);
+        const localPending=activeTasks.find(task=>task.status==="queued"&&task.mode==="local");
+        if(localPending) setLastCodexEvent("Workstation đã sẵn sàng. Local runtime hiện chưa được kết nối; nhiệm vụ vẫn ở trạng thái chờ.");
+      }} onSimulationJobComplete={(key, taskId) => { const finishedJob=simulationJobs.find(job=>job.key===key); setSimulationJobs(items=>items.filter(item=>item.key!==key)); const currentTask=tasks.find(task=>task.id===taskId); if(!finishedJob||!currentTask||currentTask.status==="cancelled")return; const workflow=(currentTask.selectedAgents??[]) as RoomId[]; const nextIndex=workflow.indexOf(finishedJob.agent)+1; if(nextIndex<workflow.length){ const nextAgent=workflow[nextIndex]; setTasks(items=>items.map(task=>task.id===taskId?{...task,progress:nextIndex}:task)); setSimulationJobs(items=>[...items,{agent:nextAgent,key:Date.now()+Math.floor(Math.random()*1000),taskId}]); } else { setTasks(items=>items.map(task=>task.id===taskId?{...task,status:"completed",progress:workflow.length,completedAt:new Date().toISOString()}:task)); } }} broadcastKey={broadcastKey} compact={compact} onComputerSelect={(station) => { setComputer(station); setComputerStage("zooming"); }} computerFocus={computerStage === "zooming" || computerStage === "screen" ? computer : null} onComputerFocusComplete={() => setComputerStage((stage) => stage === "zooming" ? "screen" : stage)} onComputerReturnComplete={() => { setComputer(null); setComputerStage(null); }} />
       <button className={`office-menu-button ${compact ? "menu-open" : ""}`} onClick={() => { setCompact((value) => !value); setSelected(null); setPage("office"); }} aria-pressed={compact} aria-label={compact ? "Đóng menu, trở về văn phòng" : "Mở menu văn phòng"}><span className="menu-button-icon">{compact ? "×" : "☰"}</span><span>{compact ? "ĐÓNG MENU" : "MENU"}</span></button>
       <header className="topbar">
         <div className="brand"><span className="brand-icon">AVP</span><div><small>ANH VĂN PHÒNG</small><strong>AI OFFICE</strong></div></div>
