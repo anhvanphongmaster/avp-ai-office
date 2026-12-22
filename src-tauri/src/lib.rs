@@ -10,6 +10,7 @@ use tauri::{AppHandle, Emitter, Manager, State};
 
 mod bridge;
 mod remote_access;
+mod runtime_orchestrator;
 mod task_store;
 use remote_access::{PairPoll, RemoteAccessManager};
 use task_store::DesktopTaskStore;
