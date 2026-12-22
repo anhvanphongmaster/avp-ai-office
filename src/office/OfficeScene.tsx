@@ -720,7 +720,7 @@ function HallCourier({ index, color, label, task, workTask, commandSignalKey, cl
   const activeWorkKey=useRef<number|null>(null);
   const workUntil=useRef(0);
   const workReturning=useRef(false);
-  const workStage=useRef<"idle"|"toDesk"|"starting"|"running"|"done">("idle");
+  const workStage=useRef<"idle"|"toDesk"|"starting"|"running"|"returningToDesk"|"finishing"|"done">("idle");
   const seenCommandSignal=useRef<number|null>(null);
   const returningForCommand=useRef(false);
   const commandPauseUntil=useRef(0);
@@ -834,6 +834,7 @@ function HallCourier({ index, color, label, task, workTask, commandSignalKey, cl
       }
     }
     if(workTask && activeWorkKey.current!==workTask.key && !task){
+      returningForCommand.current=false;commandPauseUntil.current=0;
       activeWorkKey.current=workTask.key;
       workStage.current="toDesk";
       idleStarted.current=false;
@@ -955,16 +956,17 @@ function HallCourier({ index, color, label, task, workTask, commandSignalKey, cl
       root.current.position.y+=Math.abs(Math.sin(now*3.1+index*1.7))*.018;
       return;
     }
-    if(workTask && !task && (workStage.current==="toDesk" || workStage.current==="starting")){
-      if(workStage.current==="toDesk"){
-        if(route.current.length>1){
+    if(workTask && !task && (workStage.current==="toDesk" || workStage.current==="starting" || workStage.current==="returningToDesk" || workStage.current==="finishing")){
+      if(workStage.current==="toDesk" || workStage.current==="returningToDesk"){
+        if(route.current.length>1 && routeIndex.current<route.current.length){
           const target=route.current[routeIndex.current];
           if(target){
             const direction=target.clone().sub(position.current),distance=direction.length();
             if(distance<.07){
               position.current.copy(target);routeIndex.current++;
               if(routeIndex.current>=route.current.length){
-                route.current=[];routeIndex.current=0;workStage.current="starting";
+                route.current=[];routeIndex.current=0;
+                workStage.current=workStage.current==="toDesk"?"starting":"finishing";
                 workUntil.current=now+3;setGesture("receive");setIdleWalking(false);
               }
             }else{
@@ -973,16 +975,23 @@ function HallCourier({ index, color, label, task, workTask, commandSignalKey, cl
             }
           }
         }else{
-          workStage.current="starting";workUntil.current=now+3;setGesture("receive");setIdleWalking(false);
+          workStage.current=workStage.current==="toDesk"?"starting":"finishing";
+          workUntil.current=now+3;setGesture("receive");setIdleWalking(false);
         }
-      }else if(now>=workUntil.current){
+      }else if(workStage.current==="starting" && now>=workUntil.current){
         workStage.current="running";workUntil.current=now+300;
         onCommandReady(activeRobots[index]);setGesture(null);idleStarted.current=false;workingUntil.current=now+randomBetween(3,12);
+      }else if(workStage.current==="finishing" && now>=workUntil.current){
+        workStage.current="done";setGesture(null);
+        onCommandReady(activeRobots[index]);
+        onWorkComplete(workTask.key,workTask.taskId);
+        idleStarted.current=false;workingUntil.current=now+randomBetween(8,35);
       }
       root.current.position.copy(position.current);root.current.position.y+=Math.abs(Math.sin(now*3.8+index))*.02;return;
     }
     if(workTask && !task && workStage.current==="running" && now>=workUntil.current && activeWorkKey.current===workTask.key){
-      workStage.current="done";onWorkComplete(workTask.key,workTask.taskId);
+      workStage.current="returningToDesk";
+      route.current=findOfficePath(position.current,desk);routeIndex.current=1;setIdleWalking(true);setGesture(null);
     }
     if(returningForCommand.current){
       if(route.current.length>1 && routeIndex.current<route.current.length){
