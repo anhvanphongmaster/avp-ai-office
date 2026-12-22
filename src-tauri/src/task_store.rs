@@ -103,7 +103,9 @@ impl DesktopTaskStore {
         for task in &mut tasks {
             let status = task.get("status").and_then(Value::as_str).unwrap_or("");
             if matches!(status, "running" | "cancel_requested") {
-                let object = task.as_object_mut().ok_or("Task không hợp lệ khi recovery.")?;
+                let object = task
+                    .as_object_mut()
+                    .ok_or("Task không hợp lệ khi recovery.")?;
                 object.insert("status".into(), Value::String("interrupted".into()));
                 let existing = object
                     .get("bossAnalysis")
@@ -117,7 +119,7 @@ impl DesktopTaskStore {
                             .into_iter()
                             .filter(|part| !part.trim().is_empty())
                             .collect::<Vec<_>>()
-                            .join("\\n\\n"),
+                            .join("\n\n"),
                     ),
                 );
             }
@@ -1012,7 +1014,9 @@ mod tests {
                 .as_nanos()
         ));
         let store = DesktopTaskStore::open(directory.clone()).expect("store opens");
-        store.create_task(task("running-task", "queued", 1)).unwrap();
+        store
+            .create_task(task("running-task", "queued", 1))
+            .unwrap();
         store.create_task(task("cancel-task", "queued", 2)).unwrap();
 
         let running = task("running-task", "running", 1);
@@ -1034,7 +1038,8 @@ mod tests {
         }
         drop(reopened);
 
-        let reopened_again = DesktopTaskStore::open(directory.clone()).expect("store reopens again");
+        let reopened_again =
+            DesktopTaskStore::open(directory.clone()).expect("store reopens again");
         assert!(reopened_again
             .load_tasks()
             .unwrap()
