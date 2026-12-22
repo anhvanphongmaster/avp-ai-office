@@ -790,7 +790,7 @@ function HallCourier({ index, color, label, task, workTask, commandSignalKey, on
       }
       root.current.position.copy(position.current);root.current.position.y+=Math.abs(Math.sin(now*3.8+index))*.02;return;
     }
-    if(workTask && !task && workStage.current==="running" && now>=workUntil.current && activeWorkKey.current===workTask.key && workStage.current!=="done"){
+    if(workTask && !task && workStage.current==="running" && now>=workUntil.current && activeWorkKey.current===workTask.key){
       workStage.current="done";onWorkComplete(workTask.key,workTask.taskId);
     }
     if(returningForCommand.current){
