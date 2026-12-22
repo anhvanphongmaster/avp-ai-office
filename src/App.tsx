@@ -260,6 +260,7 @@ export default function App() {
   const addBossTask = async () => {
     if(isTauri() && !taskStoreReady) { setTaskError("Task Store Desktop chưa sẵn sàng. Không thể nhận nhiệm vụ lúc này."); return; }
     if(taskMode==="codex" && !isTauri()) { setTaskError("Codex chỉ khả dụng trong ứng dụng Desktop."); return; }
+    if(taskMode==="local") { setTaskError("NORMAL · ChatGPT đăng nhập chưa có adapter runtime được xác minh. Nhiệm vụ chưa được đưa vào hàng đợi để tránh giả vờ đã nhận việc."); return; }
     const prompt=taskDraft.trim();
     if(!prompt){setTaskError("Hãy nhập yêu cầu trước khi bắt đầu.");return;}
     if(!isTauri() && activeTasks.length>=5){setTaskError("Bản Web mô phỏng giới hạn 5 nhiệm vụ cục bộ; Desktop dùng hai pool riêng và danh sách chờ do native service quản lý.");return;}
