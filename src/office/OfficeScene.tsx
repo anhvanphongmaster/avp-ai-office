@@ -1526,10 +1526,9 @@ function ShipCabin({ onComputerSelect }: { onComputerSelect: (station: number) =
       </mesh>
       {/* Front faceted panoramic glazing: three flat panes and straight mullions */}
       <group position={[-3.37,1.72,0]}>
-        {[-5.82,0,5.82].map(z=><mesh key={z} position={[0,0,z]}>
-          <boxGeometry args={[0.09,3.12,5.72]}/>
-          <meshPhysicalMaterial color="#28718b" transparent opacity={0.25} metalness={0.45} roughness={0.16}/>
-        </mesh>)}
+        {/* Removed the three broad front glass slabs: they sat directly in front of
+            the three command displays and visually obscured their screens. Keep the
+            mullions and cyan rails as the cockpit frame. */}
         {[-8.75,-2.92,2.92,8.75].map(z=><mesh key={z} position={[0,0,z]}>
           <boxGeometry args={[0.16,3.35,0.12]}/>
           <meshStandardMaterial color="#385d70" metalness={0.82} roughness={0.24}/>
@@ -1573,10 +1572,26 @@ function ShipCabin({ onComputerSelect }: { onComputerSelect: (station: number) =
           {[-0.58,-0.38,-0.18,0.02,0.22,0.42].map((x,n)=><mesh key={x} position={[0.045,-0.12,x]}><planeGeometry args={[0.012,0.18+(n%2)*0.12]}/><meshBasicMaterial color={n%2?"#43d7e8":"#72e5c5"} side={THREE.DoubleSide}/></mesh>)}
           <mesh position={[0.046,-0.32,0.42]} rotation={[0,Math.PI/2,0]}><planeGeometry args={[0.58,0.012]}/><meshBasicMaterial color="#f0c778" side={THREE.DoubleSide}/></mesh>
         </group>
-        {/* Keyboard and secondary control pad */}
-        <mesh position={[-0.12,1.01,0.62]} rotation={[-0.08,0,0]}><boxGeometry args={[0.025,0.035,0.72]}/><meshStandardMaterial color="#101c25" metalness={0.4}/></mesh>
-        {Array.from({length:5},(_,n)=><mesh key={n} position={[-0.095,1.035,0.34+n*0.14]}><boxGeometry args={[0.008,0.012,0.09]}/><meshBasicMaterial color="#78cddd"/></mesh>)}
-        <mesh position={[-0.05,1.01,-0.72]}><boxGeometry args={[0.025,0.035,0.34]}/><meshStandardMaterial color="#172b38"/></mesh>
+        {/* Finished low-profile keyboard and ergonomic mouse, both resting above the desk surface. */}
+        <group position={[-0.12,1.0,0.62]}>
+          <RoundedBox args={[0.15,0.05,0.82]} radius={0.035} smoothness={4}>
+            <meshStandardMaterial color="#101c28" metalness={0.48} roughness={0.32}/>
+          </RoundedBox>
+          {Array.from({length:5},(_,row)=>Array.from({length:10},(_,col)=>
+            <RoundedBox key={`${row}-${col}`} args={[0.043,0.018,0.105]} radius={0.009} smoothness={3}
+              position={[-0.052+col*0.011,0.034,0.27+row*0.14]}>
+              <meshStandardMaterial color={(row===4&&col>6)?"#2b7180":"#547181"} metalness={0.3} roughness={0.42}/>
+            </RoundedBox>
+          ))}
+          <mesh position={[0,0.035,-0.31]}><boxGeometry args={[0.055,0.008,0.012]}/><meshBasicMaterial color="#65e8df"/></mesh>
+        </group>
+        <group position={[0.38,1.005,0.62]}>
+          <RoundedBox args={[0.16,0.06,0.24]} radius={0.075} smoothness={8}>
+            <meshStandardMaterial color="#172a38" metalness={0.5} roughness={0.28}/>
+          </RoundedBox>
+          <mesh position={[0,0.032,-0.035]}><boxGeometry args={[0.009,0.006,0.055]}/><meshBasicMaterial color="#6bdde8"/></mesh>
+          <mesh position={[0,0.032,0.018]}><boxGeometry args={[0.11,0.004,0.006]}/><meshBasicMaterial color="#385b6c"/></mesh>
+        </group>
         {/* Ergonomic pilot chair with pedestal, cushion, backrest and arm supports. */}
         <mesh position={[1.55,0.12,0]}><cylinderGeometry args={[0.34,0.38,0.09,24]}/><meshStandardMaterial color="#263d4c" metalness={0.78}/></mesh>
         <mesh position={[1.55,0.43,0]}><cylinderGeometry args={[0.075,0.09,0.56,16]}/><meshStandardMaterial color="#8aa3ad" metalness={0.86}/></mesh>
