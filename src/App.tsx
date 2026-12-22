@@ -20,7 +20,6 @@ const taskSummaryFromPrompt = (prompt:string) => {
   return clean.length>180 ? clean.slice(0,177).trimEnd()+"…" : clean;
 };
 const localDayKey = (date:string) => { const d=new Date(date); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`; };
-const agentNames = ["Research & Intelligence","Planner & Content","Production Studio","Client Desk","Quality Control","Channel Operator"];
 const CLEANING_ORDER:RoomId[]=["research","content","media","customer","technology","social"];
 
 
