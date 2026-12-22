@@ -1,0 +1,52 @@
+name: AVP Desktop Windows Installer
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag_name:
+        description: "Release tag (for example desktop-preview-3)"
+        required: true
+        default: "desktop-preview-3"
+      draft:
+        description: "Create as draft release"
+        type: boolean
+        required: true
+        default: true
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+      - name: Install Windows build dependencies
+        run: choco install -y nsis
+      - name: Install frontend dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Build and publish installers
+        uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          tagName: ${{ inputs.tag_name }}
+          releaseName: "AVP AI OFFICE ${{ inputs.tag_name }}"
+          releaseBody: |
+            Windows desktop installer for AVP AI OFFICE.
+            Built from the main branch after the relative asset path fix.
+            Verify on both Doãn PC and Tuấn PC before operational use.
+          releaseDraft: ${{ inputs.draft }}
+          prerelease: true
+          includeDebug: false
