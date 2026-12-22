@@ -284,3 +284,14 @@
 - Immutable checkpoint: `docs/checkpoints/2026-12-22-native-remote-pairing-authority.md`, docs commit `392302658c935990da10891012c1c1c81a0158f1`.
 - Next: validate exact SHA, then loopback-only HTTP bridge; start with health + pairing only, no task mutation endpoints.
 - No Tailscale Serve/Funnel, Supabase shared queue, PC replication/failover, production deploy, merge or 3D changes.
+
+## Latest update — Native remote pairing Windows CI PASS (2026-12-22)
+- Code branch: `feature/unified-control-plane-v1`.
+- Exact validated code HEAD: `113b1a0133405bb1b170f6e81f8184eb89829663`.
+- Windows CI push run #166 `51099554107`, job `157790754559`: SUCCESS. Frontend dependencies, frontend build, Rust setup, rustfmt and Windows Desktop Task Store tests all passed on this exact SHA.
+- Draft PR #12 remains open/unmerged; no merge or production deployment.
+- New immutable checkpoint: `docs/checkpoints/2026-12-22-native-remote-pairing-windows-ci-pass.md`, docs commit `dce066cc4e9c06361fa7232b08750244f17219e7`.
+- Native pairing/session state machine and Desktop approval UI are validated. This does NOT mean phone pairing works end-to-end: no HTTP listener or transport endpoint exists yet; PhoneControl still cannot connect to the pairing authority.
+- Next: implement a strictly loopback-bound Desktop HTTP bridge (`127.0.0.1` only), initially exposing health and pairing exchange/poll only. Apply strict HTTP parsing, bounded headers/body, origin/host allowlists, explicit CORS policy without wildcard, no redirects, throttling, replay/idempotency controls and session revocation; add negative security tests. Do not add task mutation endpoints yet.
+- No Tailscale Serve/Funnel, Supabase shared queue, PC replication, lease/fencing, failover, merge, production deployment or 3D scene changes.
+- Rollback reference: previous validated task-create milestone `ee584a3be5422816d563f3c0af5826d4f08afd5e`; current validated pairing code SHA `113b1a0133405bb1b170f6e81f8184eb89829663`.
