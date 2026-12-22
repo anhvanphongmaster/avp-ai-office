@@ -13,6 +13,7 @@ const SNAPSHOT_PREFIX: &str = "tasks-v1-";
 const SNAPSHOT_SUFFIX: &str = ".avptask";
 const MAX_ACTIVE_TASKS: usize = 5;
 const MAX_TOTAL_TASKS: usize = 10_000;
+const MAX_TASK_SNAPSHOT_BYTES: usize = 20 * 1024 * 1024;
 const MAX_PROMPT_BYTES: usize = 100_000;
 const SNAPSHOTS_TO_KEEP: usize = 20;
 const DPAPI_MAGIC: &[u8] = b"AVP-TASK-STORE-DPAPI-V1\n";
@@ -210,6 +211,12 @@ fn prune_snapshots(directory: &Path) {
 }
 
 fn validate_task_shape(tasks: &[Value]) -> Result<(), String> {
+    let serialized_size = serde_json::to_vec(tasks)
+        .map_err(|error| format!("Không kiểm tra được kích thước Task Store: {error}"))?
+        .len();
+    if serialized_size > MAX_TASK_SNAPSHOT_BYTES {
+        return Err("Task Store vượt giới hạn snapshot 20 MiB.".into());
+    }
     if tasks.len() > MAX_TOTAL_TASKS {
         return Err(format!(
             "Task Store vượt giới hạn {MAX_TOTAL_TASKS} bản ghi."
