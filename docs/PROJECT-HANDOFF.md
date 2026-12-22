@@ -1,3 +1,13 @@
+## Web NORMAL stale pairing poll fix — exact-head CI PASS — 2026-12-23
+- Active branch: `feature/web-normal-chatgpt-runtime`.
+- Validated code commit: `d39d25c53cfed237d91105ba5f117d3e315c5ee2`.
+- Windows workflow run #254 / `51148768671`: SUCCESS. Frontend install/build, Rust setup/formatting, and Windows Desktop Task Store tests all passed.
+- Immutable CI checkpoint: `docs/checkpoints/2026-12-23-web-normal-stale-pair-poll-ci-pass.md`.
+- Previous code-fix checkpoint: `docs/checkpoints/2026-12-23-web-normal-stale-pair-poll-fix.md`.
+- This is CI/build verification only; no ChatGPT OAuth/inference runtime or credentials are implemented. PR #19 remains Draft/unmerged. Main and production remain unchanged; no Pages deployment.
+- Next: continue with the authorized Web NORMAL runtime path; do not fake account connection or store ChatGPT tokens in a managed remote vault.
+- Rollback: revert `d39d25c53cfed237d91105ba5f117d3e315c5ee2`.
+
 ## Web NORMAL stale Desktop pairing poll fix — 2026-12-23
 - Active branch: `feature/web-normal-chatgpt-runtime`.
 - Code commit: `d39d25c53cfed237d91105ba5f117d3e315c5ee2`.
