@@ -198,9 +198,15 @@ impl DesktopTaskStore {
 
     pub fn prioritize_task(&self, task_id: &str) -> Result<Vec<Value>, String> {
         let mut state = self.state.lock().map_err(|_| "Task Store lock bị lỗi")?;
-        let target = state.tasks.iter().find(|task| task.get("id").and_then(Value::as_str) == Some(task_id))
+        let target = state
+            .tasks
+            .iter()
+            .find(|task| task.get("id").and_then(Value::as_str) == Some(task_id))
             .ok_or("Không tìm thấy task cần ưu tiên.")?;
-        if !matches!(target.get("status").and_then(Value::as_str), Some("queued" | "running" | "waiting_capacity")) {
+        if !matches!(
+            target.get("status").and_then(Value::as_str),
+            Some("queued" | "running" | "waiting_capacity")
+        ) {
             return Err("Chỉ có thể ưu tiên task đang hoạt động hoặc chờ capacity.".into());
         }
         let mut proposed = state.tasks.clone();
@@ -227,9 +233,15 @@ impl DesktopTaskStore {
 
     pub fn cancel_task(&self, task_id: &str) -> Result<Vec<Value>, String> {
         let mut state = self.state.lock().map_err(|_| "Task Store lock bị lỗi")?;
-        let index = state.tasks.iter().position(|task| task.get("id").and_then(Value::as_str) == Some(task_id))
+        let index = state
+            .tasks
+            .iter()
+            .position(|task| task.get("id").and_then(Value::as_str) == Some(task_id))
             .ok_or("Không tìm thấy task cần hủy.")?;
-        let status = state.tasks[index].get("status").and_then(Value::as_str).unwrap_or("");
+        let status = state.tasks[index]
+            .get("status")
+            .and_then(Value::as_str)
+            .unwrap_or("");
         if status == "cancel_requested" {
             return Ok(state.tasks.clone());
         }
@@ -239,7 +251,9 @@ impl DesktopTaskStore {
             _ => return Err("Task đã kết thúc; không thể hủy.".into()),
         };
         let mut proposed = state.tasks.clone();
-        proposed[index].as_object_mut().ok_or("Task không hợp lệ.")?
+        proposed[index]
+            .as_object_mut()
+            .ok_or("Task không hợp lệ.")?
             .insert("status".into(), Value::String(next_status.into()));
         validate_task_shape(&proposed)?;
         validate_task_transition(&state.tasks, &proposed)?;
@@ -584,9 +598,17 @@ fn validate_task_transition(current: &[Value], proposed: &[Value]) -> Result<(),
             ),
             "running" => matches!(
                 new_status,
-                "running" | "cancel_requested" | "queued" | "completed" | "failed" | "cancelled" | "interrupted"
+                "running"
+                    | "cancel_requested"
+                    | "queued"
+                    | "completed"
+                    | "failed"
+                    | "cancelled"
+                    | "interrupted"
             ),
-            "cancel_requested" => matches!(new_status, "cancel_requested" | "cancelled" | "interrupted"),
+            "cancel_requested" => {
+                matches!(new_status, "cancel_requested" | "cancelled" | "interrupted")
+            },
             "completed" | "failed" | "cancelled" | "interrupted" => *previous == next,
             _ => false,
         };
