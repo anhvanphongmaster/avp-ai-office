@@ -235,8 +235,7 @@ impl DesktopTaskStore {
         prune_snapshots(&self.directory);
         Ok(state.tasks.clone())
     }
-
-
+}
 
 fn snapshot_path(directory: &Path, revision: u64) -> PathBuf {
     directory.join(format!("{SNAPSHOT_PREFIX}{revision:020}{SNAPSHOT_SUFFIX}"))
