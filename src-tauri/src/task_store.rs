@@ -570,10 +570,7 @@ mod tests {
         ));
         let store = DesktopTaskStore::open(directory.clone()).expect("store opens");
         let legacy = vec![task("legacy", "completed", 2)];
-        assert_eq!(
-            store.import_legacy_tasks(legacy.clone()).unwrap(),
-            legacy
-        );
+        assert_eq!(store.import_legacy_tasks(legacy.clone()).unwrap(), legacy);
         assert_eq!(store.import_legacy_tasks(legacy.clone()).unwrap(), legacy);
         drop(store);
         fs::remove_dir_all(directory).expect("test directory cleanup");
