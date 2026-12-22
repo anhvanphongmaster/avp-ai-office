@@ -1,3 +1,12 @@
+## Desktop installer draft-input fix — 2026-12-23
+- Failed run `51138509757` was diagnosed from its job log: Tauri Action rejected `releaseDraft` because push-triggered workflow runs have no `inputs.draft` value (null), not a boolean.
+- Fixed `.github/workflows/desktop-windows-installer.yml`: `releaseDraft: ${{ inputs.draft != false }}`. Push builds now default to Draft; manual dispatch can explicitly choose false.
+- Fix commit: `0c3b1f9be1e8a461785f50933620537023dcc757`.
+- Immutable checkpoint: `docs/checkpoints/2026-12-23-desktop-installer-draft-input-fix.md` (commit `872c1a24116f45f447de294e284361ed07ff8980`).
+- New push-triggered Actions run is expected from the checkpoint/handoff commits; check live run state before claiming success.
+- Installer assets are not yet verified. Do not share a download link until EXE/MSI assets exist and are inspected. Both physical PCs still require smoke tests.
+- Rollback: revert fix commit `0c3b1f9be1e8a461785f50933620537023dcc757`.
+
 ## Runtime Connection Center UI — merged to main (2026-12-23)
 - PR #16: https://github.com/anhvanphongmaster/avp-ai-office/pull/16 — merged (squash).
 - Validated PR head: `868dd9b3a5687b7ed379ea6a6de895823da305db`; merge commit: `7705bbfbdb37f475544b36aa605f42514cf8627d`.
