@@ -33,6 +33,7 @@
 - Desktop task recovery must mark interrupted work honestly; do not auto-resubmit potentially non-idempotent work without evidence/user approval.
 
 ## Latest verified project state (2026-12-22)
+- Boss AI Core Normal/Codex mode alignment is on main: `d50b2fd98cfe25d5e0b84c0c058cd8de376de348`. Web shows Normal only; Desktop shows Normal + Codex; Normal submission remains blocked until an approved real runtime is integrated. This is a UI/guard change, not a completed Normal runtime. No Actions run was returned for this commit. See `docs/checkpoints/2026-12-22-boss-ai-core-normal-runtime.md`.
 - Phone Control UI branch: `feature/phone-control-ui`, latest commit `e81236a28b990903a3a38cc65428f17a2f2c5b43`; CI PASS: https://github.com/anhvanphongmaster/avp-ai-office/actions/runs/51033503701. Draft PR #2 is open: https://github.com/anhvanphongmaster/avp-ai-office/pull/2. Web-side mobile control UI/client builds successfully, but Desktop bridge/pairing server and actual device connectivity are not implemented. See `docs/checkpoints/2026-12-22-phone-control-ui-pr.md`.
 - Production web baseline checkpoint: `docs/checkpoints/2026-12-22-full-web-baseline.md`, baseline commit `991d8ddb701151586502343243403b65f9232a3a`.
 - Current implementation branch: `feature/desktop-task-store-phase1`.
@@ -52,13 +53,15 @@
   - `docs/PHONE-DESKTOP-CONNECTIVITY-POC.md`
 
 ## Current next action
-1. Continue the phone-first path because the home laptop is currently unavailable: implement the Desktop bridge's authenticated read-only health/state endpoints and Desktop-side pairing approval/session lifecycle on a feature branch.
-2. Do not enable remote task creation, priority or cancellation until the native Desktop task service owns state transitions and passes security tests.
-3. When the home laptop becomes available, validate Tailscale auto-start, loopback bridge, Tailscale Serve HTTPS and iPhone Safari pairing. No real connection is currently verified.
-4. Review Phase 1 DPAPI/recovery/migration and Phase 2 service design before merging those Desktop changes.
-5. Create a new immutable checkpoint and update this handoff after each milestone. Do not merge until CI, security review and real-device acceptance pass.
+1. Resolve the approved Normal AI runtime and licensing/authorization basis before integrating any provider. SIWC DevKit's noncommercial license is a hard gate; no paid API fallback.
+2. Define a provider-neutral Rust runtime/status contract, then move task queue dispatch and state transitions into the Desktop-owned durable task service. Integrate/test Codex on Desktop first.
+3. Keep Web Normal routed only through the authenticated Desktop bridge; keep Codex blocked in Web at both UI and native dispatch layers.
+4. Continue the phone-first path: authenticated read-only health/state endpoints and Desktop-side pairing approval/session lifecycle on a feature branch. Do not enable remote task mutations until native task service and security tests pass.
+5. When the home laptop becomes available, validate Tailscale auto-start, loopback bridge, Tailscale Serve HTTPS and iPhone Safari pairing. No real connection is currently verified.
+6. Review Phase 1 DPAPI/recovery/migration and Phase 2 service design before merging Desktop changes. Create a new immutable checkpoint after each milestone.
 
 ## Latest checkpoint
+- Boss AI Core Normal Runtime: `docs/checkpoints/2026-12-22-boss-ai-core-normal-runtime.md`
 - Phone Control UI PR: `docs/checkpoints/2026-12-22-phone-control-ui-pr.md`
 - Phone Control UI initial checkpoint: `docs/checkpoints/2026-12-22-phone-control-ui.md`
 - Task Service Phase 2 contract: `docs/checkpoints/2026-12-22-task-service-phase2-contract.md`
