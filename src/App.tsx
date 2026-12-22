@@ -3,6 +3,7 @@ import { invoke, isTauri } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import OfficeScene, { CLEANING_ZONE_COUNT, departments, type AreaId, type CleaningEvent, type CleaningJob, type NavigationEvent, type RoomId } from "./office/OfficeScene";
 import ReportsWorkspace from "./ReportsWorkspace";
+import { probeRuntimePair, type RuntimeMachineConfig, type RuntimeProbe } from "./runtimeCluster";
 
 type TaskMode = "normal" | "simulation" | "local" | "codex";
 type TaskStatus = "queued" | "running" | "completed" | "failed" | "cancelled";
@@ -86,6 +87,8 @@ export default function App() {
   const [runtimeConfirm, setRuntimeConfirm] = useState<"normal" | "codex" | null>(null);
   const [runtimeActionBusy, setRuntimeActionBusy] = useState(false);
   const [runtimeActionMessage, setRuntimeActionMessage] = useState("");
+  const [runtimeMachines, setRuntimeMachines] = useState<RuntimeMachineConfig[]>(() => { try { return JSON.parse(window.sessionStorage.getItem("avp-runtime-pair-v1") || "[]") as RuntimeMachineConfig[]; } catch { return []; } });
+  const [runtimeProbes, setRuntimeProbes] = useState<RuntimeProbe[]>([]);
   const [remotePairCode, setRemotePairCode] = useState<string | null>(null);
   const [remotePendingPair, setRemotePendingPair] = useState<{requestId:string;clientName:string}|null>(null);
   const [codexBusy, setCodexBusy] = useState(false);
@@ -335,6 +338,22 @@ export default function App() {
     } catch (error) { setCodexError(String(error)); }
     finally { setCodexBusy(false); }
   };
+  const connectRuntimePair = async () => {
+    setRuntimeActionBusy(true);
+    setRuntimeActionMessage("Đang kiểm tra đồng thời Tuấn PC2 và Doãn PC1…");
+    try {
+      window.sessionStorage.setItem("avp-runtime-pair-v1", JSON.stringify(runtimeMachines));
+      const results = await probeRuntimePair(runtimeMachines);
+      setRuntimeProbes(results);
+      const online = results.filter((item) => item.online).length;
+      setRuntimeActionMessage(`Đã kiểm tra cả hai máy: ${online}/2 online. ${results.filter((item) => !item.online).map((item) => item.label + ": " + item.error).join(" · ")}`);
+    } catch (error) {
+      setRuntimeActionMessage(String(error));
+    } finally {
+      setRuntimeActionBusy(false);
+      setRuntimeConfirm(null);
+    }
+  };
   const sendTestPrompt = async () => {
     if(codexTurnActive||codexBusy){setCodexError("Codex đang xử lý lượt hiện tại. Không gửi thử đồng thời.");return;}
     setCodexError(""); setLastCodexEvent("Đang chờ Codex xác nhận lượt làm việc…");
@@ -479,7 +498,12 @@ export default function App() {
           {adminSection==="reports" && <div className="admin-content-body"><p className="admin-section-intro">Tổng hợp hiệu suất và chất lượng hoạt động của Agent.</p><div className="admin-metric-grid"><article><small>TỔNG AGENT</small><b>{departments.length}</b></article><article><small>CODEX</small><b>{codexThread?"ON":"LOCAL"}</b></article><article><small>NHIỆM VỤ</small><b>—</b></article><article><small>HOÀN THÀNH</small><b>—</b></article></div><small className="admin-not-live">CHƯA CÓ DỮ LIỆU HIỆU SUẤT THỰC TẾ</small></div>}
           {adminSection==="knowledge" && <div className="admin-content-body"><p className="admin-section-intro">Thư viện tri thức cục bộ sẽ được nối với các Agent cài trên máy thông qua Codex runtime.</p><div className="admin-empty-state"><span>◇</span><b>CHƯA KẾT NỐI THƯ VIỆN LOCAL</b><small>Hiện tại văn phòng chỉ chạy mô phỏng giao diện. Việc đọc tài liệu và sử dụng kỹ năng do các Agent local đảm nhiệm khi được kết nối.</small></div></div>}
           {adminSection==="history" && <div className="admin-content-body"><p className="admin-section-intro">Các nhiệm vụ hoàn thành trong ngày hôm nay · {todayTasks.length} nhiệm vụ.</p>{todayTasks.length===0?<div className="admin-empty-state"><span>◷</span><b>Chưa có nhiệm vụ hoàn thành hôm nay</b><small>Kết quả hoàn thành sẽ được lưu tại đây trên thiết bị này.</small></div>:<div className="boss-task-list">{todayTasks.map((task)=><article key={task.id}><div className="boss-task-top"><b>{task.title}</b><span>{task.status==="cancelled"?"ĐÃ HUỶ":"HOÀN THÀNH"}</span></div><p>{task.summary}</p><small>{task.mode.toUpperCase()} · {new Date(task.completedAt??task.createdAt).toLocaleTimeString("vi-VN",{hour12:false})}</small></article>)}</div>}</div>}{adminSection==="settings" && <div className="admin-content-body runtime-center">
-            <p className="admin-section-intro">Trung tâm kết nối runtime. Chọn máy chủ cho từng luồng; chỉ xác nhận kết nối khi runtime thực tế phản hồi.</p>
+            <p className="admin-section-intro">Một thao tác kiểm tra đồng thời cả hai Desktop. Mỗi máy cần địa chỉ HTTPS Tailscale Serve và session token đã ghép đôi; thông tin chỉ lưu trong phiên trình duyệt hiện tại.</p>
+            <section className="runtime-machines"><b>THIẾT LẬP HAI DESKTOP</b>
+              {(["tuan","doan"] as const).map((id)=>{const machine=runtimeMachines.find((item)=>item.id===id)??{id,label:id==="tuan"?"TUẤN · PC 2":"DOÃN · PC 1",endpoint:"",token:""};return <div key={id} style={{display:"grid",gap:8,padding:"12px 0"}}><strong>{machine.label}</strong><input aria-label={machine.label+" Tailscale HTTPS endpoint"} placeholder="https://ten-may.ten-tailnet.ts.net" value={machine.endpoint} onChange={(event)=>setRuntimeMachines((current)=>{const next=current.filter((item)=>item.id!==id);return [...next,{...machine,endpoint:event.target.value}];})}/><input aria-label={machine.label+" session token"} type="password" autoComplete="off" placeholder="Session token ghép đôi (64 ký tự)" value={machine.token} onChange={(event)=>setRuntimeMachines((current)=>{const next=current.filter((item)=>item.id!==id);return [...next,{...machine,token:event.target.value}];})}/></div>;})}
+              <button className="runtime-connect-button" onClick={()=>setRuntimeConfirm("codex")}>KẾT NỐI CẢ HAI MÁY</button>
+              {runtimeProbes.map((item)=><div key={item.id}><span>{item.label}</span><small>{item.online?"ONLINE · "+(item.pairedClient??"Đã xác thực"):"OFFLINE · "+item.error}</small></div>)}
+            </section>
             <section className="runtime-lane-card">
               <div className="runtime-lane-heading"><div><b>NORMAL · CHATGPT ĐĂNG NHẬP</b><small>Máy chính: Doãn · Máy tiếp quản: Tuấn</small></div><span className="runtime-state">CHƯA XÁC MINH</span></div>
               <div className="runtime-machine-pair"><div><b>DOÃN · PC 1</b><strong>MÁY CHÍNH</strong><small>ASUS K45VD</small></div><span>→</span><div><b>TUẤN · PC 2</b><strong>MÁY DỰ PHÒNG</strong><small>Lenovo 20Q1S3RK00</small></div></div>
@@ -488,7 +512,7 @@ export default function App() {
             <section className="runtime-lane-card">
               <div className="runtime-lane-heading"><div><b>CODEX · APP SERVER</b><small>Máy chính: Tuấn · Máy tiếp quản: Doãn</small></div><span className="runtime-state">{codexThread?"PHIÊN CỤC BỘ ĐÃ MỞ":"CHƯA XÁC MINH"}</span></div>
               <div className="runtime-machine-pair"><div><b>TUẤN · PC 2</b><strong>MÁY CHÍNH</strong><small>Lenovo 20Q1S3RK00</small></div><span>→</span><div><b>DOÃN · PC 1</b><strong>MÁY DỰ PHÒNG</strong><small>ASUS K45VD</small></div></div>
-              <button className="runtime-connect-button" onClick={()=>setRuntimeConfirm("codex")}>KẾT NỐI CODEX</button>
+              <button className="runtime-connect-button" onClick={()=>setRuntimeConfirm("codex")}>KẾT NỐI CODEX · CẢ HAI MÁY</button>
             </section>
             <section className="runtime-machines"><b>TRẠNG THÁI HAI MÁY</b>
               <div><span>DOÃN · PC 1</span><small>{isTauri()?"Desktop hiện tại · heartbeat máy kia chưa được xác minh":"Chưa nhận heartbeat xác thực từ Desktop"}</small></div>
@@ -509,7 +533,7 @@ export default function App() {
               <p className="runtime-dialog-warning">Xác nhận này không tự ghép đôi hoặc chứng minh máy kia online. Chỉ heartbeat và kiểm tra runtime thực tế mới được đánh dấu kết nối thành công. Không tự động chuyển máy.</p>
               <div className="runtime-dialog-actions"><button onClick={()=>setRuntimeConfirm(null)} disabled={runtimeActionBusy}>QUAY LẠI</button>
                 <button className="runtime-connect-button" disabled={runtimeActionBusy} onClick={async()=>{setRuntimeActionBusy(true);setRuntimeActionMessage("");try{
-                  if(runtimeConfirm==="codex"){if(!isTauri())throw new Error("Mở AVP Desktop trên máy cần kết nối Codex.");const thread=await invoke<string>("codex_connect");setCodexThread(thread);setRuntimeActionMessage("Đã mở phiên Codex cục bộ trên Desktop hiện tại. Máy còn lại chưa được xác minh.");}
+                  if(runtimeConfirm==="codex"){await connectRuntimePair();return;}
                   else throw new Error("NORMAL signed-in ChatGPT adapter chưa được triển khai. Không dùng API key, cookie hoặc giả lập đăng nhập.");
                 }catch(error){setRuntimeActionMessage(String(error));}finally{setRuntimeActionBusy(false);setRuntimeConfirm(null);}}}>{runtimeActionBusy?"ĐANG KẾT NỐI…":"XÁC NHẬN"}</button>
               </div></section></div>}
