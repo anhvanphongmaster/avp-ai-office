@@ -444,7 +444,7 @@ fn validate_task_transition(current: &[Value], proposed: &[Value]) -> Result<(),
                 new_status,
                 "running" | "queued" | "completed" | "failed" | "cancelled" | "interrupted"
             ),
-            "completed" | "failed" | "cancelled" | "interrupted" => old_status == new_status,
+            "completed" | "failed" | "cancelled" | "interrupted" => previous == &next,
             _ => false,
         };
         if !valid_transition {
@@ -688,6 +688,14 @@ mod tests {
     fn rejects_deleting_task_history() {
         let current = vec![task("one", "completed", 3)];
         assert!(validate_task_transition(&current, &Vec::new()).is_err());
+    }
+
+    #[test]
+    fn rejects_mutating_terminal_task_metadata() {
+        let current = vec![task("done", "completed", 3)];
+        let mut changed = task("done", "completed", 3);
+        changed["summary"] = Value::String("tampered result".into());
+        assert!(validate_task_transition(&current, &[changed]).is_err());
     }
 
     #[test]
