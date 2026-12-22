@@ -99,8 +99,8 @@ export default function App() {
     const prompt=taskDraft.trim();
     if(!prompt){setTaskError("Hãy nhập yêu cầu trước khi bắt đầu.");return;}
     if(activeTasks.length>=5){setTaskError("Đã đủ 5 nhiệm vụ đang chờ/xử lý. Hoàn tất hoặc xóa một nhiệm vụ trước.");return;}
-    const task:BossTask={id:`task-${Date.now()}-${Math.random().toString(36).slice(2,7)}`,title:taskTitleFromPrompt(prompt),prompt,mode:taskMode,status:taskMode==="codex"?"queued":"queued",priority:false,createdAt:new Date().toISOString(),progress:0,summary:taskSummaryFromPrompt(prompt)};
-    setTasks((current)=>[...current,task]);
+    const task:BossTask={id:`task-${Date.now()}-${Math.random().toString(36).slice(2,7)}`,title:taskTitleFromPrompt(prompt),prompt,mode:taskMode,status:"queued",priority:false,createdAt:new Date().toISOString(),progress:0,summary:taskSummaryFromPrompt(prompt)};
+    if(taskMode!=="simulation") setTasks((current)=>[...current,task]);
     if(taskMode==="simulation"){
       const p=prompt.toLocaleLowerCase();
       const relevant: RoomId[] = [];
@@ -111,15 +111,14 @@ export default function App() {
       if(/khách hàng|phản hồi|email|tin nhắn|chăm sóc|hỗ trợ|tư vấn/.test(p)) add("customer");
       if(/kiểm tra|kiểm soát|chất lượng|lỗi|đối chiếu|đánh giá|rà soát|excel|bảng tính|công thức/.test(p)) add("technology");
       if(/đăng bài|kênh|tiktok|youtube|facebook|phân phối|lịch đăng|truyền thông|marketing/.test(p)) add("social");
-      const busy=new Set<RoomId>(simulationJobs.map(job=>job.agent));
+      // Simulation runs a task-specific department sequence, one handoff at a time.
       const allAgents:RoomId[]=["research","content","media","customer","technology","social"];
-      const available=allAgents.filter((id)=>!busy.has(id));
-      const pool=relevant.filter((id)=>available.includes(id));
-      const candidates:RoomId[]=pool.length?pool:available.length?available:allAgents;
-      const agent=candidates[Math.floor(Math.random()*candidates.length)];
+      const workflow = relevant.length ? [...relevant] : [allAgents[Math.floor(Math.random()*allAgents.length)]];
+      if ((relevant.includes("content") || relevant.includes("media")) && !workflow.includes("technology")) workflow.push("technology");
+      const firstAgent=workflow[0];
       const jobKey=Date.now()+Math.floor(Math.random()*1000);
-      setSimulationJobs(current=>[...current,{agent,key:jobKey,taskId:task.id}]);
-      setTasks(current=>current.map(item=>item.id===task.id?{...item,status:"running"}:item));
+      setSimulationJobs(current=>[...current,{agent:firstAgent,key:jobKey,taskId:task.id}]);
+      setTasks(current=>[...current,{...task,status:"running",selectedAgents:workflow,progress:0}]);
     }
     setBroadcastKey(Date.now());
     const receivedAt = new Date().toISOString();
@@ -229,7 +228,7 @@ export default function App() {
 
   return (
     <main className={`office-app ${compact ? "compact-mode" : "expanded-mode"}`}>
-      <OfficeScene prioritySignalKey={prioritySignalKey} selected={selected} onSelect={setSelected} onBackground={() => setSelected(null)} dispatches={dispatches} onDispatchComplete={(keys) => setDispatches((items) => items.filter((item) => !keys.includes(item.key)))} simulationJobs={simulationJobs} onSimulationJobComplete={(key, taskId) => { setSimulationJobs(items => items.filter(item => item.key !== key)); setTasks(items => items.map(task => task.id === taskId ? {...task,status:"completed",progress:6,completedAt:new Date().toISOString()} : task)); }} broadcastKey={broadcastKey} compact={compact} onComputerSelect={(station) => { setComputer(station); setComputerStage("zooming"); }} computerFocus={computerStage === "zooming" || computerStage === "screen" ? computer : null} onComputerFocusComplete={() => setComputerStage((stage) => stage === "zooming" ? "screen" : stage)} onComputerReturnComplete={() => { setComputer(null); setComputerStage(null); }} />
+      <OfficeScene prioritySignalKey={prioritySignalKey} selected={selected} onSelect={setSelected} onBackground={() => setSelected(null)} dispatches={dispatches} onDispatchComplete={(keys) => setDispatches((items) => items.filter((item) => !keys.includes(item.key)))} simulationJobs={simulationJobs} onSimulationJobComplete={(key, taskId) => { const finishedJob=simulationJobs.find(job=>job.key===key); setSimulationJobs(items=>items.filter(item=>item.key!==key)); const currentTask=tasks.find(task=>task.id===taskId); if(!finishedJob||!currentTask)return; const workflow=(currentTask.selectedAgents??[]) as RoomId[]; const nextIndex=workflow.indexOf(finishedJob.agent)+1; if(nextIndex<workflow.length){ const nextAgent=workflow[nextIndex]; setTasks(items=>items.map(task=>task.id===taskId?{...task,progress:nextIndex}:task)); setSimulationJobs(items=>[...items,{agent:nextAgent,key:Date.now()+Math.floor(Math.random()*1000),taskId}]); } else { setTasks(items=>items.map(task=>task.id===taskId?{...task,status:"completed",progress:workflow.length,completedAt:new Date().toISOString()}:task)); } }} broadcastKey={broadcastKey} compact={compact} onComputerSelect={(station) => { setComputer(station); setComputerStage("zooming"); }} computerFocus={computerStage === "zooming" || computerStage === "screen" ? computer : null} onComputerFocusComplete={() => setComputerStage((stage) => stage === "zooming" ? "screen" : stage)} onComputerReturnComplete={() => { setComputer(null); setComputerStage(null); }} />
       <button className={`office-menu-button ${compact ? "menu-open" : ""}`} onClick={() => { setCompact((value) => !value); setSelected(null); setPage("office"); }} aria-pressed={compact} aria-label={compact ? "Đóng menu, trở về văn phòng" : "Mở menu văn phòng"}><span className="menu-button-icon">{compact ? "×" : "☰"}</span><span>{compact ? "ĐÓNG MENU" : "MENU"}</span></button>
       <header className="topbar">
         <div className="brand"><span className="brand-icon">AVP</span><div><small>ANH VĂN PHÒNG</small><strong>AI OFFICE</strong></div></div>
@@ -314,6 +313,18 @@ export default function App() {
           ];
           const stage = stageIndex > 0 ? stages[stageIndex-1] : null;
           const isCurrent = stage?.room === selectedRoom.id;
+          const assignedJob = simulationJobs.find(job=>job.agent===selectedRoom.id);
+          const assignedTask = assignedJob ? tasks.find(task=>task.id===assignedJob.taskId) : undefined;
+          const roleBrief:Record<RoomId,{doing:string;report:string;next:string}> = {
+            research:{doing:"Tôi đang đọc yêu cầu, xác định thông tin cần tìm và đối chiếu dữ liệu đầu vào.",report:"Tôi sẽ bàn giao các phát hiện và nguồn tham khảo cho bộ phận kế hoạch.",next:"Planner & Content"},
+            content:{doing:"Tôi đang phân rã mục tiêu thành dàn ý, thông điệp và nội dung cần sản xuất.",report:"Bản kế hoạch và nội dung sẽ được chuyển sang Production Studio.",next:"Production Studio"},
+            media:{doing:"Tôi đang chuẩn bị cấu trúc hình ảnh, video và các thành phần sản xuất theo yêu cầu.",report:"Sản phẩm sau khi hoàn thiện sẽ được chuyển sang Quality Control.",next:"Quality Control"},
+            customer:{doing:"Tôi đang phân loại yêu cầu và chuẩn bị phản hồi hoặc thông tin hỗ trợ phù hợp.",report:"Tôi sẽ tổng hợp phản hồi và chuyển lại Boss.",next:"Boss"},
+            technology:{doing:"Tôi đang kiểm tra tính nhất quán, lỗi và mức độ đáp ứng tiêu chí nghiệm thu.",report:"Tôi sẽ ghi nhận điểm đạt, điểm cần sửa và trả kết quả kiểm tra.",next:"Boss / bộ phận cần chỉnh sửa"},
+            social:{doing:"Tôi đang chuẩn bị phương án phân phối, kênh đăng và lịch triển khai đầu ra.",report:"Tôi sẽ bàn giao kế hoạch triển khai và trạng thái kênh cho Boss.",next:"Boss"}
+          };
+          const brief=roleBrief[selectedRoom.id];
+          const agentSpeech=assignedTask ? `Tôi đang phụ trách nhiệm vụ “${assignedTask.title}”. ${brief.doing} ${brief.report} Bước tiếp theo: ${brief.next}.` : `Tôi là ${selectedRoom.title}. Hiện tại tôi đang ở trạng thái ${activeTask ? "chờ Boss phân công" : "sẵn sàng nhận nhiệm vụ"}.`;
           const handoff = dispatches.find(item => item.from === selectedRoom.id);
           const signalState = activeTask ? (isCurrent ? "ĐANG THỰC HIỆN NHIỆM VỤ" : "ĐÃ NHẬN TÍN HIỆU · CHỜ ĐIỀU PHỐI") : "ĐANG CHỜ NHIỆM VỤ";
           const activity = isCurrent ? stage!.action : handoff ? "Đang di chuyển để bàn giao tài liệu" : activeTask ? "Đã nhận thông báo nhiệm vụ, chưa được Boss phân công" : "Không có nhiệm vụ đang hoạt động";
@@ -321,6 +332,11 @@ export default function App() {
           const destination = handoff ? `Phòng ${departments.find(room => room.id === handoff.to)?.title ?? handoff.to}` : isCurrent ? stage!.next : "Chưa có điểm đến";
           return <div className="agent-control">
             <div className="agent-live-status"><span className="agent-live-dot"/><b>{signalState}</b><span className="agent-queue-count">{activeTask ? activeTask.mode.toUpperCase() : "IDLE"}</span></div>
+            <section style={{margin:"14px 0",padding:"15px 16px",border:"1px solid rgba(110,220,205,.24)",borderRadius:14,background:"linear-gradient(135deg,rgba(24,68,72,.38),rgba(10,24,36,.72))"}}>
+              <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:10,marginBottom:8}}><small style={{letterSpacing:1.4,color:"#83dcca",fontWeight:800}}>AGENT VOICE · BÁO CÁO CÔNG VIỆC</small><button onClick={()=>{if("speechSynthesis" in window){window.speechSynthesis.cancel();const utterance=new SpeechSynthesisUtterance(agentSpeech);utterance.lang="vi-VN";utterance.rate=.96;window.speechSynthesis.speak(utterance);}}} style={{border:"1px solid rgba(131,220,202,.4)",borderRadius:20,padding:"7px 11px",background:"rgba(70,160,145,.16)",color:"#baf5e8",fontSize:10,fontWeight:800,cursor:"pointer"}}>▶ NGHE BÁO CÁO</button></div>
+              <p style={{margin:0,lineHeight:1.65,color:"#e2efee"}}>{agentSpeech}</p>
+              {assignedTask&&<small style={{display:"block",marginTop:9,color:"#91aaa9"}}>ĐANG XỬ LÝ: {assignedTask.title} · BƯỚC {assignedTask.progress+1}</small>}
+            </section>
             <div className="agent-detail-grid">
               <section><small>BỘ NÃO · DỮ LIỆU ĐÃ NHẬN</small><b>{receivedInfo.length} bản ghi · {receivedInfo.filter((item)=>item.kind==="signal").length} tín hiệu · {receivedInfo.filter((item)=>item.kind==="checkpoint").length} checkpoint</b><p>{latestSignal ? `Gần nhất: ${latestSignal.taskTitle} · ${new Date(latestSignal.createdAt).toLocaleString("vi-VN")}` : "Chưa có dữ liệu từ Boss."}</p></section>
               <section><small>NỘI DUNG GẦN NHẤT</small><b>{latestSignal?.priority ? "ƯU TIÊN ĐỎ · XỬ LÝ TRƯỚC" : latestSignal?.taskTitle ?? "Chưa nhận tín hiệu"}</b><p>{latestSignal?.content ?? "Kho tri thức chưa có bản ghi."}</p></section>
