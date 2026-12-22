@@ -8,8 +8,8 @@ use std::time::Duration;
 use std::{env, fs, path::PathBuf};
 use tauri::{AppHandle, Emitter, Manager, State};
 
-mod task_store;
 mod remote_access;
+mod task_store;
 use remote_access::{PairPoll, RemoteAccessManager};
 use task_store::DesktopTaskStore;
 
@@ -302,10 +302,12 @@ fn remote_pairing_create_code(manager: State<'_, RemoteAccessManager>) -> Result
 }
 
 #[tauri::command]
-fn remote_pairing_pending(manager: State<'_, RemoteAccessManager>) -> Result<Option<Value>, String> {
-    Ok(manager.pending_pair()?.map(|(request_id, client_name)| {
-        json!({"requestId": request_id, "clientName": client_name})
-    }))
+fn remote_pairing_pending(
+    manager: State<'_, RemoteAccessManager>,
+) -> Result<Option<Value>, String> {
+    Ok(manager.pending_pair()?.map(
+        |(request_id, client_name)| json!({"requestId": request_id, "clientName": client_name}),
+    ))
 }
 
 #[tauri::command]
@@ -331,7 +333,10 @@ fn remote_pairing_poll(
 ) -> Result<Value, String> {
     match manager.poll_pair(&request_id)? {
         PairPoll::Pending => Ok(json!({"status": "pending"})),
-        PairPoll::Approved { session_token, expires_in_seconds } => Ok(json!({
+        PairPoll::Approved {
+            session_token,
+            expires_in_seconds,
+        } => Ok(json!({
             "status": "approved",
             "sessionToken": session_token,
             "expiresInSeconds": expires_in_seconds
