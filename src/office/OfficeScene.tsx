@@ -665,7 +665,7 @@ function buildHallRoute(from:THREE.Vector3,to:RoomId){
   return findOfficePath(from,target?roomVisitPoint(target,Math.abs(Math.round(from.x*10))):from);
 }
 
-function HallCourier({ index, color, label, task, workTask, commandSignalKey, onWorkComplete, warningCount, onComplete }: { index: number; color: string; label: string; task?: { to: RoomId; key: number }; workTask?: { agent: RoomId; key: number; taskId: string }; commandSignalKey: number | null; onWorkComplete: (key: number, taskId: string) => void; warningCount: number; onComplete: (key: number) => void }) {
+function HallCourier({ index, color, label, task, workTask, commandSignalKey, onCommandReady, onWorkComplete, warningCount, onComplete }: { index: number; color: string; label: string; task?: { to: RoomId; key: number }; workTask?: { agent: RoomId; key: number; taskId: string }; commandSignalKey: number | null; onCommandReady: (agent:RoomId)=>void; onWorkComplete: (key: number, taskId: string) => void; warningCount: number; onComplete: (key: number) => void }) {
   const root=useRef<THREE.Group>(null);
   const position=useRef(new THREE.Vector3());
   const route=useRef<THREE.Vector3[]>([]);
@@ -785,7 +785,7 @@ function HallCourier({ index, color, label, task, workTask, commandSignalKey, on
         }
       }else if(now>=workUntil.current){
         workStage.current="running";workUntil.current=now+300;
-        setGesture(null);idleStarted.current=false;workingUntil.current=now+randomBetween(3,12);
+        onCommandReady(activeRobots[index]);setGesture(null);idleStarted.current=false;workingUntil.current=now+randomBetween(3,12);
       }
       root.current.position.copy(position.current);root.current.position.y+=Math.abs(Math.sin(now*3.8+index))*.02;return;
     }
@@ -809,7 +809,7 @@ function HallCourier({ index, color, label, task, workTask, commandSignalKey, on
         commandPauseUntil.current=now+3;setGesture("receive");setIdleWalking(false);
       }else if(now>=commandPauseUntil.current){
         returningForCommand.current=false;commandPauseUntil.current=0;setGesture(null);
-        idleStarted.current=false;workingUntil.current=now+randomBetween(2,8);
+        onCommandReady(activeRobots[index]);idleStarted.current=false;workingUntil.current=now+randomBetween(2,8);
       }
       root.current.position.copy(position.current);root.current.position.y+=Math.abs(Math.sin(now*3.8+index))*.02;return;
     }
@@ -1328,7 +1328,7 @@ function OfficeFloor() {
   </group>;
 }
 
-function Scene({ selected, onSelect, onBackground, dispatches, onDispatchComplete, simulationJobs, onSimulationJobComplete, compact, onComputerSelect, computerFocus, onComputerFocusComplete, onComputerReturnComplete, broadcastKey, prioritySignalKey }: { selected: AreaId; onSelect: (id: AreaId) => void; onBackground: () => void; dispatches: { from: RoomId; to: RoomId; key: number }[]; onDispatchComplete: (keys: number[]) => void; simulationJobs: { agent: RoomId; key: number; taskId: string }[]; onSimulationJobComplete: (key: number, taskId: string) => void; compact: boolean; onComputerSelect: (station: number) => void; computerFocus: number | null; onComputerFocusComplete: () => void; onComputerReturnComplete: () => void; broadcastKey: number | null; prioritySignalKey: number | null }) {
+function Scene({ selected, onSelect, onBackground, dispatches, onDispatchComplete, simulationJobs, onSimulationJobComplete, onCommandReady, compact, onComputerSelect, computerFocus, onComputerFocusComplete, onComputerReturnComplete, broadcastKey, prioritySignalKey }: { selected: AreaId; onSelect: (id: AreaId) => void; onBackground: () => void; dispatches: { from: RoomId; to: RoomId; key: number }[]; onDispatchComplete: (keys: number[]) => void; simulationJobs: { agent: RoomId; key: number; taskId: string }[]; onSimulationJobComplete: (key: number, taskId: string) => void; onCommandReady: (agent:RoomId)=>void; compact: boolean; onComputerSelect: (station: number) => void; computerFocus: number | null; onComputerFocusComplete: () => void; onComputerReturnComplete: () => void; broadcastKey: number | null; prioritySignalKey: number | null }) {
   const agentQueues = activeRobots.map((from) => dispatches.filter((task) => task.from === from));
   return <Canvas
     // Keep the 3D office responsive on integrated GPUs and laptop displays.
@@ -1349,7 +1349,7 @@ function Scene({ selected, onSelect, onBackground, dispatches, onDispatchComplet
     <ShipCabin onComputerSelect={onComputerSelect} />
     <OfficeFloor />
     {departments.map((room) => <Room key={room.id} room={room} onSelect={() => onSelect(room.id)} />)}
-    {agentQueues.map((tasks,index) => <HallCourier key={activeRobots[index]} index={index} color={departments[index].color} label={departments[index].title} commandSignalKey={broadcastKey} warningCount={tasks.length} task={tasks[0] ? {to:tasks[0].to,key:tasks[0].key} : undefined} workTask={simulationJobs.find(job=>job.agent===activeRobots[index])} onWorkComplete={onSimulationJobComplete} onComplete={(key) => onDispatchComplete([key])} />)}
+    {agentQueues.map((tasks,index) => <HallCourier key={activeRobots[index]} index={index} color={departments[index].color} label={departments[index].title} commandSignalKey={broadcastKey} warningCount={tasks.length} task={tasks[0] ? {to:tasks[0].to,key:tasks[0].key} : undefined} workTask={simulationJobs.find(job=>job.agent===activeRobots[index])} onCommandReady={onCommandReady} onWorkComplete={onSimulationJobComplete} onComplete={(key) => onDispatchComplete([key])} />)}
     {broadcastKey !== null && <DepartmentSignalBurst key={broadcastKey} signalKey={broadcastKey} />}
     {prioritySignalKey !== null && <DepartmentSignalBurst key={`priority-${prioritySignalKey}`} signalKey={prioritySignalKey} priority />}
     <Hub selected={selected === "ceo"} onSelect={() => onSelect("ceo")} menuMode={compact} />
@@ -1412,7 +1412,7 @@ function CameraRig({ selected, compact, computerFocus, onComputerFocusComplete, 
   return <OrbitControls ref={orbit} makeDefault enableDamping dampingFactor={0.08} minDistance={1} maxDistance={90} minPolarAngle={0.25} maxPolarAngle={Math.PI / 2.08} autoRotate={selected === null && !compact && computerFocus === null} autoRotateSpeed={0.12} />;
 }
 
-export default function OfficeScene({ selected, onSelect, onBackground, dispatches, onDispatchComplete, simulationJobs = [], onSimulationJobComplete = () => undefined, compact = false, onComputerSelect, computerFocus = null, onComputerFocusComplete = () => undefined, onComputerReturnComplete = () => undefined, broadcastKey = null, prioritySignalKey = null }: { selected: AreaId; onSelect: (id: AreaId) => void; onBackground: () => void; dispatches: { from: RoomId; to: RoomId; key: number }[]; onDispatchComplete: (keys: number[]) => void; simulationJobs?: { agent: RoomId; key: number; taskId: string }[]; onSimulationJobComplete?: (key: number, taskId: string) => void; compact?: boolean; onComputerSelect: (station: number) => void; computerFocus?: number | null; onComputerFocusComplete?: () => void; onComputerReturnComplete?: () => void; broadcastKey?: number | null; prioritySignalKey?: number | null }) {
-  return <Scene selected={selected} onSelect={onSelect} onBackground={onBackground} dispatches={dispatches} onDispatchComplete={onDispatchComplete} simulationJobs={simulationJobs} onSimulationJobComplete={onSimulationJobComplete} compact={compact} broadcastKey={broadcastKey} prioritySignalKey={prioritySignalKey} onComputerSelect={onComputerSelect} computerFocus={computerFocus} onComputerFocusComplete={onComputerFocusComplete} onComputerReturnComplete={onComputerReturnComplete} />;
+export default function OfficeScene({ selected, onSelect, onBackground, dispatches, onDispatchComplete, simulationJobs = [], onSimulationJobComplete = () => undefined, onCommandReady = () => undefined, compact = false, onComputerSelect, computerFocus = null, onComputerFocusComplete = () => undefined, onComputerReturnComplete = () => undefined, broadcastKey = null, prioritySignalKey = null }: { selected: AreaId; onSelect: (id: AreaId) => void; onBackground: () => void; dispatches: { from: RoomId; to: RoomId; key: number }[]; onDispatchComplete: (keys: number[]) => void; simulationJobs?: { agent: RoomId; key: number; taskId: string }[]; onSimulationJobComplete?: (key: number, taskId: string) => void; onCommandReady?: (agent:RoomId)=>void; compact?: boolean; onComputerSelect: (station: number) => void; computerFocus?: number | null; onComputerFocusComplete?: () => void; onComputerReturnComplete?: () => void; broadcastKey?: number | null; prioritySignalKey?: number | null }) {
+  return <Scene selected={selected} onSelect={onSelect} onBackground={onBackground} dispatches={dispatches} onDispatchComplete={onDispatchComplete} simulationJobs={simulationJobs} onSimulationJobComplete={onSimulationJobComplete} onCommandReady={onCommandReady} compact={compact} broadcastKey={broadcastKey} prioritySignalKey={prioritySignalKey} onComputerSelect={onComputerSelect} computerFocus={computerFocus} onComputerFocusComplete={onComputerFocusComplete} onComputerReturnComplete={onComputerReturnComplete} />;
 }
 
