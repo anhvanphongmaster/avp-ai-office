@@ -167,13 +167,7 @@ impl RemoteAccessManager {
         let mut token_bytes = [0_u8; 32];
         secure_random(&mut token_bytes)?;
         let token = hex_encode(&token_bytes);
-        let client_name = pending.client_name.clone();
-        pending.approved_token = Some(token.clone());
-        state.sessions.push(RemoteSession {
-            token,
-            client_name,
-            expires_at: now + SESSION_TTL,
-        });
+        pending.approved_token = Some(token);
         Ok(())
     }
 
@@ -196,9 +190,9 @@ impl RemoteAccessManager {
             .as_ref()
             .and_then(|pending| pending.approved_token.clone());
         if let Some(token) = approved_token {
-            state.sessions.retain(|session| {
-                !constant_time_equal(session.token.as_bytes(), token.as_bytes())
-            });
+            state
+                .sessions
+                .retain(|session| !constant_time_equal(session.token.as_bytes(), token.as_bytes()));
         }
         state.pending = None;
         Ok(())
@@ -218,11 +212,23 @@ impl RemoteAccessManager {
             state.pending = None;
             return Err("Yêu cầu ghép đôi đã hết hạn hoặc bị từ chối.".into());
         }
-        let token = state
-            .pending
-            .as_mut()
-            .and_then(|pending| pending.approved_token.take());
-        if let Some(token) = token {
+        let approved = state.pending.as_mut().and_then(|pending| {
+            pending
+                .approved_token
+                .take()
+                .map(|token| (token, pending.client_name.clone()))
+        });
+        if let Some((token, client_name)) = approved {
+            state.sessions.retain(|session| session.expires_at > now);
+            if state.sessions.len() >= MAX_SESSIONS {
+                state.pending = None;
+                return Err("Đã đạt giới hạn số thiết bị được ghép đôi.".into());
+            }
+            state.sessions.push(RemoteSession {
+                token: token.clone(),
+                client_name,
+                expires_at: now + SESSION_TTL,
+            });
             state.pending = None;
             return Ok(PairPoll::Approved {
                 session_token: token,
@@ -361,6 +367,8 @@ mod tests {
             Some((request_id.clone(), "iPhone Safari".into()))
         );
         manager.approve_pair(&request_id).unwrap();
+        assert!(manager.approve_pair(&request_id).is_err());
+        assert!(manager.state.lock().unwrap().sessions.is_empty());
         let token = match manager.poll_pair(&request_id).unwrap() {
             PairPoll::Approved {
                 session_token,
@@ -399,7 +407,7 @@ mod tests {
         let code = manager.create_pairing_code().unwrap();
         let request_id = manager.request_pair(&code, "iPhone").unwrap();
         manager.approve_pair(&request_id).unwrap();
-        assert_eq!(manager.state.lock().unwrap().sessions.len(), 1);
+        assert!(manager.state.lock().unwrap().sessions.is_empty());
         manager.deny_pair(&request_id).unwrap();
         assert!(manager.state.lock().unwrap().sessions.is_empty());
         assert!(manager.poll_pair(&request_id).is_err());
