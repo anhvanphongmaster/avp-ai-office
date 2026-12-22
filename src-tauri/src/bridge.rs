@@ -79,10 +79,7 @@ impl State {
             .and_then(|value| normalize_expected_host(&value));
         Self::with_expected_host(pairing, expected_host)
     }
-    fn with_expected_host(
-        pairing: RemoteAccessManager,
-        expected_host: Option<String>,
-    ) -> Self {
+    fn with_expected_host(pairing: RemoteAccessManager, expected_host: Option<String>) -> Self {
         Self {
             pairing,
             limiter: RateLimiter::default(),
@@ -817,9 +814,8 @@ mod tests {
         stream
             .set_read_timeout(Some(Duration::from_secs(5)))
             .unwrap();
-        let mut request = format!(
-            "{method} {path} HTTP/1.1\r\nHost: {host}\r\nConnection: close\r\n"
-        );
+        let mut request =
+            format!("{method} {path} HTTP/1.1\r\nHost: {host}\r\nConnection: close\r\n");
         if let Some(origin) = origin {
             request.push_str(&format!("Origin: {origin}\r\n"));
         }
