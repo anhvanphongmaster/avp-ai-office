@@ -134,13 +134,22 @@ fn codex_connect(app: AppHandle, bridge: State<'_, CodexBridge>) -> Result<Strin
                     }
                 }
                 let mut event = value;
-                let is_turn_end = event.get("method").and_then(Value::as_str) == Some("turn/completed");
-                let is_turn_start_error = event.get("id").and_then(Value::as_u64) == Some(2)
+                let is_turn_end = event
+                    .get("method")
+                    .and_then(Value::as_str)
+                    == Some("turn/completed");
+                let is_turn_start_error = event
+                    .get("id")
+                    .and_then(Value::as_u64)
+                    == Some(2)
                     && event.get("error").is_some();
                 if let Ok(active) = active_task_id.lock() {
                     if let Some(task_id) = active.as_ref() {
                         if let Some(object) = event.as_object_mut() {
-                            object.insert("avpTaskId".into(), Value::String(task_id.clone()));
+                            object.insert(
+                                "avpTaskId".into(),
+                                Value::String(task_id.clone()),
+                            );
                         }
                     }
                 }
