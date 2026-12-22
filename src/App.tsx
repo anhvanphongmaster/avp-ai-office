@@ -250,6 +250,8 @@ export default function App() {
         const answer = items.find((item) => item.type === "agentMessage" && typeof item.text === "string");
         const turnStatus = String(turn?.status ?? "completed");
         setLastCodexEvent(answer ? `Codex: ${answer.text}` : `Codex kết thúc lượt: ${turnStatus}`);
+        setWorkstationReadyTaskId(null);
+        setBroadcastKey(Date.now());
         const finalText=typeof answer?.text==="string"?answer.text:"";
         setTasks((current)=>current.map((task)=>{
           if(task.mode!=="codex" || task.status!=="running") return task;
