@@ -3,9 +3,10 @@ import { invoke, isTauri } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import OfficeScene, { CLEANING_ZONE_COUNT, departments, type AreaId, type CleaningEvent, type CleaningJob, type NavigationEvent, type RoomId } from "./office/OfficeScene";
 import ReportsWorkspace from "./ReportsWorkspace";
+import PhoneControl from "./PhoneControl";
 
 type TaskMode = "simulation" | "local" | "codex";
-type TaskStatus = "queued" | "running" | "waiting_capacity" | "completed" | "failed" | "cancelled" | "interrupted";
+type TaskStatus = "queued" | "running" | "cancel_requested" | "waiting_capacity" | "completed" | "failed" | "cancelled" | "interrupted";
 type BrainRecord = { id:string; taskId:string; taskTitle:string; content:string; kind:"signal"|"checkpoint"; priority:boolean; createdAt:string; checkpoint?:{progress:number;stage:string;nextStep:string;filePaths:string[];notes:string} };
 type AgentBrain = Record<RoomId, BrainRecord[]>;
 type BossTask = { id:string; title:string; prompt:string; mode:TaskMode; status:TaskStatus; priority:boolean; createdAt:string; completedAt?:string; progress:number; summary:string; bossAnalysis?:string; selectedAgents?:string[]; workflowPlan?:string; capacityReason?:string };
@@ -19,16 +20,7 @@ const taskSummaryFromPrompt = (prompt:string) => {
   return clean.length>180 ? clean.slice(0,177).trimEnd()+"…" : clean;
 };
 const localDayKey = (date:string) => { const d=new Date(date); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`; };
-const extractSection = (text:string, heading:string) => {
-  const start=text.toLocaleUpperCase().indexOf(heading.toLocaleUpperCase());
-  if(start<0) return "";
-  const tail=text.slice(start+heading.length).replace(/^\s*[:：-]?\s*/,"");
-  const next=tail.search(/\n\s*[A-ZÀ-ỸĐ][A-ZÀ-ỸĐ /+&_-]{3,}\s*[:：]?\s*\n/);
-  return (next<0?tail:tail.slice(0,next)).trim();
-};
-const agentNames = ["Research & Intelligence","Planner & Content","Production Studio","Client Desk","Quality Control","Channel Operator"];
 const CLEANING_ORDER:RoomId[]=["research","content","media","customer","technology","social"];
-const agentsMentioned = (text:string) => agentNames.filter((name)=>text.toLocaleLowerCase().includes(name.toLocaleLowerCase()));
 
 
 export default function App() {
@@ -71,14 +63,20 @@ export default function App() {
   const [prioritySignalKey, setPrioritySignalKey] = useState<number | null>(null);
   const [agentBrain, setAgentBrain] = useState<AgentBrain>(() => { try { return JSON.parse(window.localStorage.getItem("avp-agent-brain-v1") || "{}") as AgentBrain; } catch { return {} as AgentBrain; } });
   const [codexThread, setCodexThread] = useState<string | null>(null);
+  const [runtimeConfirm, setRuntimeConfirm] = useState<"doan" | "tuan" | "normal" | "codex" | null>(null);
+  const [runtimeActionBusy, setRuntimeActionBusy] = useState(false);
+  const [runtimeActionMessage, setRuntimeActionMessage] = useState("");
   const [codexBusy, setCodexBusy] = useState(false);
   const [codexTurnActive,setCodexTurnActive]=useState(false);
   const [codexError, setCodexError] = useState("");
   const [lastCodexEvent, setLastCodexEvent] = useState("");
   const [page, setPage] = useState<"office" | "reports" | "knowledge">("office");
+  const [phoneControlOpen, setPhoneControlOpen] = useState(false);
+  const [remotePairCode, setRemotePairCode] = useState<string | null>(null);
+  const [remotePendingPair, setRemotePendingPair] = useState<{requestId:string;clientName:string}|null>(null);
   const [compact, setCompact] = useState(false);
   const [adminSection, setAdminSection] = useState<"training" | "agents" | "workflow" | "tasks" | "reports" | "knowledge" | "settings" | "history" | null>(null);
-  const [taskMode, setTaskMode] = useState<TaskMode>("simulation");
+  const [taskMode, setTaskMode] = useState<TaskMode>("local");
   const [taskDraft, setTaskDraft] = useState("");
   const [taskError, setTaskError] = useState("");
   const [codexSendingTaskId, setCodexSendingTaskId] = useState<string | null>(null);
@@ -89,6 +87,7 @@ export default function App() {
   const [taskStoreReady, setTaskStoreReady] = useState(() => !isTauri());
   const taskPersistenceQueue = useRef<Promise<void>>(Promise.resolve());
   const lastPersistedTasks = useRef<string | null>(null);
+  const pendingTaskCreate = useRef<{key:string;fingerprint:string}|null>(null);
   const [simulationEnabled, setSimulationEnabled] = useState(() => tasks.some(task=>task.mode==="simulation"&&(task.status==="queued"||task.status==="running")));
   const [simulationStep] = useState(0);
   const simulationStages = [
@@ -100,6 +99,22 @@ export default function App() {
     { agent: "BOSS", action: "Tổng hợp kết quả và phản hồi", task: "Boss đang tổng hợp kết quả mô phỏng." }
   ];
   const [simulationLogs, setSimulationLogs] = useState<{time:string;agent:string;action:string}[]>([]);
+  useEffect(() => {
+    if (!isTauri() || adminSection !== "settings") return;
+    let cancelled = false;
+    const refreshPairingRequest = async () => {
+      try {
+        const pending = await invoke<{requestId:string;clientName:string} | null>("remote_pairing_pending");
+        if (!cancelled) setRemotePendingPair(pending);
+      } catch (error) {
+        if (!cancelled) setTaskError("Không đọc được trạng thái ghép đôi: " + String(error));
+      }
+    };
+    void refreshPairingRequest();
+    const timer = window.setInterval(() => void refreshPairingRequest(), 2000);
+    return () => { cancelled = true; window.clearInterval(timer); };
+  }, [adminSection]);
+
   useEffect(() => {
     if (!isTauri()) return;
     let cancelled = false;
@@ -117,25 +132,11 @@ export default function App() {
             stored = await invoke<BossTask[]>("desktop_tasks_import_legacy", { tasks: legacy });
           }
         }
-        const recovered = stored.map((task) => task.status === "running"
-          ? {
-              ...task,
-              status: "interrupted" as const,
-              bossAnalysis: [
-                task.bossAnalysis,
-                "AVP RECOVERY: Desktop đã khởi động lại khi nhiệm vụ còn running. Hệ thống không tự chạy lại; cần đối chiếu runtime và chủ động thử lại."
-              ].filter(Boolean).join("\n\n")
-            }
-          : task);
-        for (let index = 0; index < recovered.length; index += 1) {
-          if (recovered[index].status !== stored[index]?.status) {
-            await invoke<number>("desktop_tasks_update", { task: recovered[index] });
-          }
-        }
-        lastPersistedTasks.current = JSON.stringify(recovered);
+        // Native Task Store owns crash recovery and persists it before exposing this snapshot.
+        lastPersistedTasks.current = JSON.stringify(stored);
         if (cancelled) return;
-        setTasks(recovered);
-        setSimulationEnabled(recovered.some(task => task.mode === "simulation" && (task.status === "queued" || task.status === "running")));
+        setTasks(stored);
+        setSimulationEnabled(stored.some(task => task.mode === "simulation" && (task.status === "queued" || task.status === "running")));
         setTaskStoreReady(true);
       } catch (error) {
         if (!cancelled) {
@@ -163,9 +164,20 @@ export default function App() {
         for (const task of orderedTasks) {
           const old = previousById.get(task.id);
           if (!old) {
-            await invoke<BossTask>("desktop_tasks_create", { task });
-          } else if (JSON.stringify(old) !== JSON.stringify(task)) {
-            await invoke<number>("desktop_tasks_update", { task });
+            // New Desktop tasks are created only through the explicit native intent command.
+            continue;
+          } else if (JSON.stringify(old) !== JSON.stringify(task) && task.mode === "simulation") {
+            const patch: Record<string, unknown> = { taskId: task.id };
+            if (old.status !== task.status) patch.status = task.status;
+            if (old.progress !== task.progress) patch.progress = task.progress;
+            if (old.summary !== task.summary) patch.summary = task.summary;
+            if (old.bossAnalysis !== task.bossAnalysis) patch.bossAnalysis = task.bossAnalysis;
+            if (JSON.stringify(old.selectedAgents) !== JSON.stringify(task.selectedAgents)) patch.selectedAgents = task.selectedAgents;
+            if (old.workflowPlan !== task.workflowPlan) patch.workflowPlan = task.workflowPlan;
+            if (old.completedAt !== task.completedAt) patch.completedAt = task.completedAt;
+            if (Object.keys(patch).length > 1) {
+              await invoke<number>("desktop_tasks_patch_simulation", patch);
+            }
           }
         }
         const authoritative = await invoke<BossTask[]>("desktop_tasks_load");
@@ -177,7 +189,7 @@ export default function App() {
       });
   }, [tasks, taskStoreReady]);
   useEffect(() => { window.localStorage.setItem("avp-agent-brain-v1", JSON.stringify(agentBrain)); }, [agentBrain]);
-  const activeTasks=tasks.filter((task)=>task.status==="queued"||task.status==="running").sort((x,y)=>Number(y.priority)-Number(x.priority)||x.createdAt.localeCompare(y.createdAt));
+  const activeTasks=tasks.filter((task)=>task.status==="queued"||task.status==="running"||task.status==="cancel_requested").sort((x,y)=>Number(y.priority)-Number(x.priority)||x.createdAt.localeCompare(y.createdAt));
   const waitingCapacityTasks=tasks.filter((task)=>task.status==="waiting_capacity").sort((x,y)=>x.createdAt.localeCompare(y.createdAt));
   const normalPoolCount=activeTasks.filter(task=>task.mode==="local").length;
   const codexPoolCount=activeTasks.filter(task=>task.mode==="codex").length;
@@ -228,12 +240,18 @@ export default function App() {
       "NHIỆM VỤ DO BOSS GIAO:",
       head.prompt
     ].join("\n\n");
-    setTasks((current)=>current.map((task)=>task.id===head.id?{...task,status:"running"}:task));
-    void invoke("codex_send_prompt",{prompt:codexPrompt}).then(()=>{
+    void invoke("codex_send_prompt",{prompt:codexPrompt,taskId:head.id}).then(async ()=>{
+      const authoritative = await invoke<BossTask[]>("desktop_tasks_load");
+      lastPersistedTasks.current = JSON.stringify(authoritative);
+      setTasks(authoritative);
       setLastCodexEvent("Codex đã nhận nhiệm vụ: "+head.title);
-    }).catch((error)=>{
+    }).catch(async (error)=>{
       setCodexTurnActive(false);
-      setTasks((current)=>current.map((task)=>task.id===head.id?{...task,status:"failed"}:task));
+      try {
+        const authoritative = await invoke<BossTask[]>("desktop_tasks_load");
+        lastPersistedTasks.current = JSON.stringify(authoritative);
+        setTasks(authoritative);
+      } catch { /* Keep the last known snapshot visible. */ }
       setTaskError(String(error));
     }).finally(()=>{setCodexSendingTaskId(null);setCodexBusy(false);});
   },[activeTasks[0]?.id,activeTasks[0]?.status,codexThread,codexSendingTaskId,codexTurnActive,workstationReadyTaskId]);
@@ -242,11 +260,11 @@ export default function App() {
   const addBossTask = async () => {
     if(isTauri() && !taskStoreReady) { setTaskError("Task Store Desktop chưa sẵn sàng. Không thể nhận nhiệm vụ lúc này."); return; }
     if(taskMode==="codex" && !isTauri()) { setTaskError("Codex chỉ khả dụng trong ứng dụng Desktop."); return; }
+    if(taskMode==="local") { setTaskError("NORMAL · ChatGPT đăng nhập chưa có adapter runtime được xác minh. Nhiệm vụ chưa được đưa vào hàng đợi để tránh giả vờ đã nhận việc."); return; }
     const prompt=taskDraft.trim();
     if(!prompt){setTaskError("Hãy nhập yêu cầu trước khi bắt đầu.");return;}
     if(!isTauri() && activeTasks.length>=5){setTaskError("Bản Web mô phỏng giới hạn 5 nhiệm vụ cục bộ; Desktop dùng hai pool riêng và danh sách chờ do native service quản lý.");return;}
-    const task:BossTask={id:`task-${Date.now()}-${Math.random().toString(36).slice(2,7)}`,title:taskTitleFromPrompt(prompt),prompt,mode:taskMode,status:"queued",priority:false,createdAt:new Date().toISOString(),progress:0,summary:taskSummaryFromPrompt(prompt)};
-    if(taskMode!=="simulation") setTasks((current)=>[...current,task]);
+    let selectedAgents: RoomId[] | undefined;
     if(taskMode==="simulation"){
       const p=prompt.toLocaleLowerCase();
       const relevant: RoomId[] = [];
@@ -257,11 +275,54 @@ export default function App() {
       if(/khách hàng|phản hồi|email|tin nhắn|chăm sóc|hỗ trợ|tư vấn/.test(p)) add("customer");
       if(/kiểm tra|kiểm soát|chất lượng|lỗi|đối chiếu|đánh giá|rà soát|excel|bảng tính|công thức/.test(p)) add("technology");
       if(/đăng bài|kênh|tiktok|youtube|facebook|phân phối|lịch đăng|truyền thông|marketing/.test(p)) add("social");
-      // The shared scheduler starts only one simulation task/stage at a time.
       const allAgents:RoomId[]=["research","content","media","customer","technology","social"];
-      const workflow = relevant.length ? [...relevant] : [allAgents[Math.floor(Math.random()*allAgents.length)]];
-      if ((relevant.includes("content") || relevant.includes("media")) && !workflow.includes("technology")) workflow.push("technology");
-      setTasks(current=>[...current,{...task,status:"queued",selectedAgents:workflow,progress:0}]);
+      selectedAgents = relevant.length ? [...relevant] : [allAgents[Math.floor(Math.random()*allAgents.length)]];
+      if ((relevant.includes("content") || relevant.includes("media")) && !selectedAgents.includes("technology")) selectedAgents.push("technology");
+    }
+    let task:BossTask={
+      id:isTauri()?"":`task-${Date.now()}-${Math.random().toString(36).slice(2,7)}`,
+      title:taskTitleFromPrompt(prompt),
+      prompt,
+      mode:taskMode,
+      status:"queued",
+      priority:false,
+      createdAt:isTauri()?"":new Date().toISOString(),
+      progress:0,
+      summary:taskSummaryFromPrompt(prompt),
+      ...(selectedAgents ? {selectedAgents} : {})
+    };
+    if(isTauri()){
+      const fingerprint=JSON.stringify([task.mode,task.prompt]);
+      if(!pendingTaskCreate.current || pendingTaskCreate.current.fingerprint!==fingerprint){
+        pendingTaskCreate.current={key:crypto.randomUUID(),fingerprint};
+      }
+      const idempotencyKey=pendingTaskCreate.current.key;
+      try {
+        try {
+          task=await invoke<BossTask>("desktop_tasks_create",{
+            idempotencyKey,
+            title:task.title,
+            prompt:task.prompt,
+            mode:task.mode,
+            summary:task.summary,
+            selectedAgents:task.selectedAgents??null
+          });
+        } catch(createError) {
+          const recovered=await invoke<BossTask[]>("desktop_tasks_load");
+          const existing=recovered.find(item=>(item as BossTask & {idempotencyKey?:string}).idempotencyKey===idempotencyKey);
+          if(!existing) throw createError;
+          task=existing;
+        }
+        const authoritative=await invoke<BossTask[]>("desktop_tasks_load");
+        lastPersistedTasks.current=JSON.stringify(authoritative);
+        setTasks(authoritative);
+        pendingTaskCreate.current=null;
+      } catch(error) {
+        setTaskError("Native Task Store không tạo được nhiệm vụ: "+String(error));
+        return;
+      }
+    } else {
+      setTasks(current=>[...current,task]);
     }
     setWorkstationReadyTaskId(null);
     setPendingCleaningStart(false);
@@ -273,22 +334,33 @@ export default function App() {
     if(taskMode==="simulation") setSimulationEnabled(true);
     if(taskMode==="codex" && (!isTauri()||!codexThread)) setTaskError("Đã lưu vào hàng đợi. Kết nối Codex trong ứng dụng desktop để Boss gửi lần lượt.");
   };
-  const cancelTask = (id:string) => {
+  const cancelTask = async (id:string) => {
     const target=tasks.find(task=>task.id===id);
     if(!target || ["completed","failed","cancelled","interrupted"].includes(target.status)) return;
-    if(!window.confirm(`Bạn có chắc muốn huỷ nhiệm vụ “${target.title}” không?`)) return;
-    setTasks(current=>current.map(task=>task.id===id?{...task,status:"cancelled"}:task));
+    if(target.status!=="cancel_requested" && !window.confirm(`Bạn có chắc muốn huỷ nhiệm vụ “${target.title}” không?`)) return;
+    if(isTauri()) {
+      try {
+        const authoritative=await invoke<BossTask[]>("desktop_tasks_cancel",{taskId:id});
+        lastPersistedTasks.current=JSON.stringify(authoritative);
+        setTasks(authoritative);
+      } catch(error) {
+        try {
+          const authoritative=await invoke<BossTask[]>("desktop_tasks_load");
+          lastPersistedTasks.current=JSON.stringify(authoritative);
+          setTasks(authoritative);
+        } catch { /* Keep the last known snapshot if refresh also fails. */ }
+        setTaskError("Yêu cầu hủy chưa được xác nhận bởi Codex: "+String(error));
+        return;
+      }
+    } else {
+      setTasks(current=>current.map(task=>task.id===id?{...task,status:"cancelled"}:task));
+    }
     setSimulationJobs(current=>current.filter(job=>job.taskId!==id));
     setWorkstationReadyTaskId((current)=>current===id?null:current);
     setBroadcastKey(Date.now());
-    const otherActive=tasks.some(task=>task.id!==id&&(task.status==="queued"||task.status==="running"));
-    if(!otherActive){
-      setPendingCleaningStart(true);
-      if(!cleaningHeld && !cleaningJob) startCleaningTurn(cleaningOrderIndex);
-    }
-    setSimulationLogs(current=>[...current,{time:new Date().toLocaleTimeString("vi-VN",{hour12:false}),agent:"BOSS",action:`Đã huỷ nhiệm vụ “${target.title}”`}].slice(-30));
+    setSimulationLogs(current=>[...current,{time:new Date().toLocaleTimeString("vi-VN",{hour12:false}),agent:"BOSS",action:`Đã gửi yêu cầu hủy nhiệm vụ “${target.title}”`}].slice(-30));
   };
-  const prioritizeTask = (id:string) => {
+  const prioritizeTask = async (id:string) => {
     const target = tasks.find((task) => task.id === id);
     if (!target) return;
     const running = tasks.find((task) => task.status === "running" && task.id !== id);
@@ -297,7 +369,18 @@ export default function App() {
       const checkpoint = { progress:running.progress, stage:["Tiếp nhận và phân tích","Nghiên cứu đầu vào","Lập kế hoạch","Thực hiện chuyên môn","Kiểm tra chất lượng","Tổng hợp kết quả"][Math.min(5,running.progress)] ?? "Đang xử lý", nextStep:"Tiếp tục từ tiến độ đã lưu sau khi nhiệm vụ ưu tiên hoàn tất.", filePaths:[] as string[], notes:"Chưa nhận được đường dẫn file từ runtime." };
       setAgentBrain((brain) => Object.fromEntries(departments.map((room) => [room.id,[...(brain[room.id]??[]),{id:`checkpoint-${running.id}-${room.id}-${now}`,taskId:running.id,taskTitle:running.title,content:`Tạm dừng có checkpoint. Tiến độ ${running.progress}/6; ${checkpoint.stage}; tiếp theo: ${checkpoint.nextStep}`,kind:"checkpoint" as const,priority:true,createdAt:now,checkpoint}].slice(-100)])) as AgentBrain);
     }
-    setTasks((current)=>current.map((task)=>task.id===id?{...task,priority:true,status:task.status==="running"?"running":"queued"}:task.priority?{...task,priority:false}:task));
+    if(isTauri()) {
+      try {
+        const authoritative=await invoke<BossTask[]>("desktop_tasks_prioritize",{taskId:id});
+        lastPersistedTasks.current=JSON.stringify(authoritative);
+        setTasks(authoritative);
+      } catch(error) {
+        setTaskError("Native Task Store không chấp nhận ưu tiên: "+String(error));
+        return;
+      }
+    } else {
+      setTasks((current)=>current.map((task)=>task.id===id?{...task,priority:true,status:task.status==="running"?"running":"queued"}:task.priority?{...task,priority:false}:task));
+    }
     setWorkstationReadyTaskId(null);
     setBroadcastKey(Date.now());
     setPrioritySignalKey(Date.now());
@@ -331,7 +414,10 @@ export default function App() {
         if (p.error) {
           setCodexTurnActive(false);
           setCodexError(`Codex từ chối lượt: ${JSON.stringify(p.error)}`);
-          setTasks(current=>current.map(task=>task.mode==="codex"&&task.status==="running"?{...task,status:"failed",bossAnalysis:JSON.stringify(p.error)}:task));
+          void invoke<BossTask[]>("desktop_tasks_load").then(authoritative => {
+            lastPersistedTasks.current = JSON.stringify(authoritative);
+            setTasks(authoritative);
+          });
         } else setLastCodexEvent("Codex đã xác nhận nhận lượt làm việc.");
       } else if (p.method === "item/agentMessage/delta") {
         const params = p.params as Record<string, unknown> | undefined;
@@ -350,12 +436,10 @@ export default function App() {
         setCodexTurnActive(false);
         setWorkstationReadyTaskId(null);
         setBroadcastKey(Date.now());
-        const finalText=typeof answer?.text==="string"?answer.text:"";
-        setTasks((current)=>current.map((task)=>{
-          if(task.mode!=="codex" || task.status!=="running") return task;
-          if(turnStatus==="completed" || turnStatus==="complete") return {...task,status:"completed",completedAt:new Date().toISOString(),progress:6,bossAnalysis:finalText,selectedAgents:agentsMentioned(extractSection(finalText,"AGENT ĐƯỢC CHỌN")),workflowPlan:extractSection(finalText,"THỨ TỰ CÔNG VIỆC / PHỤ THUỘC")};
-          return {...task,status:"failed",bossAnalysis:finalText};
-        }));
+        void invoke<BossTask[]>("desktop_tasks_load").then(authoritative => {
+          lastPersistedTasks.current = JSON.stringify(authoritative);
+          setTasks(authoritative);
+        });
       }
     }).then((stop) => { unlisten = stop; });
     return () => unlisten?.();
@@ -381,7 +465,7 @@ export default function App() {
     if(codexTurnActive||codexBusy){setCodexError("Codex đang xử lý lượt hiện tại. Không gửi thử đồng thời.");return;}
     setCodexError(""); setLastCodexEvent("Đang chờ Codex xác nhận lượt làm việc…");
     setCodexTurnActive(true);
-    try { await invoke("codex_send_prompt", { prompt: testPrompt }); }
+    try { await invoke("codex_send_prompt", { prompt: testPrompt, taskId: null }); }
     catch (error) { setCodexTurnActive(false);setCodexError(String(error)); }
   };
   const selectedRoom = departments.find((room) => room.id === selected);
@@ -497,6 +581,7 @@ export default function App() {
       <button className={`office-menu-button ${compact ? "menu-open" : ""}`} onClick={() => { setCompact((value) => !value); setSelected(null); setPage("office"); }} aria-pressed={compact} aria-label={compact ? "Đóng menu, trở về văn phòng" : "Mở menu văn phòng"}><span className="menu-button-icon">{compact ? "×" : "☰"}</span><span>{compact ? "ĐÓNG MENU" : "MENU"}</span></button>
       <header className="topbar">
         <div className="brand"><span className="brand-icon">AVP</span><div><small>ANH VĂN PHÒNG</small><strong>AI OFFICE</strong></div></div>
+        {!isTauri() && <button className="remote-open-button" onClick={() => setPhoneControlOpen(true)}>ĐIỀU KHIỂN TỪ XA ↗</button>}
         
         {isTauri() && <div className="top-actions"><div className="live-state"><i /> {codexThread ? "CODEX · ĐÃ KẾT NỐI" : "CODEX · CHƯA KẾT NỐI"}</div><button className="connect-button" onClick={connectCodex} disabled={codexBusy}>{codexBusy ? "ĐANG NỐI…" : codexThread ? "CODEX ✓" : "NỐI CODEX"}</button></div>}
       </header>
@@ -519,10 +604,61 @@ export default function App() {
           {adminSection==="training" && <div className="admin-content-body"><p className="admin-section-intro">Quản lý năng lực và quy tắc làm việc của từng Agent.</p><article className="admin-feature-card"><b>THƯ VIỆN KỸ NĂNG</b><span>Kiến thức · SOP · Quy trình chuyên môn</span><small>KHUNG GIAO DIỆN · CHƯA KẾT NỐI</small></article><article className="admin-feature-card"><b>ĐÁNH GIÁ NĂNG LỰC</b><span>Bài kiểm tra · Kết quả · Lịch sử đào tạo</span><small>KHUNG GIAO DIỆN · CHƯA KẾT NỐI</small></article><article className="admin-feature-card"><b>QUY TẮC VÀ PHẠM VI</b><span>Vai trò · Quyền hạn · Tiêu chuẩn đầu ra</span><small>KHUNG GIAO DIỆN · CHƯA KẾT NỐI</small></article></div>}
           {adminSection==="agents" && <div className="admin-content-body"><p className="admin-section-intro">Hồ sơ và phân công chuyên môn của các đơn vị trong văn phòng.</p><div className="admin-agent-list"><article><i className={codexThread?"online":""}/><div><b>CEO / AI Director</b><span>Điều phối trung tâm</span></div><small>{codexThread?"CONNECTED":"LOCAL"}</small></article>{departments.map(agent=><article key={agent.id}><i className={agent.locked?"locked":""}/><div><b>{agent.title}</b><span>{agent.locked?"Phòng dự trữ":"Agent · Phòng ban"}</span></div><small>{agent.locked?"LOCKED":"READY"}</small></article>)}</div></div>}
           {adminSection==="workflow" && <div className="admin-content-body"><p className="admin-section-intro">Luồng xử lý mục tiêu dự kiến của AVP AI Office.</p><div className="admin-flow-list">{[["01","BOSS","Tiếp nhận và phân rã yêu cầu"],["02","RESEARCH","Nghiên cứu và xác minh"],["03","PLANNER","Lập kế hoạch và phân công"],["04","SPECIALISTS","Thực hiện tại phòng ban"],["05","QC","Kiểm tra và trả lỗi nếu cần"],["06","BOSS","Tổng hợp và trình kết quả"]].map(([n,name,desc])=><article key={n}><b>{n}</b><div><strong>{name}</strong><span>{desc}</span></div></article>)}</div><small className="admin-not-live">SƠ ĐỒ ĐỊNH HƯỚNG · CHƯA PHẢI WORKFLOW ĐANG CHẠY</small></div>}
-          {adminSection==="tasks" && <div className="admin-content-body"><p className="admin-section-intro">Pool tiếp nhận: Normal {normalPoolCount}/5 · Codex {codexPoolCount}/3. Slot thực thi phụ thuộc runtime; nhiệm vụ quá tải nằm trong danh sách chờ.</p>{activeTasks.length===0?<div className="admin-empty-state"><span>▤</span><b>Chưa có nhiệm vụ trong hàng đợi</b><small>Mở bàn Boss để tạo nhiệm vụ mới.</small></div>:<div className="boss-task-list">{activeTasks.map((task,index)=><article className={task.priority?"priority":""} key={task.id}><div className="boss-task-top"><b>{String(index+1).padStart(2,"0")} · {task.title}</b><span>{task.status==="running"?"ĐANG CHẠY":"ĐANG CHỜ"}</span></div><p>{task.summary}</p><small>{task.mode.toUpperCase()} · {new Date(task.createdAt).toLocaleTimeString("vi-VN",{hour12:false})}</small>{task.selectedAgents && task.selectedAgents.length>0 && <small>AGENT ĐƯỢC CHỌN: {task.selectedAgents.join(" · ")}</small>}{task.workflowPlan&&<p>{task.workflowPlan}</p>}{task.bossAnalysis&&<details className="boss-analysis-details"><summary>XEM PHÂN TÍCH VÀ BÀN GIAO CỦA BOSS</summary><pre>{task.bossAnalysis}</pre></details>}<div style={{display:"flex",gap:8,marginTop:8}}>{!task.priority&&<button onClick={()=>prioritizeTask(task.id)}>↑ ƯU TIÊN</button>}<button onClick={()=>cancelTask(task.id)} style={{border:"1px solid rgba(255,105,105,.45)",color:"#ff9b9b",background:"rgba(130,35,42,.16)",borderRadius:8,padding:"6px 10px",fontWeight:800,cursor:"pointer"}}>✕ HUỶ</button></div></article>)}</div>}{waitingCapacityTasks.length>0&&<section className="boss-task-list"><h3>CHỜ SLOT · {waitingCapacityTasks.length}</h3>{waitingCapacityTasks.map(task=><article key={task.id}><div className="boss-task-top"><b>{task.title}</b><span>CHỜ CAPACITY</span></div><p>{task.summary}</p><small>{task.mode.toUpperCase()} · {task.capacityReason??"Pool đang đầy"}</small><button onClick={()=>cancelTask(task.id)}>HUỶ YÊU CẦU</button></article>)}</section>}</div>}          {adminSection==="reports" && <div className="admin-content-body"><p className="admin-section-intro">Tổng hợp hiệu suất và chất lượng hoạt động của Agent.</p><div className="admin-metric-grid"><article><small>TỔNG AGENT</small><b>{departments.length}</b></article><article><small>CODEX</small><b>{codexThread?"ON":"LOCAL"}</b></article><article><small>NHIỆM VỤ</small><b>—</b></article><article><small>HOÀN THÀNH</small><b>—</b></article></div><small className="admin-not-live">CHƯA CÓ DỮ LIỆU HIỆU SUẤT THỰC TẾ</small></div>}
+          {adminSection==="tasks" && <div className="admin-content-body"><p className="admin-section-intro">Pool tiếp nhận: Normal {normalPoolCount}/5 · Codex {codexPoolCount}/3. Slot thực thi phụ thuộc runtime; nhiệm vụ quá tải nằm trong danh sách chờ.</p>{activeTasks.length===0?<div className="admin-empty-state"><span>▤</span><b>Chưa có nhiệm vụ trong hàng đợi</b><small>Mở bàn Boss để tạo nhiệm vụ mới.</small></div>:<div className="boss-task-list">{activeTasks.map((task,index)=><article className={task.priority?"priority":""} key={task.id}><div className="boss-task-top"><b>{String(index+1).padStart(2,"0")} · {task.title}</b><span>{task.status==="cancel_requested"?"ĐANG YÊU CẦU HỦY":task.status==="running"?"ĐANG CHẠY":"ĐANG CHỜ"}</span></div><p>{task.summary}</p><small>{task.mode.toUpperCase()} · {new Date(task.createdAt).toLocaleTimeString("vi-VN",{hour12:false})}</small>{task.selectedAgents && task.selectedAgents.length>0 && <small>AGENT ĐƯỢC CHỌN: {task.selectedAgents.join(" · ")}</small>}{task.workflowPlan&&<p>{task.workflowPlan}</p>}{task.bossAnalysis&&<details className="boss-analysis-details"><summary>XEM PHÂN TÍCH VÀ BÀN GIAO CỦA BOSS</summary><pre>{task.bossAnalysis}</pre></details>}<div style={{display:"flex",gap:8,marginTop:8}}>{!task.priority&&<button onClick={()=>prioritizeTask(task.id)}>↑ ƯU TIÊN</button>}<button onClick={()=>cancelTask(task.id)} style={{border:"1px solid rgba(255,105,105,.45)",color:"#ff9b9b",background:"rgba(130,35,42,.16)",borderRadius:8,padding:"6px 10px",fontWeight:800,cursor:"pointer"}}>✕ HUỶ</button></div></article>)}</div>}{waitingCapacityTasks.length>0&&<section className="boss-task-list"><h3>CHỜ SLOT · {waitingCapacityTasks.length}</h3>{waitingCapacityTasks.map(task=><article key={task.id}><div className="boss-task-top"><b>{task.title}</b><span>CHỜ CAPACITY</span></div><p>{task.summary}</p><small>{task.mode.toUpperCase()} · {task.capacityReason??"Pool đang đầy"}</small><button onClick={()=>cancelTask(task.id)}>HUỶ YÊU CẦU</button></article>)}</section>}</div>}          {adminSection==="reports" && <div className="admin-content-body"><p className="admin-section-intro">Tổng hợp hiệu suất và chất lượng hoạt động của Agent.</p><div className="admin-metric-grid"><article><small>TỔNG AGENT</small><b>{departments.length}</b></article><article><small>CODEX</small><b>{codexThread?"ON":"LOCAL"}</b></article><article><small>NHIỆM VỤ</small><b>—</b></article><article><small>HOÀN THÀNH</small><b>—</b></article></div><small className="admin-not-live">CHƯA CÓ DỮ LIỆU HIỆU SUẤT THỰC TẾ</small></div>}
           {adminSection==="knowledge" && <div className="admin-content-body"><p className="admin-section-intro">Thư viện tri thức cục bộ sẽ được nối với các Agent cài trên máy thông qua Codex runtime.</p><div className="admin-empty-state"><span>◇</span><b>CHƯA KẾT NỐI THƯ VIỆN LOCAL</b><small>Hiện tại văn phòng chỉ chạy mô phỏng giao diện. Việc đọc tài liệu và sử dụng kỹ năng do các Agent local đảm nhiệm khi được kết nối.</small></div></div>}
-          {adminSection==="history" && <div className="admin-content-body"><p className="admin-section-intro">Lịch sử nhiệm vụ trong ngày hôm nay · {todayTasks.length} bản ghi.</p>{todayTasks.length===0?<div className="admin-empty-state"><span>◷</span><b>Chưa có bản ghi nhiệm vụ hôm nay</b><small>Kết quả hoàn thành sẽ được lưu tại đây trên thiết bị này.</small></div>:<div className="boss-task-list">{todayTasks.map((task)=><article key={task.id}><div className="boss-task-top"><b>{task.title}</b><span>{task.status==="cancelled"?"ĐÃ HUỶ":task.status==="failed"?"THẤT BẠI":task.status==="interrupted"?"GIÁN ĐOẠN":"HOÀN THÀNH"}</span></div><p>{task.summary}</p><small>{task.mode.toUpperCase()} · {new Date(task.completedAt??task.createdAt).toLocaleTimeString("vi-VN",{hour12:false})}</small></article>)}</div>}</div>}{adminSection==="settings" && <div className="admin-content-body"><p className="admin-section-intro">Thiết lập môi trường vận hành và kết nối.</p><article className="admin-setting-row simulation-setting"><div><b>Chế độ giả lập Agent</b><span>{simulationEnabled?"Đang chạy luồng công việc mô phỏng trên giao diện.":"Chạy thử quy trình mà không gọi Codex hoặc dịch vụ bên ngoài."}</span></div><button className={simulationEnabled?"simulation-toggle is-on":"simulation-toggle"} onClick={()=>setSimulationEnabled((value)=>!value)} aria-pressed={simulationEnabled}>{simulationEnabled?"ĐANG BẬT":"BẬT GIẢ LẬP"}</button></article><article className="admin-setting-row"><div><b>Chế độ hiện tại</b><span>Giao diện quản trị · Local</span></div><small>{simulationEnabled?"SIMULATION":"LOCAL"}</small></article><article className="admin-setting-row"><div><b>Kết nối Codex</b><span>{codexThread?"Đã có phiên kết nối":"Chưa kết nối trong môi trường web"}</span></div><small>{codexThread?"ON":"OFF"}</small></article><article className="admin-setting-row"><div><b>Workflow Engine</b><span>Đang chạy chuỗi phân công theo từng Agent trong chế độ Simulation</span></div><small>PLANNED</small></article><small className="admin-not-live">CÁC THIẾT LẬP KẾT NỐI CHƯA ĐƯỢC THAY ĐỔI</small></div>}
-          <footer className="admin-content-footer">AVP AI OFFICE <span>ADMIN WORKSPACE</span></footer>
+          {adminSection==="history" && <div className="admin-content-body"><p className="admin-section-intro">Lịch sử nhiệm vụ trong ngày hôm nay · {todayTasks.length} bản ghi.</p>{todayTasks.length===0?<div className="admin-empty-state"><span>◷</span><b>Chưa có bản ghi nhiệm vụ hôm nay</b><small>Kết quả hoàn thành sẽ được lưu tại đây trên thiết bị này.</small></div>:<div className="boss-task-list">{todayTasks.map((task)=><article key={task.id}><div className="boss-task-top"><b>{task.title}</b><span>{task.status==="cancelled"?"ĐÃ HUỶ":task.status==="failed"?"THẤT BẠI":task.status==="interrupted"?"GIÁN ĐOẠN":"HOÀN THÀNH"}</span></div><p>{task.summary}</p><small>{task.mode.toUpperCase()} · {new Date(task.completedAt??task.createdAt).toLocaleTimeString("vi-VN",{hour12:false})}</small></article>)}</div>}</div>}{adminSection==="settings" && <div className="admin-content-body runtime-center">
+          <p className="admin-section-intro">Hai máy hoạt động đồng thời. Mỗi runtime có máy chủ mặc định và máy tiếp quản riêng.</p>
+          <section className="runtime-lane-card">
+            <div className="runtime-lane-heading"><div><b>NORMAL · CHATGPT ĐĂNG NHẬP</b><small>Không dùng OpenAI API key hoặc API billing</small></div><span className="runtime-state">{isTauri()?"KIỂM TRA TẠI DESKTOP":"DESKTOP REQUIRED"}</span></div>
+            <div className="runtime-machine-pair"><div><b>DOÃN · PC 1</b><strong>MÁY CHÍNH</strong><small>ASUS K45VD</small></div><span>→</span><div><b>TUẤN · PC 2</b><strong>DỰ PHÒNG</strong><small>Lenovo 20Q1S3RK00</small></div></div>
+            <button className="runtime-connect-button" onClick={()=>setRuntimeConfirm("normal")}>KẾT NỐI NORMAL</button>
+          </section>
+          <section className="runtime-lane-card">
+            <div className="runtime-lane-heading"><div><b>CODEX · APP SERVER</b><small>Phiên Codex đăng nhập cục bộ</small></div><span className="runtime-state">{codexThread?"LOCAL SESSION":"CHƯA XÁC MINH"}</span></div>
+            <div className="runtime-machine-pair"><div><b>TUẤN · PC 2</b><strong>MÁY CHÍNH</strong><small>Lenovo 20Q1S3RK00</small></div><span>→</span><div><b>DOÃN · PC 1</b><strong>DỰ PHÒNG</strong><small>ASUS K45VD</small></div></div>
+            <button className="runtime-connect-button" onClick={()=>setRuntimeConfirm("codex")}>KẾT NỐI CODEX</button>
+          </section>
+          <section className="runtime-machines">
+            <b>TRẠNG THÁI MÁY</b>
+            <div><span>DOÃN · PC 1</span><small>{isTauri()?"Máy đang mở ứng dụng này · chưa xác minh heartbeat":"Chưa có heartbeat từ Desktop"}</small></div>
+            <div><span>TUẤN · PC 2</span><small>Chưa có heartbeat xác thực từ máy còn lại</small></div>
+          </section>
+          {runtimeActionMessage&&<p className="runtime-action-message" role="status">{runtimeActionMessage}</p>}
+          {runtimeConfirm&&<div className="runtime-confirm-backdrop" role="presentation">
+            <section className="runtime-confirm-dialog" role="dialog" aria-modal="true" aria-labelledby="runtime-confirm-title">
+              <span className="runtime-dialog-kicker">AVP · XÁC NHẬN KẾT NỐI</span>
+              <h3 id="runtime-confirm-title">{runtimeConfirm==="normal"?"Kết nối NORMAL · ChatGPT": "Kết nối CODEX"}</h3>
+              <p>{runtimeConfirm==="normal"?"NORMAL sẽ dùng tài khoản ChatGPT đã đăng nhập trên Doãn; Tuấn là máy tiếp quản khi Doãn mất kết nối. Không sử dụng API key.":"CODEX ưu tiên Tuấn; Doãn chỉ tiếp quản khi Tuấn mất kết nối và runtime trên Doãn đã sẵn sàng."}</p>
+              <p className="runtime-dialog-warning">Xác nhận này chưa tự chứng minh máy kia đang online. Chỉ trạng thái heartbeat và kiểm tra runtime thực tế mới được phép đánh dấu kết nối thành công.</p>
+              <div className="runtime-dialog-actions">
+                <button onClick={()=>setRuntimeConfirm(null)} disabled={runtimeActionBusy}>QUAY LẠI</button>
+                <button className="runtime-connect-button" disabled={runtimeActionBusy} onClick={async()=>{
+                  setRuntimeActionBusy(true);setRuntimeActionMessage("");
+                  try{
+                    if(runtimeConfirm==="codex"){
+                      if(!isTauri())throw new Error("Mở AVP Desktop trên máy cần kết nối Codex.");
+                      const thread=await invoke<string>("codex_connect");
+                      setCodexThread(thread);
+                      setRuntimeActionMessage("Codex đã khởi tạo phiên cục bộ trên máy đang chạy AVP Desktop. Máy còn lại và failover chưa được xác minh.");
+                    }else{
+                      throw new Error("NORMAL sign-in adapter chưa được triển khai. AVP không được phép giả lập đăng nhập, đọc cookie trình duyệt hoặc chuyển sang API key.");
+                    }
+                  }catch(error){setRuntimeActionMessage(String(error));}
+                  finally{setRuntimeActionBusy(false);setRuntimeConfirm(null);}
+                }}>{runtimeActionBusy?"ĐANG KẾT NỐI…":"XÁC NHẬN"}</button>
+              </div>
+            </section>
+          </div>}
+          {isTauri()&&<section className="admin-feature-card" style={{display:"grid",gap:10,marginTop:14}}>
+            <b>GHÉP ĐÔI MÁY CÒN LẠI</b>
+            <span>Mã dùng một lần; máy nhận chỉ được cấp phiên sau khi xác nhận tại Desktop.</span>
+            {remotePairCode&&<strong style={{fontSize:30,letterSpacing:8,fontVariantNumeric:"tabular-nums"}}>{remotePairCode}</strong>}
+            <button onClick={async()=>{try{const code=await invoke<string>("remote_pairing_create_code");setRemotePairCode(code);setRemotePendingPair(null);setTaskError("");}catch(error){setTaskError("Không tạo được mã ghép đôi: "+String(error));}}}>TẠO MÃ GHÉP ĐÔI</button>
+            {remotePendingPair?<div style={{display:"grid",gap:8,padding:12,border:"1px solid rgba(90,190,220,.3)",borderRadius:10}}><b>YÊU CẦU ĐANG CHỜ XÁC NHẬN</b><span>{remotePendingPair.clientName}</span><small>Request: {remotePendingPair.requestId}</small><div style={{display:"flex",gap:8,flexWrap:"wrap"}}><button onClick={async()=>{try{await invoke("remote_pairing_approve",{requestId:remotePendingPair.requestId});setRemotePendingPair(null);setRemotePairCode(null);setTaskError("");}catch(error){setTaskError("Không phê duyệt được thiết bị: "+String(error));}}}>CHẤP THUẬN</button><button onClick={async()=>{try{await invoke("remote_pairing_deny",{requestId:remotePendingPair.requestId});setRemotePendingPair(null);}catch(error){setTaskError("Không từ chối được yêu cầu: "+String(error));}}}>TỪ CHỐI</button></div></div>:<small>Chưa có yêu cầu ghép đôi.</small>}
+            <button onClick={async()=>{try{await invoke("remote_access_revoke_all");setRemotePendingPair(null);setRemotePairCode(null);setTaskError("");}catch(error){setTaskError("Không thu hồi được phiên: "+String(error));}}}>THU HỒI TẤT CẢ PHIÊN</button>
+          </section>}
+        </div>}
+        <footer className="admin-content-footer">AVP AI OFFICE <span>ADMIN WORKSPACE</span></footer>
         </section>}
       </aside>}
       {page === "office" && compact && <aside className="live-operations-panel" aria-label="Giám sát hoạt động Agent">
@@ -615,7 +751,7 @@ export default function App() {
         })()}
         {selected === "ceo" && <div className="boss-console">
           <div className="boss-identity"><span className="boss-core-icon">✦</span><div><b>AVP · BOSS AI</b><small>CEO / AI DIRECTOR · TRUNG TÂM CHỈ HUY</small></div><i className={codexThread ? "connected" : ""}>{codexThread ? "CONNECTED" : "LOCAL DEMO"}</i></div>
-          <div className="boss-command boss-task-composer"><label>TẠO NHIỆM VỤ MỚI · {activeTasks.length}/5 ĐANG CHỜ / XỬ LÝ</label><textarea value={taskDraft} onChange={e=>setTaskDraft(e.target.value)} placeholder="Mô tả mục tiêu, đầu ra mong muốn, dữ liệu đầu vào và yêu cầu cần Boss điều phối…"/><div className="task-mode-picker"><button className={taskMode==="simulation"?"active":""} onClick={()=>setTaskMode("simulation")}>GIẢ LẬP</button><button className={taskMode==="local"?"active":""} onClick={()=>setTaskMode("local")}>LOCAL</button>{isTauri() && <button className={taskMode==="codex"?"active":""} onClick={()=>setTaskMode("codex")}>CODEX</button>}</div><button className="task-start-button" onClick={addBossTask} disabled={activeTasks.length>=5||codexBusy||(isTauri()&&!taskStoreReady)}>{codexBusy?"ĐANG GỬI…":"BẮT ĐẦU NHIỆM VỤ ↗"}</button><small>{taskMode==="simulation"?"Giả lập vòng đời nhiệm vụ và cập nhật nhật ký hoạt động.":taskMode==="local"?"Đưa vào hàng đợi Local; cần Local runtime được kết nối để thực thi.":"Gửi prompt tới phiên Codex đang kết nối trong ứng dụng desktop."}</small>{taskError&&<small className="boss-error">{taskError}</small>}</div><div className="boss-queue-preview"><div className="boss-section-title"><b>HÀNG ĐỢI NHIỆM VỤ</b><span>N {normalPoolCount}/5 · C {codexPoolCount}/3</span></div>{activeTasks.length===0?<div className="boss-empty">Chưa có nhiệm vụ trong hàng đợi thực thi.</div>:activeTasks.map((task,index)=><article className={task.priority?"priority":""} key={task.id}><div><b>{index+1}. {task.title}</b><small>{task.mode.toUpperCase()} · {task.status==="running"?"ĐANG CHẠY":"ĐANG CHỜ"}</small></div><div style={{display:"flex",gap:8,marginTop:8}}>{!task.priority&&<button onClick={()=>prioritizeTask(task.id)}>↑ ƯU TIÊN</button>}<button onClick={()=>cancelTask(task.id)} style={{border:"1px solid rgba(255,105,105,.45)",color:"#ff9b9b",background:"rgba(130,35,42,.16)",borderRadius:8,padding:"6px 10px",fontWeight:800,cursor:"pointer"}}>✕ HUỶ</button></div></article>)}</div><div className="boss-history-link"><button onClick={()=>{setAdminSection("history");setCompact(true);setSelected(null);}}>XEM LỊCH SỬ HOÀN THÀNH HÔM NAY · {todayTasks.length} ↗</button></div>
+          <div className="boss-command boss-task-composer"><label>TẠO NHIỆM VỤ MỚI · {activeTasks.length}/5 ĐANG CHỜ / XỬ LÝ</label><textarea value={taskDraft} onChange={e=>setTaskDraft(e.target.value)} placeholder="Mô tả mục tiêu, đầu ra mong muốn, dữ liệu đầu vào và yêu cầu cần Boss điều phối…"/><div className="task-mode-picker"><button className={taskMode==="simulation"?"active":""} onClick={()=>setTaskMode("simulation")}>GIẢ LẬP</button><button className={taskMode==="local"?"active":""} onClick={()=>setTaskMode("local")}>NORMAL · CHATGPT</button>{isTauri() && <button className={taskMode==="codex"?"active":""} onClick={()=>setTaskMode("codex")}>CODEX</button>}</div><button className="task-start-button" onClick={addBossTask} disabled={activeTasks.length>=5||codexBusy||(isTauri()&&!taskStoreReady)}>{codexBusy?"ĐANG GỬI…":"BẮT ĐẦU NHIỆM VỤ ↗"}</button><small>{taskMode==="simulation"?"Giả lập vòng đời nhiệm vụ và cập nhật nhật ký hoạt động.":taskMode==="local"?"Gửi yêu cầu qua NORMAL · ChatGPT đăng nhập trên máy Doãn; Tuấn tiếp quản khi Doãn mất kết nối.":"Gửi prompt tới phiên Codex đang kết nối trong ứng dụng desktop."}</small>{taskError&&<small className="boss-error">{taskError}</small>}</div><div className="boss-queue-preview"><div className="boss-section-title"><b>HÀNG ĐỢI NHIỆM VỤ</b><span>N {normalPoolCount}/5 · C {codexPoolCount}/3</span></div>{activeTasks.length===0?<div className="boss-empty">Chưa có nhiệm vụ trong hàng đợi thực thi.</div>:activeTasks.map((task,index)=><article className={task.priority?"priority":""} key={task.id}><div><b>{index+1}. {task.title}</b><small>{task.mode.toUpperCase()} · {task.status==="cancel_requested"?"ĐANG YÊU CẦU HỦY":task.status==="running"?"ĐANG CHẠY":"ĐANG CHỜ"}</small></div><div style={{display:"flex",gap:8,marginTop:8}}>{!task.priority&&<button onClick={()=>prioritizeTask(task.id)}>↑ ƯU TIÊN</button>}<button onClick={()=>cancelTask(task.id)} style={{border:"1px solid rgba(255,105,105,.45)",color:"#ff9b9b",background:"rgba(130,35,42,.16)",borderRadius:8,padding:"6px 10px",fontWeight:800,cursor:"pointer"}}>✕ HUỶ</button></div></article>)}</div><div className="boss-history-link"><button onClick={()=>{setAdminSection("history");setCompact(true);setSelected(null);}}>XEM LỊCH SỬ HOÀN THÀNH HÔM NAY · {todayTasks.length} ↗</button></div>
           <div className="boss-summary"><div><small>AGENT</small><b>{departments.length.toString().padStart(2, "0")}</b><span>Được khai báo trong hệ thống</span></div><div><small>ĐANG CHẠY</small><b>—</b><span>Chờ dữ liệu</span></div><div><small>CHỜ DUYỆT</small><b>—</b><span>Chưa đồng bộ</span></div></div>
           <div className="boss-report"><div className="boss-section-title"><b>BÁO CÁO ĐIỀU HÀNH</b><span>DAY / WEEK / MONTH</span></div><div className="boss-report-tabs"><button className={bossReportPeriod==="day"?"active":""} onClick={()=>setBossReportPeriod("day")}>NGÀY</button><button className={bossReportPeriod==="week"?"active":""} onClick={()=>setBossReportPeriod("week")}>TUẦN</button><button className={bossReportPeriod==="month"?"active":""} onClick={()=>setBossReportPeriod("month")}>THÁNG</button></div><div className="boss-report-grid"><article><small>CÔNG VIỆC</small><b>—</b></article><article><small>HOÀN THÀNH</small><b>—</b></article><article><small>ĐÚNG HẠN</small><b>—</b></article><article><small>CẦN CAN THIỆP</small><b>—</b></article></div><div className="boss-report-note">Báo cáo sẽ hiển thị khi có dữ liệu nhiệm vụ và kết quả thực tế từ các agent.</div></div>
           <div className="boss-inbox"><div className="boss-section-title"><b>KẾT QUẢ TRÌNH BOSS</b><span>INBOX</span></div><div className="boss-empty">Chưa có báo cáo nào được agent gửi về.</div><div className="boss-approval"><span>HÀNG ĐỢI DUYỆT</span><b>0</b><span>YÊU CẦU CẦN QUYẾT ĐỊNH</span></div></div>
@@ -640,6 +776,7 @@ export default function App() {
         {computer===2 && <div className="terminal-content"><div className="terminal-metrics">{[["ĐẦU VÀO","6","var(--term-cyan)"],["ĐÃ KIỂM TRA","4","var(--term-green)"],["CẦN SỬA","1","var(--term-red)"],["ĐẦU RA ĐẠT","3","var(--term-white)"]].map(x=><article key={x[0]}><small>{x[0]}</small><strong style={{color:x[2]}}>{x[1]}</strong></article>)}</div><div className="terminal-columns"><section className="terminal-panel"><h2>KIỂM TRA ĐẦU VÀO</h2>{[["Yêu cầu video Excel","Đủ mục tiêu · thiếu thời lượng","ĐANG KIỂM TRA"],["Dữ liệu KPI tuần","Đủ cột · kiểu dữ liệu hợp lệ","ĐẠT"],["Phản hồi khách hàng","Thiếu mã hội thoại","CẦN BỔ SUNG"],["Nguồn nghiên cứu","Đã đối chiếu nguồn","ĐẠT"]].map(x=><div className="terminal-task" key={x[0]}><span>{x[0]}<small>{x[1]}</small></span><b>{x[2]}</b></div>)}</section><section className="terminal-panel"><h2>KẾT QUẢ TỪ CÁC AGENT</h2>{[["Research Agent","Báo cáo nguồn và trích dẫn","ĐẠT"],["Content Agent","Kịch bản video bản nháp","CHỜ DUYỆT"],["Media Agent","Video preview 00:42","CẦN SỬA"],["Social Agent","Lịch đăng dự kiến","CHỜ DUYỆT"]].map(x=><div className="terminal-task" key={x[0]}><span>{x[0]}<small>{x[1]}</small></span><b>{x[2]}</b></div>)}</section></div><section className="terminal-panel terminal-final-check"><h2>ĐỐI CHIẾU YÊU CẦU VÀ KẾT QUẢ ĐẦU RA</h2>{[["Đúng nội dung","Yêu cầu 5 ý chính","Kết quả 5/5","ĐẠT"],["Độ chính xác","Có nguồn đối chiếu","4 nguồn demo","ĐẠT"],["Định dạng bàn giao","Video + mô tả","Thiếu mô tả","CHƯA ĐẠT"]].map(x=><div className="terminal-task" key={x[0]}><span>{x[0]} · {x[1]} · {x[2]}</span><b>{x[3]}</b></div>)}</section></div>}
         <footer className="terminal-footer">AVP AI OFFICE · WORKSTATION 0{computer+1} <span>DEMO DATA · CHƯA KẾT NỐI NGUỒN THỰC</span></footer>
       </section>}
+      {phoneControlOpen && <PhoneControl onClose={() => setPhoneControlOpen(false)} />}
       {codexError && <div className="connection-error">{codexError}</div>}
       {isTauri() && page === "office" && codexThread && <div className="connection-event"><input aria-label="Prompt Codex" value={testPrompt} onChange={(event) => setTestPrompt(event.target.value)} /><button onClick={sendTestPrompt}>Gửi thử</button><small>{lastCodexEvent || "Thread đã mở · chưa gửi lượt làm việc"}</small></div>}
     </main>
