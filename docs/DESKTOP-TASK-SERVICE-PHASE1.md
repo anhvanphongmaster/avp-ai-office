@@ -1,6 +1,6 @@
 # AVP AI OFFICE — Desktop Task Store Phase 1
 
-**Status:** Implemented on feature branch; Windows CI validation pending  
+**Status:** Implemented on feature branch; Windows CI passed on 2026-12-22 (run 51030576415); code review and real-device verification remain pending  
 **Scope:** Local Windows Tauri Desktop persistence only  
 **Does not enable:** Phone pairing, network bridge, remote task mutations, SIWC, or a new AI runtime.
 
@@ -64,7 +64,7 @@ A Windows CI workflow is added to run frontend build, Rust formatting, and Rust 
 
 ## Explicit remaining work
 
-1. Run/verify Windows CI and fix any compiler/test failures.
+1. Windows CI passed: frontend build, Rust formatting, and Windows Rust task-store tests. Review the implementation and verify migration/recovery with real legacy Desktop data.
 2. Review task history and migration behaviour with real legacy Desktop data.
 3. Move queue operations and state transitions behind a Desktop-owned task service API; do not let phone clients submit arbitrary snapshots.
 4. Add authenticated read-only phone bridge only after device pairing, revocation, origin validation, request limits, and negative tests.
