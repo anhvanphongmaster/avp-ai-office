@@ -951,21 +951,22 @@ function HallCourier({ index, color, label, task, workTask, commandSignalKey, cl
     const now=clock.getElapsedTime();
     const advanceCleaningRoute=(arrivalState:"pickupWait"|"zoneWait"|"dropWait"|"interruptedDropWait")=>{
       const target=route.current[routeIndex.current];
-      if(target){
-        const direction=target.clone().sub(position.current),distance=direction.length();
-        if(distance<.07){
-          position.current.copy(target);routeIndex.current++;
-          if(routeIndex.current>=route.current.length){
-            route.current=[];routeIndex.current=0;cleaningState.current=arrivalState;
-            cleaningWaitUntil.current=now+3;setGesture("receive");setIdleWalking(false);
-          }
-        }else{
-          direction.normalize();position.current.addScaledVector(direction,Math.min(distance,speed*delta));
-          root.current!.rotation.y=Math.atan2(direction.x,direction.z);
+      const goal=arrivalState==="zoneWait"?(CLEANING_ZONES[cleaningZoneIndex.current]??position.current):HUB_PICKUP_POINT;
+      if(!target){
+        cleaningState.current="routeFailed";route.current=[];routeIndex.current=0;
+        onNavigationError({agent:activeRobots[index],reason:"Lộ trình vệ sinh bị thiếu waypoint",from:position.current.toArray() as [number,number,number],to:goal.toArray() as [number,number,number]});
+        return;
+      }
+      const direction=target.clone().sub(position.current),distance=direction.length();
+      if(distance<.07){
+        position.current.copy(target);routeIndex.current++;
+        if(routeIndex.current>=route.current.length){
+          route.current=[];routeIndex.current=0;cleaningState.current=arrivalState;
+          cleaningWaitUntil.current=now+3;setGesture("receive");setIdleWalking(false);
         }
       }else{
-        route.current=[];routeIndex.current=0;cleaningState.current=arrivalState;
-        cleaningWaitUntil.current=now+3;setGesture("receive");setIdleWalking(false);
+        direction.normalize();position.current.addScaledVector(direction,Math.min(distance,speed*delta));
+        root.current!.rotation.y=Math.atan2(direction.x,direction.z);
       }
     };
     if(cleaningState.current!=="idle"){
@@ -1001,6 +1002,8 @@ function HallCourier({ index, color, label, task, workTask, commandSignalKey, cl
             }
           }
           break;
+        case "routeFailed":
+          break;
       }
       root.current.position.copy(position.current);
       root.current.position.y+=Math.abs(Math.sin(now*3.8+index))*.02;
@@ -1025,6 +1028,10 @@ function HallCourier({ index, color, label, task, workTask, commandSignalKey, cl
       }
       root.current.position.copy(position.current);
       root.current.position.y+=Math.abs(Math.sin(now*3.1+index*1.7))*.018;
+      return;
+    }
+    if(workTask && !task && workStage.current==="routeFailed"){
+      root.current.position.copy(position.current);
       return;
     }
     if(workTask && !task && (workStage.current==="toDesk" || workStage.current==="starting" || workStage.current==="returningToDesk" || workStage.current==="finishing")){
@@ -1064,6 +1071,10 @@ function HallCourier({ index, color, label, task, workTask, commandSignalKey, cl
       workStage.current="returningToDesk";
       route.current=findOfficePath(position.current,desk);routeIndex.current=1;setIdleWalking(true);setGesture(null);
     }
+    if(returningForCommand.current && commandPauseUntil.current<0){
+      root.current.position.copy(position.current);
+      return;
+    }
     if(returningForCommand.current){
       if(route.current.length>1 && routeIndex.current<route.current.length){
         const target=route.current[routeIndex.current];
@@ -1086,7 +1097,7 @@ function HallCourier({ index, color, label, task, workTask, commandSignalKey, cl
       root.current.position.copy(position.current);root.current.position.y+=Math.abs(Math.sin(now*3.8+index))*.02;return;
     }
     if(task){
-      if(route.current.length<2){root.current.position.copy(home);return;}
+      if(route.current.length<2){root.current.position.copy(position.current);return;}
       if(now<waitUntil.current){root.current.position.copy(position.current);return;}
       if(waitUntil.current>0){
         waitUntil.current=0;
