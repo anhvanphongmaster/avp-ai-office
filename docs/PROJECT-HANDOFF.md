@@ -1,3 +1,12 @@
+## Menu camera legibility + task IPC audit — 2026-12-22
+- Branch: `feature/desktop-task-service-phase2`; checkpoint: `docs/checkpoints/2026-12-22-menu-camera-legibility-and-task-ipc-audit.md`.
+- Menu camera pullback reduced from [40,43,47] to [25,26,29] so the office remains legible while the menu is open; default camera and 3D geometry unchanged.
+- Full-screen canvas blur CSS was not found; panel glass blur remains local to panels.
+- Task IPC is being narrowed from full snapshots toward field-limited per-task intents; native scheduler and authenticated Web/Desktop bridge remain incomplete.
+- GitHub Contents API writes produced many one-file commits. Branch is diverged from main (69 ahead / 22 behind at audit); do not merge without reconciliation/review.
+- Windows CI runs `51057800693`, `51057819188`, `51057820822` were in progress during checkpoint; no production deployment.
+- Next: verify exact-HEAD CI, iPhone visual QA, reconcile branch with main, then reviewed PR.
+
 ## Desktop Task Service Phase 2 — revised split-pool contract (2026-12-22)
 - Active work branch: `feature/desktop-task-service-phase2`; based on `feature/desktop-task-store-phase1` at `30d0208f973a54f54dd624109c865ad9fae72d68`.
 - Latest code commit: `a74c08c7c267e3520faa6aef05e82d6cac6bb575`; Windows CI required for this exact HEAD.
