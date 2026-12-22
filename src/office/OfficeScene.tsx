@@ -668,10 +668,8 @@ function findOfficePath(from:THREE.Vector3,to:THREE.Vector3){
       if(nc<0||nr<0||nc>=NAV_COLS||nr>=NAV_ROWS)continue;
       const next=navIndex(nc,nr);
       if(closed[next])continue;
-      const world=navWorld(nc,nr);
       if(navCellBlocked(nc,nr))continue;
       if(dx!==0&&dz!==0){
-        const sideA=navWorld(col+dx,row),sideB=navWorld(col,row+dz);
         if(navCellBlocked(col+dx,row)||navCellBlocked(col,row+dz))continue;
       }
       const tentative=gScore[current]+cost;
