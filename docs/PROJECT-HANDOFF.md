@@ -1,3 +1,15 @@
+## Web NORMAL ChatGPT runtime architecture — 2026-12-23
+- Active branch: `feature/web-normal-chatgpt-runtime`, based on `main` at `68c051ca88ffa2889996b313a69322e45cfcffa6`.
+- Added architecture: `docs/WEB-NORMAL-CHATGPT-RUNTIME.md`.
+- Immutable checkpoint: `docs/checkpoints/2026-12-23-web-normal-chatgpt-runtime-architecture.md`; checkpoint commit `fcbc2aab8f0d2dad39e2c9e617065d0abd9b0203`.
+- Requirement: web NORMAL, user connects their own ChatGPT account, no Doãn PC1/Tuấn PC2 dependency.
+- Inspected AVP Supabase project `qqfjfqykdiiwxznlaspg`: ACTIVE_HEALTHY, zero Edge Functions, zero public tables.
+- Blocker: no SIWC OAuth client/callback or approval for hosted ChatGPT plan usage. Official SIWC website integration is currently limited to selected commercial partners; remotely hosted plan-usage apps require approval. Terms restrict persistent token storage to local/user-controlled storage.
+- No credentials or tokens were created/stored. No Supabase function or schema deployed. No production code/main/Pages deployment changed.
+- CI: not run; documentation-only.
+- Next: obtain OpenAI eligibility and exact OAuth registration/runtime authorization, then implement the approved adapter and real Responses API acceptance test. Never add a managed token vault or fake Connected state as a workaround.
+- Rollback: branch is isolated; close its draft PR or revert branch commits. Main remains unchanged.
+
 ## Preview 3 Windows installer build — 2026-12-23
 - Actions run `51138904462` SUCCESS on source commit `0c3b1f9be1e8a461785f50933620537023dcc757`; both installer assets uploaded.
 - Release `desktop-preview-3`: https://github.com/anhvanphongmaster/avp-ai-office/releases/tag/desktop-preview-3 (GitHub metadata says published prerelease, `draft=false`).
