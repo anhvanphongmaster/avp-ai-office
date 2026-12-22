@@ -404,3 +404,88 @@
 .boss-inline-confirm:disabled{opacity:.4;cursor:not-allowed}
 .boss-queue-preview .boss-section-title span{font-size:6px;letter-spacing:.3px;white-space:nowrap}
 @media(max-width:600px){.boss-capacity-bars{gap:5px}.boss-capacity-bars>div{padding:7px}.boss-capacity-bars small{font-size:6px}.boss-queue-preview .boss-section-title span{font-size:6px}}
+
+
+/* Global modal layer: every modal flow floats above the office instead of expanding page content. */
+.avp-dialog-backdrop{
+  position:fixed;inset:0;z-index:120;display:grid;place-items:center;
+  padding:clamp(12px,3vw,32px);background:rgba(2,9,15,.72);
+  -webkit-backdrop-filter:blur(9px);backdrop-filter:blur(9px);
+  animation:avp-dialog-fade .16s ease-out;
+}
+.avp-dialog{
+  position:relative;width:min(640px,100%);max-height:min(88dvh,820px);
+  overflow:auto;border:1px solid #66d9ca88;border-radius:18px;
+  background:linear-gradient(145deg,#0b202cfa,#081521fa 72%,#10182afa);
+  box-shadow:0 28px 90px #000b,0 0 34px #43d8ce20,inset 0 1px #d9fffa20;
+  color:#e6f5f2;overscroll-behavior:contain;
+}
+.boss-mode-dialog{padding:0}
+.boss-mode-dialog .boss-inline-mode{
+  padding:clamp(18px,4vw,30px);border:0;border-radius:18px;background:transparent;
+  gap:16px;
+}
+.boss-mode-dialog .boss-inline-mode-title b{font-size:clamp(13px,2vw,17px);letter-spacing:1.4px}
+.boss-mode-dialog .boss-inline-mode-title small{font-size:12px}
+.boss-mode-dialog .boss-inline-mode-options{gap:12px}
+.boss-mode-dialog .boss-inline-mode-options button{padding:16px;min-height:112px}
+.boss-mode-dialog .boss-inline-mode-options b{font-size:13px}
+.boss-mode-dialog .boss-inline-mode-options strong{font-size:12px}
+.boss-mode-dialog .boss-inline-mode-options small{font-size:11px}
+.boss-mode-dialog .boss-inline-runtime-note{padding:13px 15px;font-size:11px}
+.boss-mode-dialog .boss-inline-confirm{padding:15px;font-size:11px}
+@keyframes avp-dialog-fade{from{opacity:0}to{opacity:1}}
+@media(max-width:600px){
+  .avp-dialog-backdrop{padding:12px}
+  .avp-dialog{width:100%;max-height:88dvh;border-radius:15px}
+  .boss-mode-dialog .boss-inline-mode{padding:17px}
+  .boss-mode-dialog .boss-inline-mode-options button{padding:12px;min-height:100px}
+}
+
+
+/* Shared dialog presentation for the admin rail, reports, knowledge and workstation surfaces. */
+.admin-dialog-backdrop{pointer-events:auto;z-index:124}
+.admin-dialog{width:min(560px,calc(100vw - 28px));max-height:min(84dvh,820px);min-width:0}
+.admin-dialog .admin-sidebar-content{width:100%;min-width:0;max-height:min(84dvh,820px);border:0;box-shadow:none;background:transparent;backdrop-filter:none}
+.admin-dialog .admin-content-header button{display:none}
+.workspace-dialog-backdrop{z-index:122}
+.workspace-dialog{width:min(1240px,calc(100vw - 28px));max-height:90dvh;padding:0}
+.workspace-dialog .workspace-page{position:relative;inset:auto;width:100%;max-height:90dvh;overflow:auto;padding:clamp(18px,3vw,34px);border-radius:18px;background:radial-gradient(ellipse at 75% 0%,#163a3b 0,transparent 38%),linear-gradient(135deg,#0a171d,#101e24 55%,#0b161c)}
+.terminal-dialog-backdrop{z-index:126}
+.terminal-dialog-backdrop .terminal-screen{position:relative;inset:auto;width:min(1280px,100%);height:min(88dvh,920px);max-height:88dvh;border-radius:15px;border-width:3px;flex:none}
+.terminal-dialog-backdrop .terminal-head-right button{display:none}
+@media(max-width:700px){
+ .admin-dialog{width:calc(100vw - 24px);max-height:86dvh}
+ .admin-dialog .admin-sidebar-content{max-height:86dvh}
+ .workspace-dialog{width:calc(100vw - 20px);max-height:88dvh}
+ .workspace-dialog .workspace-page{max-height:88dvh;padding:16px}
+ .terminal-dialog-backdrop .terminal-screen{width:100%;height:88dvh;max-height:88dvh}
+}
+
+.avp-confirm-dialog{width:min(440px,calc(100vw - 28px));padding:24px;display:flex;flex-direction:column;gap:20px}
+.avp-confirm-dialog small{font-size:9px;letter-spacing:1.5px;color:#77ddc7}
+.avp-confirm-dialog h2{margin:8px 0;font-size:19px;letter-spacing:1px}
+.avp-confirm-dialog p{margin:0 0 8px;color:#e2f6ef;font-weight:700}
+.avp-confirm-dialog span{font-size:12px;color:#9db7b2}
+.avp-confirm-dialog>button{width:100%;padding:13px;border:1px solid #d47e7e;border-radius:9px;background:#54272d;color:#ffe9e9;font-weight:800;letter-spacing:.8px}
+
+
+/* The selected 3D object opens its detail panel as the primary modal flow. */
+.office-app:has(.detail-panel)::before{
+  content:"";position:fixed;inset:0;z-index:5;background:rgba(2,9,15,.68);
+  -webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);pointer-events:auto;
+}
+.detail-panel,.detail-panel.detail-open,.detail-panel.detail-open:has(.boss-console){
+  z-index:30;left:50%;right:auto;top:50%;bottom:auto;
+  transform:translate(-50%,-50%);
+  width:min(720px,calc(100vw - 28px));
+  max-height:min(88dvh,860px);overflow:auto;
+  padding:clamp(14px,2.4vw,22px);
+}
+.detail-panel.detail-open:has(.boss-console){width:min(760px,calc(100vw - 28px))}
+.detail-panel:has(.boss-console) .boss-console{gap:14px}
+@media(max-width:700px){
+ .detail-panel,.detail-panel.detail-open,.detail-panel.detail-open:has(.boss-console){
+  width:calc(100vw - 22px);max-height:86dvh;padding:12px;
+ }
+}

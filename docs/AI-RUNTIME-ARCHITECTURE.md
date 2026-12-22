@@ -185,3 +185,19 @@ D. **Task-control integration:** enable submit, priority, and cancel only after 
 E. **Production hardening:** test Windows restart, Wi-Fi loss, router restart, Tailscale disconnect, runtime sign-out, usage-limit errors, duplicate requests, and interrupted tasks.
 
 The home-host profile does not mean the laptop has been tested or configured. These settings must be applied and verified on the actual device before remote operation is enabled.
+
+
+## 11. Updated Web Codex access decision — 2026-12-22
+
+The Web interface may submit and monitor Codex tasks when, and only when, it is paired with an authenticated Desktop runtime that advertises Codex capability and is online. This updates the earlier product-surface restriction: Codex is selectable from Web as a **remote Desktop execution mode**, not as a browser-hosted process.
+
+- The Codex app-server process continues to run on the paired Desktop host. A browser cannot spawn or own that local process.
+- Web sends a typed task request to the authenticated Desktop bridge. Desktop validates the paired session, mode capability, task capacity, idempotency key, and authoritative task state before dispatching through its private local Codex integration.
+- Never expose the Codex app-server port, stdin/stdout, arbitrary JSON-RPC, shell, filesystem, or executable selection to Web.
+- Desktop must explicitly advertise `codex: available | busy | unavailable`, supported concurrency, and pool capacity. Web must not infer availability from a saved pairing record.
+- If the paired Desktop is offline, Codex is disabled and the UI explains why. Do not silently queue browser-local tasks or run a different provider.
+- Codex concurrency remains one active turn with the current implementation. The configured pool cap of three is not three simultaneous executions; only raise execution concurrency after app-server/runtime capability and scheduler tests prove it.
+- Web and Desktop must use one Desktop-authoritative task service. Browser localStorage is not the remote queue authority.
+- Remote cancellation, priority, and pause/resume are unavailable until the native Task Service implements and validates those operations.
+
+This decision does not authorize an unauthenticated/public relay or change the private-network security boundary. Tailscale Serve and application-level pairing/session authorization remain required until a separately reviewed transport is approved.

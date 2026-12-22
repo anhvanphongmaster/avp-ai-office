@@ -69,7 +69,7 @@ All endpoints except health and pairing-code exchange require a valid paired ses
 }
 \`\`\`
 
-For the approved architecture, the phone may request only modes explicitly enabled by Desktop. Web/mobile must not select or invoke Codex directly. Desktop policy chooses and validates the actual runtime. The initial implementation should expose only the normal approved task path; Simulation is a visibly separate test mode.
+For the approved architecture, Web may request Codex only when the paired Desktop explicitly advertises the Codex capability as available. The Desktop bridge validates and dispatches through its private local Codex integration; Web never launches a Codex process or accesses raw app-server JSON-RPC. Normal remains unavailable until its approved runtime exists. Simulation is a visibly separate test mode.
 
 ### Task status vocabulary
 
@@ -133,3 +133,13 @@ Acceptance:
 The current frontend stores task records in browser localStorage. The current Tauri Rust layer registers Codex commands (codex_connect, codex_status, codex_poll, codex_send_prompt) and communicates with the local Codex app-server over child-process stdin/stdout. The phone bridge must not expose these commands or transport directly. A Desktop-owned task service and explicit bridge authorization layer are required before remote control can be considered safe.
 
 This document is a design contract only. It does not claim that pairing, authenticated APIs, or remote task control have been implemented.
+
+
+## 9. Web Codex mode — updated product requirement
+
+- The Web Boss composer may display Codex when a paired Desktop session is valid and Desktop reports Codex available.
+- The browser is a remote command surface; the Codex process, credentials, thread, execution and authoritative task state remain on Desktop.
+- The bridge accepts only typed task operations and a mode enum. It must not proxy arbitrary Codex JSON-RPC or expose the app-server transport.
+- Desktop advertises actual concurrency. Current runtime is serialized to one active turn; the UI must show one executing slot and queue the remaining accepted work.
+- A stale pairing, offline Desktop, missing Codex process, expired capability, or exhausted capacity disables submission and returns an explicit reason.
+- This remains a target contract, not an implemented feature. Current Tauri commands are local-only; no production authenticated task bridge exists.
