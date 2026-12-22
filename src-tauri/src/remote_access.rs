@@ -140,9 +140,10 @@ impl RemoteAccessManager {
         {
             state.pending = None;
         }
-        Ok(state.pending.as_ref().map(|pending| {
-            (pending.request_id.clone(), pending.client_name.clone())
-        }))
+        Ok(state
+            .pending
+            .as_ref()
+            .map(|pending| (pending.request_id.clone(), pending.client_name.clone())))
     }
 
     pub fn approve_pair(&self, request_id: &str) -> Result<(), String> {
