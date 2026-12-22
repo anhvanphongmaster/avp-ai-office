@@ -281,7 +281,10 @@ impl DesktopTaskStore {
         if status == "cancel_requested" {
             return Ok(state.tasks.clone());
         }
-        let mode = state.tasks[index].get("mode").and_then(Value::as_str).unwrap_or("");
+        let mode = state.tasks[index]
+            .get("mode")
+            .and_then(Value::as_str)
+            .unwrap_or("");
         let next_status = match (status, mode) {
             ("queued" | "waiting_capacity", _) => "cancelled",
             ("running", "simulation") => "cancelled",
@@ -306,9 +309,11 @@ impl DesktopTaskStore {
 
     pub fn mark_codex_running(&self, task_id: &str) -> Result<u64, String> {
         let mut state = self.state.lock().map_err(|_| "Task Store lock bị lỗi")?;
-        let index = state.tasks.iter().position(|task| {
-            task.get("id").and_then(Value::as_str) == Some(task_id)
-        }).ok_or("Không tìm thấy Codex task.")?;
+        let index = state
+            .tasks
+            .iter()
+            .position(|task| task.get("id").and_then(Value::as_str) == Some(task_id))
+            .ok_or("Không tìm thấy Codex task.")?;
         let target = &state.tasks[index];
         if target.get("mode").and_then(Value::as_str) != Some("codex")
             || target.get("status").and_then(Value::as_str) != Some("queued")
@@ -316,7 +321,9 @@ impl DesktopTaskStore {
             return Err("Chỉ Codex task đang queued mới được runtime nhận chạy.".into());
         }
         let mut proposed = state.tasks.clone();
-        proposed[index].as_object_mut().ok_or("Task không hợp lệ.")?
+        proposed[index]
+            .as_object_mut()
+            .ok_or("Task không hợp lệ.")?
             .insert("status".into(), Value::String("running".into()));
         validate_task_shape(&proposed)?;
         validate_task_transition(&state.tasks, &proposed)?;
@@ -402,7 +409,9 @@ impl DesktopTaskStore {
         }
 
         let mut proposed = state.tasks.clone();
-        let object = proposed[index].as_object_mut().ok_or("Task không hợp lệ.")?;
+        let object = proposed[index]
+            .as_object_mut()
+            .ok_or("Task không hợp lệ.")?;
         if let Some(value) = status {
             object.insert("status".into(), Value::String(value));
         }
@@ -740,7 +749,7 @@ fn validate_task_transition(current: &[Value], proposed: &[Value]) -> Result<(),
                         | "failed"
                         | "interrupted"
                 ) || (previous_mode == "simulation" && new_status == "cancelled")
-            },
+            }
             "cancel_requested" => {
                 matches!(new_status, "cancel_requested" | "cancelled" | "interrupted")
             }
