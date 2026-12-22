@@ -192,7 +192,7 @@ export default function App() {
 
   const todayTasks=tasks.filter((task)=>(task.status==="completed"||task.status==="cancelled")&&localDayKey(task.completedAt??task.createdAt)===localDayKey(new Date().toISOString())).sort((x,y)=>(y.completedAt||"").localeCompare(x.completedAt||""));
   const addBossTask = async () => {
-    if(taskMode==="normal") { setTaskError(isTauri() ? "Normal Runtime trên Desktop chưa được kết nối. Chưa gửi nhiệm vụ để tránh báo chạy giả." : "Web đang ở chế độ điều khiển. Hãy kết nối Desktop Runtime trước khi gửi nhiệm vụ."); return; }
+    if(taskMode==="normal") { setTaskError(isTauri() ? "Normal Runtime trên Desktop chưa được kết nối. Chưa gửi nhiệm vụ để tránh báo chạy giả." : "Web NORMAL chưa có OAuth và runtime ChatGPT được cấp quyền. Nhiệm vụ chưa được gửi."); return; }
     if(taskMode==="codex" && !isTauri()) { setTaskError("Codex chỉ khả dụng trong ứng dụng Desktop."); return; }
     const prompt=taskDraft.trim();
     if(!prompt){setTaskError("Hãy nhập yêu cầu trước khi bắt đầu.");return;}
@@ -479,40 +479,22 @@ export default function App() {
           {adminSection==="reports" && <div className="admin-content-body"><p className="admin-section-intro">Tổng hợp hiệu suất và chất lượng hoạt động của Agent.</p><div className="admin-metric-grid"><article><small>TỔNG AGENT</small><b>{departments.length}</b></article><article><small>CODEX</small><b>{codexThread?"ON":"LOCAL"}</b></article><article><small>NHIỆM VỤ</small><b>—</b></article><article><small>HOÀN THÀNH</small><b>—</b></article></div><small className="admin-not-live">CHƯA CÓ DỮ LIỆU HIỆU SUẤT THỰC TẾ</small></div>}
           {adminSection==="knowledge" && <div className="admin-content-body"><p className="admin-section-intro">Thư viện tri thức cục bộ sẽ được nối với các Agent cài trên máy thông qua Codex runtime.</p><div className="admin-empty-state"><span>◇</span><b>CHƯA KẾT NỐI THƯ VIỆN LOCAL</b><small>Hiện tại văn phòng chỉ chạy mô phỏng giao diện. Việc đọc tài liệu và sử dụng kỹ năng do các Agent local đảm nhiệm khi được kết nối.</small></div></div>}
           {adminSection==="history" && <div className="admin-content-body"><p className="admin-section-intro">Các nhiệm vụ hoàn thành trong ngày hôm nay · {todayTasks.length} nhiệm vụ.</p>{todayTasks.length===0?<div className="admin-empty-state"><span>◷</span><b>Chưa có nhiệm vụ hoàn thành hôm nay</b><small>Kết quả hoàn thành sẽ được lưu tại đây trên thiết bị này.</small></div>:<div className="boss-task-list">{todayTasks.map((task)=><article key={task.id}><div className="boss-task-top"><b>{task.title}</b><span>{task.status==="cancelled"?"ĐÃ HUỶ":"HOÀN THÀNH"}</span></div><p>{task.summary}</p><small>{task.mode.toUpperCase()} · {new Date(task.completedAt??task.createdAt).toLocaleTimeString("vi-VN",{hour12:false})}</small></article>)}</div>}</div>}{adminSection==="settings" && <div className="admin-content-body runtime-center">
-            <p className="admin-section-intro">Trung tâm kết nối runtime. Chọn máy chủ cho từng luồng; chỉ xác nhận kết nối khi runtime thực tế phản hồi.</p>
+            <p className="admin-section-intro">Kết nối NORMAL trực tiếp bằng tài khoản ChatGPT của bạn. Không dùng PC Doãn, PC Tuấn, Codex, API key hay chế độ giả lập.</p>
             <section className="runtime-lane-card">
-              <div className="runtime-lane-heading"><div><b>NORMAL · CHATGPT ĐĂNG NHẬP</b><small>Máy chính: Doãn · Máy tiếp quản: Tuấn</small></div><span className="runtime-state">CHƯA XÁC MINH</span></div>
-              <div className="runtime-machine-pair"><div><b>DOÃN · PC 1</b><strong>MÁY CHÍNH</strong><small>ASUS K45VD</small></div><span>→</span><div><b>TUẤN · PC 2</b><strong>MÁY DỰ PHÒNG</strong><small>Lenovo 20Q1S3RK00</small></div></div>
-              <button className="runtime-connect-button" onClick={()=>setRuntimeConfirm("normal")}>KẾT NỐI NORMAL</button>
+              <div className="runtime-lane-heading"><div><b>NORMAL · CHATGPT ACCOUNT</b><small>Web runtime · tài khoản do chính bạn cấp quyền</small></div><span className="runtime-state">CHƯA SẴN SÀNG</span></div>
+              <div className="runtime-machines">
+                <div><span>ĐĂNG NHẬP CHATGPT</span><small>Chưa có OAuth client ID và callback được OpenAI đăng ký cho AVP.</small></div>
+                <div><span>QUYỀN DÙNG CHATGPT PLAN</span><small>Phải được cấp riêng; đăng nhập tài khoản không tự động cho phép gửi yêu cầu AI.</small></div>
+                <div><span>WEB INFERENCE RUNTIME</span><small>Chưa có runtime được OpenAI chấp thuận cho ứng dụng web AVP.</small></div>
+              </div>
+              <button className="runtime-connect-button" onClick={()=>window.open("https://developers.openai.com/siwc/request-client-id","_blank","noopener,noreferrer")}>MỞ TRANG ĐĂNG KÝ SIWC</button>
+              <p className="runtime-action-message" role="status">AVP chưa thể hiện nút “Đã kết nối” hoặc nhận nhiệm vụ NORMAL cho đến khi hoàn tất đăng ký, cấp quyền và kiểm thử một yêu cầu Responses API thật.</p>
             </section>
-            <section className="runtime-lane-card">
-              <div className="runtime-lane-heading"><div><b>CODEX · APP SERVER</b><small>Máy chính: Tuấn · Máy tiếp quản: Doãn</small></div><span className="runtime-state">{codexThread?"PHIÊN CỤC BỘ ĐÃ MỞ":"CHƯA XÁC MINH"}</span></div>
-              <div className="runtime-machine-pair"><div><b>TUẤN · PC 2</b><strong>MÁY CHÍNH</strong><small>Lenovo 20Q1S3RK00</small></div><span>→</span><div><b>DOÃN · PC 1</b><strong>MÁY DỰ PHÒNG</strong><small>ASUS K45VD</small></div></div>
-              <button className="runtime-connect-button" onClick={()=>setRuntimeConfirm("codex")}>KẾT NỐI CODEX</button>
+            <section className="runtime-machines">
+              <b>NGUYÊN TẮC BẢO MẬT</b>
+              <div><span>KHÔNG LƯU TOKEN TRÊN SUPABASE</span><small>Không chuyển token ChatGPT vào database, log hoặc localStorage.</small></div>
+              <div><span>KHÔNG GIẢ LẬP KẾT NỐI</span><small>Boss chỉ được nhận nhiệm vụ NORMAL khi runtime thật xác nhận quyền và khả năng xử lý.</small></div>
             </section>
-            <section className="runtime-machines"><b>TRẠNG THÁI HAI MÁY</b>
-              <div><span>DOÃN · PC 1</span><small>{isTauri()?"Desktop hiện tại · heartbeat máy kia chưa được xác minh":"Chưa nhận heartbeat xác thực từ Desktop"}</small></div>
-              <div><span>TUẤN · PC 2</span><small>Chưa nhận heartbeat xác thực từ máy còn lại</small></div>
-            </section>
-            {isTauri()&&<section className="runtime-machines"><b>GHÉP ĐÔI MÁY CÒN LẠI</b><small>Mã dùng một lần; máy nhận phải được chủ máy xác nhận tại Desktop.</small>
-              {remotePairCode&&<strong className="runtime-pair-code">{remotePairCode}</strong>}
-              <button className="runtime-connect-button" onClick={async()=>{try{const code=await invoke<string>("remote_pairing_create_code");setRemotePairCode(code);setRemotePendingPair(null);setRuntimeActionMessage("Mã ghép đôi có hiệu lực 90 giây. Nhập mã trên Desktop còn lại.");}catch(error){setRuntimeActionMessage("Không tạo được mã ghép đôi: "+String(error));}}}>TẠO MÃ GHÉP ĐÔI</button>
-              {remotePendingPair&&<div className="runtime-pending-pair"><b>YÊU CẦU ĐANG CHỜ XÁC NHẬN</b><span>{remotePendingPair.clientName}</span><small>{remotePendingPair.requestId}</small><div className="runtime-dialog-actions">
-                <button onClick={async()=>{try{await invoke("remote_pairing_deny",{requestId:remotePendingPair.requestId});setRemotePendingPair(null);setRuntimeActionMessage("Đã từ chối yêu cầu ghép đôi.");}catch(error){setRuntimeActionMessage(String(error));}}}>TỪ CHỐI</button>
-                <button className="runtime-connect-button" onClick={async()=>{try{await invoke("remote_pairing_approve",{requestId:remotePendingPair.requestId});setRemotePendingPair(null);setRemotePairCode(null);setRuntimeActionMessage("Đã phê duyệt. Chờ máy kia hoàn tất xác nhận phiên.");}catch(error){setRuntimeActionMessage("Không phê duyệt được: "+String(error));}}}>CHẤP THUẬN</button>
-              </div></div>}
-            </section>}
-            {runtimeActionMessage&&<p className="runtime-action-message" role="status">{runtimeActionMessage}</p>}
-            {runtimeConfirm&&<div className="runtime-confirm-backdrop" role="presentation"><section className="runtime-confirm-dialog" role="dialog" aria-modal="true" aria-labelledby="runtime-confirm-title">
-              <span className="runtime-dialog-kicker">AVP · XÁC NHẬN KẾT NỐI</span><h3 id="runtime-confirm-title">{runtimeConfirm==="normal"?"Kết nối NORMAL · ChatGPT":"Kết nối CODEX · App Server"}</h3>
-              <p>{runtimeConfirm==="normal"?"NORMAL dùng phiên ChatGPT đăng nhập hợp lệ trên Doãn; Tuấn là máy tiếp quản khi Doãn gặp lỗi.":"CODEX ưu tiên phiên App Server trên Tuấn; Doãn chỉ tiếp quản khi Tuấn gặp lỗi và Chủ nhân xác nhận."}</p>
-              <p className="runtime-dialog-warning">Xác nhận này không tự ghép đôi hoặc chứng minh máy kia online. Chỉ heartbeat và kiểm tra runtime thực tế mới được đánh dấu kết nối thành công. Không tự động chuyển máy.</p>
-              <div className="runtime-dialog-actions"><button onClick={()=>setRuntimeConfirm(null)} disabled={runtimeActionBusy}>QUAY LẠI</button>
-                <button className="runtime-connect-button" disabled={runtimeActionBusy} onClick={async()=>{setRuntimeActionBusy(true);setRuntimeActionMessage("");try{
-                  if(runtimeConfirm==="codex"){if(!isTauri())throw new Error("Mở AVP Desktop trên máy cần kết nối Codex.");const thread=await invoke<string>("codex_connect");setCodexThread(thread);setRuntimeActionMessage("Đã mở phiên Codex cục bộ trên Desktop hiện tại. Máy còn lại chưa được xác minh.");}
-                  else throw new Error("NORMAL signed-in ChatGPT adapter chưa được triển khai. Không dùng API key, cookie hoặc giả lập đăng nhập.");
-                }catch(error){setRuntimeActionMessage(String(error));}finally{setRuntimeActionBusy(false);setRuntimeConfirm(null);}}}>{runtimeActionBusy?"ĐANG KẾT NỐI…":"XÁC NHẬN"}</button>
-              </div></section></div>}
           </div>}<footer className="admin-content-footer">AVP AI OFFICE <span>ADMIN WORKSPACE</span></footer>
         </section></div>}
       </aside>}
