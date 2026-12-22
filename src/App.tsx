@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
-import OfficeScene, { CLEANING_ZONE_COUNT, departments, type AreaId, type CleaningEvent, type CleaningJob, type RoomId } from "./office/OfficeScene";
+import OfficeScene, { CLEANING_ZONE_COUNT, departments, type AreaId, type CleaningEvent, type CleaningJob, type NavigationEvent, type RoomId } from "./office/OfficeScene";
 import ReportsWorkspace from "./ReportsWorkspace";
 
 type TaskMode = "simulation" | "local" | "codex";
@@ -333,6 +333,12 @@ export default function App() {
             setCleaningJob(null);
             if(pendingCleaningStart && activeTasks.length===0) startCleaningTurn(cleaningOrderIndex);
           }
+        }}
+        onNavigationError={(event:NavigationEvent)=>{
+          const message=`NAVIGATION ERROR · ${event.agent} · ${event.reason} · from [${event.from.map(v=>v.toFixed(2)).join(", ")}] to [${event.to.map(v=>v.toFixed(2)).join(", ")}]`;
+          setTaskError(message);
+          setLastCodexEvent(message);
+          setSimulationLogs(logs=>[...logs,{time:new Date().toLocaleTimeString("vi-VN",{hour12:false}),agent:event.agent.toUpperCase(),action:message}].slice(-30));
         }}
         selected={selected}
         onSelect={(id) => {
