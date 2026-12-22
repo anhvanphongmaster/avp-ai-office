@@ -1,3 +1,14 @@
+## Boss Core in-place UI — build verified
+- Branch: `feature/boss-core-capacity-ui`; feature HEAD at validation: `5a9b8ba76168efb718845388c86c4f030b7c1a6e`.
+- Draft PR #5: `https://github.com/anhvanphongmaster/avp-ai-office/pull/5`; not merged.
+- New immutable checkpoint: `docs/checkpoints/2026-12-22-boss-core-in-place-ui-build-pass.md`.
+- GitHub Actions PR run `51046174231`: PASS (`npm install`, `npm run build`). Earlier TypeScript errors were fixed before this successful run.
+- UI changes remain inside existing Boss Core detail panel; no modal/full-screen redesign or 3D scene changes.
+- Normal remains unavailable/blocked. Codex is Desktop-only and serialized; 3 is a task pool cap, not three concurrent executions.
+- Capacity checks remain renderer/local only, not native authoritative Task Service enforcement.
+- No production deployment and no manual phone-browser visual verification yet.
+- Rollback reference: `main` base `d8b6d1362637e87fa216165eebb3a31885d4face`.
+
 # AVP AI OFFICE — Project Handoff
 
 > **Mandatory entry point for every new ChatGPT/Codex session.** Read this file, then inspect the latest checkpoint and verify the live GitHub branch/CI state before editing code. This file is a pointer and summary; GitHub history and checkpoint files are the audit record.
@@ -59,6 +70,15 @@
 4. Continue the phone-first path: authenticated read-only health/state endpoints and Desktop-side pairing approval/session lifecycle on a feature branch. Do not enable remote task mutations until native task service and security tests pass.
 5. When the home laptop becomes available, validate Tailscale auto-start, loopback bridge, Tailscale Serve HTTPS and iPhone Safari pairing. No real connection is currently verified.
 6. Review Phase 1 DPAPI/recovery/migration and Phase 2 service design before merging Desktop changes. Create a new immutable checkpoint after each milestone.
+
+## Boss Core in-place capacity UI — 2026-12-22
+- Feature branch: `feature/boss-core-capacity-ui`.
+- Latest implementation/checkpoint commit before handoff update: `bb84348c67bfd4f7e5d915b8f9b1a6e162604eaa` (checkpoint file: `docs/checkpoints/2026-12-22-boss-core-in-place-capacity-ui.md`).
+- UI edits are in-place inside the existing Boss Core panel; no separate Boss screen, modal overlay, or 3D scene changes.
+- Normal 5 + Codex 3 are currently UI/renderer-level pool limits only. Normal runtime is unavailable; Codex is Desktop-only and currently serialized to one active turn. No 3-way Codex execution claim.
+- Queue remains React/localStorage-backed on main; native authoritative task service, safe runtime pause, and remote task mutation are not implemented.
+- No CI run/build/manual verification or deployment for this branch. Pages workflow currently triggers on main pushes only.
+- Rollback: `main` baseline `d8b6d1362637e87fa216165eebb3a31885d4face`.
 
 ## Latest checkpoint
 - Boss AI Core Normal Runtime: `docs/checkpoints/2026-12-22-boss-ai-core-normal-runtime.md`

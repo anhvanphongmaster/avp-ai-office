@@ -1,0 +1,38 @@
+name: Boss Core UI validation
+
+on:
+  pull_request:
+    branches:
+      - main
+      - feature/boss-core-capacity-ui
+
+permissions:
+  contents: read
+
+jobs:
+  frontend-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install dependencies
+        run: npm install
+      - name: TypeScript and Vite production build
+        id: build
+        shell: bash
+        run: |
+          set +e
+          npm run build 2>&1 | tee build.log
+          code=${PIPESTATUS[0]}
+          echo "build_exit_code=$code" >> "$GITHUB_OUTPUT"
+          exit "$code"
+      - name: Upload build diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: boss-core-build-log
+          path: build.log
+          if-no-files-found: ignore
+          retention-days: 3

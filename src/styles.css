@@ -377,3 +377,30 @@
 /* Prevent browser pinch-zoom inside the 2D detail panels without affecting 3D canvas gestures. */
 .detail-panel{touch-action:pan-y;}
 .detail-panel *{touch-action:pan-y;}
+
+
+/* In-place Boss Core controls; preserve the existing Boss console and 3D scene. */
+.boss-capacity-total{margin-left:auto;color:#8cebd9;font-size:8px;letter-spacing:.5px}
+.boss-capacity-bars{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+.boss-capacity-bars>div{padding:8px;border:1px solid #4bbeb344;border-radius:8px;background:#0a202d}
+.boss-capacity-bars span{font-size:7px;font-weight:900;letter-spacing:1px;color:#83dcca}
+.boss-capacity-bars b{float:right;font-size:10px;color:#e2fff4}
+.boss-capacity-bars i{display:block;clear:both;height:4px;margin:7px 0 5px;border-radius:5px;background:#253b49;overflow:hidden}
+.boss-capacity-bars em{display:block;height:100%;border-radius:5px;background:linear-gradient(90deg,#3c9d91,#83f0cf)}
+.boss-capacity-bars small{display:block;font-size:7px;line-height:1.35;color:#91b1b2}
+.boss-inline-mode{padding:10px;border:1px solid #5ccfbd66;border-radius:9px;background:linear-gradient(145deg,#102d3b,#091b29);display:flex;flex-direction:column;gap:8px}
+.boss-inline-mode-title b,.boss-inline-mode-title small{display:block}
+.boss-inline-mode-title b{font-size:9px;letter-spacing:1px;color:#baffed}
+.boss-inline-mode-title small{font-size:8px;color:#91afb5;margin-top:3px}
+.boss-inline-mode-options{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+.boss-inline-mode-options button{display:grid;grid-template-columns:1fr auto;gap:3px 5px;text-align:left;padding:9px;border:1px solid #53717c66;border-radius:8px;background:#0a1d2a;color:#dff6ee;cursor:pointer}
+.boss-inline-mode-options button.selected{border-color:#79e5ca;background:#12433f}
+.boss-inline-mode-options button:disabled{opacity:.45;cursor:not-allowed}
+.boss-inline-mode-options b{font-size:9px;letter-spacing:.8px}
+.boss-inline-mode-options strong{font-size:8px;color:#9fead8}
+.boss-inline-mode-options small{grid-column:1/-1;font-size:7px;color:#a2b8ba}
+.boss-inline-runtime-note{padding:7px 8px;border-left:2px solid #caa866;background:#392e1c55;color:#c9c4ad;font-size:7px;line-height:1.5}
+.boss-inline-confirm{width:100%;padding:9px;border:1px solid #78e2c5;border-radius:7px;background:linear-gradient(120deg,#1b7a67,#15506a);color:#effff9;font-size:8px;font-weight:900;letter-spacing:.7px;cursor:pointer}
+.boss-inline-confirm:disabled{opacity:.4;cursor:not-allowed}
+.boss-queue-preview .boss-section-title span{font-size:6px;letter-spacing:.3px;white-space:nowrap}
+@media(max-width:600px){.boss-capacity-bars{gap:5px}.boss-capacity-bars>div{padding:7px}.boss-capacity-bars small{font-size:6px}.boss-queue-preview .boss-section-title span{font-size:6px}}
