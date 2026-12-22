@@ -8,6 +8,7 @@ export type AreaId = RoomId | "ceo" | null;
 export type CleaningJob = { cycleKey:number; agent:RoomId; phase:"pickup"|"sweeping"|"returning"; zoneIndex:number };
 export type CleaningEvent = { cycleKey:number; agent:RoomId; type:"picked"|"zone-complete"|"returned"|"interrupted-return"; zoneIndex?:number };
 export type NavigationEvent = { agent:RoomId; reason:string; from:[number,number,number]; to:[number,number,number] };
+export type AiViewStage = "off" | "revealing" | "settling" | "entering" | "active" | "despawning";
 
 export const departments = [
   { id: "research" as const, title: "Research & Intelligence", color: "#85aeb9", locked: false, position: [-6.6, 0, -5.15] as [number, number, number], side: "north" as const },
@@ -1315,6 +1316,62 @@ function DepartmentSignalBurst({ signalKey, priority = false }: { signalKey: num
   </group>;
 }
 
+function AIProjection({ stage }: { stage: AiViewStage }) {
+  const root = useRef<THREE.Group>(null);
+  const startedAt = useRef(0);
+  useEffect(() => { startedAt.current = 0; }, [stage]);
+  useFrame(({ clock }) => {
+    const group = root.current;
+    if (!group) return;
+    const now = clock.getElapsedTime();
+    if (!startedAt.current) startedAt.current = now;
+    const elapsed = now - startedAt.current;
+    const appearing = stage === "revealing";
+    const disappearing = stage === "despawning";
+    const progress = appearing ? THREE.MathUtils.clamp(elapsed / 2.2, 0, 1)
+      : disappearing ? 1 - THREE.MathUtils.clamp(elapsed / 1.1, 0, 1) : 1;
+    const glitch = (appearing && progress < 0.96) || (disappearing && progress > 0.04);
+    group.visible = progress > 0.005;
+    group.scale.setScalar(0.25 + progress * 0.75);
+    group.position.x = glitch ? Math.sin(now * 57) * 0.035 * (1 - progress * 0.45) : 0;
+    group.position.y = glitch ? Math.sin(now * 39) * 0.012 : 0;
+    group.traverse((object) => {
+      if (!(object instanceof THREE.Mesh)) return;
+      const mats = Array.isArray(object.material) ? object.material : [object.material];
+      mats.forEach((material) => {
+        const mat = material as THREE.Material & { opacity?: number; transparent?: boolean };
+        if (typeof mat.opacity === "number") {
+          mat.transparent = true;
+          mat.opacity = progress * (glitch ? (0.68 + 0.32 * Math.sin(now * 44 + object.id)) : 1);
+        }
+      });
+    });
+  });
+  return <group ref={root} position={[0, 0, 2.35]} rotation={[0, Math.PI, 0]}>
+    {/* A separate black/red AI avatar materializes beside the globe; the globe remains intact. */}
+    <mesh position={[0, 1.04, 0]} castShadow><RoundedBox args={[0.62, 0.82, 0.36]} radius={0.14} smoothness={5}/><meshStandardMaterial color="#05070b" metalness={0.9} roughness={0.17} transparent opacity={1}/></mesh>
+    <mesh position={[0, 1.22, 0.19]}><boxGeometry args={[0.38, 0.035, 0.025]}/><meshBasicMaterial color="#ec203e" toneMapped={false} transparent opacity={1}/></mesh>
+    <mesh position={[0, 1.72, 0]} castShadow><sphereGeometry args={[0.29, 28, 22]}/><meshStandardMaterial color="#030509" metalness={0.92} roughness={0.12} transparent opacity={1}/></mesh>
+    <mesh position={[0, 1.7, 0.255]}><RoundedBox args={[0.42, 0.15, 0.055]} radius={0.055} smoothness={4}/><meshStandardMaterial color="#010204" metalness={0.8} roughness={0.1} transparent opacity={1}/></mesh>
+    {[-0.105, 0.105].map(x => <mesh key={x} position={[x, 1.71, 0.29]}><sphereGeometry args={[0.035, 16, 12]}/><meshBasicMaterial color="#ff193d" toneMapped={false} transparent opacity={1}/></mesh>)}
+    {[-1, 1].map(side => <group key={side} position={[side * 0.39, 1.28, 0]} rotation={[0, 0, side * -0.12]}>
+      <mesh position={[0, -0.3, 0]}><capsuleGeometry args={[0.105, 0.54, 5, 10]}/><meshStandardMaterial color="#070a0f" metalness={0.88} roughness={0.2} transparent opacity={1}/></mesh>
+      <mesh position={[0, -0.59, 0.015]}><sphereGeometry args={[0.11, 16, 12]}/><meshStandardMaterial color="#05070b" metalness={0.9} roughness={0.16} transparent opacity={1}/></mesh>
+      <mesh position={[0, -0.59, 0.09]}><boxGeometry args={[0.13, 0.025, 0.018]}/><meshBasicMaterial color="#e52240" toneMapped={false} transparent opacity={1}/></mesh>
+    </group>)}
+    {[-0.18, 0.18].map(x => <group key={x} position={[x, 0.58, 0]}>
+      <mesh position={[0, -0.19, 0]}><capsuleGeometry args={[0.12, 0.55, 5, 10]}/><meshStandardMaterial color="#06090e" metalness={0.88} roughness={0.2} transparent opacity={1}/></mesh>
+      <mesh position={[0, -0.52, 0.035]}><RoundedBox args={[0.22, 0.12, 0.38]} radius={0.045} smoothness={3}/><meshStandardMaterial color="#030509" metalness={0.84} roughness={0.2} transparent opacity={1}/></mesh>
+    </group>)}
+    <mesh position={[0, 0.98, 0.196]}><boxGeometry args={[0.48, 0.018, 0.025]}/><meshBasicMaterial color="#fa163c" toneMapped={false} transparent opacity={1}/></mesh>
+    {[0, 1, 2].map(i => <mesh key={i} position={[Math.sin(i * 2.1) * (0.42 + i * 0.06), 1.2 - i * 0.37, 0.02 + i * 0.025]}>
+      <boxGeometry args={[0.16 + i * 0.045, 0.018, 0.018]}/>
+      <meshBasicMaterial color="#ff2445" toneMapped={false} transparent opacity={0.7}/>
+    </mesh>)}
+    <pointLight position={[0, 1.4, 0.35]} color="#ff1539" intensity={1.2} distance={3.5}/>
+  </group>;
+}
+
 function Hub({ selected, onSelect, menuMode }: { selected: boolean; onSelect: () => void; menuMode: boolean }) {
   const root = useRef<THREE.Group>(null);
   const core = useRef<THREE.Group>(null);
@@ -1665,7 +1722,7 @@ function OfficeFloor() {
   </group>;
 }
 
-function Scene({ selected, onSelect, onBackground, dispatches, onDispatchComplete, simulationJobs, onSimulationJobComplete, onCommandReady, cleaningJob, onCleaningEvent, onNavigationError, compact, onComputerSelect, computerFocus, onComputerFocusComplete, onComputerReturnComplete, broadcastKey, prioritySignalKey }: { selected: AreaId; onSelect: (id: AreaId) => void; onBackground: () => void; dispatches: { from: RoomId; to: RoomId; key: number }[]; onDispatchComplete: (keys: number[]) => void; simulationJobs: { agent: RoomId; key: number; taskId: string }[]; onSimulationJobComplete: (key: number, taskId: string) => void; onCommandReady: (agent:RoomId)=>void; cleaningJob:CleaningJob|null; onCleaningEvent:(event:CleaningEvent)=>void; onNavigationError:(event:NavigationEvent)=>void; compact: boolean; onComputerSelect: (station: number) => void; computerFocus: number | null; onComputerFocusComplete: () => void; onComputerReturnComplete: () => void; broadcastKey: number | null; prioritySignalKey: number | null }) {
+function Scene({ selected, onSelect, onBackground, dispatches, onDispatchComplete, simulationJobs, onSimulationJobComplete, onCommandReady, cleaningJob, onCleaningEvent, onNavigationError, compact, aiViewStage, onComputerSelect, computerFocus, onComputerFocusComplete, onComputerReturnComplete, broadcastKey, prioritySignalKey }: { selected: AreaId; onSelect: (id: AreaId) => void; onBackground: () => void; dispatches: { from: RoomId; to: RoomId; key: number }[]; onDispatchComplete: (keys: number[]) => void; simulationJobs: { agent: RoomId; key: number; taskId: string }[]; onSimulationJobComplete: (key: number, taskId: string) => void; onCommandReady: (agent:RoomId)=>void; cleaningJob:CleaningJob|null; onCleaningEvent:(event:CleaningEvent)=>void; onNavigationError:(event:NavigationEvent)=>void; compact: boolean; aiViewStage: AiViewStage; onComputerSelect: (station: number) => void; computerFocus: number | null; onComputerFocusComplete: () => void; onComputerReturnComplete: () => void; broadcastKey: number | null; prioritySignalKey: number | null }) {
   const agentQueues = activeRobots.map((from) => dispatches.filter((task) => task.from === from));
   return <Canvas
     // Keep the 3D office responsive on integrated GPUs and laptop displays.
@@ -1690,15 +1747,16 @@ function Scene({ selected, onSelect, onBackground, dispatches, onDispatchComplet
     {broadcastKey !== null && <DepartmentSignalBurst key={broadcastKey} signalKey={broadcastKey} />}
     {prioritySignalKey !== null && <DepartmentSignalBurst key={`priority-${prioritySignalKey}`} signalKey={prioritySignalKey} priority />}
     <Hub selected={selected === "ceo"} onSelect={() => onSelect("ceo")} menuMode={compact} />
+    {aiViewStage !== "off" && <AIProjection key="avp-ai-projection" stage={aiViewStage} />}
     <Lounge />
     <SideEngines />
     <PowerConduits />
 
-    <CameraRig selected={selected} compact={compact} computerFocus={computerFocus} onComputerFocusComplete={onComputerFocusComplete} onComputerReturnComplete={onComputerReturnComplete} />
+    <CameraRig selected={selected} compact={compact} aiViewStage={aiViewStage} computerFocus={computerFocus} onComputerFocusComplete={onComputerFocusComplete} onComputerReturnComplete={onComputerReturnComplete} />
   </Canvas>
 }
 
-function CameraRig({ selected, compact, computerFocus, onComputerFocusComplete, onComputerReturnComplete }: { selected: AreaId; compact: boolean; computerFocus: number | null; onComputerFocusComplete: () => void; onComputerReturnComplete: () => void }) {
+function CameraRig({ selected, compact, aiViewStage, computerFocus, onComputerFocusComplete, onComputerReturnComplete }: { selected: AreaId; compact: boolean; aiViewStage: AiViewStage; computerFocus: number | null; onComputerFocusComplete: () => void; onComputerReturnComplete: () => void }) {
   const orbit = useRef<React.ElementRef<typeof OrbitControls>>(null);
   const { camera } = useThree();
   const destination = useRef(new THREE.Vector3(20, 21, 23));
@@ -1748,7 +1806,7 @@ function CameraRig({ selected, compact, computerFocus, onComputerFocusComplete, 
   return <OrbitControls ref={orbit} makeDefault enableDamping dampingFactor={0.08} minDistance={computerFocus !== null ? 1.1 : 9.5} maxDistance={90} minPolarAngle={0.25} maxPolarAngle={Math.PI / 2.08} autoRotate={selected === null && !compact && computerFocus === null} autoRotateSpeed={0.12} />;
 }
 
-export default function OfficeScene({ selected, onSelect, onBackground, dispatches, onDispatchComplete, simulationJobs = [], onSimulationJobComplete = () => undefined, onCommandReady = () => undefined, cleaningJob = null, onCleaningEvent = () => undefined, onNavigationError = () => undefined, compact = false, onComputerSelect, computerFocus = null, onComputerFocusComplete = () => undefined, onComputerReturnComplete = () => undefined, broadcastKey = null, prioritySignalKey = null }: { selected: AreaId; onSelect: (id: AreaId) => void; onBackground: () => void; dispatches: { from: RoomId; to: RoomId; key: number }[]; onDispatchComplete: (keys: number[]) => void; simulationJobs?: { agent: RoomId; key: number; taskId: string }[]; onSimulationJobComplete?: (key: number, taskId: string) => void; onCommandReady?: (agent:RoomId)=>void; cleaningJob?:CleaningJob|null; onCleaningEvent?:(event:CleaningEvent)=>void; onNavigationError?:(event:NavigationEvent)=>void; compact?: boolean; onComputerSelect: (station: number) => void; computerFocus?: number | null; onComputerFocusComplete?: () => void; onComputerReturnComplete?: () => void; broadcastKey?: number | null; prioritySignalKey?: number | null }) {
-  return <Scene selected={selected} onSelect={onSelect} onBackground={onBackground} dispatches={dispatches} onDispatchComplete={onDispatchComplete} simulationJobs={simulationJobs} onSimulationJobComplete={onSimulationJobComplete} onCommandReady={onCommandReady} cleaningJob={cleaningJob} onCleaningEvent={onCleaningEvent} onNavigationError={onNavigationError} compact={compact} broadcastKey={broadcastKey} prioritySignalKey={prioritySignalKey} onComputerSelect={onComputerSelect} computerFocus={computerFocus} onComputerFocusComplete={onComputerFocusComplete} onComputerReturnComplete={onComputerReturnComplete} />;
+export default function OfficeScene({ selected, onSelect, onBackground, dispatches, onDispatchComplete, simulationJobs = [], onSimulationJobComplete = () => undefined, onCommandReady = () => undefined, cleaningJob = null, onCleaningEvent = () => undefined, onNavigationError = () => undefined, compact = false, aiViewStage = "off", onComputerSelect, computerFocus = null, onComputerFocusComplete = () => undefined, onComputerReturnComplete = () => undefined, broadcastKey = null, prioritySignalKey = null }: { selected: AreaId; onSelect: (id: AreaId) => void; onBackground: () => void; dispatches: { from: RoomId; to: RoomId; key: number }[]; onDispatchComplete: (keys: number[]) => void; simulationJobs?: { agent: RoomId; key: number; taskId: string }[]; onSimulationJobComplete?: (key: number, taskId: string) => void; onCommandReady?: (agent:RoomId)=>void; cleaningJob?:CleaningJob|null; onCleaningEvent?:(event:CleaningEvent)=>void; onNavigationError?:(event:NavigationEvent)=>void; compact?: boolean; aiViewStage?: AiViewStage; onComputerSelect: (station: number) => void; computerFocus?: number | null; onComputerFocusComplete?: () => void; onComputerReturnComplete?: () => void; broadcastKey?: number | null; prioritySignalKey?: number | null }) {
+  return <Scene selected={selected} onSelect={onSelect} onBackground={onBackground} dispatches={dispatches} onDispatchComplete={onDispatchComplete} simulationJobs={simulationJobs} onSimulationJobComplete={onSimulationJobComplete} onCommandReady={onCommandReady} cleaningJob={cleaningJob} onCleaningEvent={onCleaningEvent} onNavigationError={onNavigationError} compact={compact} aiViewStage={aiViewStage} broadcastKey={broadcastKey} prioritySignalKey={prioritySignalKey} onComputerSelect={onComputerSelect} computerFocus={computerFocus} onComputerFocusComplete={onComputerFocusComplete} onComputerReturnComplete={onComputerReturnComplete} />;
 }
 
