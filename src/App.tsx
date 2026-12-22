@@ -32,23 +32,28 @@ const agentsMentioned = (text:string) => agentNames.filter((name)=>text.toLocale
 
 export default function App() {
   useEffect(() => {
-    // Block iOS Safari page-pinch only when the gesture starts inside a 2D detail panel.
-    // Single-finger scrolling remains available; the 3D canvas keeps its own camera gestures.
-    const isInsideDetailPanel = (target: EventTarget | null) =>
-      target instanceof Element && Boolean(target.closest(".detail-panel"));
-    const blockPanelPinch = (event: TouchEvent) => {
-      if (event.touches.length > 1 && isInsideDetailPanel(event.target)) event.preventDefault();
+    // Keep every 2D interface surface at a fixed browser scale.
+    // Exempt the 3D canvas so OrbitControls can continue handling camera gestures.
+    const isOver3DCanvas = (target: EventTarget | null) =>
+      target instanceof Element && Boolean(target.closest("canvas"));
+    const blockUiPinch = (event: TouchEvent) => {
+      if (event.touches.length > 1 && !isOver3DCanvas(event.target)) event.preventDefault();
     };
-    const blockPanelGesture = (event: Event) => {
-      if (isInsideDetailPanel(event.target)) event.preventDefault();
+    const blockUiGesture = (event: Event) => {
+      if (!isOver3DCanvas(event.target)) event.preventDefault();
     };
-    document.addEventListener("touchmove", blockPanelPinch, { capture: true, passive: false });
-    document.addEventListener("gesturestart", blockPanelGesture, { capture: true, passive: false });
-    document.addEventListener("gesturechange", blockPanelGesture, { capture: true, passive: false });
+    const blockUiCtrlWheel = (event: WheelEvent) => {
+      if (event.ctrlKey && !isOver3DCanvas(event.target)) event.preventDefault();
+    };
+    document.addEventListener("touchmove", blockUiPinch, { capture: true, passive: false });
+    document.addEventListener("gesturestart", blockUiGesture, { capture: true, passive: false });
+    document.addEventListener("gesturechange", blockUiGesture, { capture: true, passive: false });
+    document.addEventListener("wheel", blockUiCtrlWheel, { capture: true, passive: false });
     return () => {
-      document.removeEventListener("touchmove", blockPanelPinch, true);
-      document.removeEventListener("gesturestart", blockPanelGesture, true);
-      document.removeEventListener("gesturechange", blockPanelGesture, true);
+      document.removeEventListener("touchmove", blockUiPinch, true);
+      document.removeEventListener("gesturestart", blockUiGesture, true);
+      document.removeEventListener("gesturechange", blockUiGesture, true);
+      document.removeEventListener("wheel", blockUiCtrlWheel, true);
     };
   }, []);
 
