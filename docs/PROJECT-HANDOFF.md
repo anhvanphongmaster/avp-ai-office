@@ -1,3 +1,14 @@
+## Boss Core in-place UI — build verified
+- Branch: `feature/boss-core-capacity-ui`; feature HEAD at validation: `5a9b8ba76168efb718845388c86c4f030b7c1a6e`.
+- Draft PR #5: `https://github.com/anhvanphongmaster/avp-ai-office/pull/5`; not merged.
+- New immutable checkpoint: `docs/checkpoints/2026-12-22-boss-core-in-place-ui-build-pass.md`.
+- GitHub Actions PR run `51046174231`: PASS (`npm install`, `npm run build`). Earlier TypeScript errors were fixed before this successful run.
+- UI changes remain inside existing Boss Core detail panel; no modal/full-screen redesign or 3D scene changes.
+- Normal remains unavailable/blocked. Codex is Desktop-only and serialized; 3 is a task pool cap, not three concurrent executions.
+- Capacity checks remain renderer/local only, not native authoritative Task Service enforcement.
+- No production deployment and no manual phone-browser visual verification yet.
+- Rollback reference: `main` base `d8b6d1362637e87fa216165eebb3a31885d4face`.
+
 # AVP AI OFFICE — Project Handoff
 
 > **Mandatory entry point for every new ChatGPT/Codex session.** Read this file, then inspect the latest checkpoint and verify the live GitHub branch/CI state before editing code. This file is a pointer and summary; GitHub history and checkpoint files are the audit record.
