@@ -497,26 +497,172 @@ function PowerConduits() {
 }
 
 
-function buildHallRoute(from: RoomId, to: RoomId) {
-  const room = departments.find((item) => item.id === from)!;
-  const north = room.side === "north";
-  const home = new THREE.Vector3(room.position[0] - .45, .16, north ? -4.87 : 4.77);
-  const exit = new THREE.Vector3(room.position[0] - .45, .16, north ? -3.1 : 3.1);
-  const laneZ = north ? -2.35 : 2.35;
-  const points: THREE.Vector3[] = [home, exit, new THREE.Vector3(room.position[0], .16, laneZ)];
-  const target = departments.find((item) => item.id === to)!;
-  const targetNorth = target.side === "north";
-  const targetLane = targetNorth ? -2.35 : 2.35;
-  if (north !== targetNorth) {
-    // Cross the central hall on the east or west bypass, never through the globe.
-    // The globe and its illuminated base occupy the middle of the hall.
-    // Route agents around a wider outer corridor (not the globe's near edge).
-    const bypassX = Math.abs(room.position[0] - 4.25) + Math.abs(target.position[0] - 4.25)
-      <= Math.abs(room.position[0] + 4.25) + Math.abs(target.position[0] + 4.25) ? 4.25 : -4.25;
-    points.push(new THREE.Vector3(bypassX,.16,laneZ),new THREE.Vector3(bypassX,.16,0),new THREE.Vector3(bypassX,.16,targetLane));
+// Grid A* navigation over the office floor. Obstacles are authored from the scene geometry
+// and inflated by the robot's collision radius; agents are intentionally not obstacles.
+type NavRect = { minX:number; maxX:number; minZ:number; maxZ:number };
+const NAV_CELL = 0.25;
+const NAV_MIN_X = -16.75;
+const NAV_MAX_X = 16.75;
+const NAV_MIN_Z = -8.85;
+const NAV_MAX_Z = 8.85;
+const NAV_COLS = Math.floor((NAV_MAX_X-NAV_MIN_X)/NAV_CELL)+1;
+const NAV_ROWS = Math.floor((NAV_MAX_Z-NAV_MIN_Z)/NAV_CELL)+1;
+const NAV_AGENT_RADIUS = 0.31;
+const navRects:NavRect[] = [];
+const addNavRect=(cx:number,cz:number,w:number,d:number)=>navRects.push({minX:cx-w/2,maxX:cx+w/2,minZ:cz-d/2,maxZ:cz+d/2});
+const addNavWall=(cx:number,cz:number,w:number,d:number)=>addNavRect(cx,cz,w,d);
+
+// Static room walls and furniture. The open front of each room remains the valid doorway.
+for(const room of departments){
+  const north=room.side==="north";
+  const halfW=ROOM_W/2;
+  const halfD=ROOM_D/2;
+  addNavWall(room.position[0]-halfW,room.position[2],.14,ROOM_D);
+  addNavWall(room.position[0]+halfW,room.position[2],.14,ROOM_D);
+  addNavWall(room.position[0],room.position[2]+(north?-halfD:halfD),ROOM_W,.14);
+  const deskX=room.position[0]-.45;
+  const deskZ=room.position[2]+(north?-.55:.45);
+  addNavRect(deskX,deskZ,1.92,1.08);
+  // Desk-mounted chair / pedestal.
+  addNavRect(deskX,deskZ+(north?.88:-.88),.68,.72);
+  // Department fitout and storage along the rear wall.
+  addNavRect(room.position[0],room.position[2]+(north?-1.56:1.56),4.65,.62);
+  if(room.id==="customer"){
+    addNavRect(room.position[0]-1.85,room.position[2]+(north?-1.23:1.23),.88,.82);
+    addNavRect(room.position[0]+1.85,room.position[2]+(north?-1.23:1.23),.88,.82);
   }
-  points.push(new THREE.Vector3(target.position[0],.16,targetLane),new THREE.Vector3(target.position[0]-.45,.16,targetNorth?-3.1:3.1),new THREE.Vector3(target.position[0]-.45,.16,targetNorth?-4.87:4.77));
-  return points;
+}
+// Central hub and lounge boundary / furniture.
+const NAV_CIRCLES=[{x:0,z:0,r:2.02}];
+addNavWall(16.8,0,.16,8.8);
+addNavWall(13.25,-4.4,7.1,.16);
+addNavWall(13.25,4.4,7.1,.16);
+addNavWall(9.7,-2.56,.16,3.68);
+addNavWall(9.7,2.56,.16,3.68);
+addNavRect(13.45,1.5,2.85,1.78);       // billiards table and rails
+NAV_CIRCLES.push({x:14.9,z:-2.25,r:.52}); // punching bag
+addNavRect(10.8,-2.65,1.7,1.08);       // charging station
+addNavRect(13.25,-6.65,1.2,1.2);       // side engine
+addNavRect(13.25,6.65,1.2,1.2);
+
+const navBlocked=(x:number,z:number)=>{
+  if(x<NAV_MIN_X+NAV_AGENT_RADIUS||x>NAV_MAX_X-NAV_AGENT_RADIUS||z<NAV_MIN_Z+NAV_AGENT_RADIUS||z>NAV_MAX_Z-NAV_AGENT_RADIUS)return true;
+  if(NAV_CIRCLES.some(circle=>(x-circle.x)**2+(z-circle.z)**2<(circle.r+NAV_AGENT_RADIUS)**2))return true;
+  return navRects.some(rect=>x>=rect.minX-NAV_AGENT_RADIUS&&x<=rect.maxX+NAV_AGENT_RADIUS&&z>=rect.minZ-NAV_AGENT_RADIUS&&z<=rect.maxZ+NAV_AGENT_RADIUS);
+};
+const navIndex=(col:number,row:number)=>row*NAV_COLS+col;
+const navCoords=(index:number)=>({col:index%NAV_COLS,row:Math.floor(index/NAV_COLS)});
+const navWorld=(col:number,row:number)=>new THREE.Vector3(NAV_MIN_X+col*NAV_CELL,.16,NAV_MIN_Z+row*NAV_CELL);
+const navCell=(point:THREE.Vector3)=>({
+  col:THREE.MathUtils.clamp(Math.round((point.x-NAV_MIN_X)/NAV_CELL),0,NAV_COLS-1),
+  row:THREE.MathUtils.clamp(Math.round((point.z-NAV_MIN_Z)/NAV_CELL),0,NAV_ROWS-1)
+});
+const nearestWalkable=(point:THREE.Vector3)=>{
+  const origin=navCell(point);
+  if(!navBlocked(navWorld(origin.col,origin.row).x,navWorld(origin.col,origin.row).z))return navIndex(origin.col,origin.row);
+  for(let radius=1;radius<=16;radius++){
+    let best=-1,bestDistance=Infinity;
+    for(let dz=-radius;dz<=radius;dz++)for(let dx=-radius;dx<=radius;dx++){
+      if(Math.max(Math.abs(dx),Math.abs(dz))!==radius)continue;
+      const col=origin.col+dx,row=origin.row+dz;
+      if(col<0||row<0||col>=NAV_COLS||row>=NAV_ROWS)continue;
+      const candidate=navWorld(col,row);
+      if(navBlocked(candidate.x,candidate.z))continue;
+      const distance=(candidate.x-point.x)**2+(candidate.z-point.z)**2;
+      if(distance<bestDistance){bestDistance=distance;best=navIndex(col,row);}
+    }
+    if(best>=0)return best;
+  }
+  return -1;
+};
+const navSegmentClear=(a:THREE.Vector3,b:THREE.Vector3)=>{
+  const distance=a.distanceTo(b);
+  const steps=Math.max(2,Math.ceil(distance/(NAV_CELL*.35)));
+  for(let i=0;i<=steps;i++){
+    const p=a.clone().lerp(b,i/steps);
+    if(navBlocked(p.x,p.z))return false;
+  }
+  return true;
+};
+function findOfficePath(from:THREE.Vector3,to:THREE.Vector3){
+  const startIndex=nearestWalkable(from),goalIndex=nearestWalkable(to);
+  if(startIndex<0||goalIndex<0)return [from.clone()];
+  const total=NAV_COLS*NAV_ROWS;
+  const gScore=new Float64Array(total);gScore.fill(Infinity);
+  const cameFrom=new Int32Array(total);cameFrom.fill(-1);
+  const closed=new Uint8Array(total);
+  const open:number[]=[];
+  const fScore=new Float64Array(total);fScore.fill(Infinity);
+  const heuristic=(a:number,b:number)=>{
+    const p=navCoords(a),q=navCoords(b);
+    const dx=Math.abs(p.col-q.col),dz=Math.abs(p.row-q.row);
+    return Math.max(dx,dz)+(Math.SQRT2-1)*Math.min(dx,dz);
+  };
+  const push=(value:number)=>{
+    open.push(value);let i=open.length-1;
+    while(i>0){const parent=(i-1)>>1;if(fScore[open[parent]]<=fScore[value])break;open[i]=open[parent];i=parent;}
+    open[i]=value;
+  };
+  const pop=()=>{
+    const first=open[0],last=open.pop()!;
+    if(open.length){let i=0;while(true){const left=i*2+1,right=left+1;if(left>=open.length)break;let child=left;if(right<open.length&&fScore[open[right]]<fScore[open[left]])child=right;if(fScore[last]<=fScore[open[child]])break;open[i]=open[child];i=child;}open[i]=last;}
+    return first;
+  };
+  gScore[startIndex]=0;fScore[startIndex]=heuristic(startIndex,goalIndex);push(startIndex);
+  const neighbors=[[-1,0,1],[1,0,1],[0,-1,1],[0,1,1],[-1,-1,Math.SQRT2],[-1,1,Math.SQRT2],[1,-1,Math.SQRT2],[1,1,Math.SQRT2]] as const;
+  let found=false;
+  while(open.length){
+    const current=pop();
+    if(closed[current])continue;
+    if(current===goalIndex){found=true;break;}
+    closed[current]=1;
+    const {col,row}=navCoords(current);
+    for(const [dx,dz,cost] of neighbors){
+      const nc=col+dx,nr=row+dz;
+      if(nc<0||nr<0||nc>=NAV_COLS||nr>=NAV_ROWS)continue;
+      const next=navIndex(nc,nr);
+      if(closed[next])continue;
+      const world=navWorld(nc,nr);
+      if(navBlocked(world.x,world.z))continue;
+      if(dx!==0&&dz!==0){
+        const sideA=navWorld(col+dx,row),sideB=navWorld(col,row+dz);
+        if(navBlocked(sideA.x,sideA.z)||navBlocked(sideB.x,sideB.z))continue;
+      }
+      const tentative=gScore[current]+cost;
+      if(tentative>=gScore[next])continue;
+      cameFrom[next]=current;gScore[next]=tentative;fScore[next]=tentative+heuristic(next,goalIndex);push(next);
+    }
+  }
+  if(!found)return [from.clone()];
+  const cells:number[]=[];
+  for(let cursor=goalIndex;cursor!==-1;cursor=cameFrom[cursor]){cells.push(cursor);if(cursor===startIndex)break;}
+  cells.reverse();
+  const raw=cells.map(index=>{const p=navCoords(index);return navWorld(p.col,p.row);});
+  const smooth:THREE.Vector3[]=[];
+  let anchor=0;
+  while(anchor<raw.length-1){
+    let next=raw.length-1;
+    while(next>anchor+1&&!navSegmentClear(raw[anchor],raw[next]))next--;
+    smooth.push(raw[next]);anchor=next;
+  }
+  const start=from.clone();start.y=.16;
+  const end=to.clone();end.y=.16;
+  const points=[start,...smooth.filter(p=>p.distanceTo(start)>.18)];
+  const last=points[points.length-1];
+  if(navSegmentClear(last,end)&&last.distanceTo(end)>.12)points.push(end);
+  else if(last.distanceTo(end)>.12)points.push(raw[raw.length-1]);
+  return points.length>1?points:[start,end];
+}
+const roomHome=(room:(typeof departments)[number])=>new THREE.Vector3(
+  room.position[0]-.45,.16,room.position[2]+(room.side==="north"?1.55:-1.55)
+);
+const roomVisitPoint=(room:(typeof departments)[number],variant:number)=>new THREE.Vector3(
+  room.position[0]+[-1.45,-.25,1.15,.75,-1.0,.2][variant%6],.16,
+  room.position[2]+(room.side==="north"?1.35:-1.35)
+);
+function buildHallRoute(from:THREE.Vector3,to:RoomId){
+  const target=departments.find(item=>item.id===to);
+  return findOfficePath(from,target?roomVisitPoint(target,Math.abs(Math.round(from.x*10))):from);
 }
 
 function HallCourier({ index, color, label, task, workTask, onWorkComplete, warningCount, onComplete }: { index: number; color: string; label: string; task?: { to: RoomId; key: number }; workTask?: { agent: RoomId; key: number; taskId: string }; onWorkComplete: (key: number, taskId: string) => void; warningCount: number; onComplete: (key: number) => void }) {
@@ -541,8 +687,8 @@ function HallCourier({ index, color, label, task, workTask, onWorkComplete, warn
   // 1.5x baseline movement speed (0.62 -> 0.93 world units/second).
   const speed=.93;
   const room=departments.find(item=>item.id===activeRobots[index])!;
-  const home=useMemo(()=>new THREE.Vector3(room.position[0]-.45,.16,room.side==="north"?-4.87:4.77),[room]);
-  const desk=useMemo(()=>new THREE.Vector3(room.position[0]-.45,.16,room.side==="north"?-5.7:5.6),[room]);
+  const home=useMemo(()=>roomHome(room),[room]);
+  const desk=useMemo(()=>roomHome(room),[room]);
   const randomBetween=(min:number,max:number)=>min+Math.random()*(max-min);
   const loungeRoute=(from:THREE.Vector3, returning:boolean)=>{
     const laneZ=room.side==="north"?-2.35:2.35;
@@ -570,7 +716,7 @@ function HallCourier({ index, color, label, task, workTask, onWorkComplete, warn
     if(!workTask && activeWorkKey.current!==null){activeWorkKey.current=null;workUntil.current=0;route.current=[];routeIndex.current=0;}
     if(task && activeTaskKey.current!==task.key){
       activeTaskKey.current=task.key;
-      const outward=buildHallRoute(activeRobots[index],task.to);
+      const outward=buildHallRoute(position.current,task.to);
       route.current=[...outward,...outward.slice(0,-1).reverse().map(point=>point.clone())];
       destinationIndex.current=outward.length-1;
       routeIndex.current=1;
@@ -651,7 +797,7 @@ function HallCourier({ index, color, label, task, workTask, onWorkComplete, warn
           const destination=otherRooms[Math.floor(Math.random()*otherRooms.length)];
           idleTargetRoom.current=destination;
           idleMode.current="visiting";
-          route.current=buildHallRoute(activeRobots[index],destination);
+          route.current=buildHallRoute(position.current,destination);
         }else{
           idleTargetRoom.current=null;
           idleMode.current="toBreak";
@@ -662,7 +808,7 @@ function HallCourier({ index, color, label, task, workTask, onWorkComplete, warn
       }else if(idleMode.current==="resting"){
         if(idleTargetRoom.current){
           idleMode.current="returningVisit";
-          route.current=buildHallRoute(idleTargetRoom.current,activeRobots[index]);
+          route.current=findOfficePath(position.current,home);
           routeIndex.current=1;
           setIdleWalking(true);
         }else{
