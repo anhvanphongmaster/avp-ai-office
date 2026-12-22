@@ -22,7 +22,7 @@ const ROOM_D = 4.1;
 const WALL_H = 1.42;
 const activeRobots: RoomId[] = ["research", "content", "media", "customer", "technology", "social"];
 
-function Robot({ position, color, label, ceo = false, selected = false, onClick, walking = false, facing = 0, working = false, interactive = true, showLabel = true, warningCount = 0, gesture = null }: { position: [number, number, number]; color: string; label: string; ceo?: boolean; selected?: boolean; onClick?: () => void; walking?: boolean; facing?: number; working?: boolean; interactive?: boolean; showLabel?: boolean; warningCount?: number; gesture?: "handoff" | "receive" | null }) {
+function Robot({ position, color, label, ceo = false, selected = false, onClick, walking = false, facing = 0, working = false, cleaning = false, interactive = true, showLabel = true, warningCount = 0, gesture = null }: { position: [number, number, number]; color: string; label: string; ceo?: boolean; selected?: boolean; onClick?: () => void; walking?: boolean; facing?: number; working?: boolean; cleaning?: boolean; interactive?: boolean; showLabel?: boolean; warningCount?: number; gesture?: "handoff" | "receive" | null }) {
   const root = useRef<THREE.Group>(null);
   const head = useRef<THREE.Group>(null);
   const leftArm = useRef<THREE.Group>(null);
@@ -134,6 +134,16 @@ function Robot({ position, color, label, ceo = false, selected = false, onClick,
       </group>
       <mesh position={[-0.105, -0.11, 0]}><capsuleGeometry args={[0.09, 0.18, 5, 10]} /><meshStandardMaterial color="#b8c7c1" /></mesh>
       <mesh position={[0.105, -0.11, 0]}><capsuleGeometry args={[0.09, 0.18, 5, 10]} /><meshStandardMaterial color="#b8c7c1" /></mesh>
+      {cleaning && <group position={[.42,.02,-.28]}>
+        <RoundedBox args={[.22,.15,.24]} radius={.045} smoothness={4} castShadow>
+          <meshStandardMaterial color="#263e49" metalness={.72} roughness={.28}/>
+        </RoundedBox>
+        <mesh position={[0,.085,0]}><cylinderGeometry args={[.055,.055,.025,20]}/><meshStandardMaterial color="#67e4db" emissive="#2aa89f" emissiveIntensity={.65}/></mesh>
+        {[-.085,.085].map(x=><mesh key={x} position={[x,-.075,.055]} rotation={[Math.PI/2,0,0]}><cylinderGeometry args={[.035,.035,.035,16]}/><meshStandardMaterial color="#111d25" metalness={.5}/></mesh>)}
+        <mesh><tubeGeometry args={[new THREE.CatmullRomCurve3([new THREE.Vector3(.08,.05,-.06),new THREE.Vector3(.2,.18,-.12),new THREE.Vector3(.22,.42,-.1),new THREE.Vector3(.13,.62,-.08)]),18,.018,7,false]}/><meshStandardMaterial color="#d7e4df" metalness={.5} roughness={.34}/></mesh>
+        <mesh position={[.13,.65,-.08]} rotation={[0,0,-.22]}><cylinderGeometry args={[.022,.022,.22,10]}/><meshStandardMaterial color="#738a8c" metalness={.7}/></mesh>
+        <mesh position={[.13,.76,-.08]} rotation={[0,0,Math.PI/2]}><boxGeometry args={[.28,.045,.065]}/><meshStandardMaterial color="#263e49" metalness={.68}/></mesh>
+      </group>}
       {selected && <pointLight position={[0, 0.7, 0.5]} color={color} intensity={1.4} distance={2.8} />}
       {showLabel && <Html position={[0, 1.12, 0]} center distanceFactor={15} zIndexRange={[30, 0]}>
         <div className={`bot-label ${ceo ? "bot-ceo" : ""}`} style={{ "--bot-color": color } as React.CSSProperties}>
