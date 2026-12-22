@@ -297,10 +297,10 @@ mod tests {
     fn pairing_code_is_single_use_and_failed_attempts_are_limited() {
         let manager = RemoteAccessManager::default();
         let code = manager.create_pairing_code().unwrap();
-        for _ in 0..4 {
-            assert!(manager.request_pair("000000", "iPhone").is_err());
+        let wrong_code = if code == "000000" { "000001" } else { "000000" };
+        for _ in 0..5 {
+            assert!(manager.request_pair(wrong_code, "iPhone").is_err());
         }
-        assert!(manager.request_pair("000000", "iPhone").is_err());
         assert!(manager.request_pair(&code, "iPhone").is_err());
         let next = manager.create_pairing_code().unwrap();
         let request_id = manager.request_pair(&next, "iPhone").unwrap();
