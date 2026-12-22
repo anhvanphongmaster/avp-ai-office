@@ -78,7 +78,7 @@ export default function App() {
   const [tasks, setTasks] = useState<BossTask[]>(() => {
     try { return JSON.parse(window.localStorage.getItem("avp-boss-tasks-v1") || "[]") as BossTask[]; } catch { return []; }
   });
-  const [simulationEnabled, setSimulationEnabled] = useState(false);
+  const [simulationEnabled, setSimulationEnabled] = useState(() => tasks.some(task=>task.mode==="simulation"&&(task.status==="queued"||task.status==="running")));
   const [simulationStep] = useState(0);
   const simulationStages = [
     { agent: "BOSS", action: "Tiếp nhận yêu cầu và phân rã mục tiêu", task: "Đang phân tích yêu cầu và chuẩn bị điều phối." },
@@ -92,6 +92,20 @@ export default function App() {
   useEffect(() => { window.localStorage.setItem("avp-boss-tasks-v1", JSON.stringify(tasks)); }, [tasks]);
   useEffect(() => { window.localStorage.setItem("avp-agent-brain-v1", JSON.stringify(agentBrain)); }, [agentBrain]);
   const activeTasks=tasks.filter((task)=>task.status==="queued"||task.status==="running").sort((x,y)=>Number(y.priority)-Number(x.priority)||x.createdAt.localeCompare(y.createdAt));
+  // Shared FIFO/priority scheduler: at most one simulation stage may execute at once.
+  useEffect(()=>{
+    if(!simulationEnabled || simulationJobs.length>0)return;
+    const head=activeTasks[0];
+    if(!head || head.mode!=="simulation" || (head.status!=="queued"&&head.status!=="running"))return;
+    const workflow=(head.selectedAgents??[]) as RoomId[];
+    const agent=workflow[head.progress];
+    if(!agent){
+      setTasks(current=>current.map(task=>task.id===head.id?{...task,status:"completed",completedAt:task.completedAt??new Date().toISOString()}:task));
+      return;
+    }
+    setTasks(current=>current.map(task=>task.id===head.id?{...task,status:"running"}:task));
+    setSimulationJobs([{agent,key:Date.now()+Math.floor(Math.random()*1000),taskId:head.id}]);
+  },[simulationEnabled,simulationJobs.length,activeTasks[0]?.id,activeTasks[0]?.status,activeTasks[0]?.progress]);
   useEffect(() => {
     const head=activeTasks[0];
     if(!head || head.mode!=="codex" || head.status!=="queued" || !codexThread || codexSendingTaskId || workstationReadyTaskId!==head.id) return;
@@ -139,14 +153,11 @@ export default function App() {
       if(/khách hàng|phản hồi|email|tin nhắn|chăm sóc|hỗ trợ|tư vấn/.test(p)) add("customer");
       if(/kiểm tra|kiểm soát|chất lượng|lỗi|đối chiếu|đánh giá|rà soát|excel|bảng tính|công thức/.test(p)) add("technology");
       if(/đăng bài|kênh|tiktok|youtube|facebook|phân phối|lịch đăng|truyền thông|marketing/.test(p)) add("social");
-      // Simulation runs a task-specific department sequence, one handoff at a time.
+      // The shared scheduler starts only one simulation task/stage at a time.
       const allAgents:RoomId[]=["research","content","media","customer","technology","social"];
       const workflow = relevant.length ? [...relevant] : [allAgents[Math.floor(Math.random()*allAgents.length)]];
       if ((relevant.includes("content") || relevant.includes("media")) && !workflow.includes("technology")) workflow.push("technology");
-      const firstAgent=workflow[0];
-      const jobKey=Date.now()+Math.floor(Math.random()*1000);
-      setSimulationJobs(current=>[...current,{agent:firstAgent,key:jobKey,taskId:task.id}]);
-      setTasks(current=>[...current,{...task,status:"running",selectedAgents:workflow,progress:0}]);
+      setTasks(current=>[...current,{...task,status:"queued",selectedAgents:workflow,progress:0}]);
     }
     setWorkstationReadyTaskId(null);
     setBroadcastKey(Date.now());
@@ -175,7 +186,7 @@ export default function App() {
       const checkpoint = { progress:running.progress, stage:["Tiếp nhận và phân tích","Nghiên cứu đầu vào","Lập kế hoạch","Thực hiện chuyên môn","Kiểm tra chất lượng","Tổng hợp kết quả"][Math.min(5,running.progress)] ?? "Đang xử lý", nextStep:"Tiếp tục từ tiến độ đã lưu sau khi nhiệm vụ ưu tiên hoàn tất.", filePaths:[] as string[], notes:"Chưa nhận được đường dẫn file từ runtime." };
       setAgentBrain((brain) => Object.fromEntries(departments.map((room) => [room.id,[...(brain[room.id]??[]),{id:`checkpoint-${running.id}-${room.id}-${now}`,taskId:running.id,taskTitle:running.title,content:`Tạm dừng có checkpoint. Tiến độ ${running.progress}/6; ${checkpoint.stage}; tiếp theo: ${checkpoint.nextStep}`,kind:"checkpoint" as const,priority:true,createdAt:now,checkpoint}].slice(-100)])) as AgentBrain);
     }
-    setTasks((current)=>current.map((task)=>task.id===id?{...task,priority:true,status:"queued"}:task.id===running?.id?{...task,status:"queued"}:task));
+    setTasks((current)=>current.map((task)=>task.id===id?{...task,priority:true,status:task.status==="running"?"running":"queued"}:task));
     setWorkstationReadyTaskId(null);
     setBroadcastKey(Date.now());
     setPrioritySignalKey(Date.now());
@@ -274,7 +285,25 @@ export default function App() {
         if(pending) setWorkstationReadyTaskId(current=>current??pending.id);
         const localPending=activeTasks.find(task=>task.status==="queued"&&task.mode==="local");
         if(localPending) setLastCodexEvent("Workstation đã sẵn sàng. Local runtime hiện chưa được kết nối; nhiệm vụ vẫn ở trạng thái chờ.");
-      }} onSimulationJobComplete={(key, taskId) => { const finishedJob=simulationJobs.find(job=>job.key===key); setSimulationJobs(items=>items.filter(item=>item.key!==key)); const currentTask=tasks.find(task=>task.id===taskId); if(!finishedJob||!currentTask||currentTask.status==="cancelled")return; const workflow=(currentTask.selectedAgents??[]) as RoomId[]; const nextIndex=workflow.indexOf(finishedJob.agent)+1; if(nextIndex<workflow.length){ const nextAgent=workflow[nextIndex]; setTasks(items=>items.map(task=>task.id===taskId?{...task,progress:nextIndex}:task)); setSimulationJobs(items=>[...items,{agent:nextAgent,key:Date.now()+Math.floor(Math.random()*1000),taskId}]); } else { setTasks(items=>items.map(task=>task.id===taskId?{...task,status:"completed",progress:workflow.length,completedAt:new Date().toISOString()}:task)); } }} broadcastKey={broadcastKey} compact={compact} onComputerSelect={(station) => { setComputer(station); setComputerStage("zooming"); }} computerFocus={computerStage === "zooming" || computerStage === "screen" ? computer : null} onComputerFocusComplete={() => setComputerStage((stage) => stage === "zooming" ? "screen" : stage)} onComputerReturnComplete={() => { setComputer(null); setComputerStage(null); }} />
+      }} onSimulationJobComplete={(key, taskId) => {
+        const finishedJob=simulationJobs.find(job=>job.key===key);
+        setSimulationJobs(items=>items.filter(item=>item.key!==key));
+        const currentTask=tasks.find(task=>task.id===taskId);
+        if(!finishedJob||!currentTask||currentTask.status==="cancelled")return;
+        const workflow=(currentTask.selectedAgents??[]) as RoomId[];
+        const nextIndex=workflow.indexOf(finishedJob.agent)+1;
+        const queuedPriority=tasks.some(task=>task.id!==taskId&&task.priority&&task.status==="queued");
+        if(queuedPriority){
+          // Finish the current stage, save its next step, then let the shared scheduler run priority work.
+          setTasks(items=>items.map(task=>task.id===taskId?{...task,status:"queued",progress:nextIndex}:task));
+        }else if(nextIndex<workflow.length){
+          const nextAgent=workflow[nextIndex];
+          setTasks(items=>items.map(task=>task.id===taskId?{...task,status:"running",progress:nextIndex}:task));
+          setSimulationJobs(items=>[...items,{agent:nextAgent,key:Date.now()+Math.floor(Math.random()*1000),taskId}]);
+        }else{
+          setTasks(items=>items.map(task=>task.id===taskId?{...task,status:"completed",progress:workflow.length,completedAt:new Date().toISOString()}:task));
+        }
+      }} broadcastKey={broadcastKey} compact={compact} onComputerSelect={(station) => { setComputer(station); setComputerStage("zooming"); }} computerFocus={computerStage === "zooming" || computerStage === "screen" ? computer : null} onComputerFocusComplete={() => setComputerStage((stage) => stage === "zooming" ? "screen" : stage)} onComputerReturnComplete={() => { setComputer(null); setComputerStage(null); }} />
       <button className={`office-menu-button ${compact ? "menu-open" : ""}`} onClick={() => { setCompact((value) => !value); setSelected(null); setPage("office"); }} aria-pressed={compact} aria-label={compact ? "Đóng menu, trở về văn phòng" : "Mở menu văn phòng"}><span className="menu-button-icon">{compact ? "×" : "☰"}</span><span>{compact ? "ĐÓNG MENU" : "MENU"}</span></button>
       <header className="topbar">
         <div className="brand"><span className="brand-icon">AVP</span><div><small>ANH VĂN PHÒNG</small><strong>AI OFFICE</strong></div></div>
