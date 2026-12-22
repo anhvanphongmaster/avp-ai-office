@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import OfficeScene, { CLEANING_ZONE_COUNT, departments, type AreaId, type CleaningEvent, type CleaningJob, type RoomId } from "./office/OfficeScene";
@@ -65,6 +65,7 @@ export default function App() {
   const [cleaningOrderIndex,setCleaningOrderIndex]=useState(0);
   const [cleaningHeld,setCleaningHeld]=useState(false);
   const [pendingCleaningStart,setPendingCleaningStart]=useState(false);
+  const cleaningBootstrapped=useRef(false);
   const [workstationReadyTaskId, setWorkstationReadyTaskId] = useState<string | null>(null);
   const [broadcastKey, setBroadcastKey] = useState<number | null>(null);
   const [prioritySignalKey, setPrioritySignalKey] = useState<number | null>(null);
@@ -97,6 +98,13 @@ export default function App() {
   useEffect(() => { window.localStorage.setItem("avp-boss-tasks-v1", JSON.stringify(tasks)); }, [tasks]);
   useEffect(() => { window.localStorage.setItem("avp-agent-brain-v1", JSON.stringify(agentBrain)); }, [agentBrain]);
   const activeTasks=tasks.filter((task)=>task.status==="queued"||task.status==="running").sort((x,y)=>Number(y.priority)-Number(x.priority)||x.createdAt.localeCompare(y.createdAt));
+  useEffect(()=>{
+    if(cleaningBootstrapped.current)return;
+    cleaningBootstrapped.current=true;
+    if(activeTasks.length===0 && !cleaningJob && !cleaningHeld){
+      startCleaningTurn(cleaningOrderIndex);
+    }
+  },[]);
   const startCleaningTurn=(orderIndex:number)=>{
     const index=((orderIndex%CLEANING_ORDER.length)+CLEANING_ORDER.length)%CLEANING_ORDER.length;
     setCleaningJob({cycleKey:Date.now(),agent:CLEANING_ORDER[index],phase:"pickup",zoneIndex:0});
