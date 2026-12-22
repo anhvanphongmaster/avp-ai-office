@@ -588,6 +588,11 @@ const navBlocked=(x:number,z:number)=>{
   if(NAV_CIRCLES.some(circle=>(x-circle.x)**2+(z-circle.z)**2<(circle.r+NAV_AGENT_RADIUS)**2))return true;
   return navRects.some(rect=>x>=rect.minX-NAV_AGENT_RADIUS&&x<=rect.maxX+NAV_AGENT_RADIUS&&z>=rect.minZ-NAV_AGENT_RADIUS&&z<=rect.maxZ+NAV_AGENT_RADIUS);
 };
+const NAV_BLOCKED_CELLS=new Uint8Array(NAV_COLS*NAV_ROWS);
+for(let row=0;row<NAV_ROWS;row++)for(let col=0;col<NAV_COLS;col++){
+  if(navBlocked(NAV_MIN_X+col*NAV_CELL,NAV_MIN_Z+row*NAV_CELL))NAV_BLOCKED_CELLS[row*NAV_COLS+col]=1;
+}
+const navCellBlocked=(col:number,row:number)=>col<0||row<0||col>=NAV_COLS||row>=NAV_ROWS||NAV_BLOCKED_CELLS[row*NAV_COLS+col]===1;
 const navIndex=(col:number,row:number)=>row*NAV_COLS+col;
 const navCoords=(index:number)=>({col:index%NAV_COLS,row:Math.floor(index/NAV_COLS)});
 const navWorld=(col:number,row:number)=>new THREE.Vector3(NAV_MIN_X+col*NAV_CELL,.16,NAV_MIN_Z+row*NAV_CELL);
@@ -597,7 +602,7 @@ const navCell=(point:THREE.Vector3)=>({
 });
 const nearestWalkable=(point:THREE.Vector3)=>{
   const origin=navCell(point);
-  if(!navBlocked(navWorld(origin.col,origin.row).x,navWorld(origin.col,origin.row).z))return navIndex(origin.col,origin.row);
+  if(!navCellBlocked(origin.col,origin.row))return navIndex(origin.col,origin.row);
   for(let radius=1;radius<=16;radius++){
     let best=-1,bestDistance=Infinity;
     for(let dz=-radius;dz<=radius;dz++)for(let dx=-radius;dx<=radius;dx++){
@@ -605,7 +610,7 @@ const nearestWalkable=(point:THREE.Vector3)=>{
       const col=origin.col+dx,row=origin.row+dz;
       if(col<0||row<0||col>=NAV_COLS||row>=NAV_ROWS)continue;
       const candidate=navWorld(col,row);
-      if(navBlocked(candidate.x,candidate.z))continue;
+      if(navCellBlocked(col,row))continue;
       const distance=(candidate.x-point.x)**2+(candidate.z-point.z)**2;
       if(distance<bestDistance){bestDistance=distance;best=navIndex(col,row);}
     }
@@ -624,7 +629,7 @@ const navSegmentClear=(a:THREE.Vector3,b:THREE.Vector3)=>{
 };
 function findOfficePath(from:THREE.Vector3,to:THREE.Vector3){
   const startIndex=nearestWalkable(from),goalIndex=nearestWalkable(to);
-  if(startIndex<0||goalIndex<0)return [from.clone()];
+  if(startIndex<0||goalIndex<0){console.warn("[AVP NAV] Start or goal is outside the walkable map.",{from:from.toArray(),to:to.toArray()});return [from.clone()];}
   const total=NAV_COLS*NAV_ROWS;
   const gScore=new Float64Array(total);gScore.fill(Infinity);
   const cameFrom=new Int32Array(total);cameFrom.fill(-1);
@@ -664,17 +669,17 @@ function findOfficePath(from:THREE.Vector3,to:THREE.Vector3){
       const next=navIndex(nc,nr);
       if(closed[next])continue;
       const world=navWorld(nc,nr);
-      if(navBlocked(world.x,world.z))continue;
+      if(navCellBlocked(nc,nr))continue;
       if(dx!==0&&dz!==0){
         const sideA=navWorld(col+dx,row),sideB=navWorld(col,row+dz);
-        if(navBlocked(sideA.x,sideA.z)||navBlocked(sideB.x,sideB.z))continue;
+        if(navCellBlocked(col+dx,row)||navCellBlocked(col,row+dz))continue;
       }
       const tentative=gScore[current]+cost;
       if(tentative>=gScore[next])continue;
       cameFrom[next]=current;gScore[next]=tentative;fScore[next]=tentative+heuristic(next,goalIndex);push(next);
     }
   }
-  if(!found)return [from.clone()];
+  if(!found){console.warn("[AVP NAV] No collision-free route was found.",{from:from.toArray(),to:to.toArray()});return [from.clone()];}
   const cells:number[]=[];
   for(let cursor=goalIndex;cursor!==-1;cursor=cameFrom[cursor]){cells.push(cursor);if(cursor===startIndex)break;}
   cells.reverse();
@@ -688,6 +693,10 @@ function findOfficePath(from:THREE.Vector3,to:THREE.Vector3){
   }
   const start=from.clone();start.y=.16;
   const end=to.clone();end.y=.16;
+  if(smooth.length>0&&!navSegmentClear(start,smooth[0])){
+    console.warn("[AVP NAV] Start connector intersects an obstacle.",{from:from.toArray(),first:smooth[0].toArray()});
+    return [from.clone()];
+  }
   const points=[start,...smooth.filter(p=>p.distanceTo(start)>.18)];
   const last=points[points.length-1];
   if(navSegmentClear(last,end)&&last.distanceTo(end)>.12)points.push(end);
