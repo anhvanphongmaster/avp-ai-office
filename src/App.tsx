@@ -143,17 +143,16 @@ export default function App() {
 
   useEffect(() => {
     if (!simulationEnabled) return;
-    let step = 0;
-    setSimulationLogs([{ time: new Date().toLocaleTimeString("vi-VN", { hour12: false }), agent: "SYSTEM", action: "Bắt đầu luồng giả lập cục bộ" }]);
-    setSimulationStep(0);
-    const timer = window.setInterval(() => {
-      step = (step + 1) % simulationStages.length;
-      const stage = simulationStages[step];
-      setSimulationStep(step);
-      setSimulationLogs((logs) => [...logs, { time: new Date().toLocaleTimeString("vi-VN", { hour12: false }), agent: stage.agent, action: stage.action }].slice(-30));
-    }, 4000);
-    return () => window.clearInterval(timer);
+    setSimulationLogs((logs) => logs.length ? logs : [{ time: new Date().toLocaleTimeString("vi-VN", { hour12: false }), agent: "SYSTEM", action: "Bắt đầu luồng giả lập cục bộ" }]);
   }, [simulationEnabled]);
+  useEffect(() => {
+    if (!simulationEnabled || simulationJobs.length === 0) return;
+    const job = simulationJobs[simulationJobs.length - 1];
+    const task = tasks.find((item) => item.id === job.taskId);
+    const room = departments.find((item) => item.id === job.agent);
+    if (!task || !room) return;
+    setSimulationLogs((logs) => [...logs, { time: new Date().toLocaleTimeString("vi-VN", { hour12: false }), agent: room.title.toUpperCase(), action: `Nhận nhiệm vụ “${task.title}” · đang xử lý tại phòng ban` }].slice(-30));
+  }, [simulationJobs, simulationEnabled]);
 
   const [computer, setComputer] = useState<number | null>(null);
   const [computerStage, setComputerStage] = useState<"zooming" | "screen" | "returning" | null>(null);
