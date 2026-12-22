@@ -110,18 +110,6 @@ export default function App() {
     { agent: "BOSS", action: "Tổng hợp kết quả và phản hồi", task: "Boss đang tổng hợp kết quả mô phỏng." }
   ];
   const [simulationLogs, setSimulationLogs] = useState<{time:string;agent:string;action:string}[]>([]);
-  useEffect(() => {
-    if (!isTauri() || adminSection !== "settings") return;
-    let cancelled = false;
-    const refresh = async () => {
-      try { const pending = await invoke<{requestId:string;clientName:string} | null>("remote_pairing_pending"); if (!cancelled) setRemotePendingPair(pending); }
-      catch (error) { if (!cancelled) setRuntimeActionMessage("Không đọc được trạng thái ghép đôi: " + String(error)); }
-    };
-    void refresh();
-    const timer = window.setInterval(() => void refresh(), 2000);
-    return () => { cancelled = true; window.clearInterval(timer); };
-  }, [adminSection]);
-
   useEffect(() => { window.localStorage.setItem("avp-boss-tasks-v1", JSON.stringify(tasks)); }, [tasks]);
   useEffect(() => { window.localStorage.setItem("avp-agent-brain-v1", JSON.stringify(agentBrain)); }, [agentBrain]);
   const activeTasks=tasks.filter((task)=>task.status==="queued"||task.status==="running").sort((x,y)=>Number(y.priority)-Number(x.priority)||x.createdAt.localeCompare(y.createdAt));
