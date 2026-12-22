@@ -302,32 +302,48 @@ impl DesktopTaskStore {
         Ok(state.tasks.clone())
     }
 
-    pub fn update_task(&self, task: Value) -> Result<u64, String> {
+    pub fn patch_task(
+        &self,
+        task_id: &str,
+        status: Option<String>,
+        progress: Option<u64>,
+        summary: Option<String>,
+        boss_analysis: Option<String>,
+        selected_agents: Option<Vec<String>>,
+        workflow_plan: Option<String>,
+        completed_at: Option<String>,
+    ) -> Result<u64, String> {
         let mut state = self.state.lock().map_err(|_| "Task Store lock bị lỗi")?;
-        let id = task
-            .get("id")
-            .and_then(Value::as_str)
-            .ok_or("Thiếu task ID.")?;
         let index = state
             .tasks
             .iter()
-            .position(|existing| existing.get("id").and_then(Value::as_str) == Some(id))
+            .position(|existing| existing.get("id").and_then(Value::as_str) == Some(task_id))
             .ok_or("Không tìm thấy task cần cập nhật.")?;
+
         let mut proposed = state.tasks.clone();
-        proposed[index] = task;
-        let priority_count = proposed
-            .iter()
-            .filter(|item| {
-                item.get("priority").and_then(Value::as_bool) == Some(true)
-                    && matches!(
-                        item.get("status").and_then(Value::as_str),
-                        Some("queued" | "running" | "waiting_capacity")
-                    )
-            })
-            .count();
-        if priority_count > 1 {
-            return Err("Chỉ cho phép một task ưu tiên toàn hệ thống.".into());
+        let object = proposed[index].as_object_mut().ok_or("Task không hợp lệ.")?;
+        if let Some(value) = status {
+            object.insert("status".into(), Value::String(value));
         }
+        if let Some(value) = progress {
+            object.insert("progress".into(), Value::Number(value.into()));
+        }
+        if let Some(value) = summary {
+            object.insert("summary".into(), Value::String(value));
+        }
+        if let Some(value) = boss_analysis {
+            object.insert("bossAnalysis".into(), Value::String(value));
+        }
+        if let Some(value) = selected_agents {
+            object.insert("selectedAgents".into(), json!(value));
+        }
+        if let Some(value) = workflow_plan {
+            object.insert("workflowPlan".into(), Value::String(value));
+        }
+        if let Some(value) = completed_at {
+            object.insert("completedAt".into(), Value::String(value));
+        }
+
         validate_task_shape(&proposed)?;
         validate_task_transition(&state.tasks, &proposed)?;
         let revision = state.next_revision;
@@ -1019,10 +1035,12 @@ mod tests {
             .unwrap();
         store.create_task(task("cancel-task", "queued", 2)).unwrap();
 
-        let running = task("running-task", "running", 1);
-        store.update_task(running).unwrap();
-        let cancel_running = task("cancel-task", "running", 2);
-        store.update_task(cancel_running).unwrap();
+        store
+            .patch_task("running-task", Some("running".into()), None, None, None, None, None, None)
+            .unwrap();
+        store
+            .patch_task("cancel-task", Some("running".into()), None, None, None, None, None, None)
+            .unwrap();
         store.cancel_task("cancel-task").unwrap();
         drop(store);
 
