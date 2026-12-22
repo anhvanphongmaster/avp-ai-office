@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - "feature/**"
+      - main
     paths:
       - "src/**"
       - "src-tauri/**"

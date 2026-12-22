@@ -586,20 +586,44 @@ fn prune_snapshots(directory: &Path) {
 }
 
 fn retire_removed_execution_modes(tasks: &mut [Value]) -> bool {
- let mut changed=false;
- for task in tasks {
-  let mode=task.get("mode").and_then(Value::as_str).unwrap_or("");
-  if !matches!(mode,"normal"|"local"){continue;}
-  if let Some(obj)=task.as_object_mut(){
-   let status=obj.get("status").and_then(Value::as_str).unwrap_or("");
-   if !matches!(status,"completed"|"failed"|"cancelled"|"interrupted"){obj.insert("status".into(),Value::String("cancelled".into()));}
-   obj.insert("mode".into(),Value::String("archived".into()));
-   let old=obj.get("bossAnalysis").and_then(Value::as_str).unwrap_or("");
-   obj.insert("bossAnalysis".into(),Value::String([old,"AVP: runtime removed; archived as history, not executable."].into_iter().filter(|v|!v.trim().is_empty()).collect::<Vec<_>>().join("\n\n")));
-   changed=true;
-  }
- }
- changed
+    let mut changed = false;
+    for task in tasks {
+        let mode = task
+            .get("mode")
+            .and_then(Value::as_str)
+            .unwrap_or("");
+        if !matches!(mode, "normal" | "local") {
+            continue;
+        }
+        if let Some(object) = task.as_object_mut() {
+            let status = object.get("status").and_then(Value::as_str).unwrap_or("");
+            if !matches!(
+                status,
+                "completed" | "failed" | "cancelled" | "interrupted"
+            ) {
+                object.insert("status".into(), Value::String("cancelled".into()));
+            }
+            object.insert("mode".into(), Value::String("archived".into()));
+            let old_analysis = object
+                .get("bossAnalysis")
+                .and_then(Value::as_str)
+                .unwrap_or("");
+            let migration_note =
+                "AVP: runtime removed; archived as history, not executable.";
+            object.insert(
+                "bossAnalysis".into(),
+                Value::String(
+                    [old_analysis, migration_note]
+                        .into_iter()
+                        .filter(|value| !value.trim().is_empty())
+                        .collect::<Vec<_>>()
+                        .join("\n\n"),
+                ),
+            );
+            changed = true;
+        }
+    }
+    changed
 }
 
 fn validate_task_shape(tasks: &[Value]) -> Result<(), String> {
@@ -1066,11 +1090,26 @@ mod tests {
     }
 
     #[test]
+    fn retires_legacy_normal_and_local_tasks_as_archived_history() {
+        let mut tasks = vec![
+            task_with_mode("legacy-normal", "running", 25, "normal"),
+            task_with_mode("legacy-local", "completed", 100, "local"),
+        ];
+
+        assert!(retire_removed_execution_modes(&mut tasks));
+        assert_eq!(tasks[0]["mode"], "archived");
+        assert_eq!(tasks[0]["status"], "cancelled");
+        assert_eq!(tasks[1]["mode"], "archived");
+        assert_eq!(tasks[1]["status"], "completed");
+        assert!(validate_task_shape(&tasks).is_ok());
+    }
+
+    #[test]
     fn waiting_capacity_task_does_not_consume_admission_slot() {
-        let mut tasks = (0..5)
-            .map(|i| task_with_mode(&format!("n-{i}"), "queued", 0, "normal"))
+        let mut tasks = (0..MAX_CODEX_ACTIVE_TASKS)
+            .map(|i| task_with_mode(&format!("c-{i}"), "queued", 0, "codex"))
             .collect::<Vec<_>>();
-        tasks.push(task_with_mode("n-wait", "waiting_capacity", 0, "normal"));
+        tasks.push(task_with_mode("c-wait", "waiting_capacity", 0, "codex"));
         assert!(validate_task_shape(&tasks).is_ok());
     }
 
@@ -1189,7 +1228,7 @@ mod tests {
 
     #[cfg(windows)]
     #[test]
-    fn native_create_enforces_normal_and_codex_admission_pools() {
+    fn native_create_enforces_codex_admission_pool_and_rejects_retired_modes() {
         let directory = std::env::temp_dir().join(format!(
             "avp-task-admission-test-{}-{}",
             std::process::id(),
@@ -1199,25 +1238,7 @@ mod tests {
                 .as_nanos()
         ));
         let store = DesktopTaskStore::open(directory.clone()).expect("store opens");
-        for index in 0..6 {
-            let created = store
-                .create_task_record(task_with_mode(
-                    &format!("normal-{index}"),
-                    "queued",
-                    0,
-                    "normal",
-                ))
-                .expect("Normal task accepted");
-            let expected = if index < 5 {
-                "queued"
-            } else {
-                "waiting_capacity"
-            };
-            assert_eq!(
-                created.get("status").and_then(Value::as_str),
-                Some(expected)
-            );
-        }
+
         for index in 0..4 {
             let created = store
                 .create_task_record(task_with_mode(
@@ -1227,7 +1248,7 @@ mod tests {
                     "codex",
                 ))
                 .expect("Codex task accepted");
-            let expected = if index < 3 {
+            let expected = if index < MAX_CODEX_ACTIVE_TASKS {
                 "queued"
             } else {
                 "waiting_capacity"
@@ -1237,36 +1258,56 @@ mod tests {
                 Some(expected)
             );
         }
+
+        for mode in ["normal", "local"] {
+            assert!(store
+                .create_task_record(task_with_mode(
+                    &format!("retired-{mode}"),
+                    "queued",
+                    0,
+                    mode,
+                ))
+                .is_err());
+        }
+
+        store
+            .create_task_record(task_with_mode(
+                "simulation-0",
+                "queued",
+                0,
+                "simulation",
+            ))
+            .expect("Simulation task accepted");
+
         let all = store.load_tasks().expect("tasks load");
         assert_eq!(
             all.iter()
-                .filter(
-                    |task| task.get("mode").and_then(Value::as_str) == Some("normal")
+                .filter(|task| {
+                    task.get("mode").and_then(Value::as_str) == Some("codex")
                         && task.get("status").and_then(Value::as_str) == Some("queued")
-                )
+                })
                 .count(),
-            5
-        );
-        assert_eq!(
-            all.iter()
-                .filter(
-                    |task| task.get("mode").and_then(Value::as_str) == Some("codex")
-                        && task.get("status").and_then(Value::as_str) == Some("queued")
-                )
-                .count(),
-            3
+            MAX_CODEX_ACTIVE_TASKS
         );
         assert_eq!(
             all.iter()
                 .filter(|task| {
-                    task.get("status").and_then(Value::as_str) == Some("waiting_capacity")
+                    task.get("mode").and_then(Value::as_str) == Some("codex")
+                        && task.get("status").and_then(Value::as_str) == Some("waiting_capacity")
                 })
                 .count(),
-            2
+            1
+        );
+        assert_eq!(
+            all.iter()
+                .filter(|task| task.get("mode").and_then(Value::as_str) == Some("simulation"))
+                .count(),
+            1
         );
         drop(store);
         fs::remove_dir_all(directory).expect("test directory cleanup");
     }
+
     #[cfg(windows)]
     #[test]
     fn startup_recovery_persists_running_and_cancel_requested_as_interrupted() {
