@@ -103,7 +103,6 @@ export default function App() {
   const normalActiveCount=activeTasks.filter(task=>task.mode==="normal").length;
   const codexActiveCount=activeTasks.filter(task=>task.mode==="codex").length;
   const normalRuntimeReady=false; // No approved Normal provider is connected yet.
-  const codexRuntimeAvailable=isTauri();
   const startCleaningTurn=(orderIndex:number)=>{
     const index=((orderIndex%CLEANING_ORDER.length)+CLEANING_ORDER.length)%CLEANING_ORDER.length;
     setCleaningJob({cycleKey:Date.now(),agent:CLEANING_ORDER[index],phase:"pickup",zoneIndex:0});
@@ -167,7 +166,6 @@ export default function App() {
     if(taskMode==="codex" && !isTauri()) { setTaskError("Codex chỉ khả dụng trong ứng dụng Desktop."); return; }
     const prompt=taskDraft.trim();
     if(!prompt){setTaskError("Hãy nhập yêu cầu trước khi bắt đầu.");return;}
-    if(taskMode==="normal" && normalActiveCount>=5){setTaskError("Pool Normal đã đủ 5 nhiệm vụ đang chờ/xử lý.");return;}
     if(taskMode==="codex" && codexActiveCount>=3){setTaskError("Pool Codex đã đủ 3 nhiệm vụ đang chờ/xử lý.");return;}
     const task:BossTask={id:`task-${Date.now()}-${Math.random().toString(36).slice(2,7)}`,title:taskTitleFromPrompt(prompt),prompt,mode:taskMode,status:"queued",priority:false,createdAt:new Date().toISOString(),progress:0,summary:taskSummaryFromPrompt(prompt)};
     if(taskMode!=="simulation") setTasks((current)=>[...current,task]);
