@@ -33,6 +33,7 @@ struct PendingPair {
 struct RemoteSession {
     token: String,
     client_name: String,
+    pair_request_id: String,
     expires_at: Instant,
 }
 
@@ -214,30 +215,68 @@ impl RemoteAccessManager {
             state.pending = None;
             return Err("Yêu cầu ghép đôi đã hết hạn hoặc bị từ chối.".into());
         }
-        let approved = state.pending.as_mut().and_then(|pending| {
-            pending
-                .approved_token
-                .take()
-                .map(|token| (token, pending.client_name.clone()))
-        });
-        if let Some((token, client_name)) = approved {
-            state.sessions.retain(|session| session.expires_at > now);
-            if state.sessions.len() >= MAX_SESSIONS {
-                state.pending = None;
-                return Err("Đã đạt giới hạn số thiết bị được ghép đôi.".into());
-            }
-            state.sessions.push(RemoteSession {
-                token: token.clone(),
-                client_name,
-                expires_at: now + SESSION_TTL,
-            });
-            state.pending = None;
+        if let Some(token) = state
+            .pending
+            .as_ref()
+            .and_then(|pending| pending.approved_token.clone())
+        {
             return Ok(PairPoll::Approved {
                 session_token: token,
                 expires_in_seconds: SESSION_TTL.as_secs(),
             });
         }
         Ok(PairPoll::Pending)
+    }
+
+    pub fn acknowledge_pair(&self, request_id: &str, token: &str) -> Result<(), String> {
+        let mut state = self
+            .state
+            .lock()
+            .map_err(|_| "Remote access lock bị lỗi.")?;
+        let now = Instant::now();
+        state.sessions.retain(|session| session.expires_at > now);
+        if let Some(existing) = state
+            .sessions
+            .iter()
+            .find(|session| session.pair_request_id == request_id)
+        {
+            return if constant_time_equal(existing.token.as_bytes(), token.as_bytes()) {
+                Ok(())
+            } else {
+                Err("Token xác nhận ghép đôi không hợp lệ.".into())
+            };
+        }
+        let valid = state
+            .pending
+            .as_ref()
+            .is_some_and(|pending| pending.request_id == request_id && pending.expires_at > now);
+        if !valid {
+            state.pending = None;
+            return Err("Yêu cầu ghép đôi đã hết hạn hoặc bị từ chối.".into());
+        }
+        let Some((approved_token, client_name)) = state.pending.as_ref().and_then(|pending| {
+            pending
+                .approved_token
+                .as_ref()
+                .map(|token| (token.clone(), pending.client_name.clone()))
+        }) else {
+            return Err("Desktop chưa phê duyệt yêu cầu ghép đôi.".into());
+        };
+        if !constant_time_equal(approved_token.as_bytes(), token.as_bytes()) {
+            return Err("Token xác nhận ghép đôi không hợp lệ.".into());
+        }
+        if state.sessions.len() >= MAX_SESSIONS {
+            state.pending = None;
+            return Err("Đã đạt giới hạn số thiết bị được ghép đôi.".into());
+        }
+        state.sessions.push(RemoteSession {
+            token: approved_token,
+            client_name,
+            pair_request_id: request_id.to_string(),
+            expires_at: now + SESSION_TTL,
+        });
+        state.pending = None;
+        Ok(())
     }
 
     pub fn validate_session(&self, token: &str) -> Result<String, String> {
@@ -355,7 +394,7 @@ mod tests {
     use super::{PairPoll, RemoteAccessManager};
 
     #[test]
-    fn pairing_requires_local_approval_and_delivers_token_once() {
+    fn pairing_requires_local_approval_and_acknowledges_token_idempotently() {
         let manager = RemoteAccessManager::default();
         let code = manager.create_pairing_code().unwrap();
         let request_id = manager.request_pair(&code, "iPhone Safari").unwrap();
@@ -381,6 +420,15 @@ mod tests {
             }
             PairPoll::Pending => panic!("approval must release a token"),
         };
+        assert!(manager.state.lock().unwrap().sessions.is_empty());
+        let retry_token = match manager.poll_pair(&request_id).unwrap() {
+            PairPoll::Approved { session_token, .. } => session_token,
+            PairPoll::Pending => panic!("approved token must be retryable until acknowledged"),
+        };
+        assert_eq!(token, retry_token);
+        manager.acknowledge_pair(&request_id, &token).unwrap();
+        manager.acknowledge_pair(&request_id, &token).unwrap();
+        assert_eq!(manager.state.lock().unwrap().sessions.len(), 1);
         assert_eq!(manager.validate_session(&token).unwrap(), "iPhone Safari");
         assert!(manager.poll_pair(&request_id).is_err());
         assert!(manager.pending_pair().unwrap().is_none());
@@ -416,6 +464,16 @@ mod tests {
     }
 
     #[test]
+    fn acknowledgement_rejects_wrong_token_without_creating_session() {
+        let manager = RemoteAccessManager::default();
+        let code = manager.create_pairing_code().unwrap();
+        let request_id = manager.request_pair(&code, "iPhone").unwrap();
+        manager.approve_pair(&request_id).unwrap();
+        assert!(manager.acknowledge_pair(&request_id, "not-the-token").is_err());
+        assert!(manager.state.lock().unwrap().sessions.is_empty());
+    }
+
+    #[test]
     fn revocation_invalidates_a_previously_issued_session() {
         let manager = RemoteAccessManager::default();
         let code = manager.create_pairing_code().unwrap();
@@ -425,6 +483,7 @@ mod tests {
             PairPoll::Approved { session_token, .. } => session_token,
             PairPoll::Pending => panic!("approval expected"),
         };
+        manager.acknowledge_pair(&request_id, &token).unwrap();
         manager.revoke_session(&token).unwrap();
         assert!(manager.validate_session(&token).is_err());
     }
@@ -439,6 +498,7 @@ mod tests {
             PairPoll::Approved { session_token, .. } => session_token,
             PairPoll::Pending => panic!("approval expected"),
         };
+        manager.acknowledge_pair(&request_id, &token).unwrap();
         manager.revoke_all().unwrap();
         assert!(manager.validate_session(&token).is_err());
         assert!(manager.pending_pair().unwrap().is_none());

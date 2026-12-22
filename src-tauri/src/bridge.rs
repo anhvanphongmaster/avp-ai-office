@@ -521,6 +521,44 @@ async fn handle(req: Request<Incoming>, state: Arc<State>, peer: SocketAddr) -> 
                 false,
             ),
         }
+    } else if req.method() == Method::POST && path == "/api/v1/pair/ack" {
+        let authorization = header(&req, hyper::header::AUTHORIZATION)
+            .and_then(|value| value.strip_prefix("Bearer "))
+            .filter(|value| value.len() == 64 && value.bytes().all(|byte| byte.is_ascii_hexdigit()));
+        let Some(token) = authorization else {
+            return error(
+                StatusCode::UNAUTHORIZED,
+                "PAIR_ACK_REJECTED",
+                "Token ghép đôi không hợp lệ.",
+                &origin,
+                &id,
+                false,
+            );
+        };
+        let content_type = req.headers().get(CONTENT_TYPE).and_then(|v| v.to_str().ok()).unwrap_or("");
+        if content_type.split(';').next().unwrap_or("").trim() != "application/json" {
+            return error(StatusCode::UNSUPPORTED_MEDIA_TYPE, "CONTENT_TYPE_REQUIRED", "Yêu cầu Content-Type application/json.", &origin, &id, false);
+        }
+        let bytes = match bounded_body(req.into_body()).await {
+            Ok(v) => v,
+            Err(_) => return error(StatusCode::PAYLOAD_TOO_LARGE, "BODY_TOO_LARGE_OR_INVALID", "Nội dung quá lớn hoặc không hợp lệ.", &origin, &id, false),
+        };
+        let value: Value = match serde_json::from_slice(&bytes) {
+            Ok(v) => v,
+            Err(_) => return error(StatusCode::BAD_REQUEST, "INVALID_JSON", "JSON không hợp lệ.", &origin, &id, false),
+        };
+        let Some(obj) = value.as_object() else {
+            return error(StatusCode::BAD_REQUEST, "INVALID_REQUEST", "Body phải là JSON object.", &origin, &id, false);
+        };
+        let pair_id = obj.get("requestId").and_then(Value::as_str).unwrap_or("");
+        if obj.len() != 1 || !pair_id.starts_with("pair-") || pair_id.len() != 37
+            || !pair_id[5..].bytes().all(|byte| byte.is_ascii_hexdigit()) {
+            return error(StatusCode::BAD_REQUEST, "INVALID_PAIR_REQUEST", "Mã yêu cầu ghép đôi không hợp lệ.", &origin, &id, false);
+        }
+        match state.pairing.acknowledge_pair(pair_id, token) {
+            Ok(()) => reply(StatusCode::OK, json!({"status":"paired","expiresInSeconds":8*60*60}), &origin, &id),
+            Err(_) => error(StatusCode::UNAUTHORIZED, "PAIR_ACK_REJECTED", "Không thể xác nhận phiên ghép đôi; yêu cầu có thể đã hết hạn hoặc bị từ chối.", &origin, &id, false),
+        }
     } else {
         error(
             StatusCode::NOT_FOUND,
