@@ -82,3 +82,15 @@
 - Task Service Phase 2 contract: `docs/checkpoints/2026-12-22-task-service-phase2-contract.md`
 - Task Store Phase 1 CI pass: `docs/checkpoints/2026-12-22-task-store-phase1-ci-pass.md`
 - Checkpoint template: `docs/checkpoints/CHECKPOINT-TEMPLATE.md`
+
+
+## Latest update — Tailscale and Task Store (2026-12-22)
+- User-confirmed: Tuấn / PC 2 and Doãn / PC 1 successfully ping each other's Tailscale IP in both directions. This proves reported tailnet IP reachability only; it does not prove an AVP bridge, application authentication, heartbeat, task synchronization or failover.
+- New immutable checkpoint: `docs/checkpoints/2026-12-22-tailscale-bidirectional-connectivity-task-store-compile-fix.md`, commit `08bec0337216b7856df661e9bad6c8c424691e73`.
+- Task Store isolated code branch: `feature/task-service-rust-syntax-fix`.
+- Latest code commit: `1cee4b7ba40ee8067f5b8acef9ece4b4b4f4260a`; fixed one Rust E0277 comparison error after run `51081222797` showed frontend build PASS and rustfmt PASS but Windows Rust tests failed to compile.
+- CI for the latest code commit has not yet been observed; do not claim the Task Store fix is green or merge PR #7.
+- No production deployment, merge, UI, 3D scene, or Tailscale Serve exposure was performed.
+- Next action: obtain a Windows CI run for `1cee4b7ba40ee8067f5b8acef9ece4b4b4f4260a` and require frontend build, rustfmt and Windows Rust tests to pass. Then finish Task Store state/intent semantics before implementing authenticated, read-only machine health over Tailscale.
+- Security remains unchanged: Tailscale private network only; no Funnel, public port forwarding, public RDP, arbitrary shell/filesystem endpoint, or raw Codex app-server exposure. Primary/standby consent, single-writer lease/fencing and no automatic failover/failback remain mandatory.
+- Rollback: revert code commit `1cee4b7ba40ee8067f5b8acef9ece4b4b4f4260a` on the isolated code branch; checkpoint/handoff changes are documentation-only.
