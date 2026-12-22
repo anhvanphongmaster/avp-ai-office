@@ -298,7 +298,7 @@ export default function App() {
       </aside>}
       {page === "office" && <><div className="view-caption"><span className="caption-orbit">◌</span><div><strong>{selected ? "ĐANG XEM KHU VỰC" : "TOÀN CẢNH VĂN PHÒNG"}</strong><small>Kéo để xoay · Lăn chuột để thu phóng</small></div></div>
       <div className="workflow-path"><small>LUỒNG CÔNG VIỆC</small><span className="signal-led" /><b>BOSS</b><i /> <b>RESEARCH</b><i /> <b>PLANNER</b><i /> <b>STUDIO</b><i /> <b>QC</b><i /> <b>CHANNEL</b></div>
-      <aside className={`detail-panel ${selected ? "detail-open" : ""}`}>
+      <aside className={`detail-panel ${selected ? "detail-open" : ""}`} onWheel={e=>{if(e.ctrlKey)e.preventDefault()}}>
         <div className="panel-handle" />
         <div className="detail-eyebrow">{selected === "ceo" ? "TRUNG TÂM ĐIỀU PHỐI" : selected === "lounge" ? "KHU VỰC CHUNG" : selectedRoom?.locked ? "PHÒNG DỰ TRỮ" : selectedRoom ? "PHÒNG BAN" : "CEO DESK"}</div>
         <h1>{title}</h1><p className="detail-subtitle">{subtitle}</p>
