@@ -1,8 +1,8 @@
 # AVP AI OFFICE — Mobile/Desktop Bridge Contract
 
-Status: design specification (not implemented)
+Status: design contract; phase 1 loopback health and pairing endpoints are implemented, but not manually validated or exposed through Tailscale Serve.
 Scope: phone browser as a remote control for the Windows Desktop runtime.
-Network assumption: Desktop and phone are signed in to the same private Tailscale tailnet. Tailscale Serve exposes the loopback bridge over tailnet HTTPS only. Never use Funnel, public port forwarding, or a public unauthenticated endpoint.
+Network assumption: Desktop and phone are signed in to the same private Tailscale tailnet. Tailscale Serve may proxy to the loopback bridge over tailnet HTTPS after separate manual setup; Serve is not configured by this implementation. Never use Funnel, public port forwarding, or a public unauthenticated endpoint.
 
 ## 1. Authority and operating rules
 
@@ -17,15 +17,15 @@ Network assumption: Desktop and phone are signed in to the same private Tailscal
 
 Pairing must be initiated and approved on the Desktop, not by an unauthenticated phone request.
 
-1. Desktop generates a cryptographically random, single-use pairing code with a short expiry (recommended: 2 minutes).
-2. Desktop displays the code and a confirmation prompt naming the requesting phone/client.
-3. Phone submits the code to the bridge over the private HTTPS tailnet address.
-4. Desktop validates expiry, one-time use, attempt limits, and explicit local approval.
-5. Desktop issues a high-entropy opaque session token. Store only a verifier/hash on Desktop; store the token in the phone's secure browser storage where available. Never put it in a URL, query string, or fragment.
-6. Token is scoped to this AVP bridge, expires, and can be revoked from Desktop. Re-pairing is required after revocation.
+1. Desktop generates a cryptographically random, single-use six-digit pairing code with a 90-second expiry.
+2. Phone submits the code to POST /api/v1/pair/exchange with a client name and client-generated idempotency ID. The bridge returns HTTP 202 with a short-lived pending request ID; this does not issue a session.
+3. Desktop displays the requesting client and requires explicit local approval or denial. The bridge includes the authenticated Tailscale login in the displayed client label.
+4. Pending approval expires after 120 seconds. Pairing codes are single-use and five failed attempts invalidate the current code.
+5. Phone polls POST /api/v1/pair/poll with the pending request ID in the JSON body (never in the URL). It receives HTTP 202 while pending, or HTTP 200 with the 256-bit session token after Desktop approval. The token is delivered once.
+6. The session is created when the approved token is retrieved. Session lifetime is eight hours; at most five active sessions are allowed. Desktop can revoke all sessions. Individual remote-session revocation is not exposed yet.
 7. Pairing codes and session tokens must never be written to logs, analytics, Supabase, task prompts, or Git.
 
-Suggested initial policy: pairing code TTL 120 seconds; session idle timeout 12 hours; absolute lifetime 7 days. These are defaults to review, not immutable requirements.
+Current implementation policy: pairing code TTL 90 seconds; pending approval TTL 120 seconds; five failed attempts invalidate the code; session absolute lifetime eight hours; maximum five active sessions. There is no idle timeout yet. The Native process holds session tokens in memory only; they are not persisted. The phone keeps its token in React memory only, not secure browser storage, so reloading the page requires pairing again.
 
 ## 3. Transport and request security
 
@@ -43,12 +43,13 @@ Suggested initial policy: pairing code TTL 120 seconds; session idle timeout 12 
 
 ## 4. Proposed API v1
 
-All endpoints except health and pairing-code exchange require a valid paired session.
+All protected session/task endpoints require a valid paired session. Health is available to authenticated tailnet clients. Pair exchange and pair poll use short-lived pairing capabilities and local Desktop approval; pair poll is not session-authenticated.
 
 | Method | Path | Purpose |
 |---|---|---|
 | GET | /api/v1/health | Read-only Desktop/bridge status and protocol version |
-| POST | /api/v1/pair/exchange | Exchange a one-time pairing code after Desktop approval |
+| POST | /api/v1/pair/exchange | Submit a one-time code and create a pending approval request |
+| POST | /api/v1/pair/poll | Poll pending approval and receive the one-time session token |
 | GET | /api/v1/session | Verify session and return capabilities |
 | DELETE | /api/v1/session | Revoke current phone session |
 | GET | /api/v1/state | Snapshot: Desktop status, runtime status, active tasks, queue capacity |
@@ -132,4 +133,47 @@ Acceptance:
 
 The current frontend stores task records in browser localStorage. The current Tauri Rust layer registers Codex commands (codex_connect, codex_status, codex_poll, codex_send_prompt) and communicates with the local Codex app-server over child-process stdin/stdout. The phone bridge must not expose these commands or transport directly. A Desktop-owned task service and explicit bridge authorization layer are required before remote control can be considered safe.
 
-This document is a design contract only. It does not claim that pairing, authenticated APIs, or remote task control have been implemented.
+This document is a design contract with a partial implementation status recorded in section 9. It does not claim that remote task control, session validation endpoints, or Tailscale Serve connectivity have been implemented.
+
+## 9. Current implementation status — 2026-12-22
+
+Code branch: feature/unified-control-plane-v1
+Validated code SHA: 3918b264bc0585fce7b4553c42f21074e578d72c
+Draft PR #12: https://github.com/anhvanphongmaster/avp-ai-office/pull/12
+Windows PR CI run #51105834891: SUCCESS (frontend build, Rust formatting, Windows Rust tests; 36 tests passed).
+
+### Implemented in phase 1
+- Desktop starts a Hyper HTTP/1.1 bridge on 127.0.0.1:39741. It is not bound to LAN interfaces.
+- GET /api/v1/health returns bridge online status, Desktop display name and protocol version.
+- POST /api/v1/pair/exchange accepts the expected pairing fields and returns a pending request ID with HTTP 202.
+- POST /api/v1/pair/poll accepts the request ID in the JSON body (not URL), returns HTTP 202 while waiting or HTTP 200 with the approved one-time token.
+- Native pairing authority requires Desktop approval, expires pending requests, rejects repeated approval, does not create a session until token retrieval, and prevents a denied/unclaimed request from leaving an active session.
+- PhoneControl waits for Desktop approval and polls the pairing endpoint. The token remains in page memory only.
+- Remote task creation and task mutation controls are deliberately disabled. No task snapshot endpoint exists yet.
+
+### Transport guardrails currently implemented
+- Bind only to IPv4 loopback 127.0.0.1, port 39741.
+- Require Origin exactly https://anhvanphongmaster.github.io; no wildcard CORS and no credentialed CORS.
+- Require a syntactically valid Tailscale Serve Host ending in .ts.net and a non-empty Tailscale-User-Login identity header.
+- CORS preflight allowlists GET/POST/DELETE and Authorization/Content-Type/Idempotency-Key.
+- HTTP/1 parser limits: 32 headers, 16 KiB header size/buffer, five-second header read timeout, ten-second request timeout, no keep-alive.
+- Pairing request body limit: 2 KiB; concurrent connections capped at 32; loopback-peer request rate capped at 120 per minute.
+- Pair exchange retries are idempotent for the same client request ID and client label during the pending-request cache window. Poll request IDs are sent in a JSON body, not a URL.
+- Pairing tokens are not written to persistent storage or logs by this bridge.
+
+### Explicit limitations — not yet accepted for production remote access
+- Tailscale Serve has NOT been configured. No Funnel, port forwarding or public ingress was created. The bridge is not remotely reachable until Serve is separately configured and manually tested.
+- Host validation currently checks a valid .ts.net hostname pattern, not an exact pinned machine FQDN. Rate limiting sees the loopback proxy peer address, not the original remote client IP; per-Tailscale-identity throttling is not implemented.
+- There are no HTTP endpoints yet for GET /api/v1/session, DELETE /api/v1/session, GET /api/v1/state, task list/create/detail/priority/cancel, or event streaming. Native session validation and revocation primitives exist, but they are not exposed over HTTP.
+- The phone cannot verify a revoked/expired session until a protected endpoint is implemented. Its local Disconnect action clears the page token; actual revocation currently requires Desktop's revoke-all control.
+- If the one-time token response is lost after the bridge has created the session, the client may need to pair again and an unreachable token-backed session can remain until expiry or Desktop global revocation.
+- Unit tests cover host/login validation, CORS header allowlisting, rate limiting and pairing lifecycle. There is not yet a Windows loopback HTTP integration test or a manual iPhone-to-Desktop test.
+- The 36 passing Windows tests and frontend build validate compilation/unit behavior only; they do not prove a live Tailscale Serve route or remote phone connectivity.
+- No Supabase authoritative shared queue, PC replication, single-writer lease/fencing or PC1 failover.
+
+### Next implementation gates
+1. Add exact Desktop FQDN pinning and per-Tailscale-login throttling; test hostile Host/Origin, malformed/duplicate JSON fields, oversized bodies, timeouts and request replay over a real loopback socket.
+2. Add a robust pairing-token acknowledgement/retry contract so a lost HTTP response cannot strand an active session.
+3. Expose authenticated session validation and revocation, then read-only task snapshot.
+4. Only after those tests pass, add task creation, priority and cancellation endpoints.
+5. Configure Tailscale Serve manually only after the local bridge and negative security tests pass; keep Funnel disabled.
