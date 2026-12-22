@@ -105,3 +105,13 @@
 - Next: design and implement field-specific native task intents with transition guards, then test cancellation, stale updates, restart/recovery and duplicate claims. Only after that proceed to authenticated read-only health/heartbeat over Tailscale, then lease/fencing and consent-based failover.
 - No merge, deployment, production change, UI change, 3D scene change, Tailscale Serve or public exposure.
 - Security/failover rules remain unchanged: PC2 Tuấn primary; PC1 Doãn standby only after verified failure, readiness and explicit user approval; no automatic failover/failback; one writer with lease/fencing.
+
+
+## Latest update — Native Task Intent API contract (2026-12-22)
+- Windows CI run #61 `51086324533` completed SUCCESS for code commit `1cee4b7ba40ee8067f5b8acef9ece4b4b4f4260a`: frontend build, Rust formatting and Windows Task Store tests all PASS.
+- PR #7 remains open and unmerged. Do not merge without explicit approval.
+- Source audit confirms `desktop_tasks_update(task: Value)` remains renderer-facing and replaces complete records. `src/App.tsx` currently calls it for startup recovery and state-diff persistence; startup recovery must move to native code.
+- New contract: `docs/DESKTOP-TASK-INTENT-API-CONTRACT.md`, commit `9ad296b688de617e96f05f098f33b7186b69f863` on `feature/task-service-rust-syntax-fix`.
+- Contract-only checkpoint: `docs/checkpoints/2026-12-22-native-task-intent-api-contract.md`, commit `0fe254f32562f14753ed7e0c08ee2f76f637e002` on `feature/two-pc-shared-load`.
+- Next implementation: native field-specific intents; private scheduler/runtime claim and result operations; startup recovery moved out of React; renderer full-record update IPC removed; Codex turn correlation; Windows CI and Desktop regression tests.
+- No bridge, network listener, Tailscale Serve, Funnel, queue replication, failover implementation, merge or production deployment. UI and 3D scene remain untouched.
