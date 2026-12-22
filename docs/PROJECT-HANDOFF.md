@@ -35,7 +35,7 @@
 ## Latest verified project state (2026-12-22)
 - Production web baseline checkpoint: `docs/checkpoints/2026-12-22-full-web-baseline.md`, baseline commit `991d8ddb701151586502343243403b65f9232a3a`.
 - Current implementation branch: `feature/desktop-task-store-phase1`.
-- Latest code commit on feature branch: `219c18a5f59efb8e360222d11b389e5eff63a61a` (latest feature-branch documentation commit: `ca4c85ef1d26ba52f6d30f92cd9793876bae98d9`).
+- Latest code commit on feature branch: `219c18a5f59efb8e360222d11b389e5eff63a61a` (latest feature-branch documentation/contract commit: `30d0208f973a54f54dd624109c865ad9fae72d68`).
 - Latest checked CI run: https://github.com/anhvanphongmaster/avp-ai-office/actions/runs/51030576415
   - Frontend dependency install: passed.
   - Frontend build: passed.
@@ -53,11 +53,12 @@
 ## Current next action
 1. Review the Phase 1 diff, especially task transition semantics, DPAPI handling, startup recovery, and legacy migration.
 2. Verify migration/recovery using real legacy Desktop data on the Windows laptop before merge.
-3. Design and implement Phase 2: Desktop-owned task service with narrow operations; do not expose arbitrary snapshot writes to the phone.
+3. Implement Phase 2 contract at `docs/DESKTOP-TASK-SERVICE-PHASE2-CONTRACT.md`: Desktop-owned task service with narrow operations; remove arbitrary renderer snapshot writes; do not expose task-store commands to the phone.
 4. Keep the authenticated phone bridge gated behind device pairing, revocation, origin validation, request limits, and negative tests.
 5. Create a new immutable checkpoint and update this handoff after each milestone. Do not merge until review and real-device acceptance pass.
 
 ## Latest checkpoint
+- Task Service Phase 2 contract: `docs/checkpoints/2026-12-22-task-service-phase2-contract.md`
 - Task Store Phase 1 CI pass: `docs/checkpoints/2026-12-22-task-store-phase1-ci-pass.md`
 - Handoff protocol checkpoint: `docs/checkpoints/2026-12-22-handoff-protocol.md`
 - Checkpoint template: `docs/checkpoints/CHECKPOINT-TEMPLATE.md`
