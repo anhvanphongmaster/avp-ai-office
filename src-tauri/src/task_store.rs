@@ -87,7 +87,7 @@ impl DesktopTaskStore {
         }
 
         let max_revision = revisions.last().copied().unwrap_or(0);
-        let (revision, tasks) = match loaded {
+        let (mut revision, mut tasks) = match loaded {
             Some(value) => value,
             None if revisions.is_empty() => (0, Vec::new()),
             None => {
@@ -98,12 +98,43 @@ impl DesktopTaskStore {
             }
         };
 
+        // Startup recovery belongs to the native store, never to renderer-supplied records.
+        let previous_tasks = tasks.clone();
+        for task in &mut tasks {
+            let status = task.get("status").and_then(Value::as_str).unwrap_or("");
+            if matches!(status, "running" | "cancel_requested") {
+                let object = task.as_object_mut().ok_or("Task không hợp lệ khi recovery.")?;
+                object.insert("status".into(), Value::String("interrupted".into()));
+                let existing = object
+                    .get("bossAnalysis")
+                    .and_then(Value::as_str)
+                    .unwrap_or("");
+                let recovery_note = "AVP RECOVERY: Desktop khởi động lại khi nhiệm vụ còn đang chạy hoặc đang chờ xác nhận hủy. Hệ thống không tự chạy lại; cần đối chiếu runtime và chủ động thử lại.";
+                object.insert(
+                    "bossAnalysis".into(),
+                    Value::String(
+                        [existing, recovery_note]
+                            .into_iter()
+                            .filter(|part| !part.trim().is_empty())
+                            .collect::<Vec<_>>()
+                            .join("\\n\\n"),
+                    ),
+                );
+            }
+        }
+        if tasks != previous_tasks {
+            validate_task_shape(&tasks)?;
+            validate_task_transition(&previous_tasks, &tasks)?;
+            revision = max_revision.saturating_add(1).max(1);
+            persist_snapshot(&directory, revision, &tasks)?;
+        }
+
         Ok(Self {
             directory,
             state: Mutex::new(StoreState {
                 tasks,
                 revision,
-                next_revision: max_revision.saturating_add(1).max(1),
+                next_revision: revision.max(max_revision).saturating_add(1).max(1),
             }),
         })
     }
@@ -969,6 +1000,48 @@ mod tests {
         drop(store);
         fs::remove_dir_all(directory).expect("test directory cleanup");
     }
+    #[cfg(windows)]
+    #[test]
+    fn startup_recovery_persists_running_and_cancel_requested_as_interrupted() {
+        let directory = std::env::temp_dir().join(format!(
+            "avp-task-recovery-test-{}-{}",
+            std::process::id(),
+            SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        let store = DesktopTaskStore::open(directory.clone()).expect("store opens");
+        store.create_task(task("running-task", "queued", 1)).unwrap();
+        store.create_task(task("cancel-task", "queued", 2)).unwrap();
+
+        let mut running = task("running-task", "running", 1);
+        store.update_task(running.clone()).unwrap();
+        let mut cancel_requested = task("cancel-task", "cancel_requested", 2);
+        store.update_task(cancel_requested.clone()).unwrap();
+        drop(store);
+
+        let reopened = DesktopTaskStore::open(directory.clone()).expect("store reopens");
+        let recovered = reopened.load_tasks().expect("recovered tasks load");
+        for id in ["running-task", "cancel-task"] {
+            let item = recovered.iter().find(|item| item["id"] == id).unwrap();
+            assert_eq!(item["status"], "interrupted");
+            assert!(item["bossAnalysis"]
+                .as_str()
+                .unwrap_or("")
+                .contains("AVP RECOVERY"));
+        }
+        drop(reopened);
+
+        let reopened_again = DesktopTaskStore::open(directory.clone()).expect("store reopens again");
+        assert!(reopened_again
+            .load_tasks()
+            .unwrap()
+            .iter()
+            .all(|item| item["status"] == "interrupted"));
+        fs::remove_dir_all(directory).expect("test directory cleanup");
+    }
+
     #[cfg(windows)]
     #[test]
     fn dpapi_round_trip_uses_current_windows_user() {
