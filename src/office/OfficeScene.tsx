@@ -710,7 +710,7 @@ const CLEANING_ZONES:THREE.Vector3[]=[
 ];
 export const CLEANING_ZONE_COUNT=CLEANING_ZONES.length;
 
-function HallCourier({ index, color, label, task, workTask, commandSignalKey, onCommandReady, onWorkComplete, warningCount, onComplete }: { index: number; color: string; label: string; task?: { to: RoomId; key: number }; workTask?: { agent: RoomId; key: number; taskId: string }; commandSignalKey: number | null; onCommandReady: (agent:RoomId)=>void; onWorkComplete: (key: number, taskId: string) => void; warningCount: number; onComplete: (key: number) => void }) {
+function HallCourier({ index, color, label, task, workTask, commandSignalKey, cleaningJob, onCleaningEvent, onCommandReady, onWorkComplete, warningCount, onComplete }: { index: number; color: string; label: string; task?: { to: RoomId; key: number }; workTask?: { agent: RoomId; key: number; taskId: string }; commandSignalKey: number | null; cleaningJob:CleaningJob|null; onCleaningEvent:(event:CleaningEvent)=>void; onCommandReady: (agent:RoomId)=>void; onWorkComplete: (key: number, taskId: string) => void; warningCount: number; onComplete: (key: number) => void }) {
   const root=useRef<THREE.Group>(null);
   const position=useRef(new THREE.Vector3());
   const route=useRef<THREE.Vector3[]>([]);
@@ -725,6 +725,13 @@ function HallCourier({ index, color, label, task, workTask, commandSignalKey, on
   const returningForCommand=useRef(false);
   const commandPauseUntil=useRef(0);
   const loungeIndex=useRef(0);
+  const cleaningCycleKey=useRef<number|null>(null);
+  const cleaningState=useRef<"idle"|"toPickup"|"pickupWait"|"awaitSweep"|"toZone"|"zoneWait"|"toHub"|"dropWait"|"interruptedToHub"|"interruptedDropWait">("idle");
+  const cleaningZoneIndex=useRef(0);
+  const cleaningWaitUntil=useRef(0);
+  const waitingCleaning=useRef(false);
+  const waitingCleaningUntil=useRef(0);
+  const [carryingVacuum,setCarryingVacuum]=useState(false);
   const destinationIndex=useRef<number|null>(null);
   const stopPhase=useRef<"destination"|"home"|null>(null);
   const idleMode=useRef<"working"|"toBreak"|"resting"|"returning"|"visiting"|"returningVisit"|"lounging">("working");
@@ -756,9 +763,76 @@ function HallCourier({ index, color, label, task, workTask, commandSignalKey, on
     loungeIndex.current=(loungeIndex.current+1)%points.length;
     return findOfficePath(from,target);
   };
+  const beginCommandReturn=()=>{
+    returningForCommand.current=true;
+    commandPauseUntil.current=0;
+    route.current=findOfficePath(position.current,desk);
+    routeIndex.current=1;
+    idleStarted.current=false;
+    idleWalkingState(true);
+    setGesture(null);
+  };
 
   useEffect(()=>{
     if(position.current.lengthSq()<.001) position.current.copy(home);
+    const self=activeRobots[index];
+    if(cleaningJob?.agent===self){
+      waitingCleaning.current=false;
+      if(cleaningCycleKey.current!==cleaningJob.cycleKey){
+        cleaningCycleKey.current=cleaningJob.cycleKey;
+        cleaningZoneIndex.current=0;
+        cleaningState.current="toPickup";
+        cleaningWaitUntil.current=0;
+        route.current=findOfficePath(position.current,HUB_PICKUP_POINT);
+        routeIndex.current=1;
+        returningForCommand.current=false;
+        idleStarted.current=false;
+        idleWalkingState(true);
+        setGesture(null);
+      }else if(cleaningJob.phase==="sweeping" && cleaningState.current==="awaitSweep"){
+        cleaningZoneIndex.current=cleaningJob.zoneIndex;
+        const zone=CLEANING_ZONES[cleaningJob.zoneIndex];
+        route.current=zone?findOfficePath(position.current,zone):[];
+        routeIndex.current=1;
+        cleaningState.current="toZone";
+        cleaningWaitUntil.current=0;
+        idleWalkingState(true);
+      }else if(cleaningJob.phase==="returning" && cleaningState.current!=="toHub" && cleaningState.current!=="dropWait"){
+        route.current=findOfficePath(position.current,HUB_PICKUP_POINT);
+        routeIndex.current=1;
+        cleaningState.current="toHub";
+        cleaningWaitUntil.current=0;
+        idleWalkingState(true);
+      }
+    }else if(cleaningJob && cleaningJob.agent!==self && !task && !workTask){
+      if(cleaningState.current!=="idle" && !carryingVacuum){
+        cleaningState.current="idle";cleaningCycleKey.current=null;route.current=[];routeIndex.current=0;
+      }
+      if(!waitingCleaning.current){
+        waitingCleaning.current=true;
+        route.current=loungeRoute(position.current,false);
+        routeIndex.current=1;
+        waitingCleaningUntil.current=0;
+        idleWalkingState(true);
+      }
+    }else if(!cleaningJob){
+      waitingCleaning.current=false;
+      if(cleaningState.current!=="idle"){
+        if(carryingVacuum){
+          cleaningState.current="interruptedToHub";
+          route.current=findOfficePath(position.current,HUB_PICKUP_POINT);
+          routeIndex.current=1;
+          cleaningWaitUntil.current=0;
+          idleWalkingState(true);
+        }else{
+          cleaningState.current="idle";cleaningCycleKey.current=null;route.current=[];routeIndex.current=0;
+          if(commandSignalKey!==null && seenCommandSignal.current!==commandSignalKey && !task && !workTask){
+            seenCommandSignal.current=commandSignalKey;
+            beginCommandReturn();
+          }
+        }
+      }
+    }
     if(workTask && activeWorkKey.current!==workTask.key && !task){
       activeWorkKey.current=workTask.key;
       workStage.current="toDesk";
@@ -774,15 +848,9 @@ function HallCourier({ index, color, label, task, workTask, commandSignalKey, on
       activeWorkKey.current=null;workUntil.current=0;workStage.current="idle";
       route.current=[];routeIndex.current=0;idleStarted.current=false;
     }
-    if(commandSignalKey!==null && seenCommandSignal.current!==commandSignalKey && !task && !workTask){
+    if(commandSignalKey!==null && seenCommandSignal.current!==commandSignalKey && !task && !workTask && cleaningState.current==="idle" && !carryingVacuum){
       seenCommandSignal.current=commandSignalKey;
-      returningForCommand.current=true;
-      commandPauseUntil.current=0;
-      idleStarted.current=false;
-      route.current=findOfficePath(position.current,desk);
-      routeIndex.current=1;
-      idleWalkingState(true);
-      setGesture(null);
+      beginCommandReturn();
     }
     if(task && activeTaskKey.current!==task.key){
       activeTaskKey.current=task.key;
@@ -804,11 +872,89 @@ function HallCourier({ index, color, label, task, workTask, commandSignalKey, on
       setGesture(null);
       idleStarted.current=false;
     }
-  },[task?.key,task?.to,workTask?.key,commandSignalKey,index,home,desk]);
+  },[task?.key,task?.to,workTask?.key,commandSignalKey,cleaningJob?.cycleKey,cleaningJob?.agent,cleaningJob?.phase,cleaningJob?.zoneIndex,carryingVacuum,index,home,desk]);
 
   useFrame(({clock},delta)=>{
     if(!root.current)return;
     const now=clock.getElapsedTime();
+    const advanceCleaningRoute=(arrivalState:"pickupWait"|"zoneWait"|"dropWait"|"interruptedDropWait")=>{
+      const target=route.current[routeIndex.current];
+      if(target){
+        const direction=target.clone().sub(position.current),distance=direction.length();
+        if(distance<.07){
+          position.current.copy(target);routeIndex.current++;
+          if(routeIndex.current>=route.current.length){
+            route.current=[];routeIndex.current=0;cleaningState.current=arrivalState;
+            cleaningWaitUntil.current=now+3;setGesture("receive");setIdleWalking(false);
+          }
+        }else{
+          direction.normalize();position.current.addScaledVector(direction,Math.min(distance,speed*delta));
+          root.current!.rotation.y=Math.atan2(direction.x,direction.z);
+        }
+      }else{
+        route.current=[];routeIndex.current=0;cleaningState.current=arrivalState;
+        cleaningWaitUntil.current=now+3;setGesture("receive");setIdleWalking(false);
+      }
+    };
+    if(cleaningState.current!=="idle"){
+      switch(cleaningState.current){
+        case "toPickup": advanceCleaningRoute("pickupWait"); break;
+        case "pickupWait":
+          if(now>=cleaningWaitUntil.current){
+            cleaningWaitUntil.current=0;setCarryingVacuum(true);cleaningState.current="awaitSweep";
+            onCleaningEvent({cycleKey:cleaningCycleKey.current!,agent:activeRobots[index],type:"picked"});
+          }
+          break;
+        case "awaitSweep":
+          break;
+        case "toZone": advanceCleaningRoute("zoneWait"); break;
+        case "zoneWait":
+          if(now>=cleaningWaitUntil.current){
+            cleaningWaitUntil.current=0;cleaningState.current="awaitSweep";
+            onCleaningEvent({cycleKey:cleaningCycleKey.current!,agent:activeRobots[index],type:"zone-complete",zoneIndex:cleaningZoneIndex.current});
+          }
+          break;
+        case "toHub": advanceCleaningRoute("dropWait"); break;
+        case "interruptedToHub": advanceCleaningRoute("interruptedDropWait"); break;
+        case "dropWait":
+        case "interruptedDropWait":
+          if(now>=cleaningWaitUntil.current){
+            const interrupted=cleaningState.current==="interruptedDropWait";
+            cleaningWaitUntil.current=0;setCarryingVacuum(false);setGesture(null);
+            const cycleKey=cleaningCycleKey.current!;
+            cleaningState.current="idle";cleaningCycleKey.current=null;route.current=[];routeIndex.current=0;
+            onCleaningEvent({cycleKey,agent:activeRobots[index],type:interrupted?"interrupted-return":"returned"});
+            if(interrupted && commandSignalKey!==null && seenCommandSignal.current!==commandSignalKey){
+              seenCommandSignal.current=commandSignalKey;beginCommandReturn();
+            }
+          }
+          break;
+      }
+      root.current.position.copy(position.current);
+      root.current.position.y+=Math.abs(Math.sin(now*3.8+index))*.02;
+      return;
+    }
+    if(waitingCleaning.current){
+      if(route.current.length>1 && routeIndex.current<route.current.length){
+        const target=route.current[routeIndex.current];
+        const direction=target.clone().sub(position.current),distance=direction.length();
+        if(distance<.07){
+          position.current.copy(target);routeIndex.current++;
+          if(routeIndex.current>=route.current.length){
+            route.current=[];routeIndex.current=0;waitingCleaningUntil.current=now+20;setIdleWalking(false);
+          }
+        }else{
+          direction.normalize();position.current.addScaledVector(direction,Math.min(distance,speed*delta));
+          root.current.rotation.y=Math.atan2(direction.x,direction.z);
+        }
+      }else if(waitingCleaningUntil.current===0 || now>=waitingCleaningUntil.current){
+        route.current=loungeRoute(position.current,false);routeIndex.current=1;
+        waitingCleaningUntil.current=0;setIdleWalking(true);
+      }
+      root.current.position.copy(position.current);
+      root.current.position.y+=Math.abs(Math.sin(now*3.1+index*1.7))*.018;
+      return;
+    }
     if(workTask && !task && (workStage.current==="toDesk" || workStage.current==="starting")){
       if(workStage.current==="toDesk"){
         if(route.current.length>1){
@@ -975,7 +1121,7 @@ function HallCourier({ index, color, label, task, workTask, commandSignalKey, on
     root.current.position.y+=Math.abs(Math.sin(now*3.1+index*1.7))*.018;
   });
   const isWorking=Boolean(task)||(!idleWalking&&idleMode.current==="working");
-  return <group ref={root} position={[home.x,home.y,home.z]}><Robot position={[0,0,0]} color={color} label={label} walking={Boolean(task)||idleWalking||Boolean(workTask)||returningForCommand.current} working={Boolean(task)||isWorking} showLabel warningCount={warningCount} gesture={gesture}/></group>;
+  return <group ref={root} position={[home.x,home.y,home.z]}><Robot position={[0,0,0]} color={color} label={label} walking={Boolean(task)||idleWalking||Boolean(workTask)||returningForCommand.current||cleaningState.current!=="idle"} working={Boolean(task)||isWorking} cleaning={carryingVacuum} showLabel warningCount={warningCount} gesture={gesture}/></group>;
 }
 
 function makeGlobeTexture() {
