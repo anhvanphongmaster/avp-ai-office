@@ -8,6 +8,7 @@ use std::time::Duration;
 use std::{env, fs, path::PathBuf};
 use tauri::{AppHandle, Emitter, Manager, State};
 
+mod bridge;
 mod remote_access;
 mod task_store;
 use remote_access::{PairPoll, RemoteAccessManager};
@@ -541,6 +542,8 @@ pub fn run() {
                 .map_err(|error| std::io::Error::other(error.to_string()))?;
             let task_store = DesktopTaskStore::open(app_data_dir).map_err(std::io::Error::other)?;
             app.manage(task_store);
+            let pairing = app.state::<RemoteAccessManager>().inner().clone();
+            bridge::start(pairing).map_err(std::io::Error::other)?;
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![

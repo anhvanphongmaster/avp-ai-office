@@ -5,6 +5,7 @@ type RemoteTask = { id:string; title?:string; prompt?:string; status:"queued"|"r
 type Snapshot = { desktop?:{name?:string}; runtime?:{status?:string;message?:string}; queue?:{active?:number;limit?:number}; tasks?:RemoteTask[] };
 const HOST_KEY = "avp.remote.desktop-host.v1";
 const API = "/api/v1";
+const TASK_API_ENABLED = false;
 const normalizeHost = (value:string) => {
   let url:URL;
   try { url = new URL(value.trim()); } catch { throw new Error("Địa chỉ Desktop không hợp lệ."); }
@@ -64,7 +65,7 @@ export default function PhoneControl({onClose}:{onClose:()=>void}) {
     try {
       const health = await request("/health");
       if(health?.status==="offline") throw new Error("Desktop đang ngoại tuyến.");
-      if(token) { const state=await request("/state",{},true); applySnapshot(state as Snapshot); setConnection("paired"); }
+      if(token) { setConnection("paired"); }
       else { setDesktopName(health?.desktop?.name||"AVP AI OFFICE Desktop"); setConnection("online"); }
       setError("");
     } catch(e) { if(e instanceof BridgeError && (e.status===401 || e.code.startsWith("SESSION_"))) { setConnection("session-expired"); } else { setConnection("offline"); } setError(errorText(e)); }
@@ -77,8 +78,8 @@ export default function PhoneControl({onClose}:{onClose:()=>void}) {
     try {
       const next=normalizeHost(hostInput);
       if(token && host && next!==host) {
-        await request("/session",{method:"DELETE"},true);
         setToken(null);setExpiry("");
+        setNotice("Đã xóa token cục bộ. Nếu cần thu hồi phiên cũ, hãy dùng nút thu hồi trên Desktop.");
       }
       setConnection("checking");
       window.localStorage.setItem(HOST_KEY,next);
@@ -93,23 +94,35 @@ export default function PhoneControl({onClose}:{onClose:()=>void}) {
     setBusy(true);setError("");setNotice("");
     try {
       const result=await request("/pair/exchange",{method:"POST",body:JSON.stringify({code:pairCode.trim(),clientName:"iPhone · Safari",clientRequestId:crypto.randomUUID()})});
-      if(typeof result?.sessionToken!=="string"||result.sessionToken.length<32)throw new Error("Phản hồi ghép đôi không hợp lệ.");
-      setToken(result.sessionToken);setExpiry(String(result.expiresAt||""));setPairCode("");
-      const state=await request("/state",{},true,result.sessionToken);applySnapshot(state as Snapshot);setConnection("paired");
-      setNotice("Đã ghép đôi. Phiên chỉ được giữ trong bộ nhớ của trang này.");
+      if(result?.status!=="pending"||typeof result?.requestId!=="string")throw new Error("Phản hồi yêu cầu ghép đôi không hợp lệ.");
+      setNotice("Đã gửi yêu cầu. Hãy chấp thuận thiết bị trên Desktop…");
+      const deadline=Date.now()+120000;
+      let approved:any=null;
+      while(Date.now()<deadline) {
+        await new Promise(resolve=>window.setTimeout(resolve,1500));
+        const poll=await request("/pair/poll/"+encodeURIComponent(result.requestId));
+        if(poll?.status==="approved"){approved=poll;break;}
+      }
+      if(!approved||typeof approved.sessionToken!=="string"||approved.sessionToken.length<32)throw new Error("Hết thời gian chờ Desktop phê duyệt. Hãy tạo mã mới và thử lại.");
+      setToken(approved.sessionToken);
+      setExpiry(new Date(Date.now()+Number(approved.expiresInSeconds||28800)*1000).toISOString());
+      setPairCode("");
+      setConnection("paired");
+      setNotice("Đã ghép đôi. Token chỉ được giữ trong bộ nhớ của trang này.");
     } catch(e){setToken(null);setConnection("error");setError(errorText(e));}
     finally{setBusy(false);}
   };
 
   const revoke = async() => {
     setBusy(true);setError("");setNotice("");
-    try { if(token)await request("/session",{method:"DELETE"},true);setToken(null);setExpiry("");setTasks([]);setActiveCount(0);setConnection(host?"online":"not-configured");setNotice("Đã ngắt phiên trên iPhone. Nếu Desktop chưa xác nhận thu hồi, hãy thu hồi thiết bị tại Desktop."); }
+    try { setToken(null);setExpiry("");setTasks([]);setActiveCount(0);setConnection(host?"online":"not-configured");setNotice("Đã xóa token khỏi trang này. Để thu hồi phiên ở Desktop, hãy dùng mục Thu hồi tất cả phiên."); }
     catch(e){setError(errorText(e));}
     finally{setBusy(false);}
   };
 
   const submit = async() => {
     const value=prompt.trim();
+    if(!TASK_API_ENABLED){setError("API nhiệm vụ từ xa chưa được mở trong giai đoạn bảo mật này.");return;}
     if(!value||value.length>12000){setError("Nội dung phải từ 1 đến 12.000 ký tự.");return;}
     if(connection!=="paired"||!token){setError("Cần ghép đôi với Desktop trước khi gửi.");return;}
     setBusy(true);setError("");setNotice("");
@@ -148,14 +161,15 @@ export default function PhoneControl({onClose}:{onClose:()=>void}) {
           <div className="pc-metrics"><article><small>ĐANG XỬ LÝ</small><b>{paired?activeCount:"—"}<i>/{limit}</i></b></article><article><small>AI RUNTIME</small><b className="pc-runtime-value">{paired?runtimeStatus:"—"}</b></article></div>
           <div className="pc-runtime-card"><span className={paired?"pc-live-indicator":""}/><div><b>{paired?runtimeStatus:"CHƯA CÓ KẾT NỐI RUNTIME"}</b><p>{paired?(runtimeMessage||"Trạng thái do Desktop báo cáo."):"Kết nối mạng chưa đồng nghĩa AI đã sẵn sàng. Cần Desktop và runtime cùng hoạt động."}</p></div></div>
           <div className="pc-section-heading"><b>GỬI YÊU CẦU MỚI</b><span>{paired?active.length+"/"+limit+" TASK":"OFFLINE"}</span></div>
-          <textarea className="pc-prompt" value={prompt} onChange={e=>{setPrompt(e.target.value);setPendingSubmissionId(null);}} placeholder="Mô tả nhiệm vụ cần Boss xử lý…" maxLength={12000} disabled={!paired||active.length>=limit||busy}/>
-          <button className="pc-primary-button" onClick={()=>void submit()} disabled={!paired||!prompt.trim()||active.length>=limit||busy}>{busy?"ĐANG XỬ LÝ…":"GỬI NHIỆM VỤ ↗"}</button>
+          <textarea className="pc-prompt" value={prompt} onChange={e=>{setPrompt(e.target.value);setPendingSubmissionId(null);}} placeholder="Mô tả nhiệm vụ cần Boss xử lý…" maxLength={12000} disabled={!paired||!TASK_API_ENABLED||active.length>=limit||busy}/>
+          <button className="pc-primary-button" onClick={()=>void submit()} disabled={!paired||!TASK_API_ENABLED||!prompt.trim()||active.length>=limit||busy}>{busy?"ĐANG XỬ LÝ…":"GỬI NHIỆM VỤ ↗"}</button>
           <p className="pc-hint">Không lưu lệnh khi Offline. Chỉ gửi khi Desktop xác nhận kết nối và phiên ghép đôi hợp lệ.</p>
         </>}
         {tab==="tasks"&&<>
           <div className="pc-section-heading"><b>HÀNG ĐỢI DESKTOP</b><span>{paired?active.length+"/"+limit:"CHƯA ĐỒNG BỘ"}</span></div>
           {!paired&&<div className="pc-empty-state">Ghép đôi với Desktop để xem dữ liệu nhiệm vụ thật.</div>}
-          {paired&&tasks.length===0&&<div className="pc-empty-state">Desktop chưa có nhiệm vụ.</div>}
+          {paired&&!TASK_API_ENABLED&&<div className="pc-empty-state">Ghép đôi đã xác thực. API đọc và điều khiển nhiệm vụ sẽ được mở sau kiểm thử bảo mật.</div>}
+          {paired&&TASK_API_ENABLED&&tasks.length===0&&<div className="pc-empty-state">Desktop chưa có nhiệm vụ.</div>}
           {paired&&tasks.map(task=><article className="pc-task-card" key={task.id}><div className="pc-task-head"><b>{task.title||task.prompt||task.id}</b><span>{statusLabel(task.status)}</span></div>{task.summary&&<p>{task.summary}</p>}<small>{task.id}</small>{(task.status==="queued"||task.status==="running")&&<div className="pc-task-actions"><button onClick={()=>void taskAction(task,"priority")} disabled={busy}>ƯU TIÊN</button><button onClick={()=>void taskAction(task,"cancel")} disabled={busy}>HỦY</button></div>}</article>)}
         </>}
         {tab==="connection"&&<>

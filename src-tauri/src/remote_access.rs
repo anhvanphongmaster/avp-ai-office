@@ -35,9 +35,9 @@ struct RemoteSession {
     expires_at: Instant,
 }
 
-#[derive(Default)]
+#[derive(Clone, Default)]
 pub struct RemoteAccessManager {
-    state: std::sync::Mutex<PairingState>,
+    state: std::sync::Arc<std::sync::Mutex<PairingState>>,
 }
 
 impl RemoteAccessManager {
