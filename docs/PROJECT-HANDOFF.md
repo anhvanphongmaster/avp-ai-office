@@ -175,3 +175,20 @@
 - PR #8 is draft and must not be merged without explicit approval.
 - The previous run #86 `51090430306` is SUCCESS only for prior HEAD `4a9e27c267a381e67b0bae5d91d32f6b95867446`.
 - No CI run/checks for PR #8's exact head were visible at the time of this update. Recheck PR #8 checks before claiming validation.
+
+
+## Latest update — Native-owned task lifecycle boundary (2026-12-22)
+- Code branch `feature/unified-control-plane-v1`; exact code HEAD `4c7c0b154661374babc05a2314bd352030419f24`.
+- Removed renderer-facing full-record `desktop_tasks_update(task)` IPC and the matching Task Store update method.
+- Replaced it with `desktop_tasks_patch_simulation`, which is rejected by native code for every non-simulation task.
+- Codex task start is now marked running by native `codex_send_prompt`; correlated Codex turn completion/start errors are persisted by native Task Store. React only reloads the authoritative task snapshot.
+- Native Task Store owns simulation cancellation semantics; running simulation tasks can become cancelled immediately, while running Codex/local tasks enter `cancel_requested`.
+- Added Windows-only tests for non-simulation patch rejection, simulation cancellation, Codex start/finish and recovery.
+- Draft PR #9: https://github.com/anhvanphongmaster/avp-ai-office/pull/9; isolated validation base `feature/unified-control-plane-validation-base-v2` at `9ad296b688de617e96f05f098f33b7186b69f863`. PR #9 must not be merged without explicit approval.
+- PR #8 was closed as superseded. Its CI run #110 failed the frontend build on the older merge snapshot due to unused helpers; those helpers have been removed on the current branch.
+- Windows CI run #115 `51092829048` is running against the exact code HEAD `4c7c0b154661374babc05a2314bd352030419f24`; do not claim green until complete.
+- Immutable checkpoint: `docs/checkpoints/2026-12-22-native-task-lifecycle-boundary.md`, commit `5acb857918fba16ddb740e7bb3001c6b826834cf`.
+- Remaining: Codex cancellation still records `cancel_requested` but does not yet send correlated `turn/interrupt`; task creation still accepts renderer-supplied full records; local runtime and authenticated loopback bridge are not implemented.
+- No Tailscale Serve/Funnel, Supabase shared queue, PC replication/lease/failover, merge or production deployment. 3D office untouched.
+- Next: validate exact HEAD; implement safe correlated Codex interrupt; replace full-record create with native-generated identity/time and idempotency; then implement authenticated loopback bridge.
+- Rollback reference: previous code checkpoint HEAD `0128415811f23ead78691673bd9d05690c463151`.
