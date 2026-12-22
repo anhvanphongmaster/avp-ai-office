@@ -270,7 +270,7 @@ export default function App() {
       ...(selectedAgents ? {selectedAgents} : {})
     };
     if(isTauri()){
-      const fingerprint=`${task.mode}\\u0000${task.prompt}`;
+      const fingerprint=JSON.stringify([task.mode,task.prompt]);
       if(!pendingTaskCreate.current || pendingTaskCreate.current.fingerprint!==fingerprint){
         pendingTaskCreate.current={key:crypto.randomUUID(),fingerprint};
       }
