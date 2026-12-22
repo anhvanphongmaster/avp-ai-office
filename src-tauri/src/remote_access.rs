@@ -42,7 +42,10 @@ pub struct RemoteAccessManager {
 
 impl RemoteAccessManager {
     pub fn create_pairing_code(&self) -> Result<String, String> {
-        let mut state = self.state.lock().map_err(|_| "Remote access lock bị lỗi.")?;
+        let mut state = self
+            .state
+            .lock()
+            .map_err(|_| "Remote access lock bị lỗi.")?;
         let mut random = [0_u8; 4];
         secure_random(&mut random)?;
         let number = u32::from_le_bytes(random) % 1_000_000;
@@ -52,7 +55,12 @@ impl RemoteAccessManager {
         });
         state.failed_attempts = 0;
         state.pending = None;
-        Ok(state.code.as_ref().expect("pairing code was set").value.clone())
+        Ok(state
+            .code
+            .as_ref()
+            .expect("pairing code was set")
+            .value
+            .clone())
     }
 
     pub fn request_pair(&self, code: &str, client_name: &str) -> Result<String, String> {
@@ -61,12 +69,22 @@ impl RemoteAccessManager {
         if !valid_pairing_code(code) {
             return Err("Mã ghép đôi phải gồm đúng 6 chữ số.".into());
         }
-        if client_name.is_empty() || client_name.len() > 64 || client_name.chars().any(char::is_control) {
+        if client_name.is_empty()
+            || client_name.len() > 64
+            || client_name.chars().any(char::is_control)
+        {
             return Err("Tên thiết bị không hợp lệ.".into());
         }
-        let mut state = self.state.lock().map_err(|_| "Remote access lock bị lỗi.")?;
+        let mut state = self
+            .state
+            .lock()
+            .map_err(|_| "Remote access lock bị lỗi.")?;
         let now = Instant::now();
-        if state.pending.as_ref().is_some_and(|pending| pending.expires_at > now) {
+        if state
+            .pending
+            .as_ref()
+            .is_some_and(|pending| pending.expires_at > now)
+        {
             return Err("Đang có một yêu cầu ghép đôi chờ Desktop xác nhận.".into());
         }
         let Some(pairing) = state.code.as_ref() else {
@@ -85,7 +103,13 @@ impl RemoteAccessManager {
             }
             return Err("Mã ghép đôi không chính xác.".into());
         }
-        if state.sessions.iter().filter(|session| session.expires_at > now).count() >= MAX_SESSIONS {
+        if state
+            .sessions
+            .iter()
+            .filter(|session| session.expires_at > now)
+            .count()
+            >= MAX_SESSIONS
+        {
             return Err("Đã đạt giới hạn số thiết bị được ghép đôi.".into());
         }
         let mut request_random = [0_u8; 16];
@@ -104,9 +128,16 @@ impl RemoteAccessManager {
     }
 
     pub fn pending_pair(&self) -> Result<Option<(String, String)>, String> {
-        let mut state = self.state.lock().map_err(|_| "Remote access lock bị lỗi.")?;
+        let mut state = self
+            .state
+            .lock()
+            .map_err(|_| "Remote access lock bị lỗi.")?;
         let now = Instant::now();
-        if state.pending.as_ref().is_some_and(|pending| pending.expires_at <= now) {
+        if state
+            .pending
+            .as_ref()
+            .is_some_and(|pending| pending.expires_at <= now)
+        {
             state.pending = None;
         }
         Ok(state.pending.as_ref().map(|pending| {
@@ -115,13 +146,19 @@ impl RemoteAccessManager {
     }
 
     pub fn approve_pair(&self, request_id: &str) -> Result<(), String> {
-        let mut state = self.state.lock().map_err(|_| "Remote access lock bị lỗi.")?;
+        let mut state = self
+            .state
+            .lock()
+            .map_err(|_| "Remote access lock bị lỗi.")?;
         let now = Instant::now();
         state.sessions.retain(|session| session.expires_at > now);
         if state.sessions.len() >= MAX_SESSIONS {
             return Err("Đã đạt giới hạn số thiết bị được ghép đôi.".into());
         }
-        let pending = state.pending.as_mut().ok_or("Không có yêu cầu ghép đôi đang chờ.")?;
+        let pending = state
+            .pending
+            .as_mut()
+            .ok_or("Không có yêu cầu ghép đôi đang chờ.")?;
         if pending.request_id != request_id || pending.expires_at <= now {
             return Err("Yêu cầu ghép đôi không còn hợp lệ.".into());
         }
@@ -142,8 +179,16 @@ impl RemoteAccessManager {
     }
 
     pub fn deny_pair(&self, request_id: &str) -> Result<(), String> {
-        let mut state = self.state.lock().map_err(|_| "Remote access lock bị lỗi.")?;
-        if state.pending.as_ref().map(|pending| pending.request_id.as_str()) != Some(request_id) {
+        let mut state = self
+            .state
+            .lock()
+            .map_err(|_| "Remote access lock bị lỗi.")?;
+        if state
+            .pending
+            .as_ref()
+            .map(|pending| pending.request_id.as_str())
+            != Some(request_id)
+        {
             return Err("Yêu cầu ghép đôi không còn hợp lệ.".into());
         }
         state.pending = None;
@@ -151,9 +196,15 @@ impl RemoteAccessManager {
     }
 
     pub fn poll_pair(&self, request_id: &str) -> Result<PairPoll, String> {
-        let mut state = self.state.lock().map_err(|_| "Remote access lock bị lỗi.")?;
+        let mut state = self
+            .state
+            .lock()
+            .map_err(|_| "Remote access lock bị lỗi.")?;
         let now = Instant::now();
-        let pending = state.pending.as_mut().ok_or("Yêu cầu ghép đôi không còn tồn tại.")?;
+        let pending = state
+            .pending
+            .as_mut()
+            .ok_or("Yêu cầu ghép đôi không còn tồn tại.")?;
         if pending.request_id != request_id || pending.expires_at <= now {
             state.pending = None;
             return Err("Yêu cầu ghép đôi đã hết hạn hoặc bị từ chối.".into());
@@ -172,19 +223,29 @@ impl RemoteAccessManager {
     }
 
     pub fn validate_session(&self, token: &str) -> Result<String, String> {
-        let mut state = self.state.lock().map_err(|_| "Remote access lock bị lỗi.")?;
+        let mut state = self
+            .state
+            .lock()
+            .map_err(|_| "Remote access lock bị lỗi.")?;
         let now = Instant::now();
         state.sessions.retain(|session| session.expires_at > now);
-        state.sessions.iter()
+        state
+            .sessions
+            .iter()
             .find(|session| constant_time_equal(session.token.as_bytes(), token.as_bytes()))
             .map(|session| session.client_name.clone())
             .ok_or_else(|| "Phiên điều khiển không hợp lệ, hết hạn hoặc đã bị thu hồi.".into())
     }
 
     pub fn revoke_session(&self, token: &str) -> Result<(), String> {
-        let mut state = self.state.lock().map_err(|_| "Remote access lock bị lỗi.")?;
+        let mut state = self
+            .state
+            .lock()
+            .map_err(|_| "Remote access lock bị lỗi.")?;
         let before = state.sessions.len();
-        state.sessions.retain(|session| !constant_time_equal(session.token.as_bytes(), token.as_bytes()));
+        state
+            .sessions
+            .retain(|session| !constant_time_equal(session.token.as_bytes(), token.as_bytes()));
         if state.sessions.len() == before {
             return Err("Không tìm thấy phiên cần thu hồi.".into());
         }
@@ -192,7 +253,10 @@ impl RemoteAccessManager {
     }
 
     pub fn revoke_all(&self) -> Result<(), String> {
-        let mut state = self.state.lock().map_err(|_| "Remote access lock bị lỗi.")?;
+        let mut state = self
+            .state
+            .lock()
+            .map_err(|_| "Remote access lock bị lỗi.")?;
         state.code = None;
         state.failed_attempts = 0;
         state.pending = None;
@@ -255,7 +319,9 @@ fn secure_random(output: &mut [u8]) -> Result<(), String> {
     if status == 0 {
         Ok(())
     } else {
-        Err(format!("Windows CNG không tạo được số ngẫu nhiên an toàn: NTSTATUS {status:#x}."))
+        Err(format!(
+            "Windows CNG không tạo được số ngẫu nhiên an toàn: NTSTATUS {status:#x}."
+        ))
     }
 }
 
@@ -276,14 +342,20 @@ mod tests {
         let code = manager.create_pairing_code().unwrap();
         let request_id = manager.request_pair(&code, "iPhone Safari").unwrap();
         assert!(manager.validate_session("not-a-token").is_err());
-        assert!(matches!(manager.poll_pair(&request_id).unwrap(), PairPoll::Pending));
+        assert!(matches!(
+            manager.poll_pair(&request_id).unwrap(),
+            PairPoll::Pending
+        ));
         assert_eq!(
             manager.pending_pair().unwrap(),
             Some((request_id.clone(), "iPhone Safari".into()))
         );
         manager.approve_pair(&request_id).unwrap();
         let token = match manager.poll_pair(&request_id).unwrap() {
-            PairPoll::Approved { session_token, expires_in_seconds } => {
+            PairPoll::Approved {
+                session_token,
+                expires_in_seconds,
+            } => {
                 assert_eq!(expires_in_seconds, 8 * 60 * 60);
                 session_token
             }
