@@ -338,8 +338,11 @@ fn validate_task_transition(current: &[Value], proposed: &[Value]) -> Result<(),
         let next_object = next.as_object().ok_or("Task phải là object.")?;
         let id = required_string(next_object, "id")?;
         let Some(previous) = current_by_id.get(id) else {
-            if next.get("status").and_then(Value::as_str) != Some("queued") {
-                return Err("Task mới chỉ được tạo ở trạng thái queued.".into());
+            if !matches!(
+                next.get("status").and_then(Value::as_str),
+                Some("queued" | "waiting_capacity")
+            ) {
+                return Err("Task mới chỉ được tạo ở trạng thái queued hoặc waiting_capacity.".into());
             }
             continue;
         };
@@ -356,6 +359,7 @@ fn validate_task_transition(current: &[Value], proposed: &[Value]) -> Result<(),
         let old_status = previous.get("status").and_then(Value::as_str).unwrap_or("");
         let new_status = next.get("status").and_then(Value::as_str).unwrap_or("");
         let valid_transition = match old_status {
+            "waiting_capacity" => matches!(new_status, "waiting_capacity" | "queued" | "cancelled"),
             "queued" => matches!(
                 new_status,
                 "queued" | "running" | "completed" | "failed" | "cancelled" | "interrupted"
@@ -567,6 +571,22 @@ mod tests {
             .collect::<Vec<_>>();
         tasks.push(task_with_mode("n-wait", "waiting_capacity", 0, "normal"));
         assert!(validate_task_shape(&tasks).is_ok());
+    }
+
+    #[test]
+    fn permits_new_task_to_enter_capacity_wait_list() {
+        let current = Vec::new();
+        let proposed = vec![task_with_mode("wait", "waiting_capacity", 0, "codex")];
+        assert!(validate_task_transition(&current, &proposed).is_ok());
+    }
+
+    #[test]
+    fn permits_capacity_wait_task_to_be_admitted_or_cancelled() {
+        let current = vec![task_with_mode("wait", "waiting_capacity", 0, "codex")];
+        let admitted = vec![task_with_mode("wait", "queued", 0, "codex")];
+        let cancelled = vec![task_with_mode("wait", "cancelled", 0, "codex")];
+        assert!(validate_task_transition(&current, &admitted).is_ok());
+        assert!(validate_task_transition(&current, &cancelled).is_ok());
     }
 
     #[test]
