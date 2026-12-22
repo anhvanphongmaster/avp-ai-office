@@ -11,7 +11,9 @@ use std::{
 const SCHEMA_VERSION: u64 = 1;
 const SNAPSHOT_PREFIX: &str = "tasks-v1-";
 const SNAPSHOT_SUFFIX: &str = ".avptask";
-const MAX_ACTIVE_TASKS: usize = 5;
+const MAX_NORMAL_ACTIVE_TASKS: usize = 5;
+const MAX_CODEX_ACTIVE_TASKS: usize = 3;
+const MAX_WAITING_CAPACITY_TASKS: usize = 100;
 const MAX_TOTAL_TASKS: usize = 10_000;
 const MAX_TASK_SNAPSHOT_BYTES: usize = 20 * 1024 * 1024;
 const MAX_PROMPT_BYTES: usize = 100_000;
@@ -224,7 +226,9 @@ fn validate_task_shape(tasks: &[Value]) -> Result<(), String> {
     }
 
     let mut ids = HashSet::with_capacity(tasks.len());
-    let mut active_count = 0usize;
+    let mut normal_active_count = 0usize;
+    let mut codex_active_count = 0usize;
+    let mut waiting_capacity_count = 0usize;
 
     for task in tasks {
         let object = task
@@ -249,12 +253,12 @@ fn validate_task_shape(tasks: &[Value]) -> Result<(), String> {
         if created_at.len() > 64 {
             return Err("createdAt không hợp lệ.".into());
         }
-        if !matches!(mode, "simulation" | "local" | "codex") {
+        if !matches!(mode, "simulation" | "normal" | "local" | "codex") {
             return Err("Task mode không được hỗ trợ.".into());
         }
         if !matches!(
             status,
-            "queued" | "running" | "completed" | "failed" | "cancelled" | "interrupted"
+            "queued" | "running" | "waiting_capacity" | "completed" | "failed" | "cancelled" | "interrupted"
         ) {
             return Err("Task status không được hỗ trợ.".into());
         }
@@ -267,15 +271,27 @@ fn validate_task_shape(tasks: &[Value]) -> Result<(), String> {
         if !ids.insert(id.to_string()) {
             return Err("Phát hiện task ID trùng lặp.".into());
         }
+        if status == "waiting_capacity" {
+            waiting_capacity_count += 1;
+            continue;
+        }
         if matches!(status, "queued" | "running") {
-            active_count += 1;
+            match mode {
+                "normal" | "local" => normal_active_count += 1,
+                "codex" => codex_active_count += 1,
+                "simulation" => {},
+                _ => unreachable!("mode has already been validated"),
+            }
         }
     }
-
-    if active_count > MAX_ACTIVE_TASKS {
-        return Err(format!(
-            "Desktop từ chối snapshot có {active_count} task hoạt động; giới hạn là {MAX_ACTIVE_TASKS}."
-        ));
+    if normal_active_count > MAX_NORMAL_ACTIVE_TASKS {
+        return Err(format!("Normal task pool vượt giới hạn {MAX_NORMAL_ACTIVE_TASKS}."));
+    }
+    if codex_active_count > MAX_CODEX_ACTIVE_TASKS {
+        return Err(format!("Codex task pool vượt giới hạn {MAX_CODEX_ACTIVE_TASKS}."));
+    }
+    if waiting_capacity_count > MAX_WAITING_CAPACITY_TASKS {
+        return Err(format!("Capacity wait list vượt giới hạn {MAX_WAITING_CAPACITY_TASKS}."));
     }
     Ok(())
 }
