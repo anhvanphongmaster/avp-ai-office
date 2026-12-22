@@ -1316,7 +1316,7 @@ function DepartmentSignalBurst({ signalKey, priority = false }: { signalKey: num
   </group>;
 }
 
-function AIProjection({ stage }: { stage: AiViewStage }) {
+function AIProjection({ stage, actorPosition, actorYaw }: { stage: AiViewStage; actorPosition: { current: THREE.Vector3 }; actorYaw: { current: number } }) {
   const root = useRef<THREE.Group>(null);
   const startedAt = useRef(0);
   useEffect(() => { startedAt.current = 0; }, [stage]);
@@ -1333,8 +1333,10 @@ function AIProjection({ stage }: { stage: AiViewStage }) {
     const glitch = (appearing && progress < 0.96) || (disappearing && progress > 0.04);
     group.visible = progress > 0.005;
     group.scale.setScalar(0.25 + progress * 0.75);
-    group.position.x = glitch ? Math.sin(now * 57) * 0.035 * (1 - progress * 0.45) : 0;
-    group.position.y = glitch ? Math.sin(now * 39) * 0.012 : 0;
+    group.position.copy(actorPosition.current);
+    group.position.x += glitch ? Math.sin(now * 57) * 0.035 * (1 - progress * 0.45) : 0;
+    group.position.y += glitch ? Math.sin(now * 39) * 0.012 : 0;
+    group.rotation.set(0, actorYaw.current + Math.PI, 0);
     group.traverse((object) => {
       if (!(object instanceof THREE.Mesh)) return;
       const mats = Array.isArray(object.material) ? object.material : [object.material];
@@ -1347,7 +1349,7 @@ function AIProjection({ stage }: { stage: AiViewStage }) {
       });
     });
   });
-  return <group ref={root} position={[0, 0, 2.35]} rotation={[0, Math.PI, 0]}>
+  return <group ref={root}>
     {/* A separate black/red AI avatar materializes beside the globe; the globe remains intact. */}
     <mesh position={[0, 1.04, 0]} castShadow><RoundedBox args={[0.62, 0.82, 0.36]} radius={0.14} smoothness={5}/><meshStandardMaterial color="#05070b" metalness={0.9} roughness={0.17} transparent opacity={1}/></mesh>
     <mesh position={[0, 1.22, 0.19]}><boxGeometry args={[0.38, 0.035, 0.025]}/><meshBasicMaterial color="#ec203e" toneMapped={false} transparent opacity={1}/></mesh>
@@ -1724,6 +1726,8 @@ function OfficeFloor() {
 
 function Scene({ selected, onSelect, onBackground, dispatches, onDispatchComplete, simulationJobs, onSimulationJobComplete, onCommandReady, cleaningJob, onCleaningEvent, onNavigationError, compact, aiViewStage, onComputerSelect, computerFocus, onComputerFocusComplete, onComputerReturnComplete, broadcastKey, prioritySignalKey }: { selected: AreaId; onSelect: (id: AreaId) => void; onBackground: () => void; dispatches: { from: RoomId; to: RoomId; key: number }[]; onDispatchComplete: (keys: number[]) => void; simulationJobs: { agent: RoomId; key: number; taskId: string }[]; onSimulationJobComplete: (key: number, taskId: string) => void; onCommandReady: (agent:RoomId)=>void; cleaningJob:CleaningJob|null; onCleaningEvent:(event:CleaningEvent)=>void; onNavigationError:(event:NavigationEvent)=>void; compact: boolean; aiViewStage: AiViewStage; onComputerSelect: (station: number) => void; computerFocus: number | null; onComputerFocusComplete: () => void; onComputerReturnComplete: () => void; broadcastKey: number | null; prioritySignalKey: number | null }) {
   const agentQueues = activeRobots.map((from) => dispatches.filter((task) => task.from === from));
+  const aiActorPosition = useRef(new THREE.Vector3(0, 0, 1.98));
+  const aiActorYaw = useRef(0);
   return <Canvas
     // Keep the 3D office responsive on integrated GPUs and laptop displays.
     shadows={false}
@@ -1747,24 +1751,22 @@ function Scene({ selected, onSelect, onBackground, dispatches, onDispatchComplet
     {broadcastKey !== null && <DepartmentSignalBurst key={broadcastKey} signalKey={broadcastKey} />}
     {prioritySignalKey !== null && <DepartmentSignalBurst key={`priority-${prioritySignalKey}`} signalKey={prioritySignalKey} priority />}
     <Hub selected={selected === "ceo"} onSelect={() => onSelect("ceo")} menuMode={compact} />
-    {(aiViewStage === "revealing" || aiViewStage === "settling" || aiViewStage === "entering" || aiViewStage === "despawning") && <AIProjection key="avp-ai-projection" stage={aiViewStage} />}
+    {aiViewStage !== "off" && <AIProjection key="avp-ai-projection" stage={aiViewStage} actorPosition={aiActorPosition} actorYaw={aiActorYaw} />}
     <Lounge />
     <SideEngines />
     <PowerConduits />
 
-    <CameraRig selected={selected} compact={compact} aiViewStage={aiViewStage} computerFocus={computerFocus} onComputerFocusComplete={onComputerFocusComplete} onComputerReturnComplete={onComputerReturnComplete} />
+    <CameraRig selected={selected} compact={compact} aiViewStage={aiViewStage} aiActorPosition={aiActorPosition} aiActorYaw={aiActorYaw} computerFocus={computerFocus} onComputerFocusComplete={onComputerFocusComplete} onComputerReturnComplete={onComputerReturnComplete} />
   </Canvas>
 }
 
-function CameraRig({ selected, compact, aiViewStage, computerFocus, onComputerFocusComplete, onComputerReturnComplete }: { selected: AreaId; compact: boolean; aiViewStage: AiViewStage; computerFocus: number | null; onComputerFocusComplete: () => void; onComputerReturnComplete: () => void }) {
+function CameraRig({ selected, compact, aiViewStage, aiActorPosition, aiActorYaw, computerFocus, onComputerFocusComplete, onComputerReturnComplete }: { selected: AreaId; compact: boolean; aiViewStage: AiViewStage; aiActorPosition: { current: THREE.Vector3 }; aiActorYaw: { current: number }; computerFocus: number | null; onComputerFocusComplete: () => void; onComputerReturnComplete: () => void }) {
   const orbit = useRef<React.ElementRef<typeof OrbitControls>>(null);
   const { camera, gl } = useThree();
   const destination = useRef(new THREE.Vector3(20, 21, 23));
   const target = useRef(new THREE.Vector3(0, 0, 0));
   const focusArrived = useRef(false);
   const returnArrived = useRef(false);
-  const firstPersonPosition = useRef(new THREE.Vector3(0, 1.68, 1.98));
-  const yaw = useRef(0);
   const pitch = useRef(-0.025);
   const pressedKeys = useRef(new Set<string>());
   const mobileInput = useRef({ x: 0, y: 0 });
@@ -1779,8 +1781,8 @@ function CameraRig({ selected, compact, aiViewStage, computerFocus, onComputerFo
     const firstPerson = aiViewStage === "entering" || aiViewStage === "active" || aiViewStage === "despawning";
     if (controls) controls.enabled = !firstPerson;
     if (aiViewStage === "entering") {
-      firstPersonPosition.current.set(0, 1.68, 1.98);
-      yaw.current = 0;
+      aiActorPosition.current.set(0, 0, 1.98);
+      aiActorYaw.current = 0;
       pitch.current = -0.025;
       pressedKeys.current.clear();
       mobileInput.current = { x: 0, y: 0 };
@@ -1819,7 +1821,7 @@ function CameraRig({ selected, compact, aiViewStage, computerFocus, onComputerFo
         mobileInput.current.x = THREE.MathUtils.clamp(detail.x, -1, 1);
         mobileInput.current.y = THREE.MathUtils.clamp(detail.y, -1, 1);
       } else {
-        yaw.current -= detail.x * 0.0042;
+        aiActorYaw.current -= detail.x * 0.0042;
         pitch.current = THREE.MathUtils.clamp(pitch.current - detail.y * 0.0034, -1.15, 1.15);
       }
     };
@@ -1830,7 +1832,7 @@ function CameraRig({ selected, compact, aiViewStage, computerFocus, onComputerFo
     };
     const onMouseMove = (event: MouseEvent) => {
       if (document.pointerLockElement !== canvas) return;
-      yaw.current -= event.movementX * 0.0022;
+      aiActorYaw.current -= event.movementX * 0.0022;
       pitch.current = THREE.MathUtils.clamp(pitch.current - event.movementY * 0.002, -1.15, 1.15);
     };
     window.addEventListener("keydown", onKeyDown, { passive: false });
@@ -1883,10 +1885,11 @@ function CameraRig({ selected, compact, aiViewStage, computerFocus, onComputerFo
 
     if (aiViewStage === "entering") {
       controls.enabled = false;
-      const firstPersonTarget = new THREE.Vector3(0, 1.68, 1.98);
+      const eyeOffset = new THREE.Vector3(0, 1.68, -0.44).applyAxisAngle(new THREE.Vector3(0, 1, 0), aiActorYaw.current);
+      const firstPersonTarget = aiActorPosition.current.clone().add(eyeOffset);
       if (camera instanceof THREE.PerspectiveCamera && camera.fov !== 72) { camera.fov = 72; camera.updateProjectionMatrix(); }
       camera.position.lerp(firstPersonTarget, 1 - Math.exp(-delta * 2.7));
-      const desiredRotation = new THREE.Quaternion().setFromEuler(new THREE.Euler(pitch.current, yaw.current, 0, "YXZ"));
+      const desiredRotation = new THREE.Quaternion().setFromEuler(new THREE.Euler(pitch.current, aiActorYaw.current, 0, "YXZ"));
       camera.quaternion.slerp(desiredRotation, 1 - Math.exp(-delta * 2.4));
       return;
     }
@@ -1896,8 +1899,8 @@ function CameraRig({ selected, compact, aiViewStage, computerFocus, onComputerFo
       if (camera instanceof THREE.PerspectiveCamera && camera.fov !== 72) { camera.fov = 72; camera.updateProjectionMatrix(); }
       const keys = pressedKeys.current;
       const direction = new THREE.Vector3();
-      const forward = new THREE.Vector3(0, 0, -1).applyAxisAngle(new THREE.Vector3(0, 1, 0), yaw.current);
-      const right = new THREE.Vector3(1, 0, 0).applyAxisAngle(new THREE.Vector3(0, 1, 0), yaw.current);
+      const forward = new THREE.Vector3(0, 0, -1).applyAxisAngle(new THREE.Vector3(0, 1, 0), aiActorYaw.current);
+      const right = new THREE.Vector3(1, 0, 0).applyAxisAngle(new THREE.Vector3(0, 1, 0), aiActorYaw.current);
       if (keys.has("w") || keys.has("arrowup")) direction.add(forward);
       if (keys.has("s") || keys.has("arrowdown")) direction.sub(forward);
       if (keys.has("d") || keys.has("arrowright")) direction.add(right);
@@ -1907,7 +1910,7 @@ function CameraRig({ selected, compact, aiViewStage, computerFocus, onComputerFo
       if (direction.lengthSq() > 0) {
         direction.normalize();
         const speed = (keys.has("shift") ? 5.4 : 3.0) * Math.min(delta, 0.05);
-        const current = firstPersonPosition.current;
+        const current = aiActorPosition.current;
         const nextX = THREE.MathUtils.clamp(current.x + direction.x * speed, -16.15, 16.15);
         const nextZ = THREE.MathUtils.clamp(current.z + direction.z * speed, -8.45, 8.45);
         const collidesWithRoomWall = (x: number, z: number) => departments.some((room) => {
@@ -1922,9 +1925,10 @@ function CameraRig({ selected, compact, aiViewStage, computerFocus, onComputerFo
         if (!collidesWithRoomWall(nextX, current.z)) current.x = nextX;
         if (!collidesWithRoomWall(current.x, nextZ)) current.z = nextZ;
       }
-      camera.position.copy(firstPersonPosition.current);
+      const eyeOffset = new THREE.Vector3(0, 1.68, -0.44).applyAxisAngle(new THREE.Vector3(0, 1, 0), aiActorYaw.current);
+      camera.position.copy(aiActorPosition.current).add(eyeOffset);
       camera.rotation.order = "YXZ";
-      camera.rotation.set(pitch.current, yaw.current, 0);
+      camera.rotation.set(pitch.current, aiActorYaw.current, 0);
       return;
     }
 
