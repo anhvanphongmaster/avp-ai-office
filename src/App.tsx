@@ -83,11 +83,6 @@ export default function App() {
   const [prioritySignalKey, setPrioritySignalKey] = useState<number | null>(null);
   const [agentBrain, setAgentBrain] = useState<AgentBrain>(() => { try { return JSON.parse(window.localStorage.getItem("avp-agent-brain-v1") || "{}") as AgentBrain; } catch { return {} as AgentBrain; } });
   const [codexThread, setCodexThread] = useState<string | null>(null);
-  const [runtimeConfirm, setRuntimeConfirm] = useState<"normal" | "codex" | null>(null);
-  const [runtimeActionBusy, setRuntimeActionBusy] = useState(false);
-  const [runtimeActionMessage, setRuntimeActionMessage] = useState("");
-  const [remotePairCode, setRemotePairCode] = useState<string | null>(null);
-  const [remotePendingPair, setRemotePendingPair] = useState<{requestId:string;clientName:string}|null>(null);
   const [codexBusy, setCodexBusy] = useState(false);
   const [codexTurnActive,setCodexTurnActive]=useState(false);
   const [codexError, setCodexError] = useState("");
