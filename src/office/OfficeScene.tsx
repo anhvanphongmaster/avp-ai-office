@@ -5,6 +5,8 @@ import * as THREE from "three";
 
 export type RoomId = "content" | "media" | "social" | "customer" | "research" | "technology";
 export type AreaId = RoomId | "ceo" | "lounge" | null;
+export type CleaningJob = { cycleKey:number; agent:RoomId; phase:"pickup"|"sweeping"|"returning"; zoneIndex:number };
+export type CleaningEvent = { cycleKey:number; agent:RoomId; type:"picked"|"zone-complete"|"returned"|"interrupted-return"; zoneIndex?:number };
 
 export const departments = [
   { id: "research" as const, title: "Research & Intelligence", color: "#85aeb9", locked: false, position: [-6.6, 0, -5.15] as [number, number, number], side: "north" as const },
@@ -677,6 +679,26 @@ function buildHallRoute(from:THREE.Vector3,to:RoomId){
   const target=departments.find(item=>item.id===to);
   return findOfficePath(from,target?roomVisitPoint(target,Math.abs(Math.round(from.x*10))):from);
 }
+const HUB_PICKUP_POINT=new THREE.Vector3(2.72,.16,0);
+const CLEANING_ZONES:THREE.Vector3[]=[
+  // Cockpit: left aisle and clear centre passages, avoiding consoles and pilot chairs.
+  ...[-7.2,-3,3,7.2].map(z=>new THREE.Vector3(-15.3,.16,z)),
+  ...[-3,3].map(z=>new THREE.Vector3(-10.25,.16,z)),
+  // Each department: both side lanes, first in the front section and then the centre aisle.
+  ...departments.flatMap(room=>{
+    const front=room.position[2]+(room.side==="north"?1.55:-1.55);
+    const middle=room.position[2]+(room.side==="north"?.45:-.45);
+    return [-2.35,2.35].flatMap(offset=>[
+      new THREE.Vector3(room.position[0]+offset,.16,front),
+      new THREE.Vector3(room.position[0]+offset,.16,middle)
+    ]);
+  }),
+  // Main corridor: both sides of the hub and the outer passage.
+  ...[[-9,0],[-6,0],[6,0],[9,0]].map(([x,z])=>new THREE.Vector3(x,.16,z)),
+  // Leisure area: perimeter passes around the billiards table, punching bag and charging dock.
+  ...[[10.45,.1],[10.45,3.85],[16.1,3.85],[16.1,-3.85],[11.7,-3.85]].map(([x,z])=>new THREE.Vector3(x,.16,z))
+];
+export const CLEANING_ZONE_COUNT=CLEANING_ZONES.length;
 
 function HallCourier({ index, color, label, task, workTask, commandSignalKey, onCommandReady, onWorkComplete, warningCount, onComplete }: { index: number; color: string; label: string; task?: { to: RoomId; key: number }; workTask?: { agent: RoomId; key: number; taskId: string }; commandSignalKey: number | null; onCommandReady: (agent:RoomId)=>void; onWorkComplete: (key: number, taskId: string) => void; warningCount: number; onComplete: (key: number) => void }) {
   const root=useRef<THREE.Group>(null);
