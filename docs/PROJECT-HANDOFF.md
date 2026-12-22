@@ -94,3 +94,14 @@
 - Next action: obtain a Windows CI run for `1cee4b7ba40ee8067f5b8acef9ece4b4b4f4260a` and require frontend build, rustfmt and Windows Rust tests to pass. Then finish Task Store state/intent semantics before implementing authenticated, read-only machine health over Tailscale.
 - Security remains unchanged: Tailscale private network only; no Funnel, public port forwarding, public RDP, arbitrary shell/filesystem endpoint, or raw Codex app-server exposure. Primary/standby consent, single-writer lease/fencing and no automatic failover/failback remain mandatory.
 - Rollback: revert code commit `1cee4b7ba40ee8067f5b8acef9ece4b4b4f4260a` on the isolated code branch; checkpoint/handoff changes are documentation-only.
+
+
+## Latest update — Task Store Windows CI PASS (2026-12-22)
+- Windows validation run #61: `51086324533`, job `windows`, conclusion SUCCESS.
+- Verified steps: frontend dependencies PASS; frontend build PASS; Rust setup PASS; Rust formatting PASS; Windows Desktop Task Store tests PASS.
+- Tested code commit: `1cee4b7ba40ee8067f5b8acef9ece4b4b4f4260a` on `feature/task-service-rust-syntax-fix`.
+- Immutable checkpoint: `docs/checkpoints/2026-12-22-task-store-windows-ci-pass-and-intent-api-next.md`, commit `2869adbacb450c20c1c120bac9c91bae0f3bd4b1` on `feature/two-pc-shared-load`.
+- Important limitation: CI validates the current Task Store tests only. `desktop_tasks_update(task: Value)` still permits complete-record replacement; native runtime is not yet authoritative for field-level task transitions.
+- Next: design and implement field-specific native task intents with transition guards, then test cancellation, stale updates, restart/recovery and duplicate claims. Only after that proceed to authenticated read-only health/heartbeat over Tailscale, then lease/fencing and consent-based failover.
+- No merge, deployment, production change, UI change, 3D scene change, Tailscale Serve or public exposure.
+- Security/failover rules remain unchanged: PC2 Tuấn primary; PC1 Doãn standby only after verified failure, readiness and explicit user approval; no automatic failover/failback; one writer with lease/fencing.
