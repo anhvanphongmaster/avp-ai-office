@@ -1,3 +1,12 @@
+## Runtime Connection Center UI — validation pending (2026-12-23)
+- Branch: `feature/runtime-connection-center-main`, based on production main after PR #15 merge.
+- App commit: `ee24816296222c2eb19d5399cce2dedea184088c`; styles commit: `acf919731384c46d4d3450f7ba7d2976327da437`.
+- Settings page now focuses on runtime connection: NORMAL Doãn PC1 primary / Tuấn PC2 contingency; CODEX Tuấn PC2 primary / Doãn PC1 contingency; explicit confirmation modal; machine identities; one-time pairing code and approval UI.
+- Preserves Boss task flow and 3D office scene. No auto failover. Machine status stays unverified without real heartbeat. NORMAL remains blocked pending supported signed-in adapter; CODEX connect only opens local session on the current Desktop.
+- Checkpoint: `docs/checkpoints/2026-12-23-runtime-connection-center-ui.md` (commit `54524db8b8a22691d1fdfdbbca0cb0bb2b4f1127`).
+- Validation: no push workflow run returned; PR exact-head Windows CI/frontend build must pass before merge.
+- Next: open focused PR to main, run CI, fix failures, then merge only after exact-head validation.
+
 ## Latest production integration — PR #15 merged (2026-12-23)
 - PR #15 merged to `main`: https://github.com/anhvanphongmaster/avp-ai-office/pull/15.
 - Merge commit: `bcedbbbac0d4c5785c0683536ed4976bb1a2e69d`; validated PR head: `4c7da23abf957b09cbc27e024d23b703f80f3989`.
