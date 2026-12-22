@@ -1140,7 +1140,10 @@ function Scene({ selected, onSelect, onBackground, dispatches, onDispatchComplet
     <PowerConduits />
 
     <CameraRig selected={selected} compact={compact} computerFocus={computerFocus} onComputerFocusComplete={onComputerFocusComplete} onComputerReturnComplete={onComputerReturnComplete} />
-  </Cafunction CameraRig({ selected, compact, computerFocus, onComputerFocusComplete, onComputerReturnComplete }: { selected: AreaId; compact: boolean; computerFocus: number | null; onComputerFocusComplete: () => void; onComputerReturnComplete: () => void }) {
+  </Canvas>
+}
+
+function CameraRig({ selected, compact, computerFocus, onComputerFocusComplete, onComputerReturnComplete }: { selected: AreaId; compact: boolean; computerFocus: number | null; onComputerFocusComplete: () => void; onComputerReturnComplete: () => void }) {
   const orbit = useRef<React.ElementRef<typeof OrbitControls>>(null);
   const { camera } = useThree();
   const destination = useRef(new THREE.Vector3(20, 21, 23));
