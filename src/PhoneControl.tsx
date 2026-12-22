@@ -34,12 +34,12 @@ export default function PhoneControl({onClose}:{onClose:()=>void}) {
   const [notice,setNotice] = useState("");
   const [tab,setTab] = useState<"overview"|"tasks"|"connection">("overview");
 
-  const request = useCallback(async(path:string,init:RequestInit={},auth=false) => {
+  const request = useCallback(async(path:string,init:RequestInit={},auth=false,tokenOverride?:string) => {
     if(!host) throw new Error("Chưa cấu hình địa chỉ Desktop.");
     const headers = new Headers(init.headers);
     headers.set("Accept","application/json");
     if(init.body) headers.set("Content-Type","application/json");
-    if(auth) { if(!token) throw new Error("Phiên điều khiển chưa được ghép đôi."); headers.set("Authorization","Bearer "+token); }
+    if(auth) { const bearer=tokenOverride||token; if(!bearer) throw new Error("Phiên điều khiển chưa được ghép đôi."); headers.set("Authorization","Bearer "+bearer); }
     const response = await fetch(host+API+path,{...init,headers,cache:"no-store",credentials:"omit",redirect:"error"});
     const body = await response.json().catch(()=>({}));
     if(!response.ok) throw new Error(String(body?.error?.message||body?.message||("Desktop trả về HTTP "+response.status+".")));
@@ -84,7 +84,7 @@ export default function PhoneControl({onClose}:{onClose:()=>void}) {
       const result=await request("/pair/exchange",{method:"POST",body:JSON.stringify({code:pairCode.trim(),clientName:"iPhone · Safari",clientRequestId:crypto.randomUUID()})});
       if(typeof result?.sessionToken!=="string"||result.sessionToken.length<32)throw new Error("Phản hồi ghép đôi không hợp lệ.");
       setToken(result.sessionToken);setExpiry(String(result.expiresAt||""));setPairCode("");
-      const state=await request("/state",{},true);applySnapshot(state as Snapshot);setConnection("paired");
+      const state=await request("/state",{},true,result.sessionToken);applySnapshot(state as Snapshot);setConnection("paired");
       setNotice("Đã ghép đôi. Phiên chỉ được giữ trong bộ nhớ của trang này.");
     } catch(e){setToken(null);setConnection("error");setError(errorText(e));}
     finally{setBusy(false);}
