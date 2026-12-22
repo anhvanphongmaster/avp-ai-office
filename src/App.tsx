@@ -31,6 +31,27 @@ const agentsMentioned = (text:string) => agentNames.filter((name)=>text.toLocale
 
 
 export default function App() {
+  useEffect(() => {
+    // Block iOS Safari page-pinch only when the gesture starts inside a 2D detail panel.
+    // Single-finger scrolling remains available; the 3D canvas keeps its own camera gestures.
+    const isInsideDetailPanel = (target: EventTarget | null) =>
+      target instanceof Element && Boolean(target.closest(".detail-panel"));
+    const blockPanelPinch = (event: TouchEvent) => {
+      if (event.touches.length > 1 && isInsideDetailPanel(event.target)) event.preventDefault();
+    };
+    const blockPanelGesture = (event: Event) => {
+      if (isInsideDetailPanel(event.target)) event.preventDefault();
+    };
+    document.addEventListener("touchmove", blockPanelPinch, { capture: true, passive: false });
+    document.addEventListener("gesturestart", blockPanelGesture, { capture: true, passive: false });
+    document.addEventListener("gesturechange", blockPanelGesture, { capture: true, passive: false });
+    return () => {
+      document.removeEventListener("touchmove", blockPanelPinch, true);
+      document.removeEventListener("gesturestart", blockPanelGesture, true);
+      document.removeEventListener("gesturechange", blockPanelGesture, true);
+    };
+  }, []);
+
   const [selected, setSelected] = useState<AreaId>(null);
   const [dispatches, setDispatches] = useState<{ from: RoomId; to: RoomId; key: number }[]>([]);
   const [simulationJobs, setSimulationJobs] = useState<{ agent: RoomId; key: number; taskId: string }[]>([]);
