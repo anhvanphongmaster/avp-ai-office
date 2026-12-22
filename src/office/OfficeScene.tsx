@@ -865,10 +865,11 @@ function HallCourier({ index, color, label, task, workTask, commandSignalKey, cl
       }
       if(!waitingCleaning.current){
         waitingCleaning.current=true;
-        route.current=loungeRoute(position.current,false);
-        routeIndex.current=1;
+        const from=position.current.clone(),next=loungeRoute(from,false),goal=next[next.length-1]??from;
         waitingCleaningUntil.current=0;
-        idleWalkingState(true);
+        if(!installRoute(next,from,goal,"Agent chờ lượt vệ sinh trong khu giải trí")){
+          waitingCleaningUntil.current=-1;
+        }
       }
     }else if(!cleaningJob){
       waitingCleaning.current=false;
@@ -1010,6 +1011,10 @@ function HallCourier({ index, color, label, task, workTask, commandSignalKey, cl
       return;
     }
     if(waitingCleaning.current){
+      if(waitingCleaningUntil.current<0){
+        root.current.position.copy(position.current);
+        return;
+      }
       if(route.current.length>1 && routeIndex.current<route.current.length){
         const target=route.current[routeIndex.current];
         const direction=target.clone().sub(position.current),distance=direction.length();
@@ -1023,8 +1028,11 @@ function HallCourier({ index, color, label, task, workTask, commandSignalKey, cl
           root.current.rotation.y=Math.atan2(direction.x,direction.z);
         }
       }else if(waitingCleaningUntil.current===0 || now>=waitingCleaningUntil.current){
-        route.current=loungeRoute(position.current,false);routeIndex.current=1;
-        waitingCleaningUntil.current=0;setIdleWalking(true);
+        const from=position.current.clone(),next=loungeRoute(from,false),goal=next[next.length-1]??from;
+        waitingCleaningUntil.current=0;
+        if(!installRoute(next,from,goal,"Agent tiếp tục tuyến giải trí trong khi chờ vệ sinh")){
+          waitingCleaningUntil.current=-1;
+        }
       }
       root.current.position.copy(position.current);
       root.current.position.y+=Math.abs(Math.sin(now*3.1+index*1.7))*.018;
