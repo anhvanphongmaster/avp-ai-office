@@ -185,13 +185,6 @@ fn desktop_tasks_update(task: Value, store: State<'_, DesktopTaskStore>) -> Resu
     store.update_task(task)
 }
 
-#[tauri::command]
-fn desktop_tasks_save(
-    tasks: Vec<Value>,
-    store: State<'_, DesktopTaskStore>,
-) -> Result<u64, String> {
-    store.save_tasks(tasks)
-}
 
 #[tauri::command]
 fn desktop_tasks_import_legacy(
@@ -222,7 +215,6 @@ pub fn run() {
             desktop_tasks_load,
             desktop_tasks_create,
             desktop_tasks_update,
-            desktop_tasks_save,
             desktop_tasks_import_legacy
         ])
         .run(tauri::generate_context!())
