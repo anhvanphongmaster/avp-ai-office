@@ -1,3 +1,14 @@
+## Web NORMAL connection-center UI — 2026-12-23
+- Active branch: `feature/web-normal-chatgpt-runtime`.
+- UI commit: `4f8719c480011885146deed2bcbc2996b35083f3`.
+- Replaced the web Settings panel's PC1/PC2 + CODEX runtime lanes with one Web NORMAL · ChatGPT Account panel. It shows the exact missing prerequisites and links to official SIWC client registration.
+- Boss NORMAL submission remains blocked/fail-closed until a supported authenticated runtime exists; no fake Connected or Running state.
+- Preserved the 3D office, Boss queue and Desktop CODEX code. No production deployment, OAuth client, secrets, Supabase changes, or real inference.
+- Immutable checkpoint: `docs/checkpoints/2026-12-23-web-normal-connection-center-ui.md` (checkpoint commit `ca70a98afed0f531adff5a1a477bd146df8ce91a`).
+- CI for the exact UI commit must be verified before claiming build success.
+- Next: obtain the OpenAI client registration/eligibility and clarify whether AVP qualifies for the open-source local ChatGPT plan-usage flow or approved hosted web plan usage; then implement only the authorized runtime.
+- Rollback: revert `4f8719c480011885146deed2bcbc2996b35083f3`; main remains unchanged.
+ 
 ## Web NORMAL ChatGPT runtime architecture — 2026-12-23
 - Active branch: `feature/web-normal-chatgpt-runtime`, based on `main` at `68c051ca88ffa2889996b313a69322e45cfcffa6`.
 - Added architecture: `docs/WEB-NORMAL-CHATGPT-RUNTIME.md`.
