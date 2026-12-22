@@ -381,6 +381,7 @@ fn validate_task_shape(tasks: &[Value]) -> Result<(), String> {
         }
         if let Some(value) = object.get("selectedAgents") {
             let agents = value.as_array().ok_or("selectedAgents phải là mảng.")?;
+            // Bound both the number and length of selected agent identifiers.
             if agents.len() > 20
                 || agents
                     .iter()
