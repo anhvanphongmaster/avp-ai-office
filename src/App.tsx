@@ -119,25 +119,11 @@ export default function App() {
             stored = await invoke<BossTask[]>("desktop_tasks_import_legacy", { tasks: legacy });
           }
         }
-        const recovered = stored.map((task) => task.status === "running"
-          ? {
-              ...task,
-              status: "interrupted" as const,
-              bossAnalysis: [
-                task.bossAnalysis,
-                "AVP RECOVERY: Desktop đã khởi động lại khi nhiệm vụ còn running. Hệ thống không tự chạy lại; cần đối chiếu runtime và chủ động thử lại."
-              ].filter(Boolean).join("\n\n")
-            }
-          : task);
-        for (let index = 0; index < recovered.length; index += 1) {
-          if (recovered[index].status !== stored[index]?.status) {
-            await invoke<number>("desktop_tasks_update", { task: recovered[index] });
-          }
-        }
-        lastPersistedTasks.current = JSON.stringify(recovered);
+        // Native Task Store owns crash recovery and persists it before exposing this snapshot.
+        lastPersistedTasks.current = JSON.stringify(stored);
         if (cancelled) return;
-        setTasks(recovered);
-        setSimulationEnabled(recovered.some(task => task.mode === "simulation" && (task.status === "queued" || task.status === "running")));
+        setTasks(stored);
+        setSimulationEnabled(stored.some(task => task.mode === "simulation" && (task.status === "queued" || task.status === "running")));
         setTaskStoreReady(true);
       } catch (error) {
         if (!cancelled) {
