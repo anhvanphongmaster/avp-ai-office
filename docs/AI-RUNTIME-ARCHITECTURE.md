@@ -84,8 +84,8 @@ This transport is a design choice to validate with a Windows + iOS proof of conc
 
 ## 7. Mode and interface rules
 
-- Web task composer: Normal mode only.
-- Desktop task composer: Normal and Codex modes.
+- Web task composer: Normal only when an approved Normal runtime is reachable; Codex may be selected as a remote Desktop execution mode only after authenticated pairing and an explicit Desktop capability response.
+- Desktop task composer: approved Normal and local Codex modes; Codex process execution remains on Desktop.
 - Simulation remains a clearly labelled testing feature; it must not be presented as a real AI response or as the Normal mode.
 - Keep existing 3D office geometry, room layout, agent locations/scales, camera, and movement system unchanged while implementing this architecture.
 - Do not expose a Local task as successful while the SIWC runtime is not implemented and connected.
