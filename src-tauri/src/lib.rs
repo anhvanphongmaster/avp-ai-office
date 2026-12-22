@@ -63,7 +63,9 @@ fn find_codex() -> Result<PathBuf, String> {
                 .filter(|path| path.is_file())
                 .collect::<Vec<_>>();
             candidates.sort();
-            if let Some(path) = candidates.pop() { return Ok(path); }
+            if let Some(path) = candidates.pop() {
+                return Ok(path);
+            }
         }
     }
     Ok(PathBuf::from("codex"))
@@ -87,10 +89,19 @@ fn codex_connect(app: AppHandle, bridge: State<'_, CodexBridge>) -> Result<Strin
                 codex.display()
             )
         })?;
-    let mut stdin = child.stdin.take().ok_or("Không mở được stdin của app-server")?;
-    let stdout = child.stdout.take().ok_or("Không mở được stdout của app-server")?;
+    let mut stdin = child
+        .stdin
+        .take()
+        .ok_or("Không mở được stdin của app-server")?;
+    let stdout = child
+        .stdout
+        .take()
+        .ok_or("Không mở được stdout của app-server")?;
     let mut reader = BufReader::new(stdout);
-    send(&mut stdin, json!({"method":"initialize","id":0,"params":{"clientInfo":{"name":"avp_ai_office","title":"AVP AI OFFICE","version":"0.1.0"}}}))?;
+    send(
+        &mut stdin,
+        json!({"method":"initialize","id":0,"params":{"clientInfo":{"name":"avp_ai_office","title":"AVP AI OFFICE","version":"0.1.0"}}}),
+    )?;
     response(&mut reader, 0)?;
     send(&mut stdin, json!({"method":"initialized","params":{}}))?;
     send(&mut stdin, json!({"method":"thread/start","id":1,"params":{}}))?;
