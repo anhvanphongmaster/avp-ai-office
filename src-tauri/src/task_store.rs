@@ -118,10 +118,10 @@ impl DesktopTaskStore {
         let object = task.as_object_mut().ok_or("Task phải là JSON object.")?;
         let id = required_string(object, "id")?.to_string();
         if state
-.tasks
-.iter()
-.any(|existing| existing.get("id").and_then(Value::as_str) == Some(id.as_str()))
-{
+            .tasks
+            .iter()
+            .any(|existing| existing.get("id").and_then(Value::as_str) == Some(id.as_str()))
+        {
             return Err("Task ID đã tồn tại; không tạo trùng task.".into());
         }
         if object.get("status").and_then(Value::as_str) != Some("queued") {
@@ -131,22 +131,35 @@ impl DesktopTaskStore {
             && state.tasks.iter().any(|existing| {
                 existing.get("priority").and_then(Value::as_bool) == Some(true)
                     && matches!(
-    existing.get("status").and_then(Value::as_str),
-    Some("queued" | "running")
-)
+                        existing.get("status").and_then(Value::as_str),
+                        Some("queued" | "running")
+                    )
             })
         {
             return Err(
-    "Đã có một task ưu tiên; chỉ cho phép một task ưu tiên toàn hệ thống.".into(),
-);
+                "Đã có một task ưu tiên; chỉ cho phép một task ưu tiên toàn hệ thống.".into(),
+            );
         }
         let mode = required_string(object, "mode")?.to_string();
-        let status_count = |mode_filter: &str| state.tasks.iter().filter(|existing| {
-            existing.get("mode").and_then(Value::as_str).map(|value| {
-                (value == mode_filter || (mode_filter == "normal" && value == "local"))
-                    && matches!(existing.get("status").and_then(Value::as_str), Some("queued" | "running"))
-            }).unwrap_or(false)
-        }).count();
+        let status_count = |mode_filter: &str| {
+            state
+                .tasks
+                .iter()
+                .filter(|existing| {
+                    existing
+                        .get("mode")
+                        .and_then(Value::as_str)
+                        .map(|value| {
+                            (value == mode_filter || (mode_filter == "normal" && value == "local"))
+                                && matches!(
+                                    existing.get("status").and_then(Value::as_str),
+                                    Some("queued" | "running")
+                                )
+                        })
+                        .unwrap_or(false)
+                })
+                .count()
+        };
         let pool_full = match mode.as_str() {
             "normal" | "local" => status_count("normal") >= MAX_NORMAL_ACTIVE_TASKS,
             "codex" => status_count("codex") >= MAX_CODEX_ACTIVE_TASKS,
@@ -155,20 +168,20 @@ impl DesktopTaskStore {
         };
         if pool_full {
             let waiting = state
-.tasks
-.iter()
-.filter(|existing| {
-    existing.get("status").and_then(Value::as_str) == Some("waiting_capacity")
-})
-.count();
+                .tasks
+                .iter()
+                .filter(|existing| {
+                    existing.get("status").and_then(Value::as_str) == Some("waiting_capacity")
+                })
+                .count();
             if waiting >= MAX_WAITING_CAPACITY_TASKS {
                 return Err("Danh sách chờ quá tải; không thể tiếp nhận thêm task.".into());
             }
             object.insert("status".into(), Value::String("waiting_capacity".into()));
             object.insert(
-    "capacityReason".into(),
-    Value::String(format!("Pool {} đã đủ slot.", mode)),
-);
+                "capacityReason".into(),
+                Value::String(format!("Pool {} đã đủ slot.", mode)),
+            );
         }
         let mut proposed = state.tasks.clone();
         proposed.push(task.clone());
@@ -186,20 +199,26 @@ impl DesktopTaskStore {
     pub fn update_task(&self, task: Value) -> Result<u64, String> {
         let mut state = self.state.lock().map_err(|_| "Task Store lock bị lỗi")?;
         let id = task
-.get("id")
-.and_then(Value::as_str)
-.ok_or("Thiếu task ID.")?;
+            .get("id")
+            .and_then(Value::as_str)
+            .ok_or("Thiếu task ID.")?;
         let index = state
-.tasks
-.iter()
-.position(|existing| existing.get("id").and_then(Value::as_str) == Some(id))
-.ok_or("Không tìm thấy task cần cập nhật.")?;
+            .tasks
+            .iter()
+            .position(|existing| existing.get("id").and_then(Value::as_str) == Some(id))
+            .ok_or("Không tìm thấy task cần cập nhật.")?;
         let mut proposed = state.tasks.clone();
         proposed[index] = task;
-        let priority_count = proposed.iter().filter(|item| {
-            item.get("priority").and_then(Value::as_bool) == Some(true)
-                && matches!(item.get("status").and_then(Value::as_str), Some("queued" | "running" | "waiting_capacity"))
-        }).count();
+        let priority_count = proposed
+            .iter()
+            .filter(|item| {
+                item.get("priority").and_then(Value::as_bool) == Some(true)
+                    && matches!(
+                        item.get("status").and_then(Value::as_str),
+                        Some("queued" | "running" | "waiting_capacity")
+                    )
+            })
+            .count();
         if priority_count > 1 {
             return Err("Chỉ cho phép một task ưu tiên toàn hệ thống.".into());
         }
@@ -353,9 +372,9 @@ fn validate_task_shape(tasks: &[Value]) -> Result<(), String> {
             return Err("Task priority phải là boolean.".into());
         }
         let progress = object
-.get("progress")
-.and_then(Value::as_u64)
-.ok_or("Task progress phải là số nguyên không âm.")?;
+            .get("progress")
+            .and_then(Value::as_u64)
+            .ok_or("Task progress phải là số nguyên không âm.")?;
         if progress > 100 {
             return Err("Task progress không được vượt 100.".into());
         }
@@ -381,11 +400,12 @@ fn validate_task_shape(tasks: &[Value]) -> Result<(), String> {
         }
         if let Some(value) = object.get("selectedAgents") {
             let agents = value.as_array().ok_or("selectedAgents phải là mảng.")?;
+            // Bound both the number and length of selected agent identifiers.
             if agents.len() > 20
-.or agents
-.    .iter()
-.    .any(|agent| agent.as_str().map(str::len).unwrap_or(usize::MAX) > 128)
-{
+                || agents
+                    .iter()
+                    .any(|agent| agent.as_str().map(str::len).unwrap_or(usize::MAX) > 128)
+            {
                 return Err("selectedAgents vượt giới hạn.".into());
             }
         }
@@ -458,19 +478,34 @@ fn validate_task_transition(current: &[Value], proposed: &[Value]) -> Result<(),
                 Some("queued" | "waiting_capacity")
             ) {
                 return Err(
-    "Task mới chỉ được tạo ở trạng thái queued hoặc waiting_capacity.".into(),
-);
+                    "Task mới chỉ được tạo ở trạng thái queued hoặc waiting_capacity.".into(),
+                );
             }
             continue;
         };
         let previous_object = previous.as_object().ok_or("Task cũ không hợp lệ.")?;
 
         const ALLOWED_FIELDS: [&str; 10] = [
-            "id", "title", "prompt", "mode", "createdAt",
-            "status", "priority", "progress", "summary", "bossAnalysis",
+            "id",
+            "title",
+            "prompt",
+            "mode",
+            "createdAt",
+            "status",
+            "priority",
+            "progress",
+            "summary",
+            "bossAnalysis",
         ];
-        const OPTIONAL_FIELDS: [&str; 4] = ["selectedAgents", "workflowPlan", "completedAt", "capacityReason"];
-        if next_object.keys().any(|key| !ALLOWED_FIELDS.contains(&key.as_str()) && !OPTIONAL_FIELDS.contains(&key.as_str())) {
+        const OPTIONAL_FIELDS: [&str; 4] = [
+            "selectedAgents",
+            "workflowPlan",
+            "completedAt",
+            "capacityReason",
+        ];
+        if next_object.keys().any(|key| {
+            !ALLOWED_FIELDS.contains(&key.as_str()) && !OPTIONAL_FIELDS.contains(&key.as_str())
+        }) {
             return Err(format!("Task {id} chứa trường không được phép cập nhật."));
         }
 
@@ -494,7 +529,7 @@ fn validate_task_transition(current: &[Value], proposed: &[Value]) -> Result<(),
                 new_status,
                 "running" | "queued" | "completed" | "failed" | "cancelled" | "interrupted"
             ),
-            "completed" | "failed" | "cancelled" | "interrupted" => *previous == &next,
+            "completed" | "failed" | "cancelled" | "interrupted" => *previous == next,
             _ => false,
         };
         if !valid_transition {
@@ -511,7 +546,6 @@ fn validate_task_transition(current: &[Value], proposed: &[Value]) -> Result<(),
         if new_progress < old_progress {
             return Err(format!("Không được giảm progress của task {id}."));
         }
-
     }
     Ok(())
 }
