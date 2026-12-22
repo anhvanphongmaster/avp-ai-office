@@ -57,7 +57,7 @@ pub fn validate_assignment(value: &Value, now_unix: u64) -> Result<AssignmentEnv
     }
 
     Ok(AssignmentEnvelope {
-        assignment_id, task_id, idempotency_key, workspace_id, operation,
+        assignment_id, task_id, idempotency_key, workspace_id, operation: operation.to_string(),
         prompt: prompt.to_string(), expires_at_unix, correlation_id,
     })
 }
