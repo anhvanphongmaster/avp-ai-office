@@ -2,8 +2,8 @@ use serde_json::{json, Value};
 use std::collections::HashMap;
 use std::io::{BufRead, BufReader, Write};
 use std::process::{Child, ChildStdin, Command, Stdio};
-use std::sync::{mpsc, Arc, Mutex};
 use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{mpsc, Arc, Mutex};
 use std::time::Duration;
 use std::{env, fs, path::PathBuf};
 use tauri::{AppHandle, Emitter, Manager, State};
@@ -149,9 +149,8 @@ fn codex_connect(app: AppHandle, bridge: State<'_, CodexBridge>) -> Result<Strin
                 }
                 if let Some(response_id) = value.get("id").and_then(Value::as_u64) {
                     if response_id == 2 {
-                        if let Some(turn_id) = value
-                            .pointer("/result/turn/id")
-                            .and_then(Value::as_str)
+                        if let Some(turn_id) =
+                            value.pointer("/result/turn/id").and_then(Value::as_str)
                         {
                             if let Ok(mut active) = active_turn.lock() {
                                 active.turn_id = Some(turn_id.to_string());
