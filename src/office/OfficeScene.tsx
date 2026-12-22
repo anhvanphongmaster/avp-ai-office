@@ -1143,55 +1143,9 @@ function Scene({ selected, onSelect, onBackground, dispatches, onDispatchComplet
   </Canvas>;
 }
 
-function CameraRig({ selected, compact, computerFocus, onComputerFocusComplete, onComputerReturnComplete }: { selected: AreaId; compact: boolean; computerFocus: number | null; onComputerFocusComplete: () => void; onComputerReturnComplete: () => void }) {
-  const orbit = useRef<React.ElementRef<typeof OrbitControls>>(null);
-  const { camera } = useThree();
-  const destination = useRef(new THREE.Vector3(20, 21, 23));
-  const target = useRef(new THREE.Vector3(0, 0, 0));
-  const focusArrived = useRef(false);
-  const returnArrived = useRef(false);
-  const destinations = useMemo(() => new Map<AreaId, [THREE.Vector3, THREE.Vector3]>([
-    [null, [new THREE.Vector3(20, 21, 23), new THREE.Vector3(0, 0, 0)]],
-    ["ceo", [new THREE.Vector3(7.3, 7.5, 8.1), new THREE.Vector3(0, 0.6, 0)]],
-    ["lounge", [new THREE.Vector3(20, 12, 13), new THREE.Vector3(13.2, 0.5, 0)]],
-    ...departments.map((room) => [room.id, [new THREE.Vector3(room.position[0] + 5.2, 7.5, room.position[2] + (room.side === "north" ? 6.2 : -6.2)), new THREE.Vector3(room.position[0], 0.4, room.position[2])]] as [RoomId, [THREE.Vector3, THREE.Vector3]]),
-  ]), []);
-  useEffect(() => {
-    if (computerFocus !== null) {
-      const z = [-5.55, 0, 5.55][computerFocus];
-      destination.current.set(-11.95, 1.72, z);
-      target.current.set(-13.48, 1.48, z);
-      focusArrived.current = false;
-      returnArrived.current = false;
-      return;
-    }
-    returnArrived.current = false;
-    if (compact) {
-      destination.current.set(40, 43, 47);
-      target.current.set(0, 0, 0);
-      return;
-    }
-    const next = destinations.get(selected)!;
-    destination.current.copy(next[0]);
-    target.current.copy(next[1]);
-  }, [compact, destinations, selected, computerFocus]);
-  useFrame((_, delta) => {
-    const controls = orbit.current;
-    if (!controls) return;
-    const blend = 1 - Math.exp(-delta * 2.1);
-    camera.position.lerp(destination.current, blend);
-    controls.target.lerp(target.current, blend);
-    controls.update();
-    if (computerFocus !== null && !focusArrived.current && camera.position.distanceTo(destination.current) < 0.18) {
-      focusArrived.current = true;
-      onComputerFocusComplete();
-    }
-    if (computerFocus === null && !returnArrived.current && camera.position.distanceTo(destination.current) < 0.18) {
-      returnArrived.current = true;
-      onComputerReturnComplete();
-    }
-  });
-  return <OrbitControls ref={orbit} makeDefault enableDamping dampingFactor={0.08} minDistance={1} maxDistance={90} minPolarAngle={0.25} maxPolarAngle={Math.PI / 2.08} autoRotate={selected === null && !compact && computerFocus === null} autoRotateSpeed={0.12} />;
+function CameraRig(_props: { selected: AreaId; compact: boolean; computerFocus: number | null; onComputerFocusComplete: () => void; onComputerReturnComplete: () => void }) {
+  // Fixed establishing camera: no zoom, pan, rotation, auto-rotate or scripted camera jumps.
+  return <OrbitControls makeDefault enableZoom={false} enablePan={false} enableRotate={false} target={[0,0,0]} />;
 }
 
 export default function OfficeScene({ selected, onSelect, onBackground, dispatches, onDispatchComplete, simulationJobs = [], onSimulationJobComplete = () => undefined, compact = false, onComputerSelect, computerFocus = null, onComputerFocusComplete = () => undefined, onComputerReturnComplete = () => undefined, broadcastKey = null, prioritySignalKey = null }: { selected: AreaId; onSelect: (id: AreaId) => void; onBackground: () => void; dispatches: { from: RoomId; to: RoomId; key: number }[]; onDispatchComplete: (keys: number[]) => void; simulationJobs?: { agent: RoomId; key: number; taskId: string }[]; onSimulationJobComplete?: (key: number, taskId: string) => void; compact?: boolean; onComputerSelect: (station: number) => void; computerFocus?: number | null; onComputerFocusComplete?: () => void; onComputerReturnComplete?: () => void; broadcastKey?: number | null; prioritySignalKey?: number | null }) {
