@@ -1097,7 +1097,7 @@ function HallCourier({ index, color, label, task, workTask, commandSignalKey, cl
         setIdleWalking(false);
       }else{
         idleMode.current="working";
-        workingUntil.current=now+20;
+        workingUntil.current=now+3;
         setIdleWalking(false);
       }
     }
@@ -1111,13 +1111,16 @@ function HallCourier({ index, color, label, task, workTask, commandSignalKey, cl
           if(routeIndex.current>=route.current.length){
             route.current=[];
             routeIndex.current=0;
-            if(idleMode.current==="toBreak" || idleMode.current==="visiting" || idleMode.current==="lounging"){
+            if(idleMode.current==="toBreak" || idleMode.current==="lounging"){
               idleMode.current="resting";
               workingUntil.current=now+20;
+            }else if(idleMode.current==="visiting"){
+              idleMode.current="resting";
+              workingUntil.current=now+3;
             }else if(idleMode.current==="returning" || idleMode.current==="returningVisit"){
               idleMode.current="working";
               idleTargetRoom.current=null;
-              workingUntil.current=now+randomBetween(8,45);
+              workingUntil.current=now+3;
             }
             setIdleWalking(false);
           }
