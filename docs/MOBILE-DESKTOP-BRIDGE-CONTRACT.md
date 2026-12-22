@@ -1,6 +1,6 @@
 # AVP AI OFFICE — Mobile/Desktop Bridge Contract
 
-Status: design specification (not implemented)
+Status: design specification; phone Web UI/client partially implemented on `feature/phone-control-ui`; Desktop bridge and pairing server are NOT implemented
 Scope: phone browser as a remote control for the Windows Desktop runtime.
 Network assumption: Desktop and phone are signed in to the same private Tailscale tailnet. Tailscale Serve exposes the loopback bridge over tailnet HTTPS only. Never use Funnel, public port forwarding, or a public unauthenticated endpoint.
 
@@ -17,13 +17,14 @@ Network assumption: Desktop and phone are signed in to the same private Tailscal
 
 Pairing must be initiated and approved on the Desktop, not by an unauthenticated phone request.
 
-1. Desktop generates a cryptographically random, single-use pairing code with a short expiry (recommended: 2 minutes).
+1. Desktop generates a cryptographically random, single-use numeric pairing code with a short expiry (recommended: 6–8 digits, 2 minutes).
 2. Desktop displays the code and a confirmation prompt naming the requesting phone/client.
 3. Phone submits the code to the bridge over the private HTTPS tailnet address.
 4. Desktop validates expiry, one-time use, attempt limits, and explicit local approval.
-5. Desktop issues a high-entropy opaque session token. Store only a verifier/hash on Desktop; store the token in the phone's secure browser storage where available. Never put it in a URL, query string, or fragment.
-6. Token is scoped to this AVP bridge, expires, and can be revoked from Desktop. Re-pairing is required after revocation.
-7. Pairing codes and session tokens must never be written to logs, analytics, Supabase, task prompts, or Git.
+5. The current Web client sends `POST /api/v1/pair/exchange` with `{ code, clientName, clientRequestId }` and expects `{ sessionToken, expiresAt, desktop }`. The response token is held in React memory only; it is not written to localStorage, IndexedDB, URL, or logs. A page reload therefore requires pairing again.
+6. All subsequent protected calls send `Authorization: Bearer <sessionToken>`. `GET /api/v1/state` supplies the current snapshot. The token must be opaque, high entropy, scoped to this bridge/device, and revocable.
+7. Token is scoped to this AVP bridge, expires, and can be revoked from Desktop. Re-pairing is required after revocation.
+8. Pairing codes and session tokens must never be written to logs, analytics, Supabase, task prompts, or Git.
 
 Suggested initial policy: pairing code TTL 120 seconds; session idle timeout 12 hours; absolute lifetime 7 days. These are defaults to review, not immutable requirements.
 
@@ -64,7 +65,6 @@ All endpoints except health and pairing-code exchange require a valid paired ses
 \`\`\`json
 {
   "prompt": "User's task description",
-  "mode": "codex",
   "clientRequestId": "random-client-generated-id"
 }
 \`\`\`
@@ -132,4 +132,8 @@ Acceptance:
 
 The current frontend stores task records in browser localStorage. The current Tauri Rust layer registers Codex commands (codex_connect, codex_status, codex_poll, codex_send_prompt) and communicates with the local Codex app-server over child-process stdin/stdout. The phone bridge must not expose these commands or transport directly. A Desktop-owned task service and explicit bridge authorization layer are required before remote control can be considered safe.
 
-This document is a design contract only. It does not claim that pairing, authenticated APIs, or remote task control have been implemented.
+## 9. Current Web client implementation (feature branch)
+
+`src/PhoneControl.tsx` and its styles provide a mobile-first control surface, Tailscale hostname validation, health check, pairing-code entry, in-memory session handling, task snapshot view, submit/priority/cancel client calls, and explicit offline/error states. The public GitHub Pages build remains unchanged until a reviewed merge. The UI cannot connect successfully until the Desktop bridge implements this contract. No task is queued offline. The client does not persist the session token; refreshing the page requires pairing again.
+
+The Desktop bridge, actual pairing approval UI, session verifier storage, endpoint authorization, CORS/preflight handling, rate limiting, and remote task APIs are NOT implemented by this UI-only phase.
