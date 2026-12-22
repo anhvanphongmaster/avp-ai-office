@@ -1704,7 +1704,7 @@ function CameraRig({ selected, compact, computerFocus, onComputerFocusComplete, 
     }
     returnArrived.current = false;
     if (compact) {
-      destination.current.set(40, 43, 47);
+      destination.current.set(25, 26, 29);
       target.current.set(0, 0, 0);
       return;
     }
