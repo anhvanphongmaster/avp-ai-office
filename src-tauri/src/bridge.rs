@@ -818,30 +818,30 @@ mod tests {
             .set_read_timeout(Some(Duration::from_secs(5)))
             .unwrap();
         let mut request = format!(
-            "{method} {path} HTTP/1.1\\r\\nHost: {host}\\r\\nConnection: close\\r\\n"
+            "{method} {path} HTTP/1.1\r\nHost: {host}\r\nConnection: close\r\n"
         );
         if let Some(origin) = origin {
-            request.push_str(&format!("Origin: {origin}\\r\\n"));
+            request.push_str(&format!("Origin: {origin}\r\n"));
         }
         if let Some(login) = login {
-            request.push_str(&format!("Tailscale-User-Login: {login}\\r\\n"));
+            request.push_str(&format!("Tailscale-User-Login: {login}\r\n"));
         }
         for (name, value) in extra_headers {
-            request.push_str(&format!("{name}: {value}\\r\\n"));
+            request.push_str(&format!("{name}: {value}\r\n"));
         }
         if !body.is_empty() {
             request.push_str(&format!(
-                "Content-Type: application/json\\r\\nContent-Length: {}\\r\\n",
+                "Content-Type: application/json\r\nContent-Length: {}\r\n",
                 body.len()
             ));
         }
-        request.push_str("\\r\\n");
+        request.push_str("\r\n");
         request.push_str(body);
         stream.write_all(request.as_bytes()).unwrap();
         let mut response = Vec::new();
         stream.read_to_end(&mut response).unwrap();
         let response = String::from_utf8(response).unwrap();
-        let (headers, body) = response.split_once("\\r\\n\\r\\n").unwrap();
+        let (headers, body) = response.split_once("\r\n\r\n").unwrap();
         let status = headers
             .lines()
             .next()
