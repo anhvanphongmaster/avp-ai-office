@@ -52,6 +52,8 @@
 - Replaced obsolete Settings rows with Runtime Connection Center, confirmation dialog and NORMAL/CODEX ownership display. New task mode defaults to NORMAL (internal `local` lane). Exact head `315a6c91620417d6f2cb4249bb4f10d6b599788f`.
 - Windows CI runs #217/#218 for the current head were in progress at the latest check; no success claim. Run #211 failed at rustfmt and the formatting issue was corrected.
 - New implementation checkpoint: `docs/checkpoints/2026-12-23-runtime-connection-center-ui.md`.
+- NORMAL is the default task mode, but task creation now fails closed until the signed-in ChatGPT adapter is implemented and verified; current head `b80474d554d677dbd1ee2dbdaa21932c255579fd`. Checkpoint: `docs/checkpoints/2026-12-23-normal-runtime-fail-closed.md`.
+- Existing OfficeScene agent label already shows `!` for `warningCount > 3`; current runtime-loss freeze/globe warning remain outstanding.
 - New implementation checkpoint: `docs/checkpoints/2026-12-23-dual-runtime-routing-policy-v1.md`.
 - Existing Tauri Codex app-server launcher and loopback bridge pairing/health code remain present. No live PC2 Codex handshake has been manually verified.
 - No NORMAL ChatGPT sign-in adapter, per-lane runtime lease/fencing, machine heartbeat, durable cross-PC task replication, authenticated machine/task snapshot or automatic failover/failback is implemented yet.
