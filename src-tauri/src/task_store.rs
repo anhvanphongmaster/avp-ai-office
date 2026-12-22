@@ -423,10 +423,10 @@ fn validate_task_shape(tasks: &[Value]) -> Result<(), String> {
         if let Some(value) = object.get("selectedAgents") {
             let agents = value.as_array().ok_or("selectedAgents phải là mảng.")?;
             if agents.len() > 20
-.or agents
-.    .iter()
-.    .any(|agent| agent.as_str().map(str::len).unwrap_or(usize::MAX) > 128)
-{
+                || agents
+                    .iter()
+                    .any(|agent| agent.as_str().map(str::len).unwrap_or(usize::MAX) > 128)
+            {
                 return Err("selectedAgents vượt giới hạn.".into());
             }
         }
