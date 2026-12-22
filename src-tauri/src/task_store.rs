@@ -1035,7 +1035,7 @@ mod tests {
     #[test]
     fn formats_native_task_timestamp_as_utc_iso8601() {
         assert_eq!(
-            format_iso_timestamp(1_797_955_200, 42),
+            format_iso_timestamp(1_797_897_600, 42),
             "2026-12-22T00:00:00.042Z"
         );
     }
@@ -1155,6 +1155,59 @@ mod tests {
         let current = vec![task("one", "running", 3)];
         let proposed = vec![task("one", "running", 2)];
         assert!(validate_task_transition(&current, &proposed).is_err());
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn native_task_intent_generates_identity_and_is_idempotent() {
+        let directory = std::env::temp_dir().join(format!(
+            "avp-task-intent-test-{}-{}",
+            std::process::id(),
+            SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        let store = DesktopTaskStore::open(directory.clone()).expect("store opens");
+        let first = store
+            .create_task_intent(
+                "request-unique-1",
+                "Native task",
+                "Create a task through native intent",
+                "simulation",
+                "Native summary",
+                Some(vec!["research".into(), "technology".into()]),
+            )
+            .expect("native intent accepted");
+        let repeated = store
+            .create_task_intent(
+                "request-unique-1",
+                "Native task",
+                "Create a task through native intent",
+                "simulation",
+                "Native summary",
+                Some(vec!["research".into(), "technology".into()]),
+            )
+            .expect("same idempotency key returns existing task");
+        assert_eq!(first["id"], repeated["id"]);
+        assert_eq!(first["createdAt"], repeated["createdAt"]);
+        assert!(first["id"].as_str().unwrap().starts_with("task-"));
+        assert_eq!(first["status"], "queued");
+        assert_eq!(first["priority"], false);
+        assert_eq!(first["selectedAgents"][0], "research");
+        assert!(store
+            .create_task_intent(
+                "request-unique-1",
+                "Different task",
+                "Different prompt",
+                "simulation",
+                "Different summary",
+                None,
+            )
+            .is_err());
+        assert_eq!(store.load_tasks().unwrap().len(), 1);
+        drop(store);
+        fs::remove_dir_all(directory).expect("test directory cleanup");
     }
 
     #[cfg(windows)]
