@@ -83,6 +83,11 @@ export default function App() {
   const [prioritySignalKey, setPrioritySignalKey] = useState<number | null>(null);
   const [agentBrain, setAgentBrain] = useState<AgentBrain>(() => { try { return JSON.parse(window.localStorage.getItem("avp-agent-brain-v1") || "{}") as AgentBrain; } catch { return {} as AgentBrain; } });
   const [codexThread, setCodexThread] = useState<string | null>(null);
+  const [runtimeConfirm, setRuntimeConfirm] = useState<"normal" | "codex" | null>(null);
+  const [runtimeActionBusy, setRuntimeActionBusy] = useState(false);
+  const [runtimeActionMessage, setRuntimeActionMessage] = useState("");
+  const [remotePairCode, setRemotePairCode] = useState<string | null>(null);
+  const [remotePendingPair, setRemotePendingPair] = useState<{requestId:string;clientName:string}|null>(null);
   const [codexBusy, setCodexBusy] = useState(false);
   const [codexTurnActive,setCodexTurnActive]=useState(false);
   const [codexError, setCodexError] = useState("");
@@ -110,6 +115,18 @@ export default function App() {
     { agent: "BOSS", action: "Tổng hợp kết quả và phản hồi", task: "Boss đang tổng hợp kết quả mô phỏng." }
   ];
   const [simulationLogs, setSimulationLogs] = useState<{time:string;agent:string;action:string}[]>([]);
+  useEffect(() => {
+    if (!isTauri() || adminSection !== "settings") return;
+    let cancelled = false;
+    const refresh = async () => {
+      try { const pending = await invoke<{requestId:string;clientName:string} | null>("remote_pairing_pending"); if (!cancelled) setRemotePendingPair(pending); }
+      catch (error) { if (!cancelled) setRuntimeActionMessage("Không đọc được trạng thái ghép đôi: " + String(error)); }
+    };
+    void refresh();
+    const timer = window.setInterval(() => void refresh(), 2000);
+    return () => { cancelled = true; window.clearInterval(timer); };
+  }, [adminSection]);
+
   useEffect(() => { window.localStorage.setItem("avp-boss-tasks-v1", JSON.stringify(tasks)); }, [tasks]);
   useEffect(() => { window.localStorage.setItem("avp-agent-brain-v1", JSON.stringify(agentBrain)); }, [agentBrain]);
   const activeTasks=tasks.filter((task)=>task.status==="queued"||task.status==="running").sort((x,y)=>Number(y.priority)-Number(x.priority)||x.createdAt.localeCompare(y.createdAt));
@@ -461,8 +478,42 @@ export default function App() {
           {adminSection==="tasks" && <div className="admin-content-body"><p className="admin-section-intro">Tối đa 5 nhiệm vụ đang chờ hoặc xử lý. Nhiệm vụ ưu tiên được đưa lên đầu hàng đợi.</p>{activeTasks.length===0?<div className="admin-empty-state"><span>▤</span><b>Chưa có nhiệm vụ trong hàng đợi</b><small>Mở bàn Boss để tạo nhiệm vụ mới.</small></div>:<div className="boss-task-list">{activeTasks.map((task,index)=><article className={task.priority?"priority":""} key={task.id}><div className="boss-task-top"><b>{String(index+1).padStart(2,"0")} · {task.title}</b><span>{task.status==="running"?"ĐANG CHẠY":"ĐANG CHỜ"}</span></div><p>{task.summary}</p><small>{task.mode.toUpperCase()} · {new Date(task.createdAt).toLocaleTimeString("vi-VN",{hour12:false})}</small>{task.selectedAgents && task.selectedAgents.length>0 && <small>AGENT ĐƯỢC CHỌN: {task.selectedAgents.join(" · ")}</small>}{task.workflowPlan&&<p>{task.workflowPlan}</p>}{task.bossAnalysis&&<details className="boss-analysis-details"><summary>XEM PHÂN TÍCH VÀ BÀN GIAO CỦA BOSS</summary><pre>{task.bossAnalysis}</pre></details>}<div style={{display:"flex",gap:8,marginTop:8}}>{!task.priority&&<button onClick={()=>prioritizeTask(task.id)}>↑ ƯU TIÊN</button>}<button onClick={()=>cancelTask(task.id)} style={{border:"1px solid rgba(255,105,105,.45)",color:"#ff9b9b",background:"rgba(130,35,42,.16)",borderRadius:8,padding:"6px 10px",fontWeight:800,cursor:"pointer"}}>✕ HUỶ</button></div></article>)}</div>}</div>}
           {adminSection==="reports" && <div className="admin-content-body"><p className="admin-section-intro">Tổng hợp hiệu suất và chất lượng hoạt động của Agent.</p><div className="admin-metric-grid"><article><small>TỔNG AGENT</small><b>{departments.length}</b></article><article><small>CODEX</small><b>{codexThread?"ON":"LOCAL"}</b></article><article><small>NHIỆM VỤ</small><b>—</b></article><article><small>HOÀN THÀNH</small><b>—</b></article></div><small className="admin-not-live">CHƯA CÓ DỮ LIỆU HIỆU SUẤT THỰC TẾ</small></div>}
           {adminSection==="knowledge" && <div className="admin-content-body"><p className="admin-section-intro">Thư viện tri thức cục bộ sẽ được nối với các Agent cài trên máy thông qua Codex runtime.</p><div className="admin-empty-state"><span>◇</span><b>CHƯA KẾT NỐI THƯ VIỆN LOCAL</b><small>Hiện tại văn phòng chỉ chạy mô phỏng giao diện. Việc đọc tài liệu và sử dụng kỹ năng do các Agent local đảm nhiệm khi được kết nối.</small></div></div>}
-          {adminSection==="history" && <div className="admin-content-body"><p className="admin-section-intro">Các nhiệm vụ hoàn thành trong ngày hôm nay · {todayTasks.length} nhiệm vụ.</p>{todayTasks.length===0?<div className="admin-empty-state"><span>◷</span><b>Chưa có nhiệm vụ hoàn thành hôm nay</b><small>Kết quả hoàn thành sẽ được lưu tại đây trên thiết bị này.</small></div>:<div className="boss-task-list">{todayTasks.map((task)=><article key={task.id}><div className="boss-task-top"><b>{task.title}</b><span>{task.status==="cancelled"?"ĐÃ HUỶ":"HOÀN THÀNH"}</span></div><p>{task.summary}</p><small>{task.mode.toUpperCase()} · {new Date(task.completedAt??task.createdAt).toLocaleTimeString("vi-VN",{hour12:false})}</small></article>)}</div>}</div>}{adminSection==="settings" && <div className="admin-content-body"><p className="admin-section-intro">Thiết lập môi trường vận hành và kết nối.</p><article className="admin-setting-row simulation-setting"><div><b>Chế độ giả lập Agent</b><span>{simulationEnabled?"Đang chạy luồng công việc mô phỏng trên giao diện.":"Chạy thử quy trình mà không gọi Codex hoặc dịch vụ bên ngoài."}</span></div><button className={simulationEnabled?"simulation-toggle is-on":"simulation-toggle"} onClick={()=>setSimulationEnabled((value)=>!value)} aria-pressed={simulationEnabled}>{simulationEnabled?"ĐANG BẬT":"BẬT GIẢ LẬP"}</button></article><article className="admin-setting-row"><div><b>Chế độ hiện tại</b><span>Giao diện quản trị · Local</span></div><small>{simulationEnabled?"SIMULATION":"LOCAL"}</small></article><article className="admin-setting-row"><div><b>Kết nối Codex</b><span>{codexThread?"Đã có phiên kết nối":"Chưa kết nối trong môi trường web"}</span></div><small>{codexThread?"ON":"OFF"}</small></article><article className="admin-setting-row"><div><b>Workflow Engine</b><span>Đang chạy chuỗi phân công theo từng Agent trong chế độ Simulation</span></div><small>PLANNED</small></article><small className="admin-not-live">CÁC THIẾT LẬP KẾT NỐI CHƯA ĐƯỢC THAY ĐỔI</small></div>}
-          <footer className="admin-content-footer">AVP AI OFFICE <span>ADMIN WORKSPACE</span></footer>
+          {adminSection==="history" && <div className="admin-content-body"><p className="admin-section-intro">Các nhiệm vụ hoàn thành trong ngày hôm nay · {todayTasks.length} nhiệm vụ.</p>{todayTasks.length===0?<div className="admin-empty-state"><span>◷</span><b>Chưa có nhiệm vụ hoàn thành hôm nay</b><small>Kết quả hoàn thành sẽ được lưu tại đây trên thiết bị này.</small></div>:<div className="boss-task-list">{todayTasks.map((task)=><article key={task.id}><div className="boss-task-top"><b>{task.title}</b><span>{task.status==="cancelled"?"ĐÃ HUỶ":"HOÀN THÀNH"}</span></div><p>{task.summary}</p><small>{task.mode.toUpperCase()} · {new Date(task.completedAt??task.createdAt).toLocaleTimeString("vi-VN",{hour12:false})}</small></article>)}</div>}</div>}{adminSection==="settings" && <div className="admin-content-body runtime-center">
+            <p className="admin-section-intro">Trung tâm kết nối runtime. Chọn máy chủ cho từng luồng; chỉ xác nhận kết nối khi runtime thực tế phản hồi.</p>
+            <section className="runtime-lane-card">
+              <div className="runtime-lane-heading"><div><b>NORMAL · CHATGPT ĐĂNG NHẬP</b><small>Máy chính: Doãn · Máy tiếp quản: Tuấn</small></div><span className="runtime-state">CHƯA XÁC MINH</span></div>
+              <div className="runtime-machine-pair"><div><b>DOÃN · PC 1</b><strong>MÁY CHÍNH</strong><small>ASUS K45VD</small></div><span>→</span><div><b>TUẤN · PC 2</b><strong>MÁY DỰ PHÒNG</strong><small>Lenovo 20Q1S3RK00</small></div></div>
+              <button className="runtime-connect-button" onClick={()=>setRuntimeConfirm("normal")}>KẾT NỐI NORMAL</button>
+            </section>
+            <section className="runtime-lane-card">
+              <div className="runtime-lane-heading"><div><b>CODEX · APP SERVER</b><small>Máy chính: Tuấn · Máy tiếp quản: Doãn</small></div><span className="runtime-state">{codexThread?"PHIÊN CỤC BỘ ĐÃ MỞ":"CHƯA XÁC MINH"}</span></div>
+              <div className="runtime-machine-pair"><div><b>TUẤN · PC 2</b><strong>MÁY CHÍNH</strong><small>Lenovo 20Q1S3RK00</small></div><span>→</span><div><b>DOÃN · PC 1</b><strong>MÁY DỰ PHÒNG</strong><small>ASUS K45VD</small></div></div>
+              <button className="runtime-connect-button" onClick={()=>setRuntimeConfirm("codex")}>KẾT NỐI CODEX</button>
+            </section>
+            <section className="runtime-machines"><b>TRẠNG THÁI HAI MÁY</b>
+              <div><span>DOÃN · PC 1</span><small>{isTauri()?"Desktop hiện tại · heartbeat máy kia chưa được xác minh":"Chưa nhận heartbeat xác thực từ Desktop"}</small></div>
+              <div><span>TUẤN · PC 2</span><small>Chưa nhận heartbeat xác thực từ máy còn lại</small></div>
+            </section>
+            {isTauri()&&<section className="runtime-machines"><b>GHÉP ĐÔI MÁY CÒN LẠI</b><small>Mã dùng một lần; máy nhận phải được chủ máy xác nhận tại Desktop.</small>
+              {remotePairCode&&<strong className="runtime-pair-code">{remotePairCode}</strong>}
+              <button className="runtime-connect-button" onClick={async()=>{try{const code=await invoke<string>("remote_pairing_create_code");setRemotePairCode(code);setRemotePendingPair(null);setRuntimeActionMessage("Mã ghép đôi có hiệu lực 90 giây. Nhập mã trên Desktop còn lại.");}catch(error){setRuntimeActionMessage("Không tạo được mã ghép đôi: "+String(error));}}}>TẠO MÃ GHÉP ĐÔI</button>
+              {remotePendingPair&&<div className="runtime-pending-pair"><b>YÊU CẦU ĐANG CHỜ XÁC NHẬN</b><span>{remotePendingPair.clientName}</span><small>{remotePendingPair.requestId}</small><div className="runtime-dialog-actions">
+                <button onClick={async()=>{try{await invoke("remote_pairing_deny",{requestId:remotePendingPair.requestId});setRemotePendingPair(null);setRuntimeActionMessage("Đã từ chối yêu cầu ghép đôi.");}catch(error){setRuntimeActionMessage(String(error));}}}>TỪ CHỐI</button>
+                <button className="runtime-connect-button" onClick={async()=>{try{await invoke("remote_pairing_approve",{requestId:remotePendingPair.requestId});setRemotePendingPair(null);setRemotePairCode(null);setRuntimeActionMessage("Đã phê duyệt. Chờ máy kia hoàn tất xác nhận phiên.");}catch(error){setRuntimeActionMessage("Không phê duyệt được: "+String(error));}}}>CHẤP THUẬN</button>
+              </div></div>}
+            </section>}
+            {runtimeActionMessage&&<p className="runtime-action-message" role="status">{runtimeActionMessage}</p>}
+            {runtimeConfirm&&<div className="runtime-confirm-backdrop" role="presentation"><section className="runtime-confirm-dialog" role="dialog" aria-modal="true" aria-labelledby="runtime-confirm-title">
+              <span className="runtime-dialog-kicker">AVP · XÁC NHẬN KẾT NỐI</span><h3 id="runtime-confirm-title">{runtimeConfirm==="normal"?"Kết nối NORMAL · ChatGPT":"Kết nối CODEX · App Server"}</h3>
+              <p>{runtimeConfirm==="normal"?"NORMAL dùng phiên ChatGPT đăng nhập hợp lệ trên Doãn; Tuấn là máy tiếp quản khi Doãn gặp lỗi.":"CODEX ưu tiên phiên App Server trên Tuấn; Doãn chỉ tiếp quản khi Tuấn gặp lỗi và Chủ nhân xác nhận."}</p>
+              <p className="runtime-dialog-warning">Xác nhận này không tự ghép đôi hoặc chứng minh máy kia online. Chỉ heartbeat và kiểm tra runtime thực tế mới được đánh dấu kết nối thành công. Không tự động chuyển máy.</p>
+              <div className="runtime-dialog-actions"><button onClick={()=>setRuntimeConfirm(null)} disabled={runtimeActionBusy}>QUAY LẠI</button>
+                <button className="runtime-connect-button" disabled={runtimeActionBusy} onClick={async()=>{setRuntimeActionBusy(true);setRuntimeActionMessage("");try{
+                  if(runtimeConfirm==="codex"){if(!isTauri())throw new Error("Mở AVP Desktop trên máy cần kết nối Codex.");const thread=await invoke<string>("codex_connect");setCodexThread(thread);setRuntimeActionMessage("Đã mở phiên Codex cục bộ trên Desktop hiện tại. Máy còn lại chưa được xác minh.");}
+                  else throw new Error("NORMAL signed-in ChatGPT adapter chưa được triển khai. Không dùng API key, cookie hoặc giả lập đăng nhập.");
+                }catch(error){setRuntimeActionMessage(String(error));}finally{setRuntimeActionBusy(false);setRuntimeConfirm(null);}}}>{runtimeActionBusy?"ĐANG KẾT NỐI…":"XÁC NHẬN"}</button>
+              </div></section></div>}
+          </div>}<footer className="admin-content-footer">AVP AI OFFICE <span>ADMIN WORKSPACE</span></footer>
         </section></div>}
       </aside>}
       {page === "office" && compact && <aside className="live-operations-panel" aria-label="Giám sát hoạt động Agent">
