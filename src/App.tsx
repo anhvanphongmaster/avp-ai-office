@@ -103,6 +103,12 @@ export default function App() {
     setCleaningJob({cycleKey:Date.now(),agent:CLEANING_ORDER[index],phase:"pickup",zoneIndex:0});
     setPendingCleaningStart(false);
   };
+  // Automatically start a cleaning rotation whenever the office is idle.
+  // This covers the initial empty office and the transition after all tasks finish.
+  useEffect(()=>{
+    if(activeTasks.length!==0 || cleaningJob || cleaningHeld || pendingCleaningStart)return;
+    startCleaningTurn(cleaningOrderIndex);
+  },[activeTasks.length,cleaningJob,cleaningHeld,pendingCleaningStart,cleaningOrderIndex]);
   // Shared FIFO/priority scheduler: at most one simulation stage may execute at once.
   useEffect(()=>{
     if(!simulationEnabled || simulationJobs.length>0)return;
