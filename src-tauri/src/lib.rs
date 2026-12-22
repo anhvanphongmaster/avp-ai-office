@@ -232,8 +232,27 @@ fn desktop_tasks_cancel(
 }
 
 #[tauri::command]
-fn desktop_tasks_update(task: Value, store: State<'_, DesktopTaskStore>) -> Result<u64, String> {
-    store.update_task(task)
+fn desktop_tasks_patch(
+    task_id: String,
+    status: Option<String>,
+    progress: Option<u64>,
+    summary: Option<String>,
+    boss_analysis: Option<String>,
+    selected_agents: Option<Vec<String>>,
+    workflow_plan: Option<String>,
+    completed_at: Option<String>,
+    store: State<'_, DesktopTaskStore>,
+) -> Result<u64, String> {
+    store.patch_task(
+        &task_id,
+        status,
+        progress,
+        summary,
+        boss_analysis,
+        selected_agents,
+        workflow_plan,
+        completed_at,
+    )
 }
 
 #[tauri::command]
@@ -266,7 +285,7 @@ pub fn run() {
             desktop_tasks_create,
             desktop_tasks_prioritize,
             desktop_tasks_cancel,
-            desktop_tasks_update,
+            desktop_tasks_patch,
             desktop_tasks_import_legacy
         ])
         .run(tauri::generate_context!())
