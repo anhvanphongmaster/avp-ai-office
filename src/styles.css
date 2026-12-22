@@ -440,3 +440,42 @@
     right:12px!important;
   }
 }
+
+
+/* AI first-person projection toggle and focused-view reticle */
+.ai-view-toggle{
+  position:fixed;z-index:42;top:18px;left:22px;width:54px;height:54px;
+  display:grid;place-items:center;border:1px solid #72e2c4a6;border-radius:14px;
+  background:linear-gradient(135deg,#101e27ed,#080f18ed);color:#baf8e2;
+  box-shadow:0 8px 28px #0007;cursor:pointer;transition:border-color .2s,box-shadow .2s,transform .2s;
+}
+.ai-view-toggle svg{width:38px;height:38px;filter:drop-shadow(0 0 7px #ff1d4033)}
+.ai-view-toggle:hover{border-color:#ff405b;box-shadow:0 0 22px #ff274633,0 8px 28px #0008;transform:translateY(-1px)}
+.ai-view-toggle.is-active{border-color:#ff405b;background:linear-gradient(135deg,#35101a,#0a111b);box-shadow:0 0 19px #ff25444a,inset 0 0 12px #ff25441c}
+.ai-view-toggle.is-active svg{filter:drop-shadow(0 0 9px #ff1d40a6)}
+.office-app:has(.avp-dialog-backdrop) .ai-view-toggle{display:none!important}
+.compact-mode .ai-view-toggle{display:none!important}
+.ai-view-reticle{
+  position:fixed;z-index:48;left:50%;top:50%;width:16px;height:16px;
+  transform:translate(-50%,-50%);pointer-events:none;opacity:.9;
+}
+.ai-view-reticle:before,.ai-view-reticle:after{
+  content:"";position:absolute;left:50%;top:50%;background:#dffeff;
+  box-shadow:0 0 7px #51e9ff;transform:translate(-50%,-50%);
+}
+.ai-view-reticle:before{width:1px;height:14px}
+.ai-view-reticle:after{width:14px;height:1px}
+.ai-view-hint{
+  position:fixed;z-index:48;left:50%;bottom:max(16px,env(safe-area-inset-bottom));
+  transform:translateX(-50%);padding:8px 13px;border:1px solid #ff3c5848;
+  border-radius:8px;background:#070b12d9;color:#f0c2ca;
+  font:800 9px/1.2 ui-monospace,monospace;letter-spacing:.8px;
+  pointer-events:none;white-space:nowrap;backdrop-filter:blur(8px);
+}
+.ai-view-hint span{margin-left:12px;color:#91adb8}
+@media(max-width:700px){
+  .ai-view-toggle{top:12px;left:12px;width:46px;height:46px}
+  .ai-view-toggle svg{width:32px;height:32px}
+  .ai-view-hint{max-width:calc(100vw - 18px);white-space:normal;text-align:center;font-size:8px}
+  .ai-view-hint span{display:inline-block;margin:5px 4px 0}
+}
