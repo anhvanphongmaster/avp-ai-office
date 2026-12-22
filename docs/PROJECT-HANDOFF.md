@@ -28,7 +28,7 @@
 - PC 1 is a subordinate Support Worker for bounded deterministic tasks: file inventory/metadata, bounded CSV/Excel preprocessing and validation, non-secret log collection, image resize/thumbnail/compression, explicitly selected artifact/checkpoint backups, and lightweight health probes.
 - AI reasoning, Codex coding, final decisions, cross-agent orchestration and final approval remain on PC 2. PC 1 must not initially run another AI model/Codex or arbitrary shell jobs.
 - Start with one support job at a time and benchmark before increasing concurrency; this is a conservative rollout setting, not measured capacity.
-- Existing global maximum of 5 active tasks remains owned by PC 2. PC 1 child assignments do not add user-visible global tasks.
+- Preserve the confirmed separate admission pools: Normal 5 + Codex 3 = 8 theoretical admitted active tasks, not 8 simultaneous executions. Current execution concurrency is Normal 0 until an approved runtime exists and Codex 1 under the serialized app-server integration. Over-capacity tasks remain in bounded `waiting_capacity` and never silently auto-start. PC 1 support jobs are child assignments under admitted parent tasks; they do not consume additional user-visible pool slots.
 - PC 1 offline must not stop PC 2's primary work. PC 2 offline means AVP task control/execution unavailable; PC 1 must not fail over or create a second queue.
 - No third PC. No public ingress, Funnel, port forwarding, public RDP, arbitrary shell/filesystem endpoint or raw Codex app-server proxy. Require private Tailscale, app-level pairing/auth, short-lived sessions, scoped authorization, replay protection and revocation. Never copy Codex credentials to PC 1.
 - Normal AI provider eligibility/licensing remains a separate hard gate; no paid API fallback. Existing Simulation is not a real AI runtime.
@@ -47,21 +47,24 @@
 - Phone Control UI branch: `feature/phone-control-ui`, commit `e81236a28b990903a3a38cc65428f17a2f2c5b43`; CI PASS run https://github.com/anhvanphongmaster/avp-ai-office/actions/runs/51033503701; draft PR #2 open. Desktop bridge/pairing and actual connectivity remain unimplemented.
 - Task Store Phase 1 branch: `feature/desktop-task-store-phase1`; code commit `219c18a5f59efb8e360222d11b389e5eff63a61a`; CI PASS run https://github.com/anhvanphongmaster/avp-ai-office/actions/runs/51030576415. Review and real Windows migration/recovery verification remain pending; do not merge yet.
 - Phase 1 is a native Desktop snapshot store with Windows DPAPI, validation/recovery and React integration; it is not yet the final backend-owned scheduler.
-- The Phase 2 task-service contract is design-only on its own feature branch; audit its live location/branch before relying on it.
+- Phase 2 task-service implementation exists on `feature/desktop-task-service-phase2`; its contract is `docs/DESKTOP-TASK-SERVICE-PHASE2-CONTRACT.md`. It removes full-snapshot save IPC and adds native per-record create/update, but `desktop_tasks_update` still accepts a complete record and is not a finished runtime-authoritative scheduler. Implementation commit `a74c08c7c267e3520faa6aef05e82d6cac6bb575` has failing Windows CI run `51057596816` (frontend build passed, Rust formatting failed, Rust tests skipped). Later UI commits on that branch also fail CI; do not merge based on current evidence.
 - No authenticated phone bridge, PC-to-PC support-worker bridge, pairing/session service, delegation, or real dual-PC execution is implemented.
 - New shared-load architecture branch: `feature/two-pc-shared-load`.
 - Architecture document commit: `b4bf6fb1d9fd996225cf58cebf4620c9d106ca0d`.
 - Shared-load checkpoint commit: `803a777fb83c98859a5b6906089ba08ed4270b73`.
-- CI for the shared-load docs branch has not been run/verified. No application code or production deployment changed.
+- Shared-load task-service audit: `docs/audits/2026-12-22-desktop-task-service-shared-load-audit.md`. The audit is documentation-only; no application code or production deployment changed. CI for the shared-load docs branch has not been run/verified.
 
 ## Current next action
-1. Audit Task Store Phase 1 code and the Phase 2 contract against the selected topology: PC 2 must own one durable authoritative task service.
-2. Identify required changes to keep task state on PC 2 and represent PC 1 support work as child assignments.
-3. Define the typed support-worker protocol and security tests before implementing remote mutations.
-4. Implement the narrow PC 1 worker only after native task ownership and validation boundaries are sound.
-5. Add authenticated PC 2 Web/iPhone bridge and private Tailscale routing only after security tests pass.
+1. Repair Phase 2 Rust formatting and obtain passing Windows CI on the exact task-service implementation commit; keep unrelated UI commits out of the task-service integration.
+2. Replace complete-record `desktop_tasks_update` with field-specific native intents and runtime-authoritative state transitions.
+3. Implement safe cancellation, runtime claim/result authority, restart recovery, and parent/subtask/support-assignment records on PC 2.
+4. Add PC 1's narrow typed Support Worker only after the native service and security tests pass.
+5. Add authenticated PC 2 Web/iPhone bridge and private Tailscale routing only after pairing, revocation, origin validation and negative tests pass.
 6. Validate online/offline, restart, duplicate delivery, cancellation, revocation, workspace escape denial, backup/restore and measured PC 1 resource limits on actual laptops.
 7. Resolve Normal runtime provider eligibility/licensing before integrating any provider.
+
+## Latest audit
+- Desktop Task Service shared-load audit: `docs/audits/2026-12-22-desktop-task-service-shared-load-audit.md`.
 
 ## Latest checkpoint
 - Two-PC shared-load topology: `docs/checkpoints/2026-12-22-two-pc-shared-load.md`
