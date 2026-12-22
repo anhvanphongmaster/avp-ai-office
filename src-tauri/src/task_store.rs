@@ -1015,10 +1015,11 @@ mod tests {
         store.create_task(task("running-task", "queued", 1)).unwrap();
         store.create_task(task("cancel-task", "queued", 2)).unwrap();
 
-        let mut running = task("running-task", "running", 1);
-        store.update_task(running.clone()).unwrap();
-        let mut cancel_requested = task("cancel-task", "cancel_requested", 2);
-        store.update_task(cancel_requested.clone()).unwrap();
+        let running = task("running-task", "running", 1);
+        store.update_task(running).unwrap();
+        let cancel_running = task("cancel-task", "running", 2);
+        store.update_task(cancel_running).unwrap();
+        store.cancel_task("cancel-task").unwrap();
         drop(store);
 
         let reopened = DesktopTaskStore::open(directory.clone()).expect("store reopens");
