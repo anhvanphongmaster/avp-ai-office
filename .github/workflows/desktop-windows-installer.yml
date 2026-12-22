@@ -1,6 +1,10 @@
 name: AVP Desktop Windows Installer
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/desktop-windows-installer.yml"
   workflow_dispatch:
     inputs:
       tag_name:
@@ -41,8 +45,8 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
-          tagName: ${{ inputs.tag_name }}
-          releaseName: "AVP AI OFFICE ${{ inputs.tag_name }}"
+          tagName: ${{ inputs.tag_name || 'desktop-preview-3' }}
+          releaseName: "AVP AI OFFICE ${{ inputs.tag_name || 'desktop-preview-3' }}"
           releaseBody: |
             Windows desktop installer for AVP AI OFFICE.
             Built from the main branch after the relative asset path fix.
