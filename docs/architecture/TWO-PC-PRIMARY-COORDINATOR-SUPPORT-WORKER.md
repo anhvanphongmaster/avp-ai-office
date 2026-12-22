@@ -1,7 +1,7 @@
 # Two-PC Shared-Load Topology — Primary PC 2 + Support Worker PC 1
 
 Date: 2026-12-22
-Status: User-approved architecture direction; documentation only; implementation not started.
+Status: User-approved architecture direction; implementation not started. Task-service reconciliation findings are recorded in `docs/audits/2026-12-22-desktop-task-service-shared-load-audit.md`.
 Repository: anhvanphongmaster/avp-ai-office
 Supersedes: `docs/architecture/TWO-PC-NORMAL-COORDINATOR-CODEX-WORKER.md` for the selected hardware deployment. The older document remains immutable history.
 
@@ -55,7 +55,7 @@ PC 1 must not initially run a second AI model, Codex, arbitrary shell jobs, unre
 - PC 1 validates the envelope, executes only the allowlisted operation, and returns status plus output manifest/checksums.
 - PC 2 validates outputs and decides whether to incorporate them. PC 1 cannot mark the parent task complete.
 - AI reasoning, Codex coding, final decisions, cross-agent orchestration and final report approval remain on PC 2.
-- Keep the existing global limit of 5 active tasks on PC 2. Delegated support jobs are child assignments of those tasks, not extra user-visible tasks.
+- Preserve the confirmed split admission pools from `docs/DESKTOP-TASK-SERVICE-PHASE2-CONTRACT.md`: Normal admission limit 5 and Codex admission limit 3 (8 theoretical admitted tasks, not 8 simultaneous executions). Current execution concurrency is Normal 0 until an approved runtime exists and Codex 1 under the current serialized app-server integration. Tasks beyond admission capacity stay in bounded `waiting_capacity` and do not silently auto-start. PC 1 support jobs are child assignments attached to an admitted parent task; they do not add user-visible task admissions or change either pool limit.
 
 ## Security and network
 
