@@ -25,7 +25,8 @@ The Web build remains unchanged in this phase and continues to use browser-local
 - Keeps the latest 20 snapshot files for local recovery.
 - Windows storage is encrypted/decrypted with the Windows Data Protection API (DPAPI) in the current user's security context. There is no plaintext fallback on non-Windows targets; this phase is explicitly Windows Desktop only.
 - The store validates object shape, unique IDs, allowed modes/statuses, required fields, prompt size, monotonic progress, immutable task identity fields, append-only history, legal status transitions, and the five-active-task limit.
-- Legacy Desktop task data is imported from `avp-boss-tasks-v1` only when the native store is empty. The browser key is not deleted during migration.
+- Legacy Desktop task data is imported from `avp-boss-tasks-v1` only when the native store is empty. Repeating the same migration request is idempotent; a different legacy snapshot is rejected once Desktop storage has data. The browser key is not deleted during migration.
+- A snapshot is capped at 20 MiB; task count is capped at 10,000 and prompt size at 100 KiB.
 
 ### Restart behaviour
 
