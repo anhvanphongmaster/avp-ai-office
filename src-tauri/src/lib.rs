@@ -138,10 +138,8 @@ fn codex_connect(app: AppHandle, bridge: State<'_, CodexBridge>) -> Result<Strin
                     event.get("method").and_then(Value::as_str) == Some("turn/completed");
                 let is_turn_start_error = event.get("id").and_then(Value::as_u64) == Some(2)
                     && event.get("error").is_some();
-                let correlated_task_id = active_task_id
-                    .lock()
-                    .ok()
-                    .and_then(|active| active.clone());
+                let correlated_task_id =
+                    active_task_id.lock().ok().and_then(|active| active.clone());
                 if let Some(task_id) = correlated_task_id.as_ref() {
                     if let Some(object) = event.as_object_mut() {
                         object.insert("avpTaskId".into(), Value::String(task_id.clone()));
@@ -163,9 +161,10 @@ fn codex_connect(app: AppHandle, bridge: State<'_, CodexBridge>) -> Result<Strin
                             .and_then(Value::as_array)
                             .and_then(|items| {
                                 items.iter().find_map(|item| {
-                                    (item.get("type").and_then(Value::as_str) == Some("agentMessage"))
-                                        .then(|| item.get("text").and_then(Value::as_str))
-                                        .flatten()
+                                    (item.get("type").and_then(Value::as_str)
+                                        == Some("agentMessage"))
+                                    .then(|| item.get("text").and_then(Value::as_str))
+                                    .flatten()
                                 })
                             })
                             .map(str::to_string);
