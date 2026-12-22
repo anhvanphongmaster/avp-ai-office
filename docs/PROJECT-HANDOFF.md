@@ -73,6 +73,7 @@
 - Desktop Task Service shared-load audit: `docs/audits/2026-12-22-desktop-task-service-shared-load-audit.md`.
 
 ## Latest checkpoint
+- Machine aliases Tuấn / Doãn: `docs/checkpoints/2026-12-22-machine-aliases-tuan-doan.md`.
 - Task Service shared-load audit: `docs/checkpoints/2026-12-22-task-service-shared-load-audit.md`.
 - Two-PC shared-load topology: `docs/checkpoints/2026-12-22-two-pc-shared-load.md`
 - Previous two-PC topology (historical): `docs/checkpoints/2026-12-22-two-pc-runtime-topology.md`
