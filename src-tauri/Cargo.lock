@@ -1216,6 +1216,7 @@ dependencies = [
  "futures-core",
  "http",
  "http-body",
+ "httpdate",
  "httparse",
  "itoa",
  "pin-project-lite",
