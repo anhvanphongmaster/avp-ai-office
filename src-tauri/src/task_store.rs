@@ -1,0 +1,542 @@
+use serde_json::{json, Value};
+use std::{
+    collections::{HashMap, HashSet},
+    fs::{self, File, OpenOptions},
+    io::Write,
+    path::{Path, PathBuf},
+    sync::Mutex,
+    time::{SystemTime, UNIX_EPOCH},
+};
+
+const SCHEMA_VERSION: u64 = 1;
+const SNAPSHOT_PREFIX: &str = "tasks-v1-";
+const SNAPSHOT_SUFFIX: &str = ".avptask";
+const MAX_ACTIVE_TASKS: usize = 5;
+const MAX_TOTAL_TASKS: usize = 10_000;
+const MAX_PROMPT_BYTES: usize = 100_000;
+const SNAPSHOTS_TO_KEEP: usize = 20;
+const DPAPI_MAGIC: &[u8] = b"AVP-TASK-STORE-DPAPI-V1\n";
+
+struct StoreState {
+    tasks: Vec<Value>,
+    revision: u64,
+    next_revision: u64,
+}
+
+pub struct DesktopTaskStore {
+    directory: PathBuf,
+    state: Mutex<StoreState>,
+}
+
+impl DesktopTaskStore {
+    pub fn open(app_data_dir: PathBuf) -> Result<Self, String> {
+        let directory = app_data_dir.join("task-store");
+        fs::create_dir_all(&directory)
+            .map_err(|error| format!("Không tạo được thư mục Task Store: {error}"))?;
+
+        let mut revisions = fs::read_dir(&directory)
+            .map_err(|error| format!("Không đọc được thư mục Task Store: {error}"))?
+            .filter_map(Result::ok)
+            .filter_map(|entry| revision_from_path(&entry.path()))
+            .collect::<Vec<_>>();
+        revisions.sort_unstable();
+        revisions.dedup();
+
+        let mut loaded: Option<(u64, Vec<Value>)> = None;
+        for revision in revisions.iter().rev().copied() {
+            let path = snapshot_path(&directory, revision);
+            let bytes = match fs::read(&path) {
+                Ok(bytes) => bytes,
+                Err(_) => continue,
+            };
+            let plaintext = match decrypt_store_bytes(&bytes) {
+                Ok(value) => value,
+                Err(_) => continue,
+            };
+            let envelope: Value = match serde_json::from_slice(&plaintext) {
+                Ok(value) => value,
+                Err(_) => continue,
+            };
+            let schema = envelope.get("schemaVersion").and_then(Value::as_u64).unwrap_or(0);
+            if schema > SCHEMA_VERSION {
+                return Err(format!(
+                    "Task Store được tạo bởi schema mới hơn ({}). AVP từ chối ghi đè dữ liệu.",
+                    schema
+                ));
+            }
+            if schema != SCHEMA_VERSION
+                || envelope.get("revision").and_then(Value::as_u64) != Some(revision)
+            {
+                continue;
+            }
+            let tasks = match envelope.get("tasks").and_then(Value::as_array) {
+                Some(tasks) => tasks.clone(),
+                None => continue,
+            };
+            if validate_task_shape(&tasks).is_err() {
+                continue;
+            }
+            loaded = Some((revision, tasks));
+            break;
+        }
+
+        let max_revision = revisions.last().copied().unwrap_or(0);
+        let (revision, tasks) = match loaded {
+            Some(value) => value,
+            None if revisions.is_empty() => (0, Vec::new()),
+            None => {
+                return Err(
+                    "Không tìm thấy snapshot Task Store hợp lệ. Dữ liệu gốc được giữ nguyên; AVP không tự tạo kho rỗng."
+                        .into(),
+                );
+            }
+        };
+
+        Ok(Self {
+            directory,
+            state: Mutex::new(StoreState {
+                tasks,
+                revision,
+                next_revision: max_revision.saturating_add(1).max(1),
+            }),
+        })
+    }
+
+    pub fn load_tasks(&self) -> Result<Vec<Value>, String> {
+        let state = self.state.lock().map_err(|_| "Task Store lock bị lỗi")?;
+        Ok(state.tasks.clone())
+    }
+
+    pub fn import_legacy_tasks(&self, tasks: Vec<Value>) -> Result<Vec<Value>, String> {
+        validate_task_shape(&tasks)?;
+        let mut state = self.state.lock().map_err(|_| "Task Store lock bị lỗi")?;
+        if state.revision != 0 || !state.tasks.is_empty() {
+            return Err("Chỉ được nhập dữ liệu localStorage khi Task Store Desktop còn trống.".into());
+        }
+        if tasks.is_empty() {
+            return Ok(Vec::new());
+        }
+        persist_snapshot(&self.directory, state.next_revision, &tasks)?;
+        state.revision = state.next_revision;
+        state.next_revision = state.next_revision.saturating_add(1);
+        state.tasks = tasks;
+        prune_snapshots(&self.directory);
+        Ok(state.tasks.clone())
+    }
+
+    pub fn save_tasks(&self, tasks: Vec<Value>) -> Result<u64, String> {
+        validate_task_shape(&tasks)?;
+        let mut state = self.state.lock().map_err(|_| "Task Store lock bị lỗi")?;
+        validate_task_transition(&state.tasks, &tasks)?;
+
+        // Do not create a meaningless empty file on first launch. This also
+        // leaves the one-time legacy migration path available until real data exists.
+        if state.revision == 0 && state.tasks.is_empty() && tasks.is_empty() {
+            return Ok(0);
+        }
+
+        let revision = state.next_revision;
+        persist_snapshot(&self.directory, revision, &tasks)?;
+        state.tasks = tasks;
+        state.revision = revision;
+        state.next_revision = revision.saturating_add(1);
+        prune_snapshots(&self.directory);
+        Ok(revision)
+    }
+}
+
+fn snapshot_path(directory: &Path, revision: u64) -> PathBuf {
+    directory.join(format!("{SNAPSHOT_PREFIX}{revision:020}{SNAPSHOT_SUFFIX}"))
+}
+
+fn revision_from_path(path: &Path) -> Option<u64> {
+    let name = path.file_name()?.to_str()?;
+    let number = name.strip_prefix(SNAPSHOT_PREFIX)?.strip_suffix(SNAPSHOT_SUFFIX)?;
+    number.parse().ok()
+}
+
+fn persist_snapshot(directory: &Path, revision: u64, tasks: &[Value]) -> Result<(), String> {
+    let path = snapshot_path(directory, revision);
+    let envelope = json!({
+        "schemaVersion": SCHEMA_VERSION,
+        "revision": revision,
+        "savedAtUnixSeconds": SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap_or_default()
+            .as_secs(),
+        "tasks": tasks,
+    });
+    let plaintext = serde_json::to_vec(&envelope)
+        .map_err(|error| format!("Không mã hóa được snapshot JSON: {error}"))?;
+    let protected = encrypt_store_bytes(&plaintext)?;
+    let mut file = OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(&path)
+        .map_err(|error| format!("Không tạo được snapshot mới: {error}"))?;
+    if let Err(error) = file.write_all(&protected).and_then(|_| file.sync_all()) {
+        let _ = fs::remove_file(&path);
+        return Err(format!("Không ghi bền vững được snapshot: {error}"));
+    }
+    Ok(())
+}
+
+fn prune_snapshots(directory: &Path) {
+    let mut entries = match fs::read_dir(directory) {
+        Ok(entries) => entries
+            .filter_map(Result::ok)
+            .filter_map(|entry| {
+                let path = entry.path();
+                revision_from_path(&path).map(|revision| (revision, path))
+            })
+            .collect::<Vec<_>>(),
+        Err(_) => return,
+    };
+    entries.sort_by_key(|entry| entry.0);
+    let remove_count = entries.len().saturating_sub(SNAPSHOTS_TO_KEEP);
+    for (_, path) in entries.into_iter().take(remove_count) {
+        let _ = fs::remove_file(path);
+    }
+}
+
+fn validate_task_shape(tasks: &[Value]) -> Result<(), String> {
+    if tasks.len() > MAX_TOTAL_TASKS {
+        return Err(format!("Task Store vượt giới hạn {MAX_TOTAL_TASKS} bản ghi."));
+    }
+
+    let mut ids = HashSet::with_capacity(tasks.len());
+    let mut active_count = 0usize;
+
+    for task in tasks {
+        let object = task.as_object().ok_or("Mỗi task phải là một JSON object.")?;
+        let id = required_string(object, "id")?;
+        let title = required_string(object, "title")?;
+        let prompt = required_string(object, "prompt")?;
+        let summary = required_string(object, "summary")?;
+        let mode = required_string(object, "mode")?;
+        let status = required_string(object, "status")?;
+        let created_at = required_string(object, "createdAt")?;
+
+        if id.len() > 128 || title.len() > 256 || summary.len() > 2_000 {
+            return Err("Task chứa ID, tiêu đề hoặc tóm tắt vượt giới hạn.".into());
+        }
+        if prompt.is_empty() || prompt.len() > MAX_PROMPT_BYTES {
+            return Err(format!("Prompt phải có nội dung và không vượt {MAX_PROMPT_BYTES} byte."));
+        }
+        if created_at.len() > 64 {
+            return Err("createdAt không hợp lệ.".into());
+        }
+        if !matches!(mode, "simulation" | "local" | "codex") {
+            return Err("Task mode không được hỗ trợ.".into());
+        }
+        if !matches!(
+            status,
+            "queued" | "running" | "completed" | "failed" | "cancelled" | "interrupted"
+        ) {
+            return Err("Task status không được hỗ trợ.".into());
+        }
+        if !object.get("priority").and_then(Value::as_bool).is_some() {
+            return Err("Task priority phải là boolean.".into());
+        }
+        if object.get("progress").and_then(Value::as_u64).is_none() {
+            return Err("Task progress phải là số nguyên không âm.".into());
+        }
+        if !ids.insert(id.to_string()) {
+            return Err("Phát hiện task ID trùng lặp.".into());
+        }
+        if matches!(status, "queued" | "running") {
+            active_count += 1;
+        }
+    }
+
+    if active_count > MAX_ACTIVE_TASKS {
+        return Err(format!(
+            "Desktop từ chối snapshot có {active_count} task hoạt động; giới hạn là {MAX_ACTIVE_TASKS}."
+        ));
+    }
+    Ok(())
+}
+
+fn required_string<'a>(
+    object: &'a serde_json::Map<String, Value>,
+    key: &str,
+) -> Result<&'a str, String> {
+    object
+        .get(key)
+        .and_then(Value::as_str)
+        .filter(|value| !value.trim().is_empty())
+        .ok_or_else(|| format!("Thiếu trường chuỗi bắt buộc: {key}"))
+}
+
+fn validate_task_transition(current: &[Value], proposed: &[Value]) -> Result<(), String> {
+    let current_by_id = current
+        .iter()
+        .filter_map(|task| Some((task.get("id")?.as_str()?, task)))
+        .collect::<HashMap<_, _>>();
+
+    let proposed_ids = proposed
+        .iter()
+        .filter_map(|task| task.get("id").and_then(Value::as_str))
+        .collect::<HashSet<_>>();
+
+    if current_by_id.keys().any(|id| !proposed_ids.contains(id)) {
+        return Err("Không được xóa task khỏi lịch sử Desktop Task Store.".into());
+    }
+
+    for next in proposed {
+        let next_object = next.as_object().ok_or("Task phải là object.")?;
+        let id = required_string(next_object, "id")?;
+        let Some(previous) = current_by_id.get(id) else {
+            if next.get("status").and_then(Value::as_str) != Some("queued") {
+                return Err("Task mới chỉ được tạo ở trạng thái queued.".into());
+            }
+            continue;
+        };
+        let previous_object = previous.as_object().ok_or("Task cũ không hợp lệ.")?;
+
+        for immutable_key in ["id", "title", "prompt", "mode", "createdAt"] {
+            if previous_object.get(immutable_key) != next_object.get(immutable_key) {
+                return Err(format!("Không được sửa trường bất biến {immutable_key} của task {id}."));
+            }
+        }
+
+        let old_status = previous.get("status").and_then(Value::as_str).unwrap_or("");
+        let new_status = next.get("status").and_then(Value::as_str).unwrap_or("");
+        let valid_transition = match old_status {
+            "queued" => matches!(
+                new_status,
+                "queued" | "running" | "completed" | "failed" | "cancelled" | "interrupted"
+            ),
+            "running" => matches!(
+                new_status,
+                "running" | "queued" | "completed" | "failed" | "cancelled" | "interrupted"
+            ),
+            "completed" | "failed" | "cancelled" | "interrupted" => old_status == new_status,
+            _ => false,
+        };
+        if !valid_transition {
+            return Err(format!("Chuyển trạng thái task không hợp lệ: {old_status} → {new_status}."));
+        }
+
+        let old_progress = previous.get("progress").and_then(Value::as_u64).unwrap_or(0);
+        let new_progress = next.get("progress").and_then(Value::as_u64).unwrap_or(0);
+        if new_progress < old_progress {
+            return Err(format!("Không được giảm progress của task {id}."));
+        }
+        if previous.get("priority").and_then(Value::as_bool) == Some(true)
+            && next.get("priority").and_then(Value::as_bool) != Some(true)
+        {
+            return Err(format!("Không được tự động gỡ cờ ưu tiên của task {id}."));
+        }
+    }
+    Ok(())
+}
+
+#[cfg(windows)]
+fn encrypt_store_bytes(plaintext: &[u8]) -> Result<Vec<u8>, String> {
+    let protected = dpapi_transform(plaintext, true)
+        .map_err(|error| format!("Windows DPAPI không mã hóa được Task Store: {error}"))?;
+    let mut output = Vec::with_capacity(DPAPI_MAGIC.len() + protected.len());
+    output.extend_from_slice(DPAPI_MAGIC);
+    output.extend_from_slice(&protected);
+    Ok(output)
+}
+
+#[cfg(windows)]
+fn decrypt_store_bytes(ciphertext: &[u8]) -> Result<Vec<u8>, String> {
+    let protected = ciphertext
+        .strip_prefix(DPAPI_MAGIC)
+        .ok_or("Snapshot không có chữ ký mã hóa DPAPI AVP hợp lệ.")?;
+    dpapi_transform(protected, false)
+        .map_err(|error| format!("Windows DPAPI không giải mã được Task Store: {error}"))
+}
+
+#[cfg(not(windows))]
+fn encrypt_store_bytes(_plaintext: &[u8]) -> Result<Vec<u8>, String> {
+    Err("Task Store mã hóa DPAPI hiện chỉ hỗ trợ Windows Desktop.".into())
+}
+
+#[cfg(not(windows))]
+fn decrypt_store_bytes(_ciphertext: &[u8]) -> Result<Vec<u8>, String> {
+    Err("Task Store mã hóa DPAPI hiện chỉ hỗ trợ Windows Desktop.".into())
+}
+
+#[cfg(windows)]
+fn dpapi_transform(input: &[u8], encrypt: bool) -> std::io::Result<Vec<u8>> {
+    use std::{ffi::c_void, io, ptr};
+
+    #[repr(C)]
+    struct DataBlob {
+        cb_data: u32,
+        pb_data: *mut u8,
+    }
+
+    #[link(name = "Crypt32")]
+    extern "system" {
+        fn CryptProtectData(
+            data_in: *const DataBlob,
+            description: *const u16,
+            optional_entropy: *const DataBlob,
+            reserved: *mut c_void,
+            prompt: *mut c_void,
+            flags: u32,
+            data_out: *mut DataBlob,
+        ) -> i32;
+        fn CryptUnprotectData(
+            data_in: *const DataBlob,
+            description: *mut *mut u16,
+            optional_entropy: *const DataBlob,
+            reserved: *mut c_void,
+            prompt: *mut c_void,
+            flags: u32,
+            data_out: *mut DataBlob,
+        ) -> i32;
+    }
+    #[link(name = "Kernel32")]
+    extern "system" {
+        fn LocalFree(memory: *mut c_void) -> *mut c_void;
+    }
+
+    if input.len() > u32::MAX as usize {
+        return Err(io::Error::new(io::ErrorKind::InvalidInput, "Dữ liệu quá lớn cho DPAPI."));
+    }
+    let input_blob = DataBlob {
+        cb_data: input.len() as u32,
+        pb_data: input.as_ptr() as *mut u8,
+    };
+    let mut output_blob = DataBlob {
+        cb_data: 0,
+        pb_data: ptr::null_mut(),
+    };
+    let mut description: *mut u16 = ptr::null_mut();
+    let flags = 0x1; // CRYPTPROTECT_UI_FORBIDDEN
+    let succeeded = unsafe {
+        if encrypt {
+            CryptProtectData(
+                &input_blob,
+                ptr::null(),
+                ptr::null(),
+                ptr::null_mut(),
+                ptr::null_mut(),
+                flags,
+                &mut output_blob,
+            )
+        } else {
+            CryptUnprotectData(
+                &input_blob,
+                &mut description,
+                ptr::null(),
+                ptr::null_mut(),
+                ptr::null_mut(),
+                flags,
+                &mut output_blob,
+            )
+        }
+    };
+
+    if succeeded == 0 {
+        return Err(io::Error::last_os_error());
+    }
+
+    let result = unsafe {
+        std::slice::from_raw_parts(output_blob.pb_data, output_blob.cb_data as usize).to_vec()
+    };
+    unsafe {
+        if !output_blob.pb_data.is_null() {
+            LocalFree(output_blob.pb_data as *mut c_void);
+        }
+        if !description.is_null() {
+            LocalFree(description as *mut c_void);
+        }
+    }
+    Ok(result)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn task(id: &str, status: &str, progress: u64) -> Value {
+        json!({
+            "id": id,
+            "title": format!("Task {id}"),
+            "prompt": "Kiểm thử Task Store",
+            "mode": "simulation",
+            "status": status,
+            "priority": false,
+            "createdAt": "2026-12-22T00:00:00.000Z",
+            "progress": progress,
+            "summary": "Task Store validation test"
+        })
+    }
+
+    #[test]
+    fn rejects_more_than_five_active_tasks() {
+        let tasks = (0..6)
+            .map(|index| task(&format!("task-{index}"), "queued", 0))
+            .collect::<Vec<_>>();
+        assert!(validate_task_shape(&tasks).is_err());
+    }
+
+    #[test]
+    fn rejects_duplicate_task_ids() {
+        let tasks = vec![task("duplicate", "queued", 0), task("duplicate", "queued", 0)];
+        assert!(validate_task_shape(&tasks).is_err());
+    }
+
+    #[test]
+    fn permits_running_task_to_be_marked_interrupted() {
+        let current = vec![task("one", "running", 2)];
+        let proposed = vec![task("one", "interrupted", 2)];
+        assert!(validate_task_transition(&current, &proposed).is_ok());
+    }
+
+    #[test]
+    fn rejects_resuming_an_interrupted_task_without_a_new_task_id() {
+        let current = vec![task("one", "interrupted", 2)];
+        let proposed = vec![task("one", "queued", 2)];
+        assert!(validate_task_transition(&current, &proposed).is_err());
+    }
+
+    #[test]
+    fn rejects_deleting_task_history() {
+        let current = vec![task("one", "completed", 3)];
+        assert!(validate_task_transition(&current, &Vec::new()).is_err());
+    }
+
+    #[test]
+    fn rejects_reducing_task_progress() {
+        let current = vec![task("one", "running", 3)];
+        let proposed = vec![task("one", "running", 2)];
+        assert!(validate_task_transition(&current, &proposed).is_err());
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn dpapi_round_trip_uses_current_windows_user() {
+        let sample = b"AVP task data test";
+        let encrypted = encrypt_store_bytes(sample).expect("DPAPI encryption should succeed");
+        assert_ne!(encrypted, sample);
+        let decrypted = decrypt_store_bytes(&encrypted).expect("DPAPI decryption should succeed");
+        assert_eq!(decrypted, sample);
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn encrypted_snapshot_survives_store_reopen() {
+        let directory = std::env::temp_dir().join(format!(
+            "avp-task-store-test-{}-{}",
+            std::process::id(),
+            SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_nanos()
+        ));
+        let store = DesktopTaskStore::open(directory.clone()).expect("store opens");
+        store
+            .save_tasks(vec![task("round-trip", "queued", 0)])
+            .expect("snapshot saves");
+        drop(store);
+
+        let reopened = DesktopTaskStore::open(directory.clone()).expect("store reopens");
+        assert_eq!(reopened.load_tasks().unwrap().len(), 1);
+        fs::remove_dir_all(directory).expect("test directory cleanup");
+    }
+}
