@@ -296,58 +296,86 @@ export default function App() {
 
   return (
     <main className={`office-app ${compact ? "compact-mode" : "expanded-mode"}`}>
-      <OfficeScene cleaningJob={cleaningJob} onCleaningEvent={(event:CleaningEvent)=>{ selected={selected} onSelect={(id) => { setSelected(id); const room=departments.find(item=>item.id===id); if(room && "speechSynthesis" in window){ const job=simulationJobs.find(item=>item.agent===room.id); const task=job?tasks.find(item=>item.id===job.taskId):undefined; const line=task?`Tôi là ${room.title}. Tôi đang xử lý nhiệm vụ ${task.title}. ${task.summary}`:`Tôi là ${room.title}. Hiện tại tôi ${activeTasks.length?"đang chờ Boss phân công":"đang sẵn sàng nhận nhiệm vụ"}.`; window.speechSynthesis.cancel(); const utterance=new SpeechSynthesisUtterance(line); utterance.lang="vi-VN"; utterance.rate=.96; window.speechSynthesis.speak(utterance); } }} onBackground={() => setSelected(null)} dispatches={dispatches} onDispatchComplete={(keys) => setDispatches((items) => items.filter((item) => !keys.includes(item.key)))} simulationJobs={simulationJobs} onCommandReady={(agent)=>{ 
-        setSimulationLogs(logs=>[...logs,{time:new Date().toLocaleTimeString("vi-VN",{hour12:false}),agent:agent.toUpperCase(),action:"Đã về workstation và hoàn tất chu kỳ chờ 3 giây."}].slice(-30));
-        const pending=activeTasks.find(task=>task.status==="queued"&&task.mode==="codex");
-        if(pending) setWorkstationReadyTaskId(current=>current??pending.id);
-        const localPending=activeTasks.find(task=>task.status==="queued"&&task.mode==="local");
-        if(localPending) setLastCodexEvent("Workstation đã sẵn sàng. Local runtime hiện chưa được kết nối; nhiệm vụ vẫn ở trạng thái chờ.");
-      }} onSimulationJobComplete={(key, taskId) => {
-        const finishedJob=simulationJobs.find(job=>job.key===key);
-        setSimulationJobs(items=>items.filter(item=>item.key!==key));
-        const currentTask=tasks.find(task=>task.id===taskId);
-        if(!finishedJob||!currentTask||currentTask.status==="cancelled")return;
-        const workflow=(currentTask.selectedAgents??[]) as RoomId[];
-        const nextIndex=workflow.indexOf(finishedJob.agent)+1;
-        const queuedPriority=tasks.some(task=>task.id!==taskId&&task.priority&&task.status==="queued");
-        if(queuedPriority){
-          // Finish the current stage, save its next step, then let the shared scheduler run priority work.
-          setTasks(items=>items.map(task=>task.id===taskId?{...task,status:"queued",progress:nextIndex}:task));
-        }else if(nextIndex<workflow.length){
-          const nextAgent=workflow[nextIndex];
-          setTasks(items=>items.map(task=>task.id===taskId?{...task,status:"running",progress:nextIndex}:task));
-          setSimulationJobs(items=>[...items,{agent:nextAgent,key:Date.now()+Math.floor(Math.random()*1000),taskId}]);
-        }else{
-          setTasks(items=>items.map(task=>task.id===taskId?{...task,status:"completed",progress:workflow.length,completedAt:new Date().toISOString()}:task));
-        }
-      }} onCleaningEvent={(event:CleaningEvent)=>{
-        if(event.type==="picked"){
-          setCleaningHeld(true);
-          setCleaningJob(current=>current&&current.cycleKey===event.cycleKey?{...current,phase:"sweeping",zoneIndex:0}:current);
-          return;
-        }
-        if(event.type==="zone-complete"){
-          setCleaningJob(current=>{
-            if(!current||current.cycleKey!==event.cycleKey)return current;
-            const nextZone=(event.zoneIndex??current.zoneIndex)+1;
-            return nextZone>=CLEANING_ZONE_COUNT?{...current,phase:"returning"}:{...current,zoneIndex:nextZone};
-          });
-          return;
-        }
-        if(event.type==="returned"){
-          setCleaningHeld(false);
-          const nextIndex=(cleaningOrderIndex+1)%CLEANING_ORDER.length;
-          setCleaningOrderIndex(nextIndex);
-          setCleaningJob(null);
-          if(activeTasks.length===0) startCleaningTurn(nextIndex);
-          return;
-        }
-        if(event.type==="interrupted-return"){
-          setCleaningHeld(false);
-          setCleaningJob(null);
-          if(pendingCleaningStart && activeTasks.length===0) startCleaningTurn(cleaningOrderIndex);
-        }
-      }}}} broadcastKey={broadcastKey} compact={compact} onComputerSelect={(station) => { setComputer(station); setComputerStage("zooming"); }} computerFocus={computerStage === "zooming" || computerStage === "screen" ? computer : null} onComputerFocusComplete={() => setComputerStage((stage) => stage === "zooming" ? "screen" : stage)} onComputerReturnComplete={() => { setComputer(null); setComputerStage(null); }} />
+      <OfficeScene
+        prioritySignalKey={prioritySignalKey}
+        cleaningJob={cleaningJob}
+        onCleaningEvent={(event:CleaningEvent)=>{
+          if(event.type==="picked"){
+            setCleaningHeld(true);
+            setCleaningJob(current=>current&&current.cycleKey===event.cycleKey?{...current,phase:"sweeping",zoneIndex:0}:current);
+            return;
+          }
+          if(event.type==="zone-complete"){
+            setCleaningJob(current=>{
+              if(!current||current.cycleKey!==event.cycleKey)return current;
+              const nextZone=(event.zoneIndex??current.zoneIndex)+1;
+              return nextZone>=CLEANING_ZONE_COUNT?{...current,phase:"returning"}:{...current,zoneIndex:nextZone};
+            });
+            return;
+          }
+          if(event.type==="returned"){
+            setCleaningHeld(false);
+            const nextIndex=(cleaningOrderIndex+1)%CLEANING_ORDER.length;
+            setCleaningOrderIndex(nextIndex);
+            setCleaningJob(null);
+            if(activeTasks.length===0) startCleaningTurn(nextIndex);
+            return;
+          }
+          if(event.type==="interrupted-return"){
+            setCleaningHeld(false);
+            setCleaningJob(null);
+            if(pendingCleaningStart && activeTasks.length===0) startCleaningTurn(cleaningOrderIndex);
+          }
+        }}
+        selected={selected}
+        onSelect={(id) => {
+          setSelected(id);
+          const room=departments.find(item=>item.id===id);
+          if(room && "speechSynthesis" in window){
+            const job=simulationJobs.find(item=>item.agent===room.id);
+            const task=job?tasks.find(item=>item.id===job.taskId):undefined;
+            const line=task? `Tôi là ${room.title}. Tôi đang xử lý nhiệm vụ ${task.title}. ${task.summary}` : `Tôi là ${room.title}. Hiện tại tôi ${activeTasks.length?"đang chờ Boss phân công":"đang sẵn sàng nhận nhiệm vụ"}.`;
+            window.speechSynthesis.cancel();
+            const utterance=new SpeechSynthesisUtterance(line);utterance.lang="vi-VN";utterance.rate=.96;
+            window.speechSynthesis.speak(utterance);
+          }
+        }}
+        onBackground={() => setSelected(null)}
+        dispatches={dispatches}
+        onDispatchComplete={(keys) => setDispatches(items=>items.filter(item=>!keys.includes(item.key)))}
+        simulationJobs={simulationJobs}
+        onCommandReady={(agent)=>{
+          setSimulationLogs(logs=>[...logs,{time:new Date().toLocaleTimeString("vi-VN",{hour12:false}),agent:agent.toUpperCase(),action:"Đã về workstation và hoàn tất chu kỳ chờ 3 giây."}].slice(-30));
+          const pending=activeTasks.find(task=>task.status==="queued"&&task.mode==="codex");
+          if(pending)setWorkstationReadyTaskId(current=>current??pending.id);
+          const localPending=activeTasks.find(task=>task.status==="queued"&&task.mode==="local");
+          if(localPending)setLastCodexEvent("Workstation đã sẵn sàng. Local runtime hiện chưa được kết nối; nhiệm vụ vẫn ở trạng thái chờ.");
+        }}
+        onSimulationJobComplete={(key,taskId)=>{
+          const finishedJob=simulationJobs.find(job=>job.key===key);
+          setSimulationJobs(items=>items.filter(item=>item.key!==key));
+          const currentTask=tasks.find(task=>task.id===taskId);
+          if(!finishedJob||!currentTask||currentTask.status==="cancelled")return;
+          const workflow=(currentTask.selectedAgents??[]) as RoomId[];
+          const nextIndex=workflow.indexOf(finishedJob.agent)+1;
+          const queuedPriority=tasks.some(task=>task.id!==taskId&&task.priority&&task.status==="queued");
+          if(queuedPriority){
+            setTasks(items=>items.map(task=>task.id===taskId?{...task,status:"queued",progress:nextIndex}:task));
+          }else if(nextIndex<workflow.length){
+            const nextAgent=workflow[nextIndex];
+            setTasks(items=>items.map(task=>task.id===taskId?{...task,status:"running",progress:nextIndex}:task));
+            setSimulationJobs(items=>[...items,{agent:nextAgent,key:Date.now()+Math.floor(Math.random()*1000),taskId}]);
+          }else{
+            setTasks(items=>items.map(task=>task.id===taskId?{...task,status:"completed",progress:workflow.length,completedAt:new Date().toISOString()}:task));
+          }
+        }}
+        compact={compact}
+        onComputerSelect={(station) => {setComputer(station);setComputerStage("zooming");}}
+        computerFocus={computerStage==="zooming"||computerStage==="screen"?computer:null}
+        onComputerFocusComplete={()=>setComputerStage(stage=>stage==="zooming"?"screen":stage)}
+        onComputerReturnComplete={()=>{setComputer(null);setComputerStage(null);}}
+        broadcastKey={broadcastKey}
+      />
       <button className={`office-menu-button ${compact ? "menu-open" : ""}`} onClick={() => { setCompact((value) => !value); setSelected(null); setPage("office"); }} aria-pressed={compact} aria-label={compact ? "Đóng menu, trở về văn phòng" : "Mở menu văn phòng"}><span className="menu-button-icon">{compact ? "×" : "☰"}</span><span>{compact ? "ĐÓNG MENU" : "MENU"}</span></button>
       <header className="topbar">
         <div className="brand"><span className="brand-icon">AVP</span><div><small>ANH VĂN PHÒNG</small><strong>AI OFFICE</strong></div></div>
