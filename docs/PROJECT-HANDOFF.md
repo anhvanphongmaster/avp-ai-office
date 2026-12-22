@@ -48,7 +48,10 @@
 - Draft PR #12 remains open, draft and unmerged.
 - New implementation branch: `feature/dual-machine-runtime-orchestration-v1`, created from the exact baseline code branch.
 - New user-approved target topology and architecture contract are recorded in `docs/architecture/DUAL-RUNTIME-FAILOVER.md` and checkpoint `docs/checkpoints/2026-12-23-dual-machine-dual-runtime-policy.md`.
-- Initial native routing-policy module committed on `feature/dual-machine-runtime-orchestration-v1`; draft PR #13 head `9124ff6f3cb0ed9a937e9fd759c3e69d93b352be`. Eight policy unit tests were added; exact-SHA CI has not yet been observed.
+- Initial native routing-policy module committed on `feature/dual-machine-runtime-orchestration-v1`; draft PR #13. Eight policy unit tests were added.
+- Replaced obsolete Settings rows with Runtime Connection Center, confirmation dialog and NORMAL/CODEX ownership display. New task mode defaults to NORMAL (internal `local` lane). Exact head `315a6c91620417d6f2cb4249bb4f10d6b599788f`.
+- Windows CI runs #217/#218 for the current head were in progress at the latest check; no success claim. Run #211 failed at rustfmt and the formatting issue was corrected.
+- New implementation checkpoint: `docs/checkpoints/2026-12-23-runtime-connection-center-ui.md`.
 - New implementation checkpoint: `docs/checkpoints/2026-12-23-dual-runtime-routing-policy-v1.md`.
 - Existing Tauri Codex app-server launcher and loopback bridge pairing/health code remain present. No live PC2 Codex handshake has been manually verified.
 - No NORMAL ChatGPT sign-in adapter, per-lane runtime lease/fencing, machine heartbeat, durable cross-PC task replication, authenticated machine/task snapshot or automatic failover/failback is implemented yet.
