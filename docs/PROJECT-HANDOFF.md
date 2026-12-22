@@ -166,3 +166,12 @@
 - No bridge, pairing, Tailscale Serve/Funnel, Supabase shared queue, PC-to-PC replication, lease/fencing, failover, merge or production deployment.
 - Next: obtain Windows CI for exact HEAD `0128415811f23ead78691673bd9d05690c463151`; then remove renderer full-record lifecycle mutation and move runtime transitions into private native operations before any remote bridge.
 - Rollback reference: previous code HEAD `4a9e27c267a381e67b0bae5d91d32f6b95867446`.
+
+
+## Validation tracking — Draft PR #8 (2026-12-22)
+- Created isolated validation base `feature/unified-control-plane-validation-base` at `9ad296b688de617e96f05f098f33b7186b69f863`.
+- Draft PR #8: https://github.com/anhvanphongmaster/avp-ai-office/pull/8
+- PR #8 head is `feature/unified-control-plane-v1` at `0128415811f23ead78691673bd9d05690c463151`; base is the isolated validation branch, not `main`.
+- PR #8 is draft and must not be merged without explicit approval.
+- The previous run #86 `51090430306` is SUCCESS only for prior HEAD `4a9e27c267a381e67b0bae5d91d32f6b95867446`.
+- No CI run/checks for PR #8's exact head were visible at the time of this update. Recheck PR #8 checks before claiming validation.
