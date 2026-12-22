@@ -20,16 +20,8 @@ const taskSummaryFromPrompt = (prompt:string) => {
   return clean.length>180 ? clean.slice(0,177).trimEnd()+"…" : clean;
 };
 const localDayKey = (date:string) => { const d=new Date(date); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`; };
-const extractSection = (text:string, heading:string) => {
-  const start=text.toLocaleUpperCase().indexOf(heading.toLocaleUpperCase());
-  if(start<0) return "";
-  const tail=text.slice(start+heading.length).replace(/^\s*[:：-]?\s*/,"");
-  const next=tail.search(/\n\s*[A-ZÀ-ỸĐ][A-ZÀ-ỸĐ /+&_-]{3,}\s*[:：]?\s*\n/);
-  return (next<0?tail:tail.slice(0,next)).trim();
-};
 const agentNames = ["Research & Intelligence","Planner & Content","Production Studio","Client Desk","Quality Control","Channel Operator"];
 const CLEANING_ORDER:RoomId[]=["research","content","media","customer","technology","social"];
-const agentsMentioned = (text:string) => agentNames.filter((name)=>text.toLocaleLowerCase().includes(name.toLocaleLowerCase()));
 
 
 export default function App() {
