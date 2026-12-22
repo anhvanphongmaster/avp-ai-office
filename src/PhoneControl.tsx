@@ -71,10 +71,19 @@ export default function PhoneControl({onClose}:{onClose:()=>void}) {
 
   useEffect(()=>{ if(!host)return; void refresh(); const timer=window.setInterval(()=>void refresh(),15000); return ()=>window.clearInterval(timer); },[host,refresh]);
 
-  const configure = () => {
-    setError("");setNotice("");setToken(null);setConnection("checking");
-    try { const next=normalizeHost(hostInput);window.localStorage.setItem(HOST_KEY,next);setHost(next);setNotice("Đã lưu địa chỉ riêng. Đang kiểm tra Desktop…"); }
-    catch(e) { setConnection("error");setError(errorText(e)); }
+  const configure = async() => {
+    setError("");setNotice("");
+    try {
+      const next=normalizeHost(hostInput);
+      if(token && host && next!==host) {
+        await request("/session",{method:"DELETE"},true);
+        setToken(null);setExpiry("");
+      }
+      setConnection("checking");
+      window.localStorage.setItem(HOST_KEY,next);
+      setHost(next);
+      setNotice("Đã lưu địa chỉ riêng. Đang kiểm tra Desktop…");
+    } catch(e) { setError(errorText(e)); }
   };
 
   const pair = async() => {
