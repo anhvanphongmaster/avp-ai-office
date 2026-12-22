@@ -82,6 +82,7 @@ export default function App() {
   const [taskStoreReady, setTaskStoreReady] = useState(() => !isTauri());
   const taskPersistenceQueue = useRef<Promise<void>>(Promise.resolve());
   const lastPersistedTasks = useRef<string | null>(null);
+  const pendingTaskCreate = useRef<{key:string;fingerprint:string}|null>(null);
   const [simulationEnabled, setSimulationEnabled] = useState(() => tasks.some(task=>task.mode==="simulation"&&(task.status==="queued"||task.status==="running")));
   const [simulationStep] = useState(0);
   const simulationStages = [
@@ -269,7 +270,11 @@ export default function App() {
       ...(selectedAgents ? {selectedAgents} : {})
     };
     if(isTauri()){
-      const idempotencyKey=crypto.randomUUID();
+      const fingerprint=`${task.mode}\\u0000${task.prompt}`;
+      if(!pendingTaskCreate.current || pendingTaskCreate.current.fingerprint!==fingerprint){
+        pendingTaskCreate.current={key:crypto.randomUUID(),fingerprint};
+      }
+      const idempotencyKey=pendingTaskCreate.current.key;
       try {
         try {
           task=await invoke<BossTask>("desktop_tasks_create",{
@@ -289,6 +294,7 @@ export default function App() {
         const authoritative=await invoke<BossTask[]>("desktop_tasks_load");
         lastPersistedTasks.current=JSON.stringify(authoritative);
         setTasks(authoritative);
+        pendingTaskCreate.current=null;
       } catch(error) {
         setTaskError("Native Task Store không tạo được nhiệm vụ: "+String(error));
         return;
