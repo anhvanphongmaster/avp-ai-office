@@ -188,7 +188,7 @@ export default function App() {
   useEffect(() => { window.localStorage.setItem("avp-agent-brain-v1", JSON.stringify(agentBrain)); }, [agentBrain]);
   const activeTasks=tasks.filter((task)=>task.status==="queued"||task.status==="running").sort((x,y)=>Number(y.priority)-Number(x.priority)||x.createdAt.localeCompare(y.createdAt));
   const waitingCapacityTasks=tasks.filter((task)=>task.status==="waiting_capacity").sort((x,y)=>x.createdAt.localeCompare(y.createdAt));
-  const normalPoolCount=activeTasks.filter(task=>(task.mode==="local"||task.mode==="normal")||task.mode==="normal").length;
+  const normalPoolCount=activeTasks.filter(task=>task.mode==="local").length;
   const codexPoolCount=activeTasks.filter(task=>task.mode==="codex").length;
   const startCleaningTurn=(orderIndex:number)=>{
     const index=((orderIndex%CLEANING_ORDER.length)+CLEANING_ORDER.length)%CLEANING_ORDER.length;
