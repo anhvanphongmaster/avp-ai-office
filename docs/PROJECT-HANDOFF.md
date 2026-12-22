@@ -1,3 +1,14 @@
+## Main integration PR #14 blocked — 2026-12-23
+- Draft integration PR: https://github.com/anhvanphongmaster/avp-ai-office/pull/14, base `main`, head `feature/unified-control-plane-validation-base-v7`.
+- GitHub reports `mergeable=false`; not merged and no production deployment.
+- Main HEAD `2ab682bd901fe8b7faf05a54f7842efd7ca4511c`; staging HEAD `491058d3959f78a7cc105a03a927354de7f8e44c`; merge base `810f8ab04fec8062e5c861f7b7cc266b51f04c2f`.
+- Divergence: 73 commits staging-only, 37 commits main-only.
+- Five overlapping paths need three-way resolution: `docs/AI-RUNTIME-ARCHITECTURE.md`, `docs/MOBILE-DESKTOP-BRIDGE-CONTRACT.md`, `docs/PROJECT-HANDOFF.md`, `src/App.tsx`, `src/styles.css`.
+- Preserve main-only `src/office/OfficeScene.tsx`, Boss UI validation workflow and all production UI checkpoints. Do not replace main tree with staging tree or choose one side wholesale for App/styles.
+- No PR #14 CI runs returned at checkpoint. Full Windows + frontend CI required after conflict resolution.
+- Immutable checkpoint: `docs/checkpoints/2026-12-23-main-integration-pr14-conflict-analysis.md` (created in commit `545cadf900aa7e3ccc94341699ed2c9fd1dee1aa`).
+- Next: create an integration branch from main, three-way merge staging changes while preserving main-only changes, run CI, then update PR #14 to that integration branch. Do not merge/deploy before clean CI.
+ 
 ## PR #13 merged — dual-machine runtime orchestration (2026-12-23)
 - PR #13: https://github.com/anhvanphongmaster/avp-ai-office/pull/13 — MERGED by squash into `feature/unified-control-plane-validation-base-v7`, not main.
 - Merge commit / current branch HEAD at merge: `62d0d974c83dae9390bcda6647cc05df12560e94`.
