@@ -29,7 +29,8 @@ export default function PhoneControl({onClose}:{onClose:()=>void}) {
   const [pairCode,setPairCode] = useState("");
   const [token,setToken] = useState<string|null>(null);
   const [expiry,setExpiry] = useState("");
-  const [prompt,setPrompt] = useState("");\n  const [pendingSubmissionId,setPendingSubmissionId] = useState<string|null>(null);
+  const [prompt,setPrompt] = useState("");
+  const [pendingSubmissionId,setPendingSubmissionId] = useState<string|null>(null);
   const [busy,setBusy] = useState(false);
   const [error,setError] = useState("");
   const [notice,setNotice] = useState("");
