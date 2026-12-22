@@ -185,7 +185,6 @@ fn desktop_tasks_update(task: Value, store: State<'_, DesktopTaskStore>) -> Resu
     store.update_task(task)
 }
 
-
 #[tauri::command]
 fn desktop_tasks_import_legacy(
     tasks: Vec<Value>,
