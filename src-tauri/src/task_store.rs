@@ -337,6 +337,25 @@ fn validate_task_shape(tasks: &[Value]) -> Result<(), String> {
         let object = task
             .as_object()
             .ok_or("Mỗi task phải là một JSON object.")?;
+        const ALLOWED_FIELDS: [&str; 14] = [
+            "id",
+            "title",
+            "prompt",
+            "mode",
+            "status",
+            "priority",
+            "createdAt",
+            "completedAt",
+            "progress",
+            "summary",
+            "bossAnalysis",
+            "selectedAgents",
+            "workflowPlan",
+            "capacityReason",
+        ];
+        if object.keys().any(|key| !ALLOWED_FIELDS.contains(&key.as_str())) {
+            return Err("Task chứa trường không được phép.".into());
+        }
         let id = required_string(object, "id")?;
         let title = required_string(object, "title")?;
         let prompt = required_string(object, "prompt")?;
