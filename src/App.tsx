@@ -267,6 +267,17 @@ export default function App() {
 
   const [computer, setComputer] = useState<number | null>(null);
   const [computerStage, setComputerStage] = useState<"zooming" | "screen" | "returning" | null>(null);
+  // Computer panels must not depend exclusively on the 3D camera callback.
+  // On touch/mobile devices the camera can reach the workstation while the
+  // frame callback is missed; reveal the selected workstation after a bounded
+  // transition window so the interaction cannot remain stuck in "zooming".
+  useEffect(() => {
+    if (computerStage !== "zooming" || computer === null) return;
+    const fallback = window.setTimeout(() => {
+      setComputerStage((stage) => stage === "zooming" ? "screen" : stage);
+    }, 4000);
+    return () => window.clearTimeout(fallback);
+  }, [computer, computerStage]);
   const [testPrompt, setTestPrompt] = useState("Tóm tắt mục tiêu và các phòng ban AVP AI Office từ ngữ cảnh hiện tại. Chỉ trả lời trong app, không sửa file.");
   const [bossReportPeriod, setBossReportPeriod] = useState<"day" | "week" | "month">("day");
   useEffect(() => {
