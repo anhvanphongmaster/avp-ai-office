@@ -132,7 +132,7 @@ impl DesktopTaskStore {
                 existing.get("priority").and_then(Value::as_bool) == Some(true)
                     && matches!(
                         existing.get("status").and_then(Value::as_str),
-                        Some("queued" | "running")
+                        Some("queued" | "running" | "cancel_requested")
                     )
             })
         {
@@ -153,7 +153,7 @@ impl DesktopTaskStore {
                             (value == mode_filter || (mode_filter == "normal" && value == "local"))
                                 && matches!(
                                     existing.get("status").and_then(Value::as_str),
-                                    Some("queued" | "running")
+                                    Some("queued" | "running" | "cancel_requested")
                                 )
                         })
                         .unwrap_or(false)
@@ -194,6 +194,57 @@ impl DesktopTaskStore {
         state.next_revision = revision.saturating_add(1);
         prune_snapshots(&self.directory);
         Ok(task)
+    }
+
+    pub fn prioritize_task(&self, task_id: &str) -> Result<Vec<Value>, String> {
+        let mut state = self.state.lock().map_err(|_| "Task Store lock bị lỗi")?;
+        let target = state.tasks.iter().find(|task| task.get("id").and_then(Value::as_str) == Some(task_id))
+            .ok_or("Không tìm thấy task cần ưu tiên.")?;
+        if !matches!(target.get("status").and_then(Value::as_str), Some("queued" | "running" | "cancel_requested" | "waiting_capacity")) {
+            return Err("Chỉ có thể ưu tiên task đang hoạt động hoặc chờ capacity.".into());
+        }
+        let mut proposed = state.tasks.clone();
+        for task in &mut proposed {
+            if let Some(object) = task.as_object_mut() {
+                object.insert("priority".into(), Value::Bool(object.get("id").and_then(Value::as_str) == Some(task_id)));
+            }
+        }
+        validate_task_shape(&proposed)?;
+        validate_task_transition(&state.tasks, &proposed)?;
+        let revision = state.next_revision;
+        persist_snapshot(&self.directory, revision, &proposed)?;
+        state.tasks = proposed;
+        state.revision = revision;
+        state.next_revision = revision.saturating_add(1);
+        prune_snapshots(&self.directory);
+        Ok(state.tasks.clone())
+    }
+
+    pub fn cancel_task(&self, task_id: &str) -> Result<Vec<Value>, String> {
+        let mut state = self.state.lock().map_err(|_| "Task Store lock bị lỗi")?;
+        let index = state.tasks.iter().position(|task| task.get("id").and_then(Value::as_str) == Some(task_id))
+            .ok_or("Không tìm thấy task cần hủy.")?;
+        let status = state.tasks[index].get("status").and_then(Value::as_str).unwrap_or("");
+        if status == "cancel_requested" {
+            return Ok(state.tasks.clone());
+        }
+        let next_status = match status {
+            "queued" | "waiting_capacity" => "cancelled",
+            "running" => "cancel_requested",
+            _ => return Err("Task đã kết thúc; không thể hủy.".into()),
+        };
+        let mut proposed = state.tasks.clone();
+        proposed[index].as_object_mut().ok_or("Task không hợp lệ.")?
+            .insert("status".into(), Value::String(next_status.into()));
+        validate_task_shape(&proposed)?;
+        validate_task_transition(&state.tasks, &proposed)?;
+        let revision = state.next_revision;
+        persist_snapshot(&self.directory, revision, &proposed)?;
+        state.tasks = proposed;
+        state.revision = revision;
+        state.next_revision = revision.saturating_add(1);
+        prune_snapshots(&self.directory);
+        Ok(state.tasks.clone())
     }
 
     pub fn update_task(&self, task: Value) -> Result<u64, String> {
@@ -527,8 +578,9 @@ fn validate_task_transition(current: &[Value], proposed: &[Value]) -> Result<(),
             ),
             "running" => matches!(
                 new_status,
-                "running" | "queued" | "completed" | "failed" | "cancelled" | "interrupted"
+                "running" | "cancel_requested" | "queued" | "completed" | "failed" | "cancelled" | "interrupted"
             ),
+            "cancel_requested" => matches!(new_status, "cancel_requested" | "cancelled" | "interrupted"),
             "completed" | "failed" | "cancelled" | "interrupted" => *previous == next,
             _ => false,
         };
