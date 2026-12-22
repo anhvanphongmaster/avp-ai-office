@@ -176,6 +176,16 @@ fn desktop_tasks_load(store: State<'_, DesktopTaskStore>) -> Result<Vec<Value>, 
 }
 
 #[tauri::command]
+fn desktop_tasks_create(task: Value, store: State<'_, DesktopTaskStore>) -> Result<Value, String> {
+    store.create_task(task)
+}
+
+#[tauri::command]
+fn desktop_tasks_update(task: Value, store: State<'_, DesktopTaskStore>) -> Result<u64, String> {
+    store.update_task(task)
+}
+
+#[tauri::command]
 fn desktop_tasks_save(
     tasks: Vec<Value>,
     store: State<'_, DesktopTaskStore>,
@@ -210,6 +220,8 @@ pub fn run() {
             codex_send_prompt,
             codex_poll,
             desktop_tasks_load,
+            desktop_tasks_create,
+            desktop_tasks_update,
             desktop_tasks_save,
             desktop_tasks_import_legacy
         ])
