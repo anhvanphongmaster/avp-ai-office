@@ -1,3 +1,13 @@
+## Authenticated Desktop heartbeat slice — implementation pending CI (2026-12-23)
+- Branch: `feature/paired-runtime-heartbeat`, based on main `a8d4f8794447c99b8178bba9f6333511ea01f574`.
+- Implementation commit: `9cb3112df9e531fda114fae7a3b015b03652f955`.
+- Added `GET /api/v1/heartbeat` to the existing loopback bridge. Requires a Bearer token from the approved pairing session and validates it against `RemoteAccessManager`; expired/revoked/invalid sessions fail closed.
+- This is only the authenticated heartbeat primitive. It does not yet make Web connect both PCs or dispatch Codex tasks remotely. No physical two-PC test.
+- Checkpoint: `docs/checkpoints/2026-12-23-authenticated-desktop-heartbeat.md`.
+- CI: pending PR creation and exact-head validation.
+- Next: add heartbeat auth tests, then implement one-click Web coordinator to probe both pinned Tailscale Desktop endpoints and remote Codex dispatch.
+- Rollback: revert `9cb3112df9e531fda114fae7a3b015b03652f955`.
+
 ## Runtime Connection Center UI — merged to main (2026-12-23)
 - PR #16: https://github.com/anhvanphongmaster/avp-ai-office/pull/16 — merged (squash).
 - Validated PR head: `868dd9b3a5687b7ed379ea6a6de895823da305db`; merge commit: `7705bbfbdb37f475544b36aa605f42514cf8627d`.
