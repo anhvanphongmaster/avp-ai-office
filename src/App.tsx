@@ -270,15 +270,20 @@ export default function App() {
   };
   const cancelTask = async (id:string) => {
     const target=tasks.find(task=>task.id===id);
-    if(!target || ["completed","failed","cancelled","interrupted","cancel_requested"].includes(target.status)) return;
-    if(!window.confirm(`Bạn có chắc muốn huỷ nhiệm vụ “${target.title}” không?`)) return;
+    if(!target || ["completed","failed","cancelled","interrupted"].includes(target.status)) return;
+    if(target.status!=="cancel_requested" && !window.confirm(`Bạn có chắc muốn huỷ nhiệm vụ “${target.title}” không?`)) return;
     if(isTauri()) {
       try {
         const authoritative=await invoke<BossTask[]>("desktop_tasks_cancel",{taskId:id});
         lastPersistedTasks.current=JSON.stringify(authoritative);
         setTasks(authoritative);
       } catch(error) {
-        setTaskError("Native Task Store không chấp nhận yêu cầu hủy: "+String(error));
+        try {
+          const authoritative=await invoke<BossTask[]>("desktop_tasks_load");
+          lastPersistedTasks.current=JSON.stringify(authoritative);
+          setTasks(authoritative);
+        } catch { /* Keep the last known snapshot if refresh also fails. */ }
+        setTaskError("Yêu cầu hủy chưa được xác nhận bởi Codex: "+String(error));
         return;
       }
     } else {
