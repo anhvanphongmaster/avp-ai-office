@@ -310,3 +310,18 @@
 - Important limitations: Tailscale Serve is NOT configured; no remote iPhone-to-Desktop test; exact machine FQDN pinning and per-Tailscale-login rate limits are not implemented; no HTTP session validation/revocation or task snapshot/mutation endpoints; a lost one-time token response can strand an inaccessible session until expiry/global revoke.
 - Next: exact Host pinning and per-user throttling; token acknowledgement/retry semantics; real loopback HTTP integration and negative security tests; authenticated session validation/revocation; read-only task snapshot. Only then add task mutation endpoints.
 - No Funnel, public port forwarding, deployment, merge, Supabase shared queue, PC replication/failover, or 3D scene changes.
+
+## Latest update — Loopback bridge hardening phase 2 (2026-12-22)
+- Code branch: `feature/unified-control-plane-v1`.
+- Exact validated code HEAD: `ee239127156752ee4b05fa307cc9210afe61228b`.
+- Windows CI push run #201 `51111561251`, job `157832972478`: SUCCESS. Frontend install/build, Rust setup, rustfmt and Windows Desktop tests all passed on this exact SHA.
+- Added exact Tailscale Serve Host pinning through Windows user environment variable `AVP_TAILSCALE_SERVE_HOST`. Incoming Host must exactly match the configured PC2 `.ts.net` FQDN; missing/invalid configuration fails closed. Actual PC2 FQDN has not yet been provided or configured.
+- Added per-Tailscale-login throttling (60 requests/minute) alongside the loopback-peer limit (120/minute), with a bounded rate-bucket map.
+- Completed the PhoneControl pairing acknowledgement step: phone now calls `POST /api/v1/pair/ack` before showing paired status. A pending token is held only in page memory and can be retried; Native acknowledgement is idempotent for the same request ID/token.
+- Immutable checkpoint: `docs/checkpoints/2026-12-22-loopback-bridge-hardening-phase2.md`, docs commit `dd1e6c84e76964bd79f427f9aa8c8653a1d3f3cd`.
+- Updated bridge contract: `docs/MOBILE-DESKTOP-BRIDGE-CONTRACT.md`, docs commit `019b9fd6245ed774c693784ab9a6d2fbe700be60`.
+- Draft PR #12 remains open, draft and unmerged. No production deployment.
+- Remaining: no loopback HTTP integration/negative tests, no manual iPhone-to-PC2 test, Tailscale Serve not configured, no HTTP session validation/per-session revoke, no authenticated state/task snapshot, no remote task mutation routes.
+- Next: add Windows loopback integration and negative security tests; then expose authenticated session validation/revocation and read-only state/task snapshot. Configure Tailscale Serve manually only after local tests, with Funnel disabled.
+- No Supabase shared queue, PC replication, lease/fencing, failover, merge, production deployment, or 3D scene/camera/agent movement changes.
+- Rollback reference: validated bridge phase 1 SHA `3918b264bc0585fce7b4553c42f21074e578d72c`; current hardening SHA `ee239127156752ee4b05fa307cc9210afe61228b`.
