@@ -424,6 +424,15 @@ fn validate_task_transition(current: &[Value], proposed: &[Value]) -> Result<(),
         };
         let previous_object = previous.as_object().ok_or("Task cũ không hợp lệ.")?;
 
+        const ALLOWED_FIELDS: [&str; 10] = [
+            "id", "title", "prompt", "mode", "createdAt",
+            "status", "priority", "progress", "summary", "bossAnalysis",
+        ];
+        const OPTIONAL_FIELDS: [&str; 4] = ["selectedAgents", "workflowPlan", "completedAt", "capacityReason"];
+        if next_object.keys().any(|key| !ALLOWED_FIELDS.contains(&key.as_str()) && !OPTIONAL_FIELDS.contains(&key.as_str())) {
+            return Err(format!("Task {id} chứa trường không được phép cập nhật."));
+        }
+
         for immutable_key in ["id", "title", "prompt", "mode", "createdAt"] {
             if previous_object.get(immutable_key) != next_object.get(immutable_key) {
                 return Err(format!(
