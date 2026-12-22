@@ -104,9 +104,16 @@ fn codex_connect(app: AppHandle, bridge: State<'_, CodexBridge>) -> Result<Strin
     )?;
     response(&mut reader, 0)?;
     send(&mut stdin, json!({"method":"initialized","params":{}}))?;
-    send(&mut stdin, json!({"method":"thread/start","id":1,"params":{}}))?;
+    send(
+        &mut stdin,
+        json!({"method":"thread/start","id":1,"params":{}}),
+    )?;
     let result = response(&mut reader, 1)?;
-    let id = result.pointer("/thread/id").and_then(Value::as_str).ok_or("Codex không trả thread id")?.to_string();
+    let id = result
+        .pointer("/thread/id")
+        .and_then(Value::as_str)
+        .ok_or("Codex không trả thread id")?
+        .to_string();
     let app_for_events = app.clone();
     let latest_message = bridge.latest_message.clone();
     std::thread::spawn(move || {
