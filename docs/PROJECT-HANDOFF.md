@@ -1,3 +1,14 @@
+## Global Web modal flows deployed — 2026-12-22
+- Main: `f4a805517fdeacbb8d0ee89cc34080b2bd3c0c61`; PR #6 merged.
+- Pages deployment: run `51049359490` SUCCESS (build + deploy).
+- Production: `https://anhvanphongmaster.github.io/avp-ai-office/`.
+- Deployed modal flows: Boss/Agent detail, Boss mode chooser, Admin, Reports/Knowledge, workstation and task-cancel confirmation; backdrop dismiss returns to prior underlying screen.
+- 3D scene untouched. Manual iPhone visual QA remains pending.
+- Codex Web is a target remote Desktop mode through an authenticated paired bridge. Bridge/pairing/task API/shared Desktop task service are not implemented; keep Web Codex blocked until security and runtime tests pass.
+- Current Codex concurrency is one active turn; pool cap 3 is not concurrency 3. Normal remains unavailable.
+- Immutable checkpoint: `docs/checkpoints/2026-12-22-global-web-modal-deployed.md`.
+- Rollback baseline: `c256274241bcbf90468287d440f2ea6f57d3d19f`.
+
 ## Global Web modal flow build pass — 2026-12-22
 - Branch: `feature/global-dialog-flows-codex-web-audit`; PR #6 Draft, not merged.
 - Verified code HEAD: `d231b22e2529532695888b7d53e4642ba40676c7`; frontend build PASS in Actions run `51049056587` (job `157616229760`).
