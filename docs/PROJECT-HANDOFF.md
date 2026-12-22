@@ -146,3 +146,5 @@
 - Task Store Phase 1 CI pass: `docs/checkpoints/2026-12-22-task-store-phase1-ci-pass.md`
 - Handoff protocol checkpoint: `docs/checkpoints/2026-12-22-handoff-protocol.md`
 - Checkpoint template: `docs/checkpoints/CHECKPOINT-TEMPLATE.md`
+
+- Deployment note: earlier Pages runs for the global blur fix were cancelled because consecutive pushes superseded each other. Re-trigger Pages once from the final handoff commit and verify build + deploy success for its exact SHA.
