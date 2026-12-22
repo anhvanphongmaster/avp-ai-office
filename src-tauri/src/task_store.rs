@@ -114,8 +114,11 @@ impl DesktopTaskStore {
         validate_task_shape(&tasks)?;
         let mut state = self.state.lock().map_err(|_| "Task Store lock bị lỗi")?;
         if state.revision != 0 || !state.tasks.is_empty() {
+            if state.tasks == tasks {
+                return Ok(state.tasks.clone());
+            }
             return Err(
-                "Chỉ được nhập dữ liệu localStorage khi Task Store Desktop còn trống.".into(),
+                "Task Store Desktop đã có dữ liệu khác; từ chối ghi đè dữ liệu legacy.".into(),
             );
         }
         if tasks.is_empty() {
@@ -545,6 +548,28 @@ mod tests {
         assert_ne!(encrypted, sample);
         let decrypted = decrypt_store_bytes(&encrypted).expect("DPAPI decryption should succeed");
         assert_eq!(decrypted, sample);
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn repeated_legacy_import_is_idempotent() {
+        let directory = std::env::temp_dir().join(format!(
+            "avp-task-store-migration-test-{}-{}",
+            std::process::id(),
+            SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        let store = DesktopTaskStore::open(directory.clone()).expect("store opens");
+        let legacy = vec![task("legacy", "completed", 2)];
+        assert_eq!(
+            store.import_legacy_tasks(legacy.clone()).unwrap(),
+            legacy
+        );
+        assert_eq!(store.import_legacy_tasks(legacy.clone()).unwrap(), legacy);
+        drop(store);
+        fs::remove_dir_all(directory).expect("test directory cleanup");
     }
 
     #[cfg(windows)]
