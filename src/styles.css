@@ -468,3 +468,24 @@
 .avp-confirm-dialog p{margin:0 0 8px;color:#e2f6ef;font-weight:700}
 .avp-confirm-dialog span{font-size:12px;color:#9db7b2}
 .avp-confirm-dialog>button{width:100%;padding:13px;border:1px solid #d47e7e;border-radius:9px;background:#54272d;color:#ffe9e9;font-weight:800;letter-spacing:.8px}
+
+
+/* The selected 3D object opens its detail panel as the primary modal flow. */
+.office-app:has(.detail-panel)::before{
+  content:"";position:fixed;inset:0;z-index:5;background:rgba(2,9,15,.68);
+  -webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);pointer-events:auto;
+}
+.detail-panel,.detail-panel.detail-open,.detail-panel.detail-open:has(.boss-console){
+  z-index:30;left:50%;right:auto;top:50%;bottom:auto;
+  transform:translate(-50%,-50%);
+  width:min(720px,calc(100vw - 28px));
+  max-height:min(88dvh,860px);overflow:auto;
+  padding:clamp(14px,2.4vw,22px);
+}
+.detail-panel.detail-open:has(.boss-console){width:min(760px,calc(100vw - 28px))}
+.detail-panel:has(.boss-console) .boss-console{gap:14px}
+@media(max-width:700px){
+ .detail-panel,.detail-panel.detail-open,.detail-panel.detail-open:has(.boss-console){
+  width:calc(100vw - 22px);max-height:86dvh;padding:12px;
+ }
+}
