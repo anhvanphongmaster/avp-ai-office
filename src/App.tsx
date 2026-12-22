@@ -5,7 +5,7 @@ import OfficeScene, { CLEANING_ZONE_COUNT, departments, type AreaId, type Cleani
 import ReportsWorkspace from "./ReportsWorkspace";
 
 type TaskMode = "simulation" | "local" | "codex";
-type TaskStatus = "queued" | "running" | "waiting_capacity" | "completed" | "failed" | "cancelled" | "interrupted";
+type TaskStatus = "queued" | "running" | "cancel_requested" | "waiting_capacity" | "completed" | "failed" | "cancelled" | "interrupted";
 type BrainRecord = { id:string; taskId:string; taskTitle:string; content:string; kind:"signal"|"checkpoint"; priority:boolean; createdAt:string; checkpoint?:{progress:number;stage:string;nextStep:string;filePaths:string[];notes:string} };
 type AgentBrain = Record<RoomId, BrainRecord[]>;
 type BossTask = { id:string; title:string; prompt:string; mode:TaskMode; status:TaskStatus; priority:boolean; createdAt:string; completedAt?:string; progress:number; summary:string; bossAnalysis?:string; selectedAgents?:string[]; workflowPlan?:string; capacityReason?:string };
@@ -177,7 +177,7 @@ export default function App() {
       });
   }, [tasks, taskStoreReady]);
   useEffect(() => { window.localStorage.setItem("avp-agent-brain-v1", JSON.stringify(agentBrain)); }, [agentBrain]);
-  const activeTasks=tasks.filter((task)=>task.status==="queued"||task.status==="running").sort((x,y)=>Number(y.priority)-Number(x.priority)||x.createdAt.localeCompare(y.createdAt));
+  const activeTasks=tasks.filter((task)=>task.status==="queued"||task.status==="running"||task.status==="cancel_requested").sort((x,y)=>Number(y.priority)-Number(x.priority)||x.createdAt.localeCompare(y.createdAt));
   const waitingCapacityTasks=tasks.filter((task)=>task.status==="waiting_capacity").sort((x,y)=>x.createdAt.localeCompare(y.createdAt));
   const normalPoolCount=activeTasks.filter(task=>task.mode==="local").length;
   const codexPoolCount=activeTasks.filter(task=>task.mode==="codex").length;
@@ -273,22 +273,28 @@ export default function App() {
     if(taskMode==="simulation") setSimulationEnabled(true);
     if(taskMode==="codex" && (!isTauri()||!codexThread)) setTaskError("Đã lưu vào hàng đợi. Kết nối Codex trong ứng dụng desktop để Boss gửi lần lượt.");
   };
-  const cancelTask = (id:string) => {
+  const cancelTask = async (id:string) => {
     const target=tasks.find(task=>task.id===id);
-    if(!target || ["completed","failed","cancelled","interrupted"].includes(target.status)) return;
+    if(!target || ["completed","failed","cancelled","interrupted","cancel_requested"].includes(target.status)) return;
     if(!window.confirm(`Bạn có chắc muốn huỷ nhiệm vụ “${target.title}” không?`)) return;
-    setTasks(current=>current.map(task=>task.id===id?{...task,status:"cancelled"}:task));
+    if(isTauri() && target.mode!=="simulation") {
+      try {
+        const authoritative=await invoke<BossTask[]>("desktop_tasks_cancel",{taskId:id});
+        lastPersistedTasks.current=JSON.stringify(authoritative);
+        setTasks(authoritative);
+      } catch(error) {
+        setTaskError("Native Task Store không chấp nhận yêu cầu hủy: "+String(error));
+        return;
+      }
+    } else {
+      setTasks(current=>current.map(task=>task.id===id?{...task,status:"cancelled"}:task));
+    }
     setSimulationJobs(current=>current.filter(job=>job.taskId!==id));
     setWorkstationReadyTaskId((current)=>current===id?null:current);
     setBroadcastKey(Date.now());
-    const otherActive=tasks.some(task=>task.id!==id&&(task.status==="queued"||task.status==="running"));
-    if(!otherActive){
-      setPendingCleaningStart(true);
-      if(!cleaningHeld && !cleaningJob) startCleaningTurn(cleaningOrderIndex);
-    }
-    setSimulationLogs(current=>[...current,{time:new Date().toLocaleTimeString("vi-VN",{hour12:false}),agent:"BOSS",action:`Đã huỷ nhiệm vụ “${target.title}”`}].slice(-30));
+    setSimulationLogs(current=>[...current,{time:new Date().toLocaleTimeString("vi-VN",{hour12:false}),agent:"BOSS",action:`Đã gửi yêu cầu hủy nhiệm vụ “${target.title}”`}].slice(-30));
   };
-  const prioritizeTask = (id:string) => {
+  const prioritizeTask = async (id:string) => {
     const target = tasks.find((task) => task.id === id);
     if (!target) return;
     const running = tasks.find((task) => task.status === "running" && task.id !== id);
@@ -297,7 +303,18 @@ export default function App() {
       const checkpoint = { progress:running.progress, stage:["Tiếp nhận và phân tích","Nghiên cứu đầu vào","Lập kế hoạch","Thực hiện chuyên môn","Kiểm tra chất lượng","Tổng hợp kết quả"][Math.min(5,running.progress)] ?? "Đang xử lý", nextStep:"Tiếp tục từ tiến độ đã lưu sau khi nhiệm vụ ưu tiên hoàn tất.", filePaths:[] as string[], notes:"Chưa nhận được đường dẫn file từ runtime." };
       setAgentBrain((brain) => Object.fromEntries(departments.map((room) => [room.id,[...(brain[room.id]??[]),{id:`checkpoint-${running.id}-${room.id}-${now}`,taskId:running.id,taskTitle:running.title,content:`Tạm dừng có checkpoint. Tiến độ ${running.progress}/6; ${checkpoint.stage}; tiếp theo: ${checkpoint.nextStep}`,kind:"checkpoint" as const,priority:true,createdAt:now,checkpoint}].slice(-100)])) as AgentBrain);
     }
-    setTasks((current)=>current.map((task)=>task.id===id?{...task,priority:true,status:task.status==="running"?"running":"queued"}:task.priority?{...task,priority:false}:task));
+    if(isTauri()) {
+      try {
+        const authoritative=await invoke<BossTask[]>("desktop_tasks_prioritize",{taskId:id});
+        lastPersistedTasks.current=JSON.stringify(authoritative);
+        setTasks(authoritative);
+      } catch(error) {
+        setTaskError("Native Task Store không chấp nhận ưu tiên: "+String(error));
+        return;
+      }
+    } else {
+      setTasks((current)=>current.map((task)=>task.id===id?{...task,priority:true,status:task.status==="running"?"running":"queued"}:task.priority?{...task,priority:false}:task));
+    }
     setWorkstationReadyTaskId(null);
     setBroadcastKey(Date.now());
     setPrioritySignalKey(Date.now());
