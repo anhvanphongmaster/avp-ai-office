@@ -26,7 +26,6 @@ struct PendingPair {
     client_name: String,
     expires_at: Instant,
     approved_token: Option<String>,
-    token_delivered: bool,
 }
 
 struct RemoteSession {
@@ -122,7 +121,6 @@ impl RemoteAccessManager {
             client_name: client_name.to_string(),
             expires_at: now + PAIR_REQUEST_TTL,
             approved_token: None,
-            token_delivered: false,
         });
         Ok(request_id)
     }
@@ -184,13 +182,23 @@ impl RemoteAccessManager {
             .state
             .lock()
             .map_err(|_| "Remote access lock bị lỗi.")?;
-        if state
+        let now = Instant::now();
+        let valid = state
             .pending
             .as_ref()
-            .map(|pending| pending.request_id.as_str())
-            != Some(request_id)
-        {
+            .is_some_and(|pending| pending.request_id == request_id && pending.expires_at > now);
+        if !valid {
+            state.pending = None;
             return Err("Yêu cầu ghép đôi không còn hợp lệ.".into());
+        }
+        let approved_token = state
+            .pending
+            .as_ref()
+            .and_then(|pending| pending.approved_token.clone());
+        if let Some(token) = approved_token {
+            state.sessions.retain(|session| {
+                !constant_time_equal(session.token.as_bytes(), token.as_bytes())
+            });
         }
         state.pending = None;
         Ok(())
@@ -202,23 +210,24 @@ impl RemoteAccessManager {
             .lock()
             .map_err(|_| "Remote access lock bị lỗi.")?;
         let now = Instant::now();
-        let pending = state
+        let valid = state
             .pending
-            .as_mut()
-            .ok_or("Yêu cầu ghép đôi không còn tồn tại.")?;
-        if pending.request_id != request_id || pending.expires_at <= now {
+            .as_ref()
+            .is_some_and(|pending| pending.request_id == request_id && pending.expires_at > now);
+        if !valid {
             state.pending = None;
             return Err("Yêu cầu ghép đôi đã hết hạn hoặc bị từ chối.".into());
         }
-        if let Some(token) = pending.approved_token.take() {
-            pending.token_delivered = true;
+        let token = state
+            .pending
+            .as_mut()
+            .and_then(|pending| pending.approved_token.take());
+        if let Some(token) = token {
+            state.pending = None;
             return Ok(PairPoll::Approved {
                 session_token: token,
                 expires_in_seconds: SESSION_TTL.as_secs(),
             });
-        }
-        if pending.token_delivered {
-            return Err("Token phiên chỉ được cấp một lần.".into());
         }
         Ok(PairPoll::Pending)
     }
@@ -364,6 +373,8 @@ mod tests {
         };
         assert_eq!(manager.validate_session(&token).unwrap(), "iPhone Safari");
         assert!(manager.poll_pair(&request_id).is_err());
+        assert!(manager.pending_pair().unwrap().is_none());
+        assert!(manager.approve_pair(&request_id).is_err());
     }
 
     #[test]
@@ -380,6 +391,18 @@ mod tests {
         assert!(manager.request_pair(&next, "second device").is_err());
         manager.deny_pair(&request_id).unwrap();
         assert!(manager.pending_pair().unwrap().is_none());
+    }
+
+    #[test]
+    fn denying_an_approved_but_unclaimed_pair_revokes_its_session() {
+        let manager = RemoteAccessManager::default();
+        let code = manager.create_pairing_code().unwrap();
+        let request_id = manager.request_pair(&code, "iPhone").unwrap();
+        manager.approve_pair(&request_id).unwrap();
+        assert_eq!(manager.state.lock().unwrap().sessions.len(), 1);
+        manager.deny_pair(&request_id).unwrap();
+        assert!(manager.state.lock().unwrap().sessions.is_empty());
+        assert!(manager.poll_pair(&request_id).is_err());
     }
 
     #[test]

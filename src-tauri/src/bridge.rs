@@ -186,10 +186,7 @@ async fn handle(req: Request<Incoming>, state: Arc<State>, peer: SocketAddr) -> 
             false,
         );
     }
-    let tailscale_login = match header(
-        &req,
-        HeaderName::from_static("tailscale-user-login"),
-    ) {
+    let tailscale_login = match header(&req, HeaderName::from_static("tailscale-user-login")) {
         Some(value) if valid_login(value) => value.to_string(),
         _ => {
             return error(
@@ -235,7 +232,7 @@ async fn handle(req: Request<Incoming>, state: Arc<State>, peer: SocketAddr) -> 
         }
         return Response::builder()
             .status(StatusCode::NO_CONTENT)
-            .header(ACCESS_CONTROL_ALLOW_ORIGIN, &origin)
+            .header(ACCESS_CONTROL_ALLOW_ORIGIN, origin.as_str())
             .header(ACCESS_CONTROL_ALLOW_METHODS, "GET, POST, DELETE, OPTIONS")
             .header(
                 ACCESS_CONTROL_ALLOW_HEADERS,
