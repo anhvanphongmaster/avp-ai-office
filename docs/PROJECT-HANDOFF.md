@@ -140,3 +140,15 @@
 - No Tailscale Serve/Funnel, Supabase task replication, PC-to-PC replication/failover, merge, or production deployment.
 - New checkpoint: `docs/checkpoints/2026-12-22-unified-control-surface-codex-correlation.md`.
 - Next: validate CI; finish native lifecycle; implement secure loopback bridge and pairing; then validate one shared queue from Web PC/iPhone to PC2.
+
+
+## Follow-up — Unified control plane implementation (2026-12-22)
+- Code branch `feature/unified-control-plane-v1`, current HEAD `4a9e27c267a381e67b0bae5d91d32f6b95867446`.
+- Integrated PhoneControl UI/client into the Web app; same control surface is now present in the Web PC and iPhone browser builds, pending the Desktop bridge.
+- Native priority/cancel intent commands are wired into Desktop task controls. Running cancellation requires `cancel_requested` before terminal cancellation.
+- Codex turn events carry the AVP task ID; frontend lifecycle updates now target only the correlated task.
+- Windows CI for current HEAD run `51090430306` was queued. Previous run `51090106797` built the frontend successfully but failed rustfmt; subsequent formatting fixes were committed. Do not claim green until the exact current HEAD passes.
+- Bridge, pairing/approval, session/revocation, remote HTTP endpoints, native startup recovery, renderer full-record update removal, Supabase shared projection and Tailscale Serve are still outstanding. The integrated remote UI is not yet operational end-to-end.
+- No deployment, merge, Funnel, PC-to-PC replication or failover.
+- New immutable checkpoint: `docs/checkpoints/2026-12-22-unified-control-plane-implementation-followup.md`.
+- Next: validate CI, implement the authenticated loopback bridge, then connect Web PC/iPhone to PC2's one authoritative queue.
