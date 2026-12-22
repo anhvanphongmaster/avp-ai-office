@@ -1,3 +1,13 @@
+## Web NORMAL unused-state build fix — 2026-12-23
+- Active branch: `feature/web-normal-chatgpt-runtime`.
+- Code commit: `76f1d153569cb6553d2ab4cba7fa89fe837a8521`.
+- Diagnosed Windows CI run `51147574266`: frontend TypeScript build failed on eight unused state declarations left after removing the old PC1/PC2 + CODEX settings UI.
+- Removed those obsolete declarations only; retained remaining Codex Desktop implementation.
+- Immutable checkpoint: `docs/checkpoints/2026-12-23-web-normal-unused-state-fix.md` (commit `8cb5e7a624ed503bca9270debc80d2a9ea91d75b`).
+- Exact-head CI is required; do not claim build success yet.
+- No main/production deployment, OAuth client, credentials, or Supabase changes.
+- Rollback: revert `76f1d153569cb6553d2ab4cba7fa89fe837a8521`.
+ 
 ## Web NORMAL connection-center UI — 2026-12-23
 - Active branch: `feature/web-normal-chatgpt-runtime`.
 - UI commit: `4f8719c480011885146deed2bcbc2996b35083f3`.
