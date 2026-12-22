@@ -39,17 +39,18 @@
 - Task recovery must mark interrupted work honestly; do not auto-resubmit potentially non-idempotent work without evidence/user approval.
 
 ## Latest verified project state (2026-12-22)
-- Production/main remains unchanged by the shared-load architecture documentation.
-- Existing Boss AI Core UI alignment on main: `d50b2fd98cfe25d5e0b84c0c058cd8de376de348`; this is not a completed Normal runtime.
-- Phone Control UI branch: `feature/phone-control-ui`, commit `e81236a28b990903a3a38cc65428f17a2f2c5b43`; CI PASS run https://github.com/anhvanphongmaster/avp-ai-office/actions/runs/51033503701; draft PR #2 open. Desktop bridge/pairing and actual connectivity remain unimplemented.
-- Task Store Phase 1 branch: `feature/desktop-task-store-phase1`; code commit `219c18a5f59efb8e360222d11b389e5eff63a61a`; CI PASS run https://github.com/anhvanphongmaster/avp-ai-office/actions/runs/51030576415. Review and real Windows migration/recovery verification remain pending; do not merge yet.
-- Phase 1 is a native Desktop snapshot store with Windows DPAPI, validation/recovery and React integration; it is not yet the final backend-owned scheduler.
-- Phase 2 task-service implementation exists on `feature/desktop-task-service-phase2`; its contract is `docs/DESKTOP-TASK-SERVICE-PHASE2-CONTRACT.md`. It removes full-snapshot save IPC and adds native per-record create/update, but `desktop_tasks_update` still accepts a complete record and is not a finished runtime-authoritative scheduler. Implementation commit `a74c08c7c267e3520faa6aef05e82d6cac6bb575` has failing Windows CI run `51057596816` (frontend build passed, Rust formatting failed, Rust tests skipped). Later UI commits on that branch also fail CI; do not merge based on current evidence.
-- No authenticated phone bridge, PC-to-PC support-worker bridge, pairing/session service, delegation, or real dual-PC execution is implemented.
-- New shared-load architecture branch: `feature/two-pc-shared-load`.
-- Architecture document commit: `b4bf6fb1d9fd996225cf58cebf4620c9d106ca0d`.
-- Shared-load checkpoint commit: `803a777fb83c98859a5b6906089ba08ed4270b73`.
-- Shared-load task-service audit: `docs/audits/2026-12-22-desktop-task-service-shared-load-audit.md`. The audit is documentation-only; no application code or production deployment changed. CI for the shared-load docs branch has not been run/verified.
+
+- Production/main remains unchanged. No merge or deployment from the current control-plane branch.
+- Current code branch: `feature/unified-control-plane-v1`, exact HEAD `e5b9d3a4a754b664a6359b33232a976194b9da1a`.
+- Draft PR #12 remains open/unmerged: https://github.com/anhvanphongmaster/avp-ai-office/pull/12.
+- Windows CI run #207 (`51113392386`) passed on that exact SHA: frontend install/build, Rust setup, rustfmt and all 40 Windows Rust tests.
+- Immutable checkpoint: `docs/checkpoints/2026-12-22-loopback-http-integration-tests.md`.
+- Loopback bridge has real TCP-level HTTP integration coverage for allowed health, Host/Origin rejection, pairing exchange, local approval, token poll, acknowledgement and idempotent acknowledgement.
+- Desktop Codex app-server launcher exists in Tauri and is wired to the Boss UI, but a live handshake on PC2 has not been performed.
+- The UI exposes SIMULATION, LOCAL and CODEX. LOCAL currently only queues tasks and explicitly reports that a Local runtime must be connected; there is no Local runtime adapter/executor yet.
+- The bridge still has no authenticated session introspection/revoke HTTP endpoints or authenticated state/task snapshot. Web cannot yet share the Desktop runtime safely.
+- No actual PC2 Host pin/Tailscale Serve configuration, no manual PC2 execution test, no Supabase global queue, lease/fencing, replication or PC1 failover.
+- Rust CI currently reports dead-code warnings for session validation and per-session revoke methods because those methods are not yet exposed through authenticated HTTP endpoints.
 
 ## Current next action
 1. Continue isolated Task Store Rust syntax/formatting repair on feature/task-service-rust-syntax-fix. Run 51077266519 failed at rustfmt after frontend build passed. Correct the two exact formatter diffs, then require frontend build, rustfmt and Windows Rust tests to pass before review/merge. Draft PR #7 targets a temporary base at the exact Phase 2 implementation commit.
