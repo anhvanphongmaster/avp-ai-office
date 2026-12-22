@@ -131,9 +131,9 @@ impl DesktopTaskStore {
             && state.tasks.iter().any(|existing| {
                 existing.get("priority").and_then(Value::as_bool) == Some(true)
                     && matches!(
-    existing.get("status").and_then(Value::as_str),
-    Some("queued" | "running")
-)
+                        existing.get("status").and_then(Value::as_str),
+                        Some("queued" | "running")
+                    )
             })
         {
             return Err(
@@ -150,8 +150,7 @@ impl DesktopTaskStore {
                         .get("mode")
                         .and_then(Value::as_str)
                         .map(|value| {
-                            (value == mode_filter
-                                || (mode_filter == "normal" && value == "local"))
+                            (value == mode_filter || (mode_filter == "normal" && value == "local"))
                                 && matches!(
                                     existing.get("status").and_then(Value::as_str),
                                     Some("queued" | "running")
