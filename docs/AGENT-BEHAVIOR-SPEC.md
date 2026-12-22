@@ -139,24 +139,39 @@ Random không được: xuyên vật cản, teleport, tự tạo nhiệm vụ, t
 - Mỗi tiêu chí audit phải có cách tái hiện và kết quả pass/fail.
 - Chỉ đánh dấu tiêu chí đạt sau khi kiểm thử trên scene thực tế; không đánh dấu đạt chỉ vì code đã viết.
 
+## 12. Trạng thái triển khai và giới hạn hiện tại
+
+### Đã có trong mã nguồn
+
+- Bộ định tuyến A* trên lưới 2D có độ phân giải 0,25 đơn vị, với bản đồ vật cản tĩnh được khai báo từ hình học văn phòng hiện tại.
+- Tốc độ Agent được đặt ở 0,93 đơn vị/giây, tương ứng 1,5 lần giá trị cũ 0,62.
+- Sáu vòng tuyến giải trí có thứ tự waypoint khác nhau; điểm dừng khu giải trí 20 giây, các điểm dừng thông thường 3 giây.
+- Có state machine nhận/trả máy hút bụi, luân phiên vệ sinh sáu Agent và 39 điểm vệ sinh đã định nghĩa cho buồng lái, phòng ban, hành lang và khu giải trí.
+- Simulation xếp hàng tuần tự từng chặng; trạng thái chạy chỉ được bật khi Agent tới workstation và hoàn tất thời gian chờ 3 giây. Sau chặng, Agent quay lại workstation và dừng 3 giây trước khi chuyển trạng thái.
+- Codex được gửi lệnh sau tín hiệu workstation-ready; kết quả được cập nhật từ sự kiện kết thúc lượt Codex.
+- Khi A* không tìm được đường, Agent phải dừng và ghi lỗi điều hướng; không được giả lập đã tới đích hoặc tự dịch chuyển về nhà.
+
+### Chưa được nghiệm thu
+
+- Bản đồ vật cản hiện là bản đồ 2D tĩnh được mô tả thủ công từ scene, chưa phải hệ thống va chạm được sinh trực tiếp từ toàn bộ mesh 3D. Vì vậy phải kiểm tra trực quan và hiệu chỉnh từng vật cản trước khi tuyên bố không xuyên mọi vật thể.
+- 39 điểm vệ sinh là các điểm dừng/điểm quét mô phỏng, chưa phải đường quét dày bao phủ mọi mét vuông sàn. Cần audit bằng quan sát scene.
+- Chưa hoàn tất kiểm thử tương tác thực tế cho tất cả tình huống ưu tiên, hủy, gián đoạn vệ sinh và chuyển chế độ.
+- **Local runtime chưa được triển khai trong Tauri.** UI hiện chỉ giữ nhiệm vụ Local ở trạng thái chờ và thông báo chưa kết nối; chưa có adapter/command để thực thi lệnh Local thật. Không được hiển thị Local là đang chạy hoặc hoàn thành.
+- Cần kiểm thử trên scene đang chạy ở cả Simulation, Local (sau khi có runtime) và Codex. Build thành công không thay thế cho audit va chạm/chuyển động thực tế.
+
 ## 13. Phạm vi áp dụng theo chế độ thực thi
 
-Toàn bộ quy tắc trong tài liệu này áp dụng thống nhất cho cả ba chế độ:
+Toàn bộ quy tắc Agent trong tài liệu này áp dụng thống nhất cho ba lựa chọn chế độ:
 
-- **Simulation / Giả lập:** máy tính chạy tiến trình mô phỏng; được phép dùng thời lượng và kết quả mô phỏng nhưng phải ghi rõ là giả lập.
-- **Local:** máy tính chuyển lệnh tới Local runtime trên thiết bị. Chỉ hiển thị đang chạy khi runtime xác nhận đã nhận/chạy lệnh; nếu chưa kết nối phải giữ trạng thái chờ hoặc báo chưa kết nối.
-- **Codex:** máy tính chuyển lệnh tới phiên Codex. Trạng thái chạy/hoàn thành/lỗi lấy từ sự kiện hoặc phản hồi của Codex, không suy ra từ hoạt ảnh Agent.
+- **Simulation / Giả lập:** máy tính chạy tiến trình mô phỏng; thời lượng và kết quả phải được ghi rõ là giả lập.
+- **Local:** khi Local runtime được kết nối, máy tính chuyển lệnh tới runtime trên thiết bị. Trước thời điểm đó, nhiệm vụ phải ở trạng thái chờ/chưa kết nối.
+- **Codex:** máy tính chuyển lệnh tới phiên Codex. Trạng thái chạy/hoàn thành/lỗi lấy từ sự kiện hoặc phản hồi Codex, không suy ra từ hoạt ảnh Agent.
 
 ### Quy tắc dùng chung bắt buộc
 
-1. Cả ba chế độ sử dụng chung một lớp điều phối Agent: định tuyến, chống va chạm, tốc độ, Random/Idle, cleaning, checkpoint, ưu tiên, hủy nhiệm vụ và nhật ký.
-2. Chế độ chỉ thay đổi **bộ thực thi phía máy tính**, không thay đổi hành vi di chuyển hoặc các quy tắc an toàn của Agent.
-3. Mọi nhiệm vụ mới, ưu tiên, hủy và hoàn thành phải phát cùng loại sự kiện điều phối cho lớp Agent; không tạo ba bộ hành vi riêng.
-4. Agent không được coi là hoàn thành nhiệm vụ chỉ vì đã đến máy tính, rời máy tính, đi tới phòng ban hoặc kết thúc một đoạn animation.
-5. Trạng thái máy tính phải là nguồn sự thật về tiến trình: queued, starting, running, waiting, completed, failed hoặc cancelled. Agent có thể di chuyển độc lập khi máy tính vẫn đang chạy.
-6. Với Local/Codex chưa kết nối runtime, UI phải thể hiện đúng trạng thái chưa kết nối/chờ; tuyệt đối không dùng timer mô phỏng để giả làm runtime thật.
-7. Kiểm thử từng tiêu chí audit ở chế độ Simulation, Local và Codex. Kiểm thử chuyển chế độ khi đang có nhiệm vụ, khi ưu tiên, khi hủy và khi runtime mất kết nối.
-
-## 12. Trạng thái triển khai
-
-Tài liệu là chuẩn yêu cầu đã duyệt. Các mục chưa có kiểm thử va chạm/pathfinding hoặc chưa có cơ chế state machine thực tế phải tiếp tục được ghi là **PENDING**, không được tuyên bố hoàn thành.
+1. Cả ba chế độ dùng chung lớp điều phối Agent: định tuyến, tránh vật cản, tốc độ, Random/Idle, Cleaning, checkpoint, ưu tiên, hủy và nhật ký.
+2. Chế độ chỉ thay đổi **bộ thực thi phía máy tính**, không thay đổi quy tắc di chuyển hoặc trạng thái sinh hoạt của Agent.
+3. Không được coi Agent hoàn thành nhiệm vụ chỉ vì đã đến workstation, rời workstation, đi tới phòng ban hoặc kết thúc animation.
+4. Trạng thái máy tính là nguồn sự thật về tiến trình. Agent có thể di chuyển độc lập trong khi máy tính vẫn chạy lệnh.
+5. Không dùng timer hay animation mô phỏng để giả làm runtime Local/Codex thật.
+6. Audit mỗi tiêu chí ở cả ba chế độ; riêng Local chỉ nghiệm thu thực thi sau khi adapter/runtime thực tế được kết nối.
