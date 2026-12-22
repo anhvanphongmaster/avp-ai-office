@@ -469,7 +469,9 @@ mod tests {
         let code = manager.create_pairing_code().unwrap();
         let request_id = manager.request_pair(&code, "iPhone").unwrap();
         manager.approve_pair(&request_id).unwrap();
-        assert!(manager.acknowledge_pair(&request_id, "not-the-token").is_err());
+        assert!(manager
+            .acknowledge_pair(&request_id, "not-the-token")
+            .is_err());
         assert!(manager.state.lock().unwrap().sessions.is_empty());
     }
 
