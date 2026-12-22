@@ -372,3 +372,71 @@
 
 /* Priority broadcast uses one strong red signal, not department colors. */
 .priority-signal-indicator{color:#ff2020;text-shadow:0 0 12px #ff1717,0 0 24px #ff1717}
+
+/* Viewport-pinned interaction panels: UI stays anchored while the 3D camera moves. */
+.office-app .detail-panel,
+.office-app.expanded-mode .detail-panel,
+.office-app.compact-mode .detail-panel {
+  position: fixed !important;
+  z-index: 50 !important;
+  top: 50% !important;
+  right: clamp(10px, 1.8vw, 24px) !important;
+  bottom: auto !important;
+  left: auto !important;
+  transform: translateY(-50%) !important;
+  width: min(390px, calc(100vw - 24px)) !important;
+  max-width: calc(100vw - 24px) !important;
+  max-height: min(82dvh, 820px) !important;
+  overflow-x: hidden !important;
+  overflow-y: auto !important;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+  pointer-events: none;
+}
+.office-app .detail-panel.detail-open {
+  pointer-events: auto !important;
+}
+.office-app .detail-panel.detail-open:has(.boss-console) {
+  width: min(470px, calc(100vw - 24px)) !important;
+  max-height: min(84dvh, 860px) !important;
+  overflow-y: auto !important;
+}
+.office-app .detail-panel.detail-open:has(.agent-control) {
+  width: min(430px, calc(100vw - 24px)) !important;
+}
+.office-app .detail-panel.detail-open:has(.lounge-list) {
+  width: min(340px, calc(100vw - 24px)) !important;
+}
+.office-app .terminal-screen {
+  position: fixed !important;
+  inset: 12px !important;
+  width: auto !important;
+  height: auto !important;
+  max-height: calc(100dvh - 24px) !important;
+  z-index: 80 !important;
+  overflow: hidden !important;
+}
+@media (max-width: 850px) {
+  .office-app .detail-panel,
+  .office-app.expanded-mode .detail-panel,
+  .office-app.compact-mode .detail-panel {
+    top: auto !important;
+    right: 8px !important;
+    bottom: max(12px, env(safe-area-inset-bottom)) !important;
+    left: 8px !important;
+    transform: none !important;
+    width: auto !important;
+    max-width: none !important;
+    max-height: min(68dvh, 680px) !important;
+  }
+  .office-app .detail-panel.detail-open:has(.boss-console),
+  .office-app .detail-panel.detail-open:has(.agent-control) {
+    width: auto !important;
+    max-height: min(72dvh, 720px) !important;
+  }
+  .office-app .terminal-screen {
+    inset: max(6px, env(safe-area-inset-top)) 6px max(6px, env(safe-area-inset-bottom)) !important;
+    max-height: none !important;
+  }
+}
+
