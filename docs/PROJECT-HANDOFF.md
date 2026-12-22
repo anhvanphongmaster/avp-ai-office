@@ -1,3 +1,11 @@
+## Focused production integration PR #15 — 2026-12-23
+- PR #15: https://github.com/anhvanphongmaster/avp-ai-office/pull/15, base `main`, head `integration/runtime-foundation-from-main`, integration commit `d0d05a785dcc940a41cbde2a7b377e737d0e2e88`.
+- Based directly on main SHA `2ab682bd901fe8b7faf05a54f7842efd7ca4511c`; preserves current 3D office scene and production UI. Staging App.tsx/styles.css intentionally excluded because they overlap newer production UI.
+- Includes desktop task-service native foundation, bridge/remote access/runtime orchestrator/task store, contracts, PhoneControl component, Windows CI workflow and security notes.
+- Real two-PC pairing, ChatGPT runtime, cross-PC execution, leases and failover are not yet proven. Remote task control remains disabled; NORMAL unavailable until approved signed-in adapter; no automatic failover.
+- Await exact-head Windows/frontend/Rust CI before merge.
+- Immutable checkpoint: `docs/checkpoints/2026-12-23-focused-main-integration-pr15.md` (commit `ea25b55125ac1436a695c3aeff03c65b393930ca`).
+ 
 ## Main integration PR #14 blocked — 2026-12-23
 - Draft integration PR: https://github.com/anhvanphongmaster/avp-ai-office/pull/14, base `main`, head `feature/unified-control-plane-validation-base-v7`.
 - GitHub reports `mergeable=false`; not merged and no production deployment.
