@@ -169,10 +169,7 @@ pub fn route_lane(
     }
 }
 
-pub fn route_both_lanes(
-    doan: MachineRuntimeStatus,
-    tuan: MachineRuntimeStatus,
-) -> [LaneRoute; 2] {
+pub fn route_both_lanes(doan: MachineRuntimeStatus, tuan: MachineRuntimeStatus) -> [LaneRoute; 2] {
     [
         route_lane(RuntimeLane::Normal, doan, tuan),
         route_lane(RuntimeLane::Codex, doan, tuan),
