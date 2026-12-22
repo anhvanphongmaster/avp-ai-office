@@ -1763,7 +1763,7 @@ function CameraRig({ selected, compact, aiViewStage, computerFocus, onComputerFo
   const target = useRef(new THREE.Vector3(0, 0, 0));
   const focusArrived = useRef(false);
   const returnArrived = useRef(false);
-  const firstPersonPosition = useRef(new THREE.Vector3(0, 1.66, 3.55));
+  const firstPersonPosition = useRef(new THREE.Vector3(0, 1.66, 2.42));
   const yaw = useRef(0);
   const pitch = useRef(-0.025);
   const pressedKeys = useRef(new Set<string>());
@@ -1778,7 +1778,7 @@ function CameraRig({ selected, compact, aiViewStage, computerFocus, onComputerFo
     const firstPerson = aiViewStage === "entering" || aiViewStage === "active" || aiViewStage === "despawning";
     if (controls) controls.enabled = !firstPerson;
     if (aiViewStage === "entering") {
-      firstPersonPosition.current.set(0, 1.66, 3.55);
+      firstPersonPosition.current.set(0, 1.66, 2.42);
       yaw.current = 0;
       pitch.current = -0.025;
       pressedKeys.current.clear();
@@ -1867,7 +1867,7 @@ function CameraRig({ selected, compact, aiViewStage, computerFocus, onComputerFo
 
     if (aiViewStage === "entering") {
       controls.enabled = false;
-      const firstPersonTarget = new THREE.Vector3(0, 1.66, 3.55);
+      const firstPersonTarget = new THREE.Vector3(0, 1.66, 2.42);
       camera.position.lerp(firstPersonTarget, 1 - Math.exp(-delta * 2.7));
       const desiredRotation = new THREE.Quaternion().setFromEuler(new THREE.Euler(pitch.current, yaw.current, 0, "YXZ"));
       camera.quaternion.slerp(desiredRotation, 1 - Math.exp(-delta * 2.4));
