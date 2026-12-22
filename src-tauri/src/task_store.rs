@@ -347,8 +347,35 @@ fn validate_task_shape(tasks: &[Value]) -> Result<(), String> {
         if !object.get("priority").and_then(Value::as_bool).is_some() {
             return Err("Task priority phải là boolean.".into());
         }
-        if object.get("progress").and_then(Value::as_u64).is_none() {
-            return Err("Task progress phải là số nguyên không âm.".into());
+        let progress = object.get("progress").and_then(Value::as_u64).ok_or("Task progress phải là số nguyên không âm.")?;
+        if progress > 100 {
+            return Err("Task progress không được vượt 100.".into());
+        }
+        if let Some(value) = object.get("bossAnalysis") {
+            if !value.is_string() || value.as_str().map(str::len).unwrap_or(usize::MAX) > 100_000 {
+                return Err("bossAnalysis phải là chuỗi không vượt 100 KiB.".into());
+            }
+        }
+        if let Some(value) = object.get("workflowPlan") {
+            if !value.is_string() || value.as_str().map(str::len).unwrap_or(usize::MAX) > 20_000 {
+                return Err("workflowPlan phải là chuỗi không vượt 20 KiB.".into());
+            }
+        }
+        if let Some(value) = object.get("capacityReason") {
+            if !value.is_string() || value.as_str().map(str::len).unwrap_or(usize::MAX) > 256 {
+                return Err("capacityReason không hợp lệ.".into());
+            }
+        }
+        if let Some(value) = object.get("completedAt") {
+            if !value.is_string() || value.as_str().map(str::len).unwrap_or(usize::MAX) > 64 {
+                return Err("completedAt không hợp lệ.".into());
+            }
+        }
+        if let Some(value) = object.get("selectedAgents") {
+            let agents = value.as_array().ok_or("selectedAgents phải là mảng.")?;
+            if agents.len() > 20 || agents.iter().any(|agent| agent.as_str().map(str::len).unwrap_or(usize::MAX) > 128) {
+                return Err("selectedAgents vượt giới hạn.".into());
+            }
         }
         if !ids.insert(id.to_string()) {
             return Err("Phát hiện task ID trùng lặp.".into());
