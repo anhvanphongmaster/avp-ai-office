@@ -36,17 +36,22 @@ Các tích hợp dự kiến gồm ElevenLabs, TikTok, YouTube, email và về s
 
 ## Trạng thái hiện tại
 
-- Giai đoạn: hoàn thiện mô phỏng văn phòng 3D và hành vi Agent trước khi kết nối runtime thực.
-- Frontend React + TypeScript, React Three Fiber và Tauri 2 đã có trong repository.
-- Scene hiện có Boss, sáu Agent, sáu phòng ban, quả địa cầu, khu giải trí, workstation và các bảng điều khiển.
-- Đã có mô phỏng hàng đợi nhiệm vụ, ưu tiên, hủy nhiệm vụ và luồng Codex trong ứng dụng desktop; các cơ chế này vẫn cần được đối chiếu với quy chuẩn Agent mới.
-- Chưa được xem là hệ thống Agent độc lập hoàn chỉnh: trạng thái thực thi phải được phân biệt với hoạt ảnh di chuyển.
-- Định tuyến tránh mọi vật cản, state machine vệ sinh tuần tự, checkpoint ưu tiên thực tế và audit va chạm vẫn đang triển khai.
-- Build web được cấu hình qua script `npm run build`; kết quả triển khai phải được xác nhận từ GitHub Actions trước khi kết luận.
+- Scene 3D hiện có Boss, sáu Agent, sáu phòng ban, workstation, buồng lái, quả địa cầu và khu giải trí.
+- Bộ điều khiển di chuyển đang dùng chung cho các chế độ Simulation, Local và Codex; chế độ chỉ quyết định nơi xử lý lệnh, không quyết định hoạt ảnh Agent.
+- Đã thêm A* trên bản đồ vật cản 2D tĩnh, tốc độ Agent 0,93 đơn vị/giây (1,5 lần mức cũ), sáu tuyến giải trí khác nhau và nhật ký lỗi khi không tìm được đường.
+- Đã thêm state machine vệ sinh tuần tự với một máy hút bụi, điểm nhận/trả máy và các điểm vệ sinh cho cockpit, phòng ban, hành lang, khu giải trí.
+- Simulation xử lý từng chặng tuần tự; chỉ đánh dấu chạy khi Agent tới workstation và hoàn tất 3 giây chờ. Codex được gửi sau tín hiệu workstation-ready và cập nhật theo sự kiện runtime.
+- **Local runtime chưa có adapter trong Tauri.** Nhiệm vụ Local hiện chỉ được lưu ở trạng thái chờ; chưa thực thi lệnh Local thật.
+- Bản đồ tránh vật cản được khai báo thủ công từ scene 3D, chưa tự sinh từ mọi mesh. Cần audit trực quan để xác nhận Agent không xuyên kính, tường, block và nội thất.
+- Các điểm vệ sinh hiện là waypoint mô phỏng, chưa chứng minh được quét phủ toàn bộ diện tích sàn.
+- Build/deploy thành công được theo dõi qua GitHub Actions; build xanh không thay thế kiểm thử hành vi trên scene thực tế.
 
 ## Bước tiếp theo
 
-Triển khai theo thứ tự: (1) định tuyến và kiểm tra va chạm; (2) state machine chuyển động/idle độc lập cho sáu Agent; (3) điều phối nhiệm vụ, checkpoint ưu tiên và hủy; (4) chu kỳ vệ sinh tuần tự; (5) kiểm thử và audit theo từng mã tiêu chí. Không thay đổi bố cục 3D, camera hoặc kiến trúc văn phòng ngoài phạm vi cần thiết cho hành vi Agent.
+1. Kiểm thử trực quan toàn bộ tuyến A* và hiệu chỉnh bản đồ vật cản.
+2. Kiểm thử ưu tiên, hủy, nhiều nhiệm vụ, vệ sinh bị gián đoạn và luân phiên sáu Agent.
+3. Bổ sung Local runtime adapter sau khi xác định engine/CLI hoặc dịch vụ Local cần gọi.
+4. Audit coverage cho các tuyến vệ sinh và chuyển động ở tất cả khu vực.
 
 ## Quy chuẩn vận hành Agent
 
