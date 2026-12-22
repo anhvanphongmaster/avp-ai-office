@@ -723,7 +723,8 @@ function buildHallRoute(from:THREE.Vector3,to:RoomId){
   const target=departments.find(item=>item.id===to);
   return findOfficePath(from,target?roomVisitPoint(target,Math.abs(Math.round(from.x*10))):from);
 }
-const HUB_PICKUP_POINT=new THREE.Vector3(2.72,.16,0);
+// Safe approach point outside the globe pedestal and the inflated collision envelope.
+const HUB_PICKUP_POINT=new THREE.Vector3(2.9,.16,0);
 const CLEANING_ZONES:THREE.Vector3[]=[
   // Cockpit: left aisle and clear centre passages, avoiding consoles and pilot chairs.
   ...[-7.2,-3,3,7.2].map(z=>new THREE.Vector3(-15.3,.16,z)),
@@ -964,6 +965,8 @@ function HallCourier({ index, color, label, task, workTask, commandSignalKey, cl
         position.current.copy(target);routeIndex.current++;
         if(routeIndex.current>=route.current.length){
           route.current=[];routeIndex.current=0;cleaningState.current=arrivalState;
+          // Face Boss AI while pausing at the globe; the vacuum is not shown until this 3s pause ends.
+          root.current!.rotation.y=-Math.PI/2;
           cleaningWaitUntil.current=now+3;setGesture("receive");setIdleWalking(false);
         }
       }else{
@@ -976,7 +979,9 @@ function HallCourier({ index, color, label, task, workTask, commandSignalKey, cl
         case "toPickup": advanceCleaningRoute("pickupWait"); break;
         case "pickupWait":
           if(now>=cleaningWaitUntil.current){
-            cleaningWaitUntil.current=0;setCarryingVacuum(true);cleaningState.current="awaitSweep";
+            cleaningWaitUntil.current=0;
+            // The tool appears only after the Agent has stood at Boss AI for the full 3 seconds.
+            setCarryingVacuum(true);cleaningState.current="awaitSweep";
             onCleaningEvent({cycleKey:cleaningCycleKey.current!,agent:activeRobots[index],type:"picked"});
           }
           break;
