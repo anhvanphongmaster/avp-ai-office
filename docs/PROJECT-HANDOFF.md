@@ -1,3 +1,15 @@
+## Runtime Connection Center UI — merged to main (2026-12-23)
+- PR #16: https://github.com/anhvanphongmaster/avp-ai-office/pull/16 — merged (squash).
+- Validated PR head: `868dd9b3a5687b7ed379ea6a6de895823da305db`; merge commit: `7705bbfbdb37f475544b36aa605f42514cf8627d`.
+- Exact-head CI PASS: Windows Desktop run `51123976089`; Boss Core UI/frontend build run `51123976002`.
+- Runtime Connection Center is now on main. Settings shows NORMAL Doãn PC1 primary / Tuấn PC2 contingency and CODEX Tuấn PC2 primary / Doãn PC1 contingency, confirmation dialog, machine identity/status, Desktop pairing code and explicit approval controls.
+- Preserves Boss task flow and 3D office scene.
+- Not yet proven/implemented: authenticated cross-PC heartbeat, remote task dispatch, distributed leases/fencing, physical two-PC/Tailscale operation. NORMAL remains blocked pending supported signed-in ChatGPT adapter. CODEX connect opens only local Desktop session; it does not prove peer-PC connectivity. No automatic failover.
+- Immutable checkpoint: `docs/checkpoints/2026-12-23-runtime-connection-center-merged.md` (checkpoint commit `67ae8cf8c5c8dfc101558a14c422b71c56b8520a`).
+- Deployment: merge verified; GitHub Pages deployment still requires separate verification. Do not claim production web updated until Pages workflow succeeds.
+- Rollback: revert merge commit `7705bbfbdb37f475544b36aa605f42514cf8627d`; pre-merge main `d752b5e3e9b7a7c9f0c2c2ca70071558ffeb5823`.
+- Next: verify Pages deployment workflow for main push, then hard-refresh and visually verify production URL.
+
 ## Runtime Connection Center UI — validation pending (2026-12-23)
 - Branch: `feature/runtime-connection-center-main`, based on production main after PR #15 merge.
 - App commit: `ee24816296222c2eb19d5399cce2dedea184088c`; styles commit: `acf919731384c46d4d3450f7ba7d2976327da437`.
