@@ -88,6 +88,7 @@ export default function App() {
   });
   const [taskStoreReady, setTaskStoreReady] = useState(() => !isTauri());
   const taskPersistenceQueue = useRef<Promise<void>>(Promise.resolve());
+  const lastPersistedTasks = useRef<string | null>(null);
   const [simulationEnabled, setSimulationEnabled] = useState(() => tasks.some(task=>task.mode==="simulation"&&(task.status==="queued"||task.status==="running")));
   const [simulationStep] = useState(0);
   const simulationStages = [
@@ -129,6 +130,7 @@ export default function App() {
         if (recovered.some((task, index) => task.status !== stored[index]?.status)) {
           await invoke<number>("desktop_tasks_save", { tasks: recovered });
         }
+        lastPersistedTasks.current = JSON.stringify(recovered);
         if (cancelled) return;
         setTasks(recovered);
         setSimulationEnabled(recovered.some(task => task.mode === "simulation" && (task.status === "queued" || task.status === "running")));
@@ -149,9 +151,13 @@ export default function App() {
       return;
     }
     const snapshot = tasks;
+    const serialized = JSON.stringify(snapshot);
+    if (lastPersistedTasks.current === serialized) return;
     taskPersistenceQueue.current = taskPersistenceQueue.current
       .catch(() => undefined)
-      .then(() => invoke<number>("desktop_tasks_save", { tasks: snapshot }).then(() => undefined))
+      .then(() => invoke<number>("desktop_tasks_save", { tasks: snapshot }).then(() => {
+        lastPersistedTasks.current = serialized;
+      }))
       .catch((error) => {
         setTaskError("Không lưu được Task Store Desktop: " + String(error));
       });
