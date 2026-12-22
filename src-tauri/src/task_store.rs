@@ -345,7 +345,7 @@ impl DesktopTaskStore {
         }
         let current_status = target.get("status").and_then(Value::as_str).unwrap_or("");
         let next_status = match (current_status, outcome) {
-            ("running", "completed") => "completed",
+            ("running", "completed") | ("cancel_requested", "completed") => "completed",
             ("running", "interrupted") => "interrupted",
             ("running", "failed") => "failed",
             ("cancel_requested", "interrupted" | "cancelled") => "cancelled",
@@ -715,16 +715,19 @@ fn validate_task_transition(current: &[Value], proposed: &[Value]) -> Result<(),
 
         let old_status = previous.get("status").and_then(Value::as_str).unwrap_or("");
         let new_status = next.get("status").and_then(Value::as_str).unwrap_or("");
+        let previous_mode = previous.get("mode").and_then(Value::as_str).unwrap_or("");
         let valid_transition = match old_status {
             "waiting_capacity" => matches!(new_status, "waiting_capacity" | "queued" | "cancelled"),
             "queued" => matches!(
                 new_status,
                 "queued" | "running" | "completed" | "failed" | "cancelled" | "interrupted"
             ),
-            "running" => matches!(
-                new_status,
-                "running" | "cancel_requested" | "queued" | "completed" | "failed" | "interrupted"
-            ),
+            "running" => {
+                matches!(
+                    new_status,
+                    "running" | "cancel_requested" | "queued" | "completed" | "failed" | "interrupted"
+                ) || (previous_mode == "simulation" && new_status == "cancelled")
+            },
             "cancel_requested" => {
                 matches!(new_status, "cancel_requested" | "cancelled" | "interrupted")
             }
@@ -1166,6 +1169,37 @@ mod tests {
             )
             .is_err());
         assert_eq!(store.load_tasks().unwrap()[0]["status"], "queued");
+        fs::remove_dir_all(directory).expect("test directory cleanup");
+    }
+
+    #[test]
+    fn simulation_cancellation_is_terminal_without_runtime_acknowledgement() {
+        let directory = std::env::temp_dir().join(format!(
+            "avp-simulation-cancel-test-{}-{}",
+            std::process::id(),
+            SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        let store = DesktopTaskStore::open(directory.clone()).expect("store opens");
+        store
+            .create_task(task_with_mode("simulation", "queued", 0, "simulation"))
+            .unwrap();
+        store
+            .patch_simulation_task(
+                "simulation",
+                Some("running".into()),
+                None,
+                None,
+                None,
+                None,
+                None,
+                None,
+            )
+            .unwrap();
+        store.cancel_task("simulation").unwrap();
+        assert_eq!(store.load_tasks().unwrap()[0]["status"], "cancelled");
         fs::remove_dir_all(directory).expect("test directory cleanup");
     }
 
