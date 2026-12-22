@@ -285,7 +285,7 @@ fn validate_task_shape(tasks: &[Value]) -> Result<(), String> {
             match mode {
                 "normal" | "local" => normal_active_count += 1,
                 "codex" => codex_active_count += 1,
-                "simulation" => {},
+                "simulation" => {}
                 _ => unreachable!("mode has already been validated"),
             }
         }
