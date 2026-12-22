@@ -1318,9 +1318,15 @@ function DepartmentSignalBurst({ signalKey, priority = false }: { signalKey: num
 
 function AIProjection({ stage, actorPosition, actorYaw }: { stage: AiViewStage; actorPosition: { current: THREE.Vector3 }; actorYaw: { current: number } }) {
   const root = useRef<THREE.Group>(null);
+  const leftArm = useRef<THREE.Group>(null);
+  const rightArm = useRef<THREE.Group>(null);
+  const leftLeg = useRef<THREE.Group>(null);
+  const rightLeg = useRef<THREE.Group>(null);
+  const lastActorPosition = useRef(new THREE.Vector3(999, 0, 999));
+  const walkPhase = useRef(0);
   const startedAt = useRef(0);
-  useEffect(() => { startedAt.current = 0; }, [stage]);
-  useFrame(({ clock }) => {
+  useEffect(() => { startedAt.current = 0; lastActorPosition.current.copy(actorPosition.current); walkPhase.current = 0; }, [stage, actorPosition]);
+  useFrame(({ clock }, delta) => {
     const group = root.current;
     if (!group) return;
     const now = clock.getElapsedTime();
@@ -1331,11 +1337,20 @@ function AIProjection({ stage, actorPosition, actorYaw }: { stage: AiViewStage; 
     const progress = appearing ? THREE.MathUtils.clamp(elapsed / 2.2, 0, 1)
       : disappearing ? 1 - THREE.MathUtils.clamp(elapsed / 1.1, 0, 1) : 1;
     const glitch = (appearing && progress < 0.96) || (disappearing && progress > 0.04);
+    const moved = lastActorPosition.current.distanceToSquared(actorPosition.current) > 0.000002;
+    if (moved) walkPhase.current += delta * 10.5;
+    else walkPhase.current *= Math.max(0, 1 - delta * 8);
+    lastActorPosition.current.copy(actorPosition.current);
+    const stride = moved ? Math.sin(walkPhase.current) * 0.48 : 0;
+    if (leftArm.current) leftArm.current.rotation.x = stride;
+    if (rightArm.current) rightArm.current.rotation.x = -stride;
+    if (leftLeg.current) leftLeg.current.rotation.x = -stride;
+    if (rightLeg.current) rightLeg.current.rotation.x = stride;
     group.visible = progress > 0.005;
     group.scale.setScalar(0.25 + progress * 0.75);
     group.position.copy(actorPosition.current);
     group.position.x += glitch ? Math.sin(now * 57) * 0.035 * (1 - progress * 0.45) : 0;
-    group.position.y += glitch ? Math.sin(now * 39) * 0.012 : 0;
+    group.position.y += (moved ? Math.abs(stride) * 0.018 : 0) + (glitch ? Math.sin(now * 39) * 0.012 : 0);
     group.rotation.set(0, actorYaw.current + Math.PI, 0);
     group.traverse((object) => {
       if (!(object instanceof THREE.Mesh)) return;
@@ -1356,12 +1371,12 @@ function AIProjection({ stage, actorPosition, actorYaw }: { stage: AiViewStage; 
     <mesh position={[0, 1.72, 0]} castShadow><sphereGeometry args={[0.29, 28, 22]}/><meshStandardMaterial color="#030509" metalness={0.92} roughness={0.12} transparent opacity={1}/></mesh>
     <mesh position={[0, 1.7, 0.255]}><RoundedBox args={[0.42, 0.15, 0.055]} radius={0.055} smoothness={4}/><meshStandardMaterial color="#010204" metalness={0.8} roughness={0.1} transparent opacity={1}/></mesh>
     {[-0.105, 0.105].map(x => <mesh key={x} position={[x, 1.71, 0.29]}><sphereGeometry args={[0.035, 16, 12]}/><meshBasicMaterial color="#ff193d" toneMapped={false} transparent opacity={1}/></mesh>)}
-    {[-1, 1].map(side => <group key={side} position={[side * 0.39, 1.28, 0]} rotation={[0, 0, side * -0.12]}>
+    {[-1, 1].map(side => <group key={side} ref={side < 0 ? leftArm : rightArm} position={[side * 0.39, 1.28, 0]} rotation={[0, 0, side * -0.12]}>
       <mesh position={[0, -0.3, 0]}><capsuleGeometry args={[0.105, 0.54, 5, 10]}/><meshStandardMaterial color="#070a0f" metalness={0.88} roughness={0.2} transparent opacity={1}/></mesh>
       <mesh position={[0, -0.59, 0.015]}><sphereGeometry args={[0.11, 16, 12]}/><meshStandardMaterial color="#05070b" metalness={0.9} roughness={0.16} transparent opacity={1}/></mesh>
       <mesh position={[0, -0.59, 0.09]}><boxGeometry args={[0.13, 0.025, 0.018]}/><meshBasicMaterial color="#e52240" toneMapped={false} transparent opacity={1}/></mesh>
     </group>)}
-    {[-0.18, 0.18].map(x => <group key={x} position={[x, 0.58, 0]}>
+    {[-0.18, 0.18].map(x => <group key={x} ref={x < 0 ? leftLeg : rightLeg} position={[x, 0.58, 0]}>
       <mesh position={[0, -0.19, 0]}><capsuleGeometry args={[0.12, 0.55, 5, 10]}/><meshStandardMaterial color="#06090e" metalness={0.88} roughness={0.2} transparent opacity={1}/></mesh>
       <mesh position={[0, -0.52, 0.035]}><RoundedBox args={[0.22, 0.12, 0.38]} radius={0.045} smoothness={3}/><meshStandardMaterial color="#030509" metalness={0.84} roughness={0.2} transparent opacity={1}/></mesh>
     </group>)}
