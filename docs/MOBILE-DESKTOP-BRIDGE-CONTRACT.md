@@ -21,9 +21,10 @@ Pairing must be initiated and approved on the Desktop, not by an unauthenticated
 2. Phone submits the code to POST /api/v1/pair/exchange with a client name and client-generated idempotency ID. The bridge returns HTTP 202 with a short-lived pending request ID; this does not issue a session.
 3. Desktop displays the requesting client and requires explicit local approval or denial. The bridge includes the authenticated Tailscale login in the displayed client label.
 4. Pending approval expires after 120 seconds. Pairing codes are single-use and five failed attempts invalidate the current code.
-5. Phone polls POST /api/v1/pair/poll with the pending request ID in the JSON body (never in the URL). It receives HTTP 202 while pending, or HTTP 200 with the 256-bit session token after Desktop approval. The token is delivered once.
-6. The session is created when the approved token is retrieved. Session lifetime is eight hours; at most five active sessions are allowed. Desktop can revoke all sessions. Individual remote-session revocation is not exposed yet.
-7. Pairing codes and session tokens must never be written to logs, analytics, Supabase, task prompts, or Git.
+5. Phone polls POST /api/v1/pair/poll with the pending request ID in the JSON body (never in the URL). It receives HTTP 202 while pending, or HTTP 200 with the 256-bit session token after Desktop approval. The token is delivered from the pending approval state but does not yet create an active session.
+6. Phone acknowledges receipt with POST /api/v1/pair/ack, passing the request ID in the JSON body and the token in the Authorization bearer header. Native creates the session only after a valid acknowledgement. Repeating the same acknowledgement with the same request ID/token is idempotent, so the client can safely retry if the response is lost.
+7. Session lifetime is eight hours; at most five active sessions are allowed. Desktop can revoke all sessions. Individual remote-session revocation is not exposed yet.
+8. Pairing codes and session tokens must never be written to logs, analytics, Supabase, task prompts, or Git.
 
 Current implementation policy: pairing code TTL 90 seconds; pending approval TTL 120 seconds; five failed attempts invalidate the code; session absolute lifetime eight hours; maximum five active sessions. There is no idle timeout yet. The Native process holds session tokens in memory only; they are not persisted. The phone keeps its token in React memory only, not secure browser storage, so reloading the page requires pairing again.
 
@@ -49,7 +50,7 @@ All protected session/task endpoints require a valid paired session. Health is a
 |---|---|---|
 | GET | /api/v1/health | Read-only Desktop/bridge status and protocol version |
 | POST | /api/v1/pair/exchange | Submit a one-time code and create a pending approval request |
-| POST | /api/v1/pair/poll | Poll pending approval and receive the one-time session token |
+| POST | /api/v1/pair/poll | Poll pending approval and receive the one-time session token |\n| POST | /api/v1/pair/ack | Acknowledge token receipt and activate the session idempotently |
 | GET | /api/v1/session | Verify session and return capabilities |
 | DELETE | /api/v1/session | Revoke current phone session |
 | GET | /api/v1/state | Snapshot: Desktop status, runtime status, active tasks, queue capacity |
@@ -137,43 +138,44 @@ This document is a design contract with a partial implementation status recorded
 
 ## 9. Current implementation status — 2026-12-22
 
-Code branch: feature/unified-control-plane-v1
-Validated code SHA: 3918b264bc0585fce7b4553c42f21074e578d72c
-Draft PR #12: https://github.com/anhvanphongmaster/avp-ai-office/pull/12
-Windows PR CI run #51105834891: SUCCESS (frontend build, Rust formatting, Windows Rust tests; 36 tests passed).
+Code branch: `feature/unified-control-plane-v1`
+Validated code SHA: `ee239127156752ee4b05fa307cc9210afe61228b`
+Draft PR #12: https://github.com/anhvanphongmaster/avp-ai-office/pull/12 (open, draft, unmerged)
+Windows CI run #201 `51111561251`: SUCCESS (frontend build, Rust formatting and Windows Desktop tests).
 
-### Implemented in phase 1
-- Desktop starts a Hyper HTTP/1.1 bridge on 127.0.0.1:39741. It is not bound to LAN interfaces.
-- GET /api/v1/health returns bridge online status, Desktop display name and protocol version.
-- POST /api/v1/pair/exchange accepts the expected pairing fields and returns a pending request ID with HTTP 202.
-- POST /api/v1/pair/poll accepts the request ID in the JSON body (not URL), returns HTTP 202 while waiting or HTTP 200 with the approved one-time token.
-- Native pairing authority requires Desktop approval, expires pending requests, rejects repeated approval, does not create a session until token retrieval, and prevents a denied/unclaimed request from leaving an active session.
-- PhoneControl waits for Desktop approval and polls the pairing endpoint. The token remains in page memory only.
-- Remote task creation and task mutation controls are deliberately disabled. No task snapshot endpoint exists yet.
+### Implemented
+- Hyper HTTP/1.1 bridge binds only to `127.0.0.1:39741`; it is not bound to LAN interfaces.
+- Endpoints currently exposed:
+  - `GET /api/v1/health`
+  - `POST /api/v1/pair/exchange`
+  - `POST /api/v1/pair/poll`
+  - `POST /api/v1/pair/ack`
+- Pair exchange returns HTTP 202 with a pending request ID; Desktop local approval is mandatory.
+- Poll returns HTTP 202 while pending or the approved one-time 256-bit token in HTTP 200. Token receipt alone does not create a session.
+- PhoneControl acknowledges the token via `/pair/ack` before showing paired status. Native acknowledgement is idempotent for the same request ID/token. If the acknowledgement response is lost, the phone keeps the pending token in page memory and offers a retry.
+- Exact Host pinning: Desktop reads `AVP_TAILSCALE_SERVE_HOST` at startup. The value must be a valid `.ts.net` FQDN; incoming Host must match the exact pinned hostname. If the variable is missing/invalid, requests fail closed with `HOST_PIN_NOT_CONFIGURED`.
+- Rate limits: 60 requests/minute per normalized Tailscale login identity, plus 120/minute per loopback peer. Rate-limit buckets are capped at 256 and expired buckets are pruned.
+- Origin is restricted to `https://anhvanphongmaster.github.io`; no wildcard or credentialed CORS. CORS preflight methods/headers are allowlisted.
+- HTTP parser limits: 32 headers, 16 KiB header size/buffer, five-second header timeout, ten-second request timeout, no keep-alive. Pairing body limit is 2 KiB; concurrent connections capped at 32.
+- Pair exchange retries are idempotent for the same client request ID and client label during the pending-request cache window. Pair request IDs are sent in JSON bodies, not URLs.
 
-### Transport guardrails currently implemented
-- Bind only to IPv4 loopback 127.0.0.1, port 39741.
-- Require Origin exactly https://anhvanphongmaster.github.io; no wildcard CORS and no credentialed CORS.
-- Require a syntactically valid Tailscale Serve Host ending in .ts.net and a non-empty Tailscale-User-Login identity header.
-- CORS preflight allowlists GET/POST/DELETE and Authorization/Content-Type/Idempotency-Key.
-- HTTP/1 parser limits: 32 headers, 16 KiB header size/buffer, five-second header read timeout, ten-second request timeout, no keep-alive.
-- Pairing request body limit: 2 KiB; concurrent connections capped at 32; loopback-peer request rate capped at 120 per minute.
-- Pair exchange retries are idempotent for the same client request ID and client label during the pending-request cache window. Poll request IDs are sent in a JSON body, not a URL.
-- Pairing tokens are not written to persistent storage or logs by this bridge.
+### Configuration required before remote use
+- The actual PC2 Tailscale FQDN is not yet pinned in a verified live Desktop configuration.
+- Set the Windows user environment variable `AVP_TAILSCALE_SERVE_HOST` to the exact PC2 `.ts.net` hostname, then fully restart AVP Desktop. Obtain the hostname from Tailscale on PC2; do not guess it.
+- Tailscale Serve has NOT been configured. No Funnel, port forwarding or public ingress has been created.
 
 ### Explicit limitations — not yet accepted for production remote access
-- Tailscale Serve has NOT been configured. No Funnel, port forwarding or public ingress was created. The bridge is not remotely reachable until Serve is separately configured and manually tested.
-- Host validation currently checks a valid .ts.net hostname pattern, not an exact pinned machine FQDN. Rate limiting sees the loopback proxy peer address, not the original remote client IP; per-Tailscale-identity throttling is not implemented.
-- There are no HTTP endpoints yet for GET /api/v1/session, DELETE /api/v1/session, GET /api/v1/state, task list/create/detail/priority/cancel, or event streaming. Native session validation and revocation primitives exist, but they are not exposed over HTTP.
-- The phone cannot verify a revoked/expired session until a protected endpoint is implemented. Its local Disconnect action clears the page token; actual revocation currently requires Desktop's revoke-all control.
-- If the one-time token response is lost after the bridge has created the session, the client may need to pair again and an unreachable token-backed session can remain until expiry or Desktop global revocation.
-- Unit tests cover host/login validation, CORS header allowlisting, rate limiting and pairing lifecycle. There is not yet a Windows loopback HTTP integration test or a manual iPhone-to-Desktop test.
-- The 36 passing Windows tests and frontend build validate compilation/unit behavior only; they do not prove a live Tailscale Serve route or remote phone connectivity.
+- No Windows loopback HTTP integration test or hostile Origin/Host end-to-end test has been completed. CI validates compilation and unit tests only.
+- No manual iPhone-to-PC2/Tailscale Serve test has been performed.
+- There are no HTTP endpoints yet for `GET /api/v1/session`, `DELETE /api/v1/session`, `GET /api/v1/state`, task list/create/detail/priority/cancel, or event streaming.
+- Native session validation/revocation primitives exist, but session validation and individual revoke are not exposed over HTTP. Phone Disconnect currently clears its in-memory token; actual server-side revocation still requires Desktop revoke-all.
+- No authenticated read-only task snapshot exists yet. Remote task mutation routes remain deliberately absent.
 - No Supabase authoritative shared queue, PC replication, single-writer lease/fencing or PC1 failover.
 
 ### Next implementation gates
-1. Add exact Desktop FQDN pinning and per-Tailscale-login throttling; test hostile Host/Origin, malformed/duplicate JSON fields, oversized bodies, timeouts and request replay over a real loopback socket.
-2. Add a robust pairing-token acknowledgement/retry contract so a lost HTTP response cannot strand an active session.
-3. Expose authenticated session validation and revocation, then read-only task snapshot.
-4. Only after those tests pass, add task creation, priority and cancellation endpoints.
-5. Configure Tailscale Serve manually only after the local bridge and negative security tests pass; keep Funnel disabled.
+1. Add Windows loopback HTTP integration and negative security tests: hostile Origin/Host, duplicate headers, malformed/duplicate JSON fields, oversized bodies, timeouts and replay.
+2. Expose authenticated session validation and per-session revocation.
+3. Add authenticated read-only Desktop state/task snapshot.
+4. Manually validate local bridge on Tuấn / PC2, set the exact Host pin, then configure Tailscale Serve manually with Funnel disabled.
+5. Only after these gates pass, consider task create/priority/cancel endpoints.
+
