@@ -1106,14 +1106,14 @@ mod tests {
         store
             .create_task(task("running-task", "queued", 1))
             .unwrap();
-        store.create_task(task("cancel-task", "queued", 2)).unwrap();
+        store
+            .create_task(task_with_mode("cancel-task", "queued", 2, "codex"))
+            .unwrap();
 
         store
             .patch_simulation_task("running-task", Some("running".into()), None, None, None, None, None, None)
             .unwrap();
-        store
-            .patch_simulation_task("cancel-task", Some("running".into()), None, None, None, None, None, None)
-            .unwrap();
+        store.mark_codex_running("cancel-task").unwrap();
         store.cancel_task("cancel-task").unwrap();
         drop(store);
 
@@ -1136,6 +1136,63 @@ mod tests {
             .unwrap()
             .iter()
             .all(|item| item["status"] == "interrupted"));
+        fs::remove_dir_all(directory).expect("test directory cleanup");
+    }
+
+    #[test]
+    fn renderer_patch_rejects_non_simulation_tasks() {
+        let directory = std::env::temp_dir().join(format!(
+            "avp-task-patch-guard-test-{}-{}",
+            std::process::id(),
+            SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        let store = DesktopTaskStore::open(directory.clone()).expect("store opens");
+        store
+            .create_task(task_with_mode("codex", "queued", 0, "codex"))
+            .unwrap();
+        assert!(store
+            .patch_simulation_task(
+                "codex",
+                Some("completed".into()),
+                Some(6),
+                None,
+                Some("forged result".into()),
+                None,
+                None,
+                None,
+            )
+            .is_err());
+        assert_eq!(store.load_tasks().unwrap()[0]["status"], "queued");
+        fs::remove_dir_all(directory).expect("test directory cleanup");
+    }
+
+    #[test]
+    fn native_codex_runtime_owns_start_and_finish_transitions() {
+        let directory = std::env::temp_dir().join(format!(
+            "avp-codex-lifecycle-test-{}-{}",
+            std::process::id(),
+            SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        let store = DesktopTaskStore::open(directory.clone()).expect("store opens");
+        store
+            .create_task(task_with_mode("codex", "queued", 0, "codex"))
+            .unwrap();
+        store.mark_codex_running("codex").unwrap();
+        assert_eq!(store.load_tasks().unwrap()[0]["status"], "running");
+        store
+            .finish_codex_task("codex", "completed", Some("verified output".into()))
+            .unwrap();
+        let completed = store.load_tasks().unwrap();
+        assert_eq!(completed[0]["status"], "completed");
+        assert_eq!(completed[0]["progress"], 6);
+        assert_eq!(completed[0]["bossAnalysis"], "verified output");
+        assert!(store.mark_codex_running("codex").is_err());
         fs::remove_dir_all(directory).expect("test directory cleanup");
     }
 
