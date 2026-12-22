@@ -131,14 +131,14 @@ impl DesktopTaskStore {
         {
             return Err("Đã có một task ưu tiên; chỉ cho phép một task ưu tiên toàn hệ thống.".into());
         }
-        let mode = required_string(object, "mode")?;
+        let mode = required_string(object, "mode")?.to_string();
         let status_count = |mode_filter: &str| state.tasks.iter().filter(|existing| {
             existing.get("mode").and_then(Value::as_str).map(|value| {
                 (value == mode_filter || (mode_filter == "normal" && value == "local"))
                     && matches!(existing.get("status").and_then(Value::as_str), Some("queued" | "running"))
             }).unwrap_or(false)
         }).count();
-        let pool_full = match mode {
+        let pool_full = match mode.as_str() {
             "normal" | "local" => status_count("normal") >= MAX_NORMAL_ACTIVE_TASKS,
             "codex" => status_count("codex") >= MAX_CODEX_ACTIVE_TASKS,
             "simulation" => false,
