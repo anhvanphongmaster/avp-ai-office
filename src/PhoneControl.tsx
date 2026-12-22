@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 
-type ConnectionState = "not-configured" | "checking" | "offline" | "online" | "paired" | "error";
+type ConnectionState = "not-configured" | "checking" | "offline" | "online" | "paired" | "session-expired" | "error";
 type RemoteTask = { id:string; title?:string; prompt?:string; status:"queued"|"running"|"completed"|"failed"|"cancelled"|"interrupted"; summary?:string };
 type Snapshot = { desktop?:{name?:string}; runtime?:{status?:string;message?:string}; queue?:{active?:number;limit?:number}; tasks?:RemoteTask[] };
 const HOST_KEY = "avp.remote.desktop-host.v1";
@@ -12,6 +12,7 @@ const normalizeHost = (value:string) => {
   return url.origin;
 };
 const errorText = (e:unknown) => e instanceof Error ? e.message : "Không thể kết nối Desktop.";
+class BridgeError extends Error { constructor(message:string,readonly status:number,readonly code:string){super(message);} }
 const statusLabel = (s:RemoteTask["status"]) => ({queued:"ĐANG CHỜ",running:"ĐANG CHẠY",completed:"HOÀN TẤT",failed:"THẤT BẠI",cancelled:"ĐÃ HỦY",interrupted:"BỊ GIÁN ĐOẠN"}[s]);
 
 export default function PhoneControl({onClose}:{onClose:()=>void}) {
@@ -28,7 +29,7 @@ export default function PhoneControl({onClose}:{onClose:()=>void}) {
   const [pairCode,setPairCode] = useState("");
   const [token,setToken] = useState<string|null>(null);
   const [expiry,setExpiry] = useState("");
-  const [prompt,setPrompt] = useState("");
+  const [prompt,setPrompt] = useState("");\n  const [pendingSubmissionId,setPendingSubmissionId] = useState<string|null>(null);
   const [busy,setBusy] = useState(false);
   const [error,setError] = useState("");
   const [notice,setNotice] = useState("");
@@ -42,7 +43,7 @@ export default function PhoneControl({onClose}:{onClose:()=>void}) {
     if(auth) { const bearer=tokenOverride||token; if(!bearer) throw new Error("Phiên điều khiển chưa được ghép đôi."); headers.set("Authorization","Bearer "+bearer); }
     const response = await fetch(host+API+path,{...init,headers,cache:"no-store",credentials:"omit",redirect:"error"});
     const body = await response.json().catch(()=>({}));
-    if(!response.ok) throw new Error(String(body?.error?.message||body?.message||("Desktop trả về HTTP "+response.status+".")));
+    if(!response.ok) throw new BridgeError(String(body?.error?.message||body?.message||("Desktop trả về HTTP "+response.status+".")),response.status,String(body?.error?.code||""));
     return body;
   },[host,token]);
 
@@ -65,7 +66,7 @@ export default function PhoneControl({onClose}:{onClose:()=>void}) {
       if(token) { const state=await request("/state",{},true); applySnapshot(state as Snapshot); setConnection("paired"); }
       else { setDesktopName(health?.desktop?.name||"AVP AI OFFICE Desktop"); setConnection("online"); }
       setError("");
-    } catch(e) { setConnection("offline"); setError(errorText(e)); }
+    } catch(e) { if(e instanceof BridgeError && (e.status===401 || e.code.startsWith("SESSION_"))) { setConnection("session-expired"); setToken(null); } else { setConnection("offline"); } setError(errorText(e)); }
   },[host,token,request,applySnapshot]);
 
   useEffect(()=>{ if(!host)return; void refresh(); const timer=window.setInterval(()=>void refresh(),15000); return ()=>window.clearInterval(timer); },[host,refresh]);
@@ -102,7 +103,7 @@ export default function PhoneControl({onClose}:{onClose:()=>void}) {
     if(!value||value.length>12000){setError("Nội dung phải từ 1 đến 12.000 ký tự.");return;}
     if(connection!=="paired"||!token){setError("Cần ghép đôi với Desktop trước khi gửi.");return;}
     setBusy(true);setError("");setNotice("");
-    try { await request("/tasks",{method:"POST",headers:{"Idempotency-Key":crypto.randomUUID()},body:JSON.stringify({prompt:value,clientRequestId:crypto.randomUUID()})},true);setPrompt("");await refresh();setNotice("Đã gửi yêu cầu tới Desktop. Trạng thái sẽ hiển thị theo xác nhận từ máy chủ."); }
+    try { const requestId=pendingSubmissionId||crypto.randomUUID();setPendingSubmissionId(requestId);await request("/tasks",{method:"POST",headers:{"Idempotency-Key":requestId},body:JSON.stringify({prompt:value,clientRequestId:requestId})},true);setPrompt("");setPendingSubmissionId(null);await refresh();setNotice("Đã gửi yêu cầu tới Desktop. Trạng thái sẽ hiển thị theo xác nhận từ máy chủ."); }
     catch(e){setError(errorText(e));}
     finally{setBusy(false);}
   };
@@ -116,7 +117,7 @@ export default function PhoneControl({onClose}:{onClose:()=>void}) {
 
   const active = useMemo(()=>tasks.filter(t=>t.status==="queued"||t.status==="running"),[tasks]);
   const paired = connection==="paired";
-  const label = paired?"ĐÃ GHÉP ĐÔI":connection==="online"?"DESKTOP ĐANG MỞ":connection==="checking"?"ĐANG KIỂM TRA":connection==="offline"?"DESKTOP NGOẠI TUYẾN":"CHƯA KẾT NỐI";
+  const label = paired?"ĐÃ GHÉP ĐÔI":connection==="session-expired"?"PHIÊN HẾT HẠN / BỊ THU HỒI":connection==="online"?"DESKTOP ĐANG MỞ":connection==="checking"?"ĐANG KIỂM TRA":connection==="offline"?"DESKTOP NGOẠI TUYẾN":"CHƯA KẾT NỐI";
 
   return <section className="phone-control-shell" role="dialog" aria-modal="true" aria-label="AVP Mobile Control">
     <div className="phone-control-frame">
@@ -137,7 +138,7 @@ export default function PhoneControl({onClose}:{onClose:()=>void}) {
           <div className="pc-metrics"><article><small>ĐANG XỬ LÝ</small><b>{paired?activeCount:"—"}<i>/{limit}</i></b></article><article><small>AI RUNTIME</small><b className="pc-runtime-value">{paired?runtimeStatus:"—"}</b></article></div>
           <div className="pc-runtime-card"><span className={paired?"pc-live-indicator":""}/><div><b>{paired?runtimeStatus:"CHƯA CÓ KẾT NỐI RUNTIME"}</b><p>{paired?(runtimeMessage||"Trạng thái do Desktop báo cáo."):"Kết nối mạng chưa đồng nghĩa AI đã sẵn sàng. Cần Desktop và runtime cùng hoạt động."}</p></div></div>
           <div className="pc-section-heading"><b>GỬI YÊU CẦU MỚI</b><span>{paired?active.length+"/"+limit+" TASK":"OFFLINE"}</span></div>
-          <textarea className="pc-prompt" value={prompt} onChange={e=>setPrompt(e.target.value)} placeholder="Mô tả nhiệm vụ cần Boss xử lý…" maxLength={12000} disabled={!paired||active.length>=limit||busy}/>
+          <textarea className="pc-prompt" value={prompt} onChange={e=>{setPrompt(e.target.value);setPendingSubmissionId(null);}} placeholder="Mô tả nhiệm vụ cần Boss xử lý…" maxLength={12000} disabled={!paired||active.length>=limit||busy}/>
           <button className="pc-primary-button" onClick={()=>void submit()} disabled={!paired||!prompt.trim()||active.length>=limit||busy}>{busy?"ĐANG XỬ LÝ…":"GỬI NHIỆM VỤ ↗"}</button>
           <p className="pc-hint">Không lưu lệnh khi Offline. Chỉ gửi khi Desktop xác nhận kết nối và phiên ghép đôi hợp lệ.</p>
         </>}
@@ -151,7 +152,7 @@ export default function PhoneControl({onClose}:{onClose:()=>void}) {
           <div className="pc-welcome pc-welcome-small"><small>SECURE REMOTE ACCESS</small><h1>Thiết lập<br/><em>kết nối riêng.</em></h1><p>Chỉ dùng HTTPS Tailscale Serve trong tailnet riêng. Không dùng IP công cộng hoặc mở port router.</p></div>
           <label className="pc-field-label">TAILSCALE HTTPS HOSTNAME</label>
           <input className="pc-text-input" value={hostInput} onChange={e=>setHostInput(e.target.value)} placeholder="https://ten-may.ten-tailnet.ts.net" inputMode="url" autoCapitalize="none" autoCorrect="off"/>
-          <button className="pc-secondary-button" onClick={configure} disabled={busy}>LƯU VÀ KIỂM TRA DESKTOP</button>
+          <button className="pc-secondary-button" onClick={()=>void configure()} disabled={busy}>LƯU VÀ KIỂM TRA DESKTOP</button>
           <div className="pc-divider"/>
           <label className="pc-field-label">MÃ GHÉP ĐÔI DO DESKTOP HIỂN THỊ</label>
           <input className="pc-text-input pc-code-input" value={pairCode} onChange={e=>setPairCode(e.target.value.replace(/\D/g,"").slice(0,8))} placeholder="000000" inputMode="numeric" autoComplete="one-time-code"/>
