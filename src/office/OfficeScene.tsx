@@ -1069,7 +1069,11 @@ function HallCourier({ index, color, label, task, workTask, commandSignalKey, cl
     }
     if(workTask && !task && workStage.current==="running" && now>=workUntil.current && activeWorkKey.current===workTask.key){
       workStage.current="returningToDesk";
-      route.current=findOfficePath(position.current,desk);routeIndex.current=1;setIdleWalking(true);setGesture(null);
+      const from=position.current.clone();
+      if(!installRoute(findOfficePath(from,desk),from,desk,"Quay về workstation sau xử lý")){
+        workStage.current="routeFailed";
+      }else setIdleWalking(true);
+      setGesture(null);
     }
     if(returningForCommand.current && commandPauseUntil.current<0){
       root.current.position.copy(position.current);
@@ -1145,27 +1149,34 @@ function HallCourier({ index, color, label, task, workTask, commandSignalKey, cl
         const otherRooms=departments.map(item=>item.id).filter(id=>id!==activeRobots[index]);
         if(Math.random()<.72 && otherRooms.length){
           const destination=otherRooms[Math.floor(Math.random()*otherRooms.length)];
+          const targetRoom=departments.find(item=>item.id===destination)!;
+          const goal=roomVisitPoint(targetRoom,Math.abs(Math.round(position.current.x*10)));
           idleTargetRoom.current=destination;
           idleMode.current="visiting";
-          route.current=buildHallRoute(position.current,destination);
+          if(!installRoute(buildHallRoute(position.current,destination),position.current,goal,`Ghé phòng ${destination}`)){
+            idleMode.current="working";idleTargetRoom.current=null;workingUntil.current=now+3;
+          }else setIdleWalking(true);
         }else{
           idleTargetRoom.current=null;
           idleMode.current="toBreak";
-          route.current=loungeRoute(position.current,false);
+          const from=position.current.clone(),next=loungeRoute(from,false),goal=next[next.length-1]??from;
+          if(!installRoute(next,from,goal,"Đi tới khu giải trí")){
+            idleMode.current="working";workingUntil.current=now+3;
+          }
         }
-        routeIndex.current=1;
-        setIdleWalking(true);
       }else if(idleMode.current==="resting"){
         if(idleTargetRoom.current){
           idleMode.current="returningVisit";
-          route.current=findOfficePath(position.current,home);
-          routeIndex.current=1;
-          setIdleWalking(true);
+          const from=position.current.clone();
+          if(!installRoute(findOfficePath(from,home),from,home,"Quay lại khu vực văn phòng")){
+            idleMode.current="working";idleTargetRoom.current=null;workingUntil.current=now+3;
+          }else setIdleWalking(true);
         }else if(position.current.x>9){
           idleMode.current="lounging";
-          route.current=loungeRoute(position.current,false);
-          routeIndex.current=1;
-          setIdleWalking(true);
+          const from=position.current.clone(),next=loungeRoute(from,false),goal=next[next.length-1]??from;
+          if(!installRoute(next,from,goal,"Di chuyển trong khu giải trí")){
+            idleMode.current="resting";workingUntil.current=now+20;
+          }
         }else{
           idleMode.current="working";
           workingUntil.current=now+randomBetween(8,45);
