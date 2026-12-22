@@ -62,7 +62,7 @@
 .expanded-mode .statusbar { display:none !important; }
 .expanded-mode .detail-panel { display:none; }
 .expanded-mode .detail-panel.detail-open { display:block; }
-.office-menu-button{position:fixed;z-index:40;top:18px;right:22px;display:flex;align-items:center;gap:9px;padding:10px 16px;border:1px solid #72e2c4a6;border-radius:12px;background:linear-gradient(135deg,#103b36ed,#081a20ed);color:#baf8e2;font-size:10px;font-weight:800;letter-spacing:1.4px;cursor:pointer;box-shadow:0 8px 28px #0007;backdrop-filter:blur(12px);transition:transform .22s,border-color .22s,background .22s}
+.office-menu-button{position:fixed;z-index:40;top:18px;right:22px;display:flex;align-items:center;gap:9px;padding:10px 16px;border:1px solid #72e2c4a6;border-radius:12px;background:linear-gradient(135deg,#103b36ed,#081a20ed);color:#baf8e2;font-size:10px;font-weight:800;letter-spacing:1.4px;cursor:pointer;box-shadow:0 8px 28px #0007;backdrop-filter:none;-webkit-backdrop-filter:none;transition:transform .22s,border-color .22s,background .22s}
 .office-menu-button:hover{transform:none;border-color:#a5ffe1;background:linear-gradient(135deg,#1b594b,#0c2730)}
 .menu-button-icon{display:grid;place-items:center;width:22px;height:22px;border:1px solid #74d9bd70;border-radius:7px;font-size:15px;line-height:1}
 .office-menu-button.menu-open{top:18px;right:22px;background:linear-gradient(135deg,#174a55ed,#101d37ed);border-color:#7fc8f2;color:#d1edff}
@@ -489,3 +489,8 @@
   width:calc(100vw - 22px);max-height:86dvh;padding:12px;
  }
 }
+
+
+/* The menu toggle must not soften the office behind it in either state. */
+.office-app,.office-app canvas{filter:none!important;-webkit-filter:none!important;opacity:1!important}
+.office-menu-button,.office-menu-button.menu-open{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
