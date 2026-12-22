@@ -558,9 +558,7 @@ async fn handle(req: Request<Incoming>, state: Arc<State>, peer: SocketAddr) -> 
     } else if req.method() == Method::POST && path == "/api/v1/pair/ack" {
         let authorization = header(&req, hyper::header::AUTHORIZATION)
             .and_then(|value| value.strip_prefix("Bearer "))
-            .filter(|value| {
-                value.len() == 64 && value.bytes().all(|byte| byte.is_ascii_hexdigit())
-            })
+            .filter(|value| value.len() == 64 && value.bytes().all(|byte| byte.is_ascii_hexdigit()))
             .map(str::to_string);
         let Some(token) = authorization.as_deref() else {
             return error(
