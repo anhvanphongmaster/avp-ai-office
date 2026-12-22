@@ -532,6 +532,16 @@ for(const room of departments){
     addNavRect(room.position[0]+1.85,room.position[2]+(north?-1.23:1.23),.88,.82);
   }
 }
+// Cockpit bulkheads, doorway and three command workstations (global coordinates).
+addNavWall(-16.53,0,.2,17.72);
+addNavWall(-13.16,-8.82,6.62,.16);
+addNavWall(-13.16,8.82,6.62,.16);
+addNavWall(-9.73,-6.25,.2,5.35);
+addNavWall(-9.73,6.25,.2,5.35);
+for(const z of [-5.55,0,5.55]){
+  addNavRect(-12.69,z,1.96,2.58); // cockpit console and desk
+  addNavRect(-10.89,z,1.04,1.08); // pilot chair and pedestal
+}
 // Central hub and lounge boundary / furniture.
 const NAV_CIRCLES=[{x:0,z:0,r:2.02}];
 addNavWall(16.8,0,.16,8.8);
