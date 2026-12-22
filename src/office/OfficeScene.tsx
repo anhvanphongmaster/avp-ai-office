@@ -537,11 +537,27 @@ for(const room of departments){
   addNavRect(deskX,deskZ,1.92,1.08);
   // Desk-mounted chair / pedestal.
   addNavRect(deskX,deskZ+(north?.88:-.88),.68,.72);
-  // Department fitout and storage along the rear wall.
-  addNavRect(room.position[0],room.position[2]+(north?-1.56:1.56),4.65,.62);
-  if(room.id==="customer"){
-    addNavRect(room.position[0]-1.85,room.position[2]+(north?-1.23:1.23),.88,.82);
-    addNavRect(room.position[0]+1.85,room.position[2]+(north?-1.23:1.23),.88,.82);
+  // Rear fitout: the wall display, shelving and room-specific equipment.
+  const rearZ=room.position[2]+(north?-1.56:1.56);
+  addNavRect(room.position[0],rearZ,4.85,.92);
+  const face=north?1:-1;
+  const backZ=north?-ROOM_D/2:ROOM_D/2;
+  if(room.id==="research"){
+    for(const offset of [-1.95,1.95]) addNavRect(room.position[0]+offset,room.position[2]+backZ+face*.48,.92,.82);
+    addNavRect(room.position[0],room.position[2]+backZ+face*.52,4.35,.5);
+  }else if(room.id==="media"){
+    addNavRect(room.position[0]-1.55,room.position[2]+backZ+face*.68,.82,.82);
+    addNavRect(room.position[0]+1.45,room.position[2]+backZ+face*.62,1.02,.92);
+  }else if(room.id==="customer"){
+    addNavRect(room.position[0],room.position[2]+backZ+face*.62,2.0,.95);
+    for(const offset of [-1.85,1.85]) addNavRect(room.position[0]+offset,room.position[2]+backZ+face*.82,.92,1.02);
+  }else if(room.id==="technology"){
+    addNavRect(room.position[0]-1.7,room.position[2]+backZ+face*.58,.82,.92);
+    addNavRect(room.position[0]+1.55,room.position[2]+backZ+face*.58,1.02,.95);
+    addNavRect(room.position[0],room.position[2]+backZ+face*.56,1.25,.82);
+  }else if(room.id==="social"){
+    addNavRect(room.position[0]-1.55,room.position[2]+backZ+face*.65,.78,.82);
+    addNavRect(room.position[0]+1.45,room.position[2]+backZ+face*.56,1.02,.82);
   }
 }
 // Cockpit bulkheads, doorway and three command workstations (global coordinates).
