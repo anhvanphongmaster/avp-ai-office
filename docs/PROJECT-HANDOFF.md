@@ -1,3 +1,13 @@
+## Codex selection + Boss/Agent detail blur + lounge zoom removal — 2026-12-22
+- Applied as one atomic multi-file commit on `main`.
+- Web Codex option is selectable. Actual submission remains blocked with `CHỜ KẾT NỐI DESKTOP` until an authenticated Desktop bridge exists; no browser-side fake execution.
+- Boss Core and Agent detail panels mount a dedicated dim/blur backdrop. Menu mode stays clear because the backdrop exists only while `selected` is non-null and the Menu toggle clears selection.
+- Menu toggle shifts to 88px desktop / 76px mobile while Boss/Agent detail is open, then returns to the standard position.
+- Removed the `Sảnh giải trí` label, Lounge click handler, Lounge detail panel branch and Lounge camera-focus destination. Physical lounge space and autonomous Agent leisure routing remain.
+- No 3D room geometry, Agent transforms, office layout or default camera changes.
+- Checkpoint: `docs/checkpoints/2026-12-22-codex-agent-backdrop-lounge-removal.md`.
+- Verify exact-commit GitHub Pages build and deployment before confirming production.
+
 ## Menu toggle modal offset — 2026-12-22
 - Code commit: `05ea30500b59730eb9747a6dc0bf591e65f2c011`; checkpoint: `docs/checkpoints/2026-12-22-menu-toggle-modal-offset.md`.
 - When `.avp-dialog-backdrop` is present, move `.office-menu-button` down to 88px desktop / 76px mobile and raise its z-index to 130 so it remains visible and usable above the modal layer.

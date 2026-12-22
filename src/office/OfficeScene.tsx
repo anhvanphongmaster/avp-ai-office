@@ -4,7 +4,7 @@ import { Html, OrbitControls, RoundedBox } from "@react-three/drei";
 import * as THREE from "three";
 
 export type RoomId = "content" | "media" | "social" | "customer" | "research" | "technology";
-export type AreaId = RoomId | "ceo" | "lounge" | null;
+export type AreaId = RoomId | "ceo" | null;
 export type CleaningJob = { cycleKey:number; agent:RoomId; phase:"pickup"|"sweeping"|"returning"; zoneIndex:number };
 export type CleaningEvent = { cycleKey:number; agent:RoomId; type:"picked"|"zone-complete"|"returned"|"interrupted-return"; zoneIndex?:number };
 export type NavigationEvent = { agent:RoomId; reason:string; from:[number,number,number]; to:[number,number,number] };
@@ -349,12 +349,12 @@ function BilliardsTable() {
   </group>;
 }
 
-function Lounge({ selected, onSelect, menuMode }: { selected: boolean; onSelect: () => void; menuMode: boolean }) {
+function Lounge() {
   const w = 7.1; const d = 8.8; const h = 1.42; const opening = 1.45; const side = (d - opening) / 2;
   const loungeTiles = useMemo(() => makeTileTexture("#38291f", "#9b7658"), []);
   const brownGlass = <meshPhysicalMaterial color="#b88960" transparent opacity={0.25} roughness={0.14} metalness={0.12} clearcoat={1} side={THREE.DoubleSide} depthWrite={false}/>;
   return (
-    <group position={[13.25, 0, 0]} onClick={(event) => { event.stopPropagation(); onSelect(); }}>
+    <group position={[13.25, 0, 0]}>
       <RoundedBox args={[w+.18,.24,d+.18]} radius={.15} smoothness={4} position={[0,-.015,0]} receiveShadow castShadow><meshStandardMaterial color="#30251e" roughness={.35} metalness={.58}/></RoundedBox>
       <mesh position={[0,.112,0]} rotation={[-Math.PI/2,0,0]} receiveShadow><planeGeometry args={[w-.2,d-.2]}/><meshPhysicalMaterial map={loungeTiles} roughness={.3} metalness={.08} clearcoat={.5}/></mesh>
       <mesh position={[w/2,h/2,0]}><boxGeometry args={[.045,h-.08,d-.08]}/>{brownGlass}</mesh>
@@ -391,7 +391,7 @@ function Lounge({ selected, onSelect, menuMode }: { selected: boolean; onSelect:
         </group>)}
         <mesh position={[0,.34,.39]}><boxGeometry args={[.42,.035,.035]}/><meshBasicMaterial color="#62e9d8"/></mesh>
       </group>
-      {!menuMode && <Html position={[0, 2, 0]} center distanceFactor={17} zIndexRange={[20, 0]}><div className={`room-tag ${selected ? "room-tag-selected" : ""}`} style={{ "--accent": "#d7b575" } as React.CSSProperties}><i />Sảnh giải trí</div></Html>}
+
     </group>
   );
 }
@@ -1690,7 +1690,7 @@ function Scene({ selected, onSelect, onBackground, dispatches, onDispatchComplet
     {broadcastKey !== null && <DepartmentSignalBurst key={broadcastKey} signalKey={broadcastKey} />}
     {prioritySignalKey !== null && <DepartmentSignalBurst key={`priority-${prioritySignalKey}`} signalKey={prioritySignalKey} priority />}
     <Hub selected={selected === "ceo"} onSelect={() => onSelect("ceo")} menuMode={compact} />
-    <Lounge selected={selected === "lounge"} onSelect={() => onSelect("lounge")} menuMode={compact} />
+    <Lounge />
     <SideEngines />
     <PowerConduits />
 
@@ -1708,7 +1708,6 @@ function CameraRig({ selected, compact, computerFocus, onComputerFocusComplete, 
   const destinations = useMemo(() => new Map<AreaId, [THREE.Vector3, THREE.Vector3]>([
     [null, [new THREE.Vector3(20, 21, 23), new THREE.Vector3(0, 0, 0)]],
     ["ceo", [new THREE.Vector3(7.3, 7.5, 8.1), new THREE.Vector3(0, 0.6, 0)]],
-    ["lounge", [new THREE.Vector3(20, 12, 13), new THREE.Vector3(13.2, 0.5, 0)]],
     ...departments.map((room) => [room.id, [new THREE.Vector3(room.position[0] + 5.2, 7.5, room.position[2] + (room.side === "north" ? 6.2 : -6.2)), new THREE.Vector3(room.position[0], 0.4, room.position[2])]] as [RoomId, [THREE.Vector3, THREE.Vector3]]),
   ]), []);
   useEffect(() => {

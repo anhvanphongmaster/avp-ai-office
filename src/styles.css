@@ -503,3 +503,26 @@
 /* The menu toggle must not soften the office behind it in either state. */
 .office-app,.office-app canvas{filter:none!important;-webkit-filter:none!important;opacity:1!important}
 .office-menu-button,.office-menu-button.menu-open{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+
+
+/* Backdrop for opening a Boss Core or Agent detail panel; never applied to Menu mode. */
+.detail-backdrop{
+  position:fixed;
+  inset:0;
+  z-index:5;
+  pointer-events:auto;
+  background:rgba(2,9,15,.34);
+  -webkit-backdrop-filter:blur(8px);
+  backdrop-filter:blur(8px);
+}
+.office-menu-button.detail-active{
+  top:88px!important;
+  right:22px!important;
+  z-index:40!important;
+}
+@media(max-width:850px){
+  .office-menu-button.detail-active{
+    top:76px!important;
+    right:12px!important;
+  }
+}
