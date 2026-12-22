@@ -14,7 +14,6 @@ use std::{
 const SCHEMA_VERSION: u64 = 1;
 const SNAPSHOT_PREFIX: &str = "tasks-v1-";
 const SNAPSHOT_SUFFIX: &str = ".avptask";
-const MAX_NORMAL_ACTIVE_TASKS: usize = 5;
 const MAX_CODEX_ACTIVE_TASKS: usize = 3;
 const MAX_WAITING_CAPACITY_TASKS: usize = 100;
 const MAX_TOTAL_TASKS: usize = 10_000;
@@ -49,7 +48,7 @@ impl DesktopTaskStore {
         revisions.sort_unstable();
         revisions.dedup();
 
-        let mut loaded: Option<(u64, Vec<Value>)> = None;
+        let mut loaded: Option<(u64, Vec<Value>, bool)> = None;
         for revision in revisions.iter().rev().copied() {
             let path = snapshot_path(&directory, revision);
             let bytes = match fs::read(&path) {
@@ -79,19 +78,18 @@ impl DesktopTaskStore {
             {
                 continue;
             }
-            let tasks = match envelope.get("tasks").and_then(Value::as_array) {
+            let mut tasks = match envelope.get("tasks").and_then(Value::as_array) {
                 Some(tasks) => tasks.clone(),
                 None => continue,
             };
-            if validate_task_shape(&tasks).is_err() {
-                continue;
-            }
-            loaded = Some((revision, tasks));
+            let migrated = retire_removed_execution_modes(&mut tasks);
+            if validate_task_shape(&tasks).is_err() { continue; }
+            loaded = Some((revision, tasks, migrated));
             break;
         }
 
         let max_revision = revisions.last().copied().unwrap_or(0);
-        let (mut revision, mut tasks) = match loaded {
+        let (mut revision, mut tasks, migrated) = match loaded {
             Some(value) => value,
             None if revisions.is_empty() => (0, Vec::new()),
             None => {
@@ -130,7 +128,7 @@ impl DesktopTaskStore {
         }
         if tasks != previous_tasks {
             validate_task_shape(&tasks)?;
-            validate_task_transition(&previous_tasks, &tasks)?;
+            if !migrated { validate_task_transition(&previous_tasks, &tasks)?; }
             revision = max_revision.saturating_add(1).max(1);
             persist_snapshot(&directory, revision, &tasks)?;
         }
@@ -177,7 +175,7 @@ impl DesktopTaskStore {
         if summary.len() > 2_000 {
             return Err("Tóm tắt task không vượt 2.000 byte.".into());
         }
-        if !matches!(mode, "simulation" | "normal" | "local" | "codex") {
+        if !matches!(mode, "simulation" | "codex" | "archived") {
             return Err("Task mode không được hỗ trợ.".into());
         }
         if let Some(agents) = selected_agents.as_ref() {
@@ -260,31 +258,8 @@ impl DesktopTaskStore {
             );
         }
         let mode = required_string(object, "mode")?.to_string();
-        let status_count = |mode_filter: &str| {
-            state
-                .tasks
-                .iter()
-                .filter(|existing| {
-                    existing
-                        .get("mode")
-                        .and_then(Value::as_str)
-                        .map(|value| {
-                            (value == mode_filter || (mode_filter == "normal" && value == "local"))
-                                && matches!(
-                                    existing.get("status").and_then(Value::as_str),
-                                    Some("queued" | "running" | "cancel_requested")
-                                )
-                        })
-                        .unwrap_or(false)
-                })
-                .count()
-        };
-        let pool_full = match mode.as_str() {
-            "normal" | "local" => status_count("normal") >= MAX_NORMAL_ACTIVE_TASKS,
-            "codex" => status_count("codex") >= MAX_CODEX_ACTIVE_TASKS,
-            "simulation" => false,
-            _ => return Err("Task mode không được hỗ trợ.".into()),
-        };
+        let codex_count = state.tasks.iter().filter(|existing| existing.get("mode").and_then(Value::as_str) == Some("codex") && matches!(existing.get("status").and_then(Value::as_str), Some("queued" | "running" | "cancel_requested"))).count();
+        let pool_full = match mode.as_str() { "codex" => codex_count >= MAX_CODEX_ACTIVE_TASKS, "simulation" => false, _ => return Err("Task mode không được hỗ trợ.".into()) };
         if pool_full {
             let waiting = state
                 .tasks
@@ -610,6 +585,23 @@ fn prune_snapshots(directory: &Path) {
     }
 }
 
+fn retire_removed_execution_modes(tasks: &mut [Value]) -> bool {
+ let mut changed=false;
+ for task in tasks {
+  let mode=task.get("mode").and_then(Value::as_str).unwrap_or("");
+  if !matches!(mode,"normal"|"local"){continue;}
+  if let Some(obj)=task.as_object_mut(){
+   let status=obj.get("status").and_then(Value::as_str).unwrap_or("");
+   if !matches!(status,"completed"|"failed"|"cancelled"|"interrupted"){obj.insert("status".into(),Value::String("cancelled".into()));}
+   obj.insert("mode".into(),Value::String("archived".into()));
+   let old=obj.get("bossAnalysis").and_then(Value::as_str).unwrap_or("");
+   obj.insert("bossAnalysis".into(),Value::String([old,"AVP: runtime removed; archived as history, not executable."].into_iter().filter(|v|!v.trim().is_empty()).collect::<Vec<_>>().join("\n\n")));
+   changed=true;
+  }
+ }
+ changed
+}
+
 fn validate_task_shape(tasks: &[Value]) -> Result<(), String> {
     let serialized_size = serde_json::to_vec(tasks)
         .map_err(|error| format!("Không kiểm tra được kích thước Task Store: {error}"))?
@@ -624,7 +616,6 @@ fn validate_task_shape(tasks: &[Value]) -> Result<(), String> {
     }
 
     let mut ids = HashSet::with_capacity(tasks.len());
-    let mut normal_active_count = 0usize;
     let mut codex_active_count = 0usize;
     let mut waiting_capacity_count = 0usize;
 
@@ -651,7 +642,7 @@ fn validate_task_shape(tasks: &[Value]) -> Result<(), String> {
         if created_at.len() > 64 {
             return Err("createdAt không hợp lệ.".into());
         }
-        if !matches!(mode, "simulation" | "normal" | "local" | "codex") {
+        if !matches!(mode, "simulation" | "codex" | "archived") {
             return Err("Task mode không được hỗ trợ.".into());
         }
         if !matches!(
@@ -725,17 +716,11 @@ fn validate_task_shape(tasks: &[Value]) -> Result<(), String> {
         }
         if matches!(status, "queued" | "running" | "cancel_requested") {
             match mode {
-                "normal" | "local" => normal_active_count += 1,
                 "codex" => codex_active_count += 1,
-                "simulation" => {}
+                "simulation" | "archived" => {}
                 _ => unreachable!("mode has already been validated"),
             }
         }
-    }
-    if normal_active_count > MAX_NORMAL_ACTIVE_TASKS {
-        return Err(format!(
-            "Normal task pool vượt giới hạn {MAX_NORMAL_ACTIVE_TASKS}."
-        ));
     }
     if codex_active_count > MAX_CODEX_ACTIVE_TASKS {
         return Err(format!(
@@ -1073,28 +1058,11 @@ mod tests {
     }
 
     #[test]
-    fn rejects_sixth_active_normal_task() {
-        let tasks = (0..6)
-            .map(|i| task_with_mode(&format!("n-{i}"), "queued", 0, "normal"))
-            .collect::<Vec<_>>();
-        assert!(validate_task_shape(&tasks).is_err());
-    }
-
-    #[test]
     fn rejects_fourth_active_codex_task() {
         let tasks = (0..4)
             .map(|i| task_with_mode(&format!("c-{i}"), "queued", 0, "codex"))
             .collect::<Vec<_>>();
         assert!(validate_task_shape(&tasks).is_err());
-    }
-
-    #[test]
-    fn permits_five_normal_and_three_codex_admitted_tasks() {
-        let mut tasks = (0..5)
-            .map(|i| task_with_mode(&format!("n-{i}"), "queued", 0, "normal"))
-            .collect::<Vec<_>>();
-        tasks.extend((0..3).map(|i| task_with_mode(&format!("c-{i}"), "queued", 0, "codex")));
-        assert!(validate_task_shape(&tasks).is_ok());
     }
 
     #[test]

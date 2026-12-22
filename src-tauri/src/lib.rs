@@ -8,11 +8,7 @@ use std::time::Duration;
 use std::{env, fs, path::PathBuf};
 use tauri::{AppHandle, Emitter, Manager, State};
 
-mod bridge;
-mod remote_access;
-mod runtime_orchestrator;
 mod task_store;
-use remote_access::{PairPoll, RemoteAccessManager};
 use task_store::DesktopTaskStore;
 
 #[derive(Default)]
@@ -299,59 +295,6 @@ fn codex_send_prompt(
 }
 
 #[tauri::command]
-fn remote_pairing_create_code(manager: State<'_, RemoteAccessManager>) -> Result<String, String> {
-    manager.create_pairing_code()
-}
-
-#[tauri::command]
-fn remote_pairing_pending(
-    manager: State<'_, RemoteAccessManager>,
-) -> Result<Option<Value>, String> {
-    Ok(manager.pending_pair()?.map(
-        |(request_id, client_name)| json!({"requestId": request_id, "clientName": client_name}),
-    ))
-}
-
-#[tauri::command]
-fn remote_pairing_approve(
-    request_id: String,
-    manager: State<'_, RemoteAccessManager>,
-) -> Result<(), String> {
-    manager.approve_pair(&request_id)
-}
-
-#[tauri::command]
-fn remote_pairing_deny(
-    request_id: String,
-    manager: State<'_, RemoteAccessManager>,
-) -> Result<(), String> {
-    manager.deny_pair(&request_id)
-}
-
-#[tauri::command]
-fn remote_pairing_poll(
-    request_id: String,
-    manager: State<'_, RemoteAccessManager>,
-) -> Result<Value, String> {
-    match manager.poll_pair(&request_id)? {
-        PairPoll::Pending => Ok(json!({"status": "pending"})),
-        PairPoll::Approved {
-            session_token,
-            expires_in_seconds,
-        } => Ok(json!({
-            "status": "approved",
-            "sessionToken": session_token,
-            "expiresInSeconds": expires_in_seconds
-        })),
-    }
-}
-
-#[tauri::command]
-fn remote_access_revoke_all(manager: State<'_, RemoteAccessManager>) -> Result<(), String> {
-    manager.revoke_all()
-}
-
-#[tauri::command]
 fn desktop_tasks_load(store: State<'_, DesktopTaskStore>) -> Result<Vec<Value>, String> {
     store.load_tasks()
 }
@@ -535,7 +478,6 @@ mod interrupt_tests {
 pub fn run() {
     tauri::Builder::default()
         .manage(CodexBridge::default())
-        .manage(RemoteAccessManager::default())
         .setup(|app| {
             let app_data_dir = app
                 .path()
@@ -543,8 +485,6 @@ pub fn run() {
                 .map_err(|error| std::io::Error::other(error.to_string()))?;
             let task_store = DesktopTaskStore::open(app_data_dir).map_err(std::io::Error::other)?;
             app.manage(task_store);
-            let pairing = app.state::<RemoteAccessManager>().inner().clone();
-            bridge::start(pairing).map_err(std::io::Error::other)?;
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -552,12 +492,6 @@ pub fn run() {
             codex_status,
             codex_send_prompt,
             codex_poll,
-            remote_pairing_create_code,
-            remote_pairing_pending,
-            remote_pairing_approve,
-            remote_pairing_deny,
-            remote_pairing_poll,
-            remote_access_revoke_all,
             desktop_tasks_load,
             desktop_tasks_create,
             desktop_tasks_prioritize,
