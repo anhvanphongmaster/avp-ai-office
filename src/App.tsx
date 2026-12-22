@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import OfficeScene, { CLEANING_ZONE_COUNT, departments, type AreaId, type CleaningEvent, type CleaningJob, type NavigationEvent, type RoomId } from "./office/OfficeScene";
@@ -40,6 +40,73 @@ const agentNames = ["Research & Intelligence","Planner & Content","Production St
 const CLEANING_ORDER:RoomId[]=["research","content","media","customer","technology","social"];
 const agentsMentioned = (text:string) => agentNames.filter((name)=>text.toLocaleLowerCase().includes(name.toLocaleLowerCase()));
 
+
+function AiMobileControls() {
+  const movePointer = useRef<number | null>(null);
+  const lookPointer = useRef<number | null>(null);
+  const moveOrigin = useRef({ x: 0, y: 0 });
+  const lookLast = useRef({ x: 0, y: 0 });
+  const [stick, setStick] = useState({ x: 0, y: 0 });
+  const emit = (detail: { kind: "move" | "look"; x: number; y: number }) => {
+    window.dispatchEvent(new CustomEvent("avp:fp-control", { detail }));
+  };
+  const startMove = (event: React.PointerEvent<HTMLDivElement>) => {
+    event.preventDefault();
+    event.currentTarget.setPointerCapture(event.pointerId);
+    movePointer.current = event.pointerId;
+    const rect = event.currentTarget.getBoundingClientRect();
+    moveOrigin.current = { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
+    updateMove(event.clientX, event.clientY);
+  };
+  const updateMove = (clientX: number, clientY: number) => {
+    const dx = clientX - moveOrigin.current.x;
+    const dy = clientY - moveOrigin.current.y;
+    const distance = Math.hypot(dx, dy);
+    const scale = distance > 42 ? 42 / distance : 1;
+    const x = dx * scale;
+    const y = dy * scale;
+    setStick({ x, y });
+    emit({ kind: "move", x: x / 42, y: -y / 42 });
+  };
+  const moveMove = (event: React.PointerEvent<HTMLDivElement>) => {
+    if (movePointer.current !== event.pointerId) return;
+    event.preventDefault();
+    updateMove(event.clientX, event.clientY);
+  };
+  const endMove = (event: React.PointerEvent<HTMLDivElement>) => {
+    if (movePointer.current !== event.pointerId) return;
+    movePointer.current = null;
+    setStick({ x: 0, y: 0 });
+    emit({ kind: "move", x: 0, y: 0 });
+  };
+  const startLook = (event: React.PointerEvent<HTMLDivElement>) => {
+    event.preventDefault();
+    event.currentTarget.setPointerCapture(event.pointerId);
+    lookPointer.current = event.pointerId;
+    lookLast.current = { x: event.clientX, y: event.clientY };
+  };
+  const moveLook = (event: React.PointerEvent<HTMLDivElement>) => {
+    if (lookPointer.current !== event.pointerId) return;
+    event.preventDefault();
+    const dx = event.clientX - lookLast.current.x;
+    const dy = event.clientY - lookLast.current.y;
+    lookLast.current = { x: event.clientX, y: event.clientY };
+    emit({ kind: "look", x: dx, y: dy });
+  };
+  const endLook = (event: React.PointerEvent<HTMLDivElement>) => {
+    if (lookPointer.current === event.pointerId) lookPointer.current = null;
+  };
+  return <>
+    <div className="ai-mobile-joystick" aria-label="Điều khiển di chuyển"
+      onPointerDown={startMove} onPointerMove={moveMove} onPointerUp={endMove} onPointerCancel={endMove}>
+      <span className="ai-mobile-stick" style={{ transform: `translate(calc(-50% + ${stick.x}px), calc(-50% + ${stick.y}px))` }}/>
+    </div>
+    <div className="ai-mobile-look" aria-label="Điều khiển hướng nhìn"
+      onPointerDown={startLook} onPointerMove={moveLook} onPointerUp={endLook} onPointerCancel={endLook}>
+      <span/>
+    </div>
+  </>;
+}
 
 export default function App() {
   useEffect(() => {
@@ -466,7 +533,7 @@ export default function App() {
       />
       <button className={`office-menu-button ${compact ? "menu-open" : ""} ${selected ? "detail-active" : ""}`} onClick={() => { if (aiViewStage !== "off") setAiViewStage("despawning"); setCompact((value) => !value); setSelected(null); setPage("office"); }} aria-pressed={compact} aria-label={compact ? "Đóng menu, trở về văn phòng" : "Mở menu văn phòng"}><span className="menu-button-icon">{compact ? "×" : "☰"}</span><span>{compact ? "ĐÓNG MENU" : "MENU"}</span></button>
       {!compact && <button className={`ai-view-toggle ${aiViewStage !== "off" ? "is-active" : ""}`} onClick={() => { if (aiViewStage === "off") { setSelected(null); setComputer(null); setComputerStage(null); setPage("office"); setCompact(false); setAiViewStage("revealing"); } else if (aiViewStage !== "despawning") { setAiViewStage("despawning"); } }} aria-label={aiViewStage === "off" ? "Triệu hồi AI và vào góc nhìn thứ nhất" : "Giải tán AI và trở về góc nhìn văn phòng"} title={aiViewStage === "off" ? "Góc nhìn AI" : "Thoát góc nhìn AI"}><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 5.5c-8.2 0-14 5.9-14 14.1v7.1c0 2.1 1.1 4.1 2.9 5.2l3.3 2.1 1.4 6.1h13l1.4-6.1 3.3-2.1c1.8-1.1 2.9-3.1 2.9-5.2v-7.1C38 11.4 32.2 5.5 24 5.5Z" fill="#05080d" stroke="currentColor" strokeWidth="1.8"/><path d="M16 21.5h5m6 0h5M20 29h8M24 2v4" fill="none" stroke="#ff4358" strokeWidth="2.5" strokeLinecap="round"/><path d="m12 16-4 2m28-2 4 2M14 35l-3 3m23-3 3 3" stroke="#ff4358" strokeWidth="1.8" strokeLinecap="round"/></svg></button>}
-      {aiViewStage === "active" && <><div className="ai-view-reticle" aria-hidden="true"/><div className="ai-view-hint">CLICK MÀN HÌNH · W A S D DI CHUYỂN <span>SHIFT · CHẠY</span><span>ESC THẢ CHUỘT · BẤM BIỂU TƯỢNG ĐỂ THOÁT</span></div></>}
+      {aiViewStage === "active" && <><div className="ai-view-reticle" aria-hidden="true"/><AiMobileControls /></>}
       <header className="topbar">
         <div className="brand"><span className="brand-icon">AVP</span><div><small>ANH VĂN PHÒNG</small><strong>AI OFFICE</strong></div></div>
         
