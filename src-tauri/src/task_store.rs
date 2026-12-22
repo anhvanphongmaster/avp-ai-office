@@ -4,7 +4,10 @@ use std::{
     fs::{self, OpenOptions},
     io::Write,
     path::{Path, PathBuf},
-    sync::Mutex,
+    sync::{
+        atomic::{AtomicU64, Ordering},
+        Mutex,
+    },
     time::{SystemTime, UNIX_EPOCH},
 };
 
@@ -19,6 +22,7 @@ const MAX_TASK_SNAPSHOT_BYTES: usize = 20 * 1024 * 1024;
 const MAX_PROMPT_BYTES: usize = 100_000;
 const SNAPSHOTS_TO_KEEP: usize = 20;
 const DPAPI_MAGIC: &[u8] = b"AVP-TASK-STORE-DPAPI-V1\n";
+static NEXT_TASK_ID: AtomicU64 = AtomicU64::new(1);
 
 struct StoreState {
     tasks: Vec<Value>,
@@ -146,9 +150,87 @@ impl DesktopTaskStore {
         Ok(state.tasks.clone())
     }
 
-    pub fn create_task(&self, mut task: Value) -> Result<Value, String> {
+    pub fn create_task_intent(
+        &self,
+        idempotency_key: &str,
+        title: &str,
+        prompt: &str,
+        mode: &str,
+        summary: &str,
+        selected_agents: Option<Vec<String>>,
+    ) -> Result<Value, String> {
+        let idempotency_key = idempotency_key.trim();
+        let title = title.trim();
+        let prompt = prompt.trim();
+        let summary = summary.trim();
+        if idempotency_key.is_empty() || idempotency_key.len() > 128 {
+            return Err("Idempotency key phải có nội dung và không vượt 128 byte.".into());
+        }
+        if title.is_empty() || title.len() > 256 {
+            return Err("Tiêu đề task phải có nội dung và không vượt 256 byte.".into());
+        }
+        if prompt.is_empty() || prompt.len() > MAX_PROMPT_BYTES {
+            return Err(format!("Prompt phải có nội dung và không vượt {MAX_PROMPT_BYTES} byte."));
+        }
+        if summary.len() > 2_000 {
+            return Err("Tóm tắt task không vượt 2.000 byte.".into());
+        }
+        if !matches!(mode, "simulation" | "normal" | "local" | "codex") {
+            return Err("Task mode không được hỗ trợ.".into());
+        }
+        if let Some(agents) = selected_agents.as_ref() {
+            if agents.len() > 20
+                || agents.iter().any(|agent| agent.trim().is_empty() || agent.len() > 128)
+            {
+                return Err("selectedAgents vượt giới hạn hoặc chứa mã phòng trống.".into());
+            }
+            if mode != "simulation" {
+                return Err("Chỉ task simulation mới được khởi tạo với selectedAgents.".into());
+            }
+        }
+        let now = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map_err(|error| format!("Không đọc được đồng hồ hệ thống: {error}"))?;
+        let sequence = NEXT_TASK_ID.fetch_add(1, Ordering::Relaxed);
+        let task_id = format!("task-{}-{}-{sequence}", now.as_nanos(), std::process::id());
+        let mut task = json!({
+            "id": task_id,
+            "idempotencyKey": idempotency_key,
+            "title": title,
+            "prompt": prompt,
+            "mode": mode,
+            "status": "queued",
+            "priority": false,
+            "createdAt": format_iso_timestamp(now.as_secs(), now.subsec_millis()),
+            "progress": 0,
+            "summary": summary
+        });
+        if let Some(agents) = selected_agents {
+            task["selectedAgents"] = json!(agents);
+        }
+        self.create_task_record(task)
+    }
+
+    fn create_task_record(&self, mut task: Value) -> Result<Value, String> {
         let mut state = self.state.lock().map_err(|_| "Task Store lock bị lỗi")?;
         let object = task.as_object_mut().ok_or("Task phải là JSON object.")?;
+        if let Some(key) = object.get("idempotencyKey").and_then(Value::as_str) {
+            if key.trim().is_empty() || key.len() > 128 {
+                return Err("Idempotency key không hợp lệ.".into());
+            }
+            if let Some(existing) = state.tasks.iter().find(|existing| {
+                existing.get("idempotencyKey").and_then(Value::as_str) == Some(key)
+            }) {
+                let same_intent = ["title", "prompt", "mode", "summary", "selectedAgents"]
+                    .iter()
+                    .all(|field| existing.get(*field) == object.get(*field));
+                return if same_intent {
+                    Ok(existing.clone())
+                } else {
+                    Err("Idempotency key đã được dùng cho một yêu cầu task khác.".into())
+                };
+            }
+        }
         let id = required_string(object, "id")?.to_string();
         if state
             .tasks
@@ -611,6 +693,14 @@ fn validate_task_shape(tasks: &[Value]) -> Result<(), String> {
                 return Err("completedAt không hợp lệ.".into());
             }
         }
+        if let Some(value) = object.get("idempotencyKey") {
+            if !value.is_string()
+                || value.as_str().map(str::len).unwrap_or(usize::MAX) > 128
+                || value.as_str().map(str::trim).unwrap_or("").is_empty()
+            {
+                return Err("idempotencyKey không hợp lệ.".into());
+            }
+        }
         if let Some(value) = object.get("selectedAgents") {
             let agents = value.as_array().ok_or("selectedAgents phải là mảng.")?;
             // Bound both the number and length of selected agent identifiers.
@@ -656,6 +746,28 @@ fn validate_task_shape(tasks: &[Value]) -> Result<(), String> {
     Ok(())
 }
 
+fn format_iso_timestamp(unix_seconds: u64, milliseconds: u32) -> String {
+    let days = (unix_seconds / 86_400) as i64;
+    let seconds_of_day = unix_seconds % 86_400;
+    let z = days + 719_468;
+    let era = if z >= 0 { z } else { z - 146_096 } / 146_097;
+    let day_of_era = z - era * 146_097;
+    let year_of_era = (day_of_era - day_of_era / 1_460 + day_of_era / 36_524
+        - day_of_era / 146_096)
+        / 365;
+    let mut year = year_of_era + era * 400;
+    let day_of_year = day_of_era
+        - (365 * year_of_era + year_of_era / 4 - year_of_era / 100);
+    let month_prime = (5 * day_of_year + 2) / 153;
+    let day = day_of_year - (153 * month_prime + 2) / 5 + 1;
+    let month = month_prime + if month_prime < 10 { 3 } else { -9 };
+    year += if month <= 2 { 1 } else { 0 };
+    let hour = seconds_of_day / 3_600;
+    let minute = (seconds_of_day % 3_600) / 60;
+    let second = seconds_of_day % 60;
+    format!("{year:04}-{month:02}-{day:02}T{hour:02}:{minute:02}:{second:02}.{milliseconds:03}Z")
+}
+
 fn required_string<'a>(
     object: &'a serde_json::Map<String, Value>,
     key: &str,
@@ -698,7 +810,7 @@ fn validate_task_transition(current: &[Value], proposed: &[Value]) -> Result<(),
         };
         let previous_object = previous.as_object().ok_or("Task cũ không hợp lệ.")?;
 
-        const ALLOWED_FIELDS: [&str; 10] = [
+        const ALLOWED_FIELDS: [&str; 11] = [
             "id",
             "title",
             "prompt",
@@ -709,6 +821,7 @@ fn validate_task_transition(current: &[Value], proposed: &[Value]) -> Result<(),
             "progress",
             "summary",
             "bossAnalysis",
+            "idempotencyKey",
         ];
         const OPTIONAL_FIELDS: [&str; 4] = [
             "selectedAgents",
@@ -722,7 +835,7 @@ fn validate_task_transition(current: &[Value], proposed: &[Value]) -> Result<(),
             return Err(format!("Task {id} chứa trường không được phép cập nhật."));
         }
 
-        for immutable_key in ["id", "title", "prompt", "mode", "createdAt"] {
+        for immutable_key in ["id", "title", "prompt", "mode", "createdAt", "idempotencyKey"] {
             if previous_object.get(immutable_key) != next_object.get(immutable_key) {
                 return Err(format!(
                     "Không được sửa trường bất biến {immutable_key} của task {id}."
@@ -920,6 +1033,14 @@ mod tests {
     }
 
     #[test]
+    fn formats_native_task_timestamp_as_utc_iso8601() {
+        assert_eq!(
+            format_iso_timestamp(1_797_955_200, 42),
+            "2026-12-22T00:00:00.042Z"
+        );
+    }
+
+    #[test]
     fn accepts_cancel_requested_as_an_active_task_state() {
         let tasks = vec![task("cancel-pending", "cancel_requested", 2)];
         assert!(validate_task_shape(&tasks).is_ok());
@@ -1050,7 +1171,7 @@ mod tests {
         let store = DesktopTaskStore::open(directory.clone()).expect("store opens");
         for index in 0..6 {
             let created = store
-                .create_task(task_with_mode(
+                .create_task_record(task_with_mode(
                     &format!("normal-{index}"),
                     "queued",
                     0,
@@ -1069,7 +1190,7 @@ mod tests {
         }
         for index in 0..4 {
             let created = store
-                .create_task(task_with_mode(
+                .create_task_record(task_with_mode(
                     &format!("codex-{index}"),
                     "queued",
                     0,
@@ -1129,10 +1250,10 @@ mod tests {
         ));
         let store = DesktopTaskStore::open(directory.clone()).expect("store opens");
         store
-            .create_task(task("running-task", "queued", 1))
+            .create_task_record(task("running-task", "queued", 1))
             .unwrap();
         store
-            .create_task(task_with_mode("cancel-task", "queued", 2, "codex"))
+            .create_task_record(task_with_mode("cancel-task", "queued", 2, "codex"))
             .unwrap();
 
         store
@@ -1186,7 +1307,7 @@ mod tests {
         ));
         let store = DesktopTaskStore::open(directory.clone()).expect("store opens");
         store
-            .create_task(task_with_mode("codex", "queued", 0, "codex"))
+            .create_task_record(task_with_mode("codex", "queued", 0, "codex"))
             .unwrap();
         assert!(store
             .patch_simulation_task(
@@ -1217,7 +1338,7 @@ mod tests {
         ));
         let store = DesktopTaskStore::open(directory.clone()).expect("store opens");
         store
-            .create_task(task_with_mode("simulation", "queued", 0, "simulation"))
+            .create_task_record(task_with_mode("simulation", "queued", 0, "simulation"))
             .unwrap();
         store
             .patch_simulation_task(
@@ -1249,7 +1370,7 @@ mod tests {
         ));
         let store = DesktopTaskStore::open(directory.clone()).expect("store opens");
         store
-            .create_task(task_with_mode("codex", "queued", 0, "codex"))
+            .create_task_record(task_with_mode("codex", "queued", 0, "codex"))
             .unwrap();
         store.mark_codex_running("codex").unwrap();
         assert_eq!(store.load_tasks().unwrap()[0]["status"], "running");
@@ -1306,7 +1427,7 @@ mod tests {
         ));
         let store = DesktopTaskStore::open(directory.clone()).expect("store opens");
         store
-            .create_task(task("round-trip", "queued", 0))
+            .create_task_record(task("round-trip", "queued", 0))
             .expect("snapshot saves");
         drop(store);
 
