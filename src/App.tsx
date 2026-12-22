@@ -281,7 +281,7 @@ export default function App() {
     const target=tasks.find(task=>task.id===id);
     if(!target || ["completed","failed","cancelled","interrupted","cancel_requested"].includes(target.status)) return;
     if(!window.confirm(`Bạn có chắc muốn huỷ nhiệm vụ “${target.title}” không?`)) return;
-    if(isTauri() && target.mode!=="simulation") {
+    if(isTauri()) {
       try {
         const authoritative=await invoke<BossTask[]>("desktop_tasks_cancel",{taskId:id});
         lastPersistedTasks.current=JSON.stringify(authoritative);
