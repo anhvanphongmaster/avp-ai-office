@@ -72,6 +72,7 @@ export default function App() {
   const [agentBrain, setAgentBrain] = useState<AgentBrain>(() => { try { return JSON.parse(window.localStorage.getItem("avp-agent-brain-v1") || "{}") as AgentBrain; } catch { return {} as AgentBrain; } });
   const [codexThread, setCodexThread] = useState<string | null>(null);
   const [codexBusy, setCodexBusy] = useState(false);
+  const [codexTurnActive,setCodexTurnActive]=useState(false);
   const [codexError, setCodexError] = useState("");
   const [lastCodexEvent, setLastCodexEvent] = useState("");
   const [page, setPage] = useState<"office" | "reports" | "knowledge">("office");
@@ -125,10 +126,11 @@ export default function App() {
   },[simulationEnabled,simulationJobs.length,cleaningHeld,cleaningHolder,activeTasks[0]?.id,activeTasks[0]?.status,activeTasks[0]?.progress]);
   useEffect(() => {
     const head=activeTasks[0];
-    if(!head || head.mode!=="codex" || head.status!=="queued" || !codexThread || codexSendingTaskId || workstationReadyTaskId!==head.id) return;
+    if(!head || head.mode!=="codex" || head.status!=="queued" || !codexThread || codexSendingTaskId || codexTurnActive || workstationReadyTaskId!==head.id) return;
     setWorkstationReadyTaskId((current)=>current===head.id?null:current);
     setCodexSendingTaskId(head.id);
     setCodexBusy(true);
+    setCodexTurnActive(true);
     setCodexError("");
     const codexPrompt = [
       "BỐI CẢNH VẬN HÀNH AVP AI OFFICE",
@@ -148,10 +150,11 @@ export default function App() {
     void invoke("codex_send_prompt",{prompt:codexPrompt}).then(()=>{
       setLastCodexEvent("Codex đã nhận nhiệm vụ: "+head.title);
     }).catch((error)=>{
+      setCodexTurnActive(false);
       setTasks((current)=>current.map((task)=>task.id===head.id?{...task,status:"failed"}:task));
       setTaskError(String(error));
     }).finally(()=>{setCodexSendingTaskId(null);setCodexBusy(false);});
-  },[activeTasks[0]?.id,activeTasks[0]?.status,codexThread,codexSendingTaskId,workstationReadyTaskId]);
+  },[activeTasks[0]?.id,activeTasks[0]?.status,codexThread,codexSendingTaskId,codexTurnActive,workstationReadyTaskId]);
 
   const todayTasks=tasks.filter((task)=>(task.status==="completed"||task.status==="cancelled")&&localDayKey(task.completedAt??task.createdAt)===localDayKey(new Date().toISOString())).sort((x,y)=>(y.completedAt||"").localeCompare(x.completedAt||""));
   const addBossTask = async () => {
@@ -241,8 +244,11 @@ export default function App() {
     void listen<Record<string, unknown>>("codex://event", (event) => {
       const p = event.payload;
       if (p.id === 2) {
-        if (p.error) setCodexError(`Codex từ chối lượt: ${JSON.stringify(p.error)}`);
-        else setLastCodexEvent("Codex đã xác nhận nhận lượt làm việc.");
+        if (p.error) {
+          setCodexTurnActive(false);
+          setCodexError(`Codex từ chối lượt: ${JSON.stringify(p.error)}`);
+          setTasks(current=>current.map(task=>task.mode==="codex"&&task.status==="running"?{...task,status:"failed",bossAnalysis:JSON.stringify(p.error)}:task));
+        } else setLastCodexEvent("Codex đã xác nhận nhận lượt làm việc.");
       } else if (p.method === "item/agentMessage/delta") {
         const params = p.params as Record<string, unknown> | undefined;
         setLastCodexEvent(String(params?.delta ?? "Codex đang trả lời…"));
@@ -257,6 +263,7 @@ export default function App() {
         const answer = items.find((item) => item.type === "agentMessage" && typeof item.text === "string");
         const turnStatus = String(turn?.status ?? "completed");
         setLastCodexEvent(answer ? `Codex: ${answer.text}` : `Codex kết thúc lượt: ${turnStatus}`);
+        setCodexTurnActive(false);
         setWorkstationReadyTaskId(null);
         setBroadcastKey(Date.now());
         const finalText=typeof answer?.text==="string"?answer.text:"";
@@ -287,6 +294,7 @@ export default function App() {
     finally { setCodexBusy(false); }
   };
   const sendTestPrompt = async () => {
+    if(codexTurnActive||codexBusy){setCodexError("Codex đang xử lý lượt hiện tại. Không gửi thử đồng thời.");return;}
     setCodexError(""); setLastCodexEvent("Đang chờ Codex xác nhận lượt làm việc…");
     try { await invoke("codex_send_prompt", { prompt: testPrompt }); }
     catch (error) { setCodexError(String(error)); }
