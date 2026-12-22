@@ -1,3 +1,9 @@
+## Menu toggle modal offset — 2026-12-22
+- Code commit: `05ea30500b59730eb9747a6dc0bf591e65f2c011`; checkpoint: `docs/checkpoints/2026-12-22-menu-toggle-modal-offset.md`.
+- When `.avp-dialog-backdrop` is present, move `.office-menu-button` down to 88px desktop / 76px mobile and raise its z-index to 130 so it remains visible and usable above the modal layer.
+- Shared rule covers Boss runtime picker, cancel confirmation and other dialogs using the common backdrop. No modal layout, office scene or blur rules changed.
+- Verify Pages deployment for the final handoff SHA and manually inspect on mobile.
+
 ## Remove global scene blur veil — 2026-12-22
 - Code commit: `bba5be478925ed07f41729af1d055c52fc01cbc1`; checkpoint: `docs/checkpoints/2026-12-22-remove-global-scene-blur.md`.
 - Root cause was `.office-app:has(.detail-panel)::before` in `src/styles.css`: a full-screen fixed pseudo-element dimmed the office and applied `backdrop-filter: blur(8px)` whenever a detail panel existed.
