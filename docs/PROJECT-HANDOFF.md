@@ -1,3 +1,11 @@
+## Menu toggle no-blur + sharper office render — 2026-12-22
+- Code HEAD: `03e1db38adf069a38a04436161237f6d334c1344`; checkpoint: `docs/checkpoints/2026-12-22-menu-toggle-no-blur-sharp-render.md`.
+- Both menu toggle states now explicitly avoid backdrop blur; office root/canvas explicitly remain unfiltered and fully opaque.
+- 3D canvas DPR increased to [1,1.35] and antialias enabled. Watch mobile GPU load/frame rate.
+- Fixed a TypeScript pool-count comparison that blocked frontend build (CI run 51058528910).
+- No scene geometry/agent transforms/base camera changes. No deployment.
+- Exact-HEAD CI run 51058885593 was pending at checkpoint time. Next: verify CI and iPhone Safari sharpness/performance before branch reconciliation and deployment.
+
 ## Menu camera legibility + task IPC audit — 2026-12-22
 - Branch: `feature/desktop-task-service-phase2`; checkpoint: `docs/checkpoints/2026-12-22-menu-camera-legibility-and-task-ipc-audit.md`.
 - Menu camera pullback reduced from [40,43,47] to [25,26,29] so the office remains legible while the menu is open; default camera and 3D geometry unchanged.
