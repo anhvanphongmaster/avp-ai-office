@@ -181,12 +181,18 @@ fn desktop_tasks_create(task: Value, store: State<'_, DesktopTaskStore>) -> Resu
 }
 
 #[tauri::command]
-fn desktop_tasks_prioritize(task_id: String, store: State<'_, DesktopTaskStore>) -> Result<Vec<Value>, String> {
+fn desktop_tasks_prioritize(
+    task_id: String,
+    store: State<'_, DesktopTaskStore>,
+) -> Result<Vec<Value>, String> {
     store.prioritize_task(&task_id)
 }
 
 #[tauri::command]
-fn desktop_tasks_cancel(task_id: String, store: State<'_, DesktopTaskStore>) -> Result<Vec<Value>, String> {
+fn desktop_tasks_cancel(
+    task_id: String,
+    store: State<'_, DesktopTaskStore>,
+) -> Result<Vec<Value>, String> {
     store.cancel_task(&task_id)
 }
 
