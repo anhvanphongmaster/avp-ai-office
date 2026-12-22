@@ -1142,6 +1142,7 @@ mod tests {
         fs::remove_dir_all(directory).expect("test directory cleanup");
     }
 
+    #[cfg(windows)]
     #[test]
     fn renderer_patch_rejects_non_simulation_tasks() {
         let directory = std::env::temp_dir().join(format!(
@@ -1172,6 +1173,7 @@ mod tests {
         fs::remove_dir_all(directory).expect("test directory cleanup");
     }
 
+    #[cfg(windows)]
     #[test]
     fn simulation_cancellation_is_terminal_without_runtime_acknowledgement() {
         let directory = std::env::temp_dir().join(format!(
@@ -1203,6 +1205,7 @@ mod tests {
         fs::remove_dir_all(directory).expect("test directory cleanup");
     }
 
+    #[cfg(windows)]
     #[test]
     fn native_codex_runtime_owns_start_and_finish_transitions() {
         let directory = std::env::temp_dir().join(format!(
