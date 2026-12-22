@@ -66,7 +66,7 @@ export default function PhoneControl({onClose}:{onClose:()=>void}) {
       if(token) { const state=await request("/state",{},true); applySnapshot(state as Snapshot); setConnection("paired"); }
       else { setDesktopName(health?.desktop?.name||"AVP AI OFFICE Desktop"); setConnection("online"); }
       setError("");
-    } catch(e) { if(e instanceof BridgeError && (e.status===401 || e.code.startsWith("SESSION_"))) { setConnection("session-expired"); setToken(null); } else { setConnection("offline"); } setError(errorText(e)); }
+    } catch(e) { if(e instanceof BridgeError && (e.status===401 || e.code.startsWith("SESSION_"))) { setConnection("session-expired"); } else { setConnection("offline"); } setError(errorText(e)); }
   },[host,token,request,applySnapshot]);
 
   useEffect(()=>{ if(!host)return; void refresh(); const timer=window.setInterval(()=>void refresh(),15000); return ()=>window.clearInterval(timer); },[host,refresh]);
