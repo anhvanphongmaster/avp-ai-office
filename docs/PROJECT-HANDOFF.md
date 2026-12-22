@@ -19,20 +19,17 @@
 7. Preserve a rollback reference. Do not change production web or 3D scene outside scope.
 8. Repository is source of truth; recover context from it rather than asking user to repeat known details.
 
-## Current approved two-PC hardware deployment (supersedes older topology for this setup)
-- **Tuấn (PC 2 — Lenovo 20Q1S3RK00):** primary AVP runtime and Codex machine. Screenshot-observed: Intel Core i5-8365U, 16 GB DDR4-2667, Intel UHD 620, Toshiba M.2 256 GB SSD (238 GB shown; 74 GB used), Windows 10. User says Codex is on this PC.
-- **Doãn (PC 1 — ASUS K45VD):** ordinary chat only, used manually; not an AVP worker or execution node. Screenshot-observed: Intel Core i5-3210M, 8 GB DDR3, NVIDIA GeForce 610M 2 GB + Intel HD 4000, PNY CS900 120 GB SSD (112 GB shown; 56 GB used), Windows 10.
-- Both PCs are at the same location and use the same Wi-Fi/router, per user.
-- These are screenshot-observed specifications, not performance benchmarks. Recheck Windows build/edition, free disk, thermals, network quality and Codex readiness before installation.
-- Tuấn (PC 2) is the **only** primary runtime/control plane and owns the only global task queue, priority, task IDs, cancellation, state transitions and final results. iPhone/Web connects only to PC 2.
-- Doãn (PC 1) is for manually used ordinary chat only. It must not run Codex, Codex app-server/CLI, automated coding agents, AVP background workers, delegated tasks or access Tuấn's secrets.
-- AVP execution, Codex coding, task orchestration and final approval run only on PC 2. Doãn is not part of AVP compute capacity.
-- Preserve the confirmed separate admission pools: Normal 5 + Codex 3 = 8 theoretical admitted active tasks, not 8 simultaneous executions. Current execution concurrency is Normal 0 until an approved runtime exists and Codex 1 under the serialized app-server integration. Over-capacity tasks remain in bounded `waiting_capacity` and never silently auto-start. Doãn has no child-assignment or worker execution role.
-- Doãn offline has no effect on AVP. Tuấn offline means AVP task control/execution unavailable; Doãn remains ordinary chat only and cannot fail over.
-- Naming convention: Tuấn = PC 2 primary; Doãn = PC 1 ordinary chat only. These are display aliases only, not Windows/Tailscale hostnames or security identities. See `docs/architecture/TWO-PC-NAMING-CONVENTION.md`.
-- No third PC. No public ingress, Funnel, port forwarding, public RDP, arbitrary shell/filesystem endpoint or raw Codex app-server proxy. Require private Tailscale, app-level pairing/auth, short-lived sessions, scoped authorization, replay protection and revocation. Never copy Codex credentials to PC 1.
-- Normal AI provider eligibility/licensing remains a separate hard gate; no paid API fallback. Existing Simulation is not a real AI runtime.
-- The older `docs/architecture/TWO-PC-NORMAL-COORDINATOR-CODEX-WORKER.md` is retained as immutable history and is superseded for this selected hardware deployment by `docs/architecture/TWO-PC-PRIMARY-COORDINATOR-SUPPORT-WORKER.md`.
+## Current approved two-PC hardware deployment (user-confirmed, 2026-12-22)
+- Tuấn (PC 2 — Lenovo 20Q1S3RK00): normal primary AVP runtime and Codex machine. Screenshot-observed: Intel Core i5-8365U, 16 GB DDR4-2667, Intel UHD 620, Toshiba M.2 256 GB SSD (238 GB shown; 74 GB used), Windows 10.
+- Doãn (PC 1 — ASUS K45VD): standby/failover machine. Screenshot-observed: Intel Core i5-3210M, 8 GB DDR3, NVIDIA GeForce 610M 2 GB + Intel HD 4000, PNY CS900 120 GB SSD (112 GB shown; 56 GB used), Windows 10.
+- Tuấn is primary during normal operation. Doãn may take over only after Tuấn is verified unavailable, Doãn passes readiness checks and the user explicitly approves.
+- No automatic failover, no automatic failback, and no failover merely from one missed heartbeat. No response to the prompt means remain paused.
+- Exactly one logical global task queue and one active writer/coordinator. Require an exclusive lease and fencing epoch/token so a recovered Tuấn cannot write concurrently after Doãn takes over.
+- Reconcile durable task state before takeover; uncertain in-flight work becomes interrupted/needs_review and is not automatically replayed.
+- Doãn's AVP runtime/Codex installation, sign-in, compatibility and readiness are not yet verified. Do not offer it as an executable fallback until checks pass.
+- Display aliases are Tuấn / Doãn; technical IDs are primary_pc / standby_pc. See docs/architecture/TWO-PC-NAMING-CONVENTION.md.
+- Private Tailscale only; no public ingress, Funnel, port forwarding, public RDP, arbitrary shell/filesystem endpoint or raw Codex app-server proxy. Credentials remain local to each machine.
+- The older normal-coordinator/Codex-worker topology is historical; the current approved design is primary + consent-based standby failover.
 
 ## Other established product constraints
 - Web: normal web experience only; Codex execution is blocked on Web at UI and native/backend dispatch.
@@ -55,23 +52,25 @@
 - Shared-load task-service audit: `docs/audits/2026-12-22-desktop-task-service-shared-load-audit.md`. The audit is documentation-only; no application code or production deployment changed. CI for the shared-load docs branch has not been run/verified.
 
 ## Current next action
-1. Finish isolated Task Store Rust syntax/formatting repair on `feature/task-service-rust-syntax-fix`; review Windows CI run `51077266519` on exact candidate commit `b0d7a77f2a311e3558d9374ce570da781c7b9448`. Draft PR #7 targets a temporary base at the exact Phase 2 implementation commit, excluding later UI commits. Do not merge unless frontend build, Rust formatting and Windows Rust tests all pass.
-2. Replace complete-record `desktop_tasks_update` with field-specific native intents and runtime-authoritative state transitions.
-3. Implement safe cancellation, runtime claim/result authority, restart recovery, and parent/subtask/support-assignment records on PC 2.
-4. Add authenticated PC 2 Web/iPhone bridge only after pairing, revocation, origin validation and negative tests pass.
-5. Validate task recovery, cancellation and Codex lifecycle on Tuấn.
-6. Keep Doãn outside AVP execution unless the user explicitly changes its role.
-7. Resolve Normal runtime provider eligibility/licensing before integrating any provider.
+1. Continue isolated Task Store Rust syntax/formatting repair on feature/task-service-rust-syntax-fix. Run 51077266519 failed at rustfmt after frontend build passed. Correct the two exact formatter diffs, then require frontend build, rustfmt and Windows Rust tests to pass before review/merge. Draft PR #7 targets a temporary base at the exact Phase 2 implementation commit.
+2. Replace complete-record desktop_tasks_update with field-specific native intents and runtime-authoritative state transitions.
+3. Implement safe cancellation, runtime claim/result authority and restart recovery.
+4. Design and test single-writer lease/fencing and durable state replication before any failover implementation.
+5. Add verified failure detection and explicit user consent prompt; Doãn takeover only after readiness checks.
+6. Add authenticated Web/iPhone bridge only after pairing, session lifecycle, origin validation, revocation and negative tests pass.
+7. Validate local runtime/Codex lifecycle on Tuấn and fallback readiness on Doãn; physical failover tests are separate from CI.
+8. Resolve Normal runtime provider eligibility/licensing before integrating any provider.
 
 ## Machine naming
-- Tuấn = PC 2 primary runtime (Lenovo i5-8365U / 16 GB).
-- Doãn = PC 1 support worker (ASUS i5-3210M / 8 GB).
-- User-facing labels only; machine identity/authentication must use stable technical IDs. See `docs/architecture/TWO-PC-NAMING-CONVENTION.md`.
+- Tuấn = PC 2 primary in normal operation (Lenovo i5-8365U / 16 GB).
+- Doãn = PC 1 standby/failover only after verified outage, readiness checks and explicit user approval (ASUS i5-3210M / 8 GB).
+- Technical IDs: primary_pc and standby_pc. See docs/architecture/TWO-PC-NAMING-CONVENTION.md.
 
 ## Latest audit
 - Desktop Task Service shared-load audit: `docs/audits/2026-12-22-desktop-task-service-shared-load-audit.md`.
 
 ## Latest checkpoint
+- Consent-based two-PC failover decision: docs/checkpoints/2026-12-22-consent-based-two-pc-failover.md.
 - Task Store Rust syntax repair: `docs/checkpoints/2026-12-22-task-store-rust-syntax-repair.md`.
 - Tuấn Codex / Doãn ordinary-chat-only role: `docs/checkpoints/2026-12-22-tuan-codex-doan-chat-only.md`.
 - Machine aliases Tuấn / Doãn: `docs/checkpoints/2026-12-22-machine-aliases-tuan-doan.md`.
