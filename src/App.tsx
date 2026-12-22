@@ -296,8 +296,9 @@ export default function App() {
   const sendTestPrompt = async () => {
     if(codexTurnActive||codexBusy){setCodexError("Codex đang xử lý lượt hiện tại. Không gửi thử đồng thời.");return;}
     setCodexError(""); setLastCodexEvent("Đang chờ Codex xác nhận lượt làm việc…");
+    setCodexTurnActive(true);
     try { await invoke("codex_send_prompt", { prompt: testPrompt }); }
-    catch (error) { setCodexError(String(error)); }
+    catch (error) { setCodexTurnActive(false);setCodexError(String(error)); }
   };
   const selectedRoom = departments.find((room) => room.id === selected);
   const title = selectedRoom?.title ?? (selected === "ceo" ? "CEO · AI Director" : selected === "lounge" ? "Sảnh giải trí" : "Văn phòng AVP");
