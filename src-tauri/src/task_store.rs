@@ -83,7 +83,9 @@ impl DesktopTaskStore {
                 None => continue,
             };
             let migrated = retire_removed_execution_modes(&mut tasks);
-            if validate_task_shape(&tasks).is_err() { continue; }
+            if validate_task_shape(&tasks).is_err() {
+                continue;
+            }
             loaded = Some((revision, tasks, migrated));
             break;
         }
@@ -128,7 +130,9 @@ impl DesktopTaskStore {
         }
         if tasks != previous_tasks {
             validate_task_shape(&tasks)?;
-            if !migrated { validate_task_transition(&previous_tasks, &tasks)?; }
+            if !migrated {
+                validate_task_transition(&previous_tasks, &tasks)?;
+            }
             revision = max_revision.saturating_add(1).max(1);
             persist_snapshot(&directory, revision, &tasks)?;
         }
@@ -258,8 +262,22 @@ impl DesktopTaskStore {
             );
         }
         let mode = required_string(object, "mode")?.to_string();
-        let codex_count = state.tasks.iter().filter(|existing| existing.get("mode").and_then(Value::as_str) == Some("codex") && matches!(existing.get("status").and_then(Value::as_str), Some("queued" | "running" | "cancel_requested"))).count();
-        let pool_full = match mode.as_str() { "codex" => codex_count >= MAX_CODEX_ACTIVE_TASKS, "simulation" => false, _ => return Err("Task mode không được hỗ trợ.".into()) };
+        let codex_count = state
+            .tasks
+            .iter()
+            .filter(|existing| {
+                existing.get("mode").and_then(Value::as_str) == Some("codex")
+                    && matches!(
+                        existing.get("status").and_then(Value::as_str),
+                        Some("queued" | "running" | "cancel_requested")
+                    )
+            })
+            .count();
+        let pool_full = match mode.as_str() {
+            "codex" => codex_count >= MAX_CODEX_ACTIVE_TASKS,
+            "simulation" => false,
+            _ => return Err("Task mode không được hỗ trợ.".into()),
+        };
         if pool_full {
             let waiting = state
                 .tasks
@@ -588,19 +606,13 @@ fn prune_snapshots(directory: &Path) {
 fn retire_removed_execution_modes(tasks: &mut [Value]) -> bool {
     let mut changed = false;
     for task in tasks {
-        let mode = task
-            .get("mode")
-            .and_then(Value::as_str)
-            .unwrap_or("");
+        let mode = task.get("mode").and_then(Value::as_str).unwrap_or("");
         if !matches!(mode, "normal" | "local") {
             continue;
         }
         if let Some(object) = task.as_object_mut() {
             let status = object.get("status").and_then(Value::as_str).unwrap_or("");
-            if !matches!(
-                status,
-                "completed" | "failed" | "cancelled" | "interrupted"
-            ) {
+            if !matches!(status, "completed" | "failed" | "cancelled" | "interrupted") {
                 object.insert("status".into(), Value::String("cancelled".into()));
             }
             object.insert("mode".into(), Value::String("archived".into()));
@@ -608,8 +620,7 @@ fn retire_removed_execution_modes(tasks: &mut [Value]) -> bool {
                 .get("bossAnalysis")
                 .and_then(Value::as_str)
                 .unwrap_or("");
-            let migration_note =
-                "AVP: runtime removed; archived as history, not executable.";
+            let migration_note = "AVP: runtime removed; archived as history, not executable.";
             object.insert(
                 "bossAnalysis".into(),
                 Value::String(
@@ -1271,12 +1282,7 @@ mod tests {
         }
 
         store
-            .create_task_record(task_with_mode(
-                "simulation-0",
-                "queued",
-                0,
-                "simulation",
-            ))
+            .create_task_record(task_with_mode("simulation-0", "queued", 0, "simulation"))
             .expect("Simulation task accepted");
 
         let all = store.load_tasks().expect("tasks load");
