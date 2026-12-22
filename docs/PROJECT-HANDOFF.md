@@ -1,3 +1,11 @@
+## Production menu clarity correction — 2026-12-22
+- Applied directly to `main`; code HEAD before docs: `2d702569abdf6bf554b8b1b9b49e544b6ba380c0`.
+- Menu toggle backdrop blur disabled in closed/open states; office root and canvas explicitly remain unfiltered and opaque.
+- Compact camera pullback set to [25,26,29]. Canvas DPR [1,1.2], antialias on; monitor mobile GPU load.
+- No 3D geometry, agent transform, layout, or default camera changes.
+- Checkpoint: `docs/checkpoints/2026-12-22-production-menu-clarity.md`.
+- GitHub Pages workflow triggers on main push. Exact final-SHA deployment must be verified; manual iPhone Safari QA remains outstanding.
+
 ## Global Web modal flows deployed — 2026-12-22
 - Main: `f4a805517fdeacbb8d0ee89cc34080b2bd3c0c61`; PR #6 merged.
 - Pages deployment: run `51049359490` SUCCESS (build + deploy).
