@@ -231,7 +231,7 @@ export default function App() {
       head.prompt
     ].join("\n\n");
     setTasks((current)=>current.map((task)=>task.id===head.id?{...task,status:"running"}:task));
-    void invoke("codex_send_prompt",{prompt:codexPrompt}).then(()=>{
+    void invoke("codex_send_prompt",{prompt:codexPrompt,taskId:head.id}).then(()=>{
       setLastCodexEvent("Codex đã nhận nhiệm vụ: "+head.title);
     }).catch((error)=>{
       setCodexTurnActive(false);
@@ -350,7 +350,8 @@ export default function App() {
         if (p.error) {
           setCodexTurnActive(false);
           setCodexError(`Codex từ chối lượt: ${JSON.stringify(p.error)}`);
-          setTasks(current=>current.map(task=>task.mode==="codex"&&task.status==="running"?{...task,status:"failed",bossAnalysis:JSON.stringify(p.error)}:task));
+          const failedTaskId=typeof p.avpTaskId==="string"?p.avpTaskId:null;
+          setTasks(current=>current.map(task=>task.id===failedTaskId&&task.mode==="codex"&&task.status==="running"?{...task,status:"failed",bossAnalysis:JSON.stringify(p.error)}:task));
         } else setLastCodexEvent("Codex đã xác nhận nhận lượt làm việc.");
       } else if (p.method === "item/agentMessage/delta") {
         const params = p.params as Record<string, unknown> | undefined;
@@ -370,10 +371,12 @@ export default function App() {
         setWorkstationReadyTaskId(null);
         setBroadcastKey(Date.now());
         const finalText=typeof answer?.text==="string"?answer.text:"";
+        const completedTaskId=typeof p.avpTaskId==="string"?p.avpTaskId:null;
         setTasks((current)=>current.map((task)=>{
-          if(task.mode!=="codex" || task.status!=="running") return task;
+          if(!completedTaskId || task.id!==completedTaskId || task.mode!=="codex" || !["running","cancel_requested"].includes(task.status)) return task;
           if(turnStatus==="completed" || turnStatus==="complete") return {...task,status:"completed",completedAt:new Date().toISOString(),progress:6,bossAnalysis:finalText,selectedAgents:agentsMentioned(extractSection(finalText,"AGENT ĐƯỢC CHỌN")),workflowPlan:extractSection(finalText,"THỨ TỰ CÔNG VIỆC / PHỤ THUỘC")};
-          return {...task,status:"failed",bossAnalysis:finalText};
+          if(task.status==="cancel_requested" && ["interrupted","cancelled","canceled"].includes(turnStatus)) return {...task,status:"cancelled",completedAt:new Date().toISOString(),bossAnalysis:finalText};
+          return {...task,status:"failed",completedAt:new Date().toISOString(),bossAnalysis:finalText};
         }));
       }
     }).then((stop) => { unlisten = stop; });
@@ -400,7 +403,7 @@ export default function App() {
     if(codexTurnActive||codexBusy){setCodexError("Codex đang xử lý lượt hiện tại. Không gửi thử đồng thời.");return;}
     setCodexError(""); setLastCodexEvent("Đang chờ Codex xác nhận lượt làm việc…");
     setCodexTurnActive(true);
-    try { await invoke("codex_send_prompt", { prompt: testPrompt }); }
+    try { await invoke("codex_send_prompt", { prompt: testPrompt, taskId: null }); }
     catch (error) { setCodexTurnActive(false);setCodexError(String(error)); }
   };
   const selectedRoom = departments.find((room) => room.id === selected);
