@@ -772,6 +772,12 @@ function HallCourier({ index, color, label, task, workTask, commandSignalKey, cl
     idleWalkingState(true);
     setGesture(null);
   };
+  const beginLoungeAfterDesk=()=>{
+    returningForCommand.current=false;commandPauseUntil.current=0;
+    idleMode.current="toBreak";idleTargetRoom.current=null;idleStarted.current=true;
+    route.current=loungeRoute(position.current,false);routeIndex.current=1;
+    workingUntil.current=0;idleWalkingState(true);setGesture(null);
+  };
 
   useEffect(()=>{
     if(position.current.lengthSq()<.001) position.current.copy(home);
@@ -849,7 +855,9 @@ function HallCourier({ index, color, label, task, workTask, commandSignalKey, cl
     }
     if(!workTask && activeWorkKey.current!==null){
       activeWorkKey.current=null;workUntil.current=0;workStage.current="idle";
-      route.current=[];routeIndex.current=0;idleStarted.current=false;
+      if(idleMode.current!=="toBreak"){
+        route.current=[];routeIndex.current=0;idleStarted.current=false;
+      }
     }
     if(commandSignalKey!==null && seenCommandSignal.current!==commandSignalKey && !task && !workTask && cleaningState.current==="idle" && !carryingVacuum){
       seenCommandSignal.current=commandSignalKey;
@@ -987,7 +995,7 @@ function HallCourier({ index, color, label, task, workTask, commandSignalKey, cl
         workStage.current="done";setGesture(null);
         onCommandReady(activeRobots[index]);
         onWorkComplete(workTask.key,workTask.taskId);
-        idleStarted.current=false;workingUntil.current=now+randomBetween(8,35);
+        beginLoungeAfterDesk();
       }
       root.current.position.copy(position.current);root.current.position.y+=Math.abs(Math.sin(now*3.8+index))*.02;return;
     }
@@ -1011,8 +1019,8 @@ function HallCourier({ index, color, label, task, workTask, commandSignalKey, cl
       }else if(commandPauseUntil.current===0){
         commandPauseUntil.current=now+3;setGesture("receive");setIdleWalking(false);
       }else if(now>=commandPauseUntil.current){
-        returningForCommand.current=false;commandPauseUntil.current=0;setGesture(null);
-        onCommandReady(activeRobots[index]);idleStarted.current=false;workingUntil.current=now+randomBetween(2,8);
+        onCommandReady(activeRobots[index]);
+        beginLoungeAfterDesk();
       }
       root.current.position.copy(position.current);root.current.position.y+=Math.abs(Math.sin(now*3.8+index))*.02;return;
     }
