@@ -1,0 +1,29 @@
+# Checkpoint — Phone Control UI reviewed and PR opened
+
+- Date: 2026-12-22 (Asia/Ho_Chi_Minh)
+- Branch: `feature/phone-control-ui`
+- Latest commit: `e81236a28b990903a3a38cc65428f17a2f2c5b43`
+- Draft pull request: https://github.com/anhvanphongmaster/avp-ai-office/pull/2
+- CI: PASS — https://github.com/anhvanphongmaster/avp-ai-office/actions/runs/51033503701
+  - Node.js 22 setup: passed.
+  - npm install: passed.
+  - TypeScript + Vite build: passed.
+- Implemented:
+  - Mobile-first remote-control overlay, accessible from the Web top bar.
+  - Desktop host configuration with strict HTTPS `.ts.net` hostname validation.
+  - Health check and periodic status polling.
+  - Pairing code exchange client; session token held in React memory only.
+  - Session-expired handling; explicit offline and error states.
+  - Task snapshot UI and API client calls for submit, prioritize and cancel.
+  - Idempotency key retained across retries of an unchanged prompt.
+  - Changing Desktop host attempts to revoke the prior session first.
+  - No offline task queue; no 3D scene changes.
+- Important boundary:
+  - This is a frontend/client-only preparation. The Desktop bridge, pairing approval UI, secure session verifier storage, authenticated endpoints, CORS/preflight, rate limits and native task service do not yet exist.
+  - The browser UI cannot establish a working connection until the Desktop bridge is implemented and tested.
+  - Tailscale connectivity has not been tested because the home laptop is unavailable.
+  - The client-side `.ts.net` check is not a security boundary; Desktop must enforce network, origin, auth and authorization checks independently.
+- Production web: unchanged. PR #2 is draft and not merged. No deployment claimed.
+- Last known-good production baseline: `991d8ddb701151586502343243403b65f9232a3a`.
+- Next step: implement Desktop-side pairing approval and authenticated read-only `/health` and `/state` endpoints, with loopback-only listener and Tailscale Serve plan. Do not enable task mutations until service ownership and authorization are implemented.
+- Rollback: close PR #2 or abandon `feature/phone-control-ui`; production `main` remains unchanged.
