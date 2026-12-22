@@ -805,6 +805,8 @@ function HallCourier({ index, color, label, task, workTask, commandSignalKey, cl
         idleWalkingState(true);
       }
     }else if(cleaningJob && cleaningJob.agent!==self && !task && !workTask){
+      if(commandSignalKey!==null)seenCommandSignal.current=commandSignalKey;
+      returningForCommand.current=false;commandPauseUntil.current=0;
       if(cleaningState.current!=="idle" && !carryingVacuum){
         cleaningState.current="idle";cleaningCycleKey.current=null;route.current=[];routeIndex.current=0;
       }
