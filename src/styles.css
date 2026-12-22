@@ -67,11 +67,13 @@
 .menu-button-icon{display:grid;place-items:center;width:22px;height:22px;border:1px solid #74d9bd70;border-radius:7px;font-size:15px;line-height:1}
 .office-menu-button.menu-open{top:18px;right:22px;background:linear-gradient(135deg,#174a55ed,#101d37ed);border-color:#7fc8f2;color:#d1edff}
 .compact-mode .office-menu-button{top:18px;right:22px}
-/* Keep the menu toggle away from the thumb's usual top-right target while a modal flow is open. */
+/* Modal/admin tab open: keep the menu toggle behind the dim/blur overlay and make it non-interactive. */
 .office-app:has(.avp-dialog-backdrop) .office-menu-button{
   top:88px!important;
   right:22px!important;
-  z-index:130!important;
+  z-index:100!important;
+  pointer-events:none!important;
+  opacity:.35!important;
 }
 @media(max-width:850px){
   .office-app:has(.avp-dialog-backdrop) .office-menu-button{

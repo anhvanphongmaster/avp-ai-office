@@ -1,3 +1,11 @@
+## Menu toggle moves behind modal/tab overlay — 2026-12-22
+- Corrected the previous mistake: the menu toggle had been set to z-index 130, which placed it ABOVE the shared modal layers (120–126).
+- New rule: while `.avp-dialog-backdrop` exists, `.office-menu-button` uses z-index 100, below the global/admin/workspace/terminal overlays, with `pointer-events:none` and reduced opacity. It can no longer be tapped through the modal.
+- Its top offset remains 88px desktop / 76px mobile, but the overlay covers it; after the tab closes, the normal menu button returns.
+- No menu behavior, content layout, or 3D scene changes.
+- Checkpoint: `docs/checkpoints/2026-12-22-menu-toggle-behind-dialog-overlay.md`.
+- GitHub Pages deploy must be verified against the exact commit SHA before confirming production.
+
 ## Codex selection + Boss/Agent detail blur + lounge zoom removal — 2026-12-22
 - Applied as one atomic multi-file commit on `main`.
 - Web Codex option is selectable. Actual submission remains blocked with `CHỜ KẾT NỐI DESKTOP` until an authenticated Desktop bridge exists; no browser-side fake execution.
