@@ -117,7 +117,11 @@ impl DesktopTaskStore {
         let mut state = self.state.lock().map_err(|_| "Task Store lock bị lỗi")?;
         let object = task.as_object_mut().ok_or("Task phải là JSON object.")?;
         let id = required_string(object, "id")?.to_string();
-        if state.tasks.iter().any(|existing| existing.get("id").and_then(Value::as_str) == Some(id.as_str())) {
+        if state
+.tasks
+.iter()
+.any(|existing| existing.get("id").and_then(Value::as_str) == Some(id.as_str()))
+{
             return Err("Task ID đã tồn tại; không tạo trùng task.".into());
         }
         if object.get("status").and_then(Value::as_str) != Some("queued") {
@@ -126,10 +130,15 @@ impl DesktopTaskStore {
         if object.get("priority").and_then(Value::as_bool) == Some(true)
             && state.tasks.iter().any(|existing| {
                 existing.get("priority").and_then(Value::as_bool) == Some(true)
-                    && matches!(existing.get("status").and_then(Value::as_str), Some("queued" | "running"))
+                    && matches!(
+    existing.get("status").and_then(Value::as_str),
+    Some("queued" | "running")
+)
             })
         {
-            return Err("Đã có một task ưu tiên; chỉ cho phép một task ưu tiên toàn hệ thống.".into());
+            return Err(
+    "Đã có một task ưu tiên; chỉ cho phép một task ưu tiên toàn hệ thống.".into(),
+);
         }
         let mode = required_string(object, "mode")?.to_string();
         let status_count = |mode_filter: &str| state.tasks.iter().filter(|existing| {
@@ -145,12 +154,21 @@ impl DesktopTaskStore {
             _ => return Err("Task mode không được hỗ trợ.".into()),
         };
         if pool_full {
-            let waiting = state.tasks.iter().filter(|existing| existing.get("status").and_then(Value::as_str) == Some("waiting_capacity")).count();
+            let waiting = state
+.tasks
+.iter()
+.filter(|existing| {
+    existing.get("status").and_then(Value::as_str) == Some("waiting_capacity")
+})
+.count();
             if waiting >= MAX_WAITING_CAPACITY_TASKS {
                 return Err("Danh sách chờ quá tải; không thể tiếp nhận thêm task.".into());
             }
             object.insert("status".into(), Value::String("waiting_capacity".into()));
-            object.insert("capacityReason".into(), Value::String(format!("Pool {} đã đủ slot.", mode)));
+            object.insert(
+    "capacityReason".into(),
+    Value::String(format!("Pool {} đã đủ slot.", mode)),
+);
         }
         let mut proposed = state.tasks.clone();
         proposed.push(task.clone());
