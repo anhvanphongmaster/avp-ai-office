@@ -129,7 +129,10 @@ export default function App() {
           : task);
         for (let index = 0; index < recovered.length; index += 1) {
           if (recovered[index].status !== stored[index]?.status) {
-            await invoke<number>("desktop_tasks_update", { task: recovered[index] });
+                        await invoke<number>("desktop_tasks_update", {
+              id: recovered[index].id,
+              patch: { status: "interrupted", bossAnalysis: recovered[index].bossAnalysis }
+            });
           }
         }
         lastPersistedTasks.current = JSON.stringify(recovered);
@@ -165,7 +168,12 @@ export default function App() {
           if (!old) {
             await invoke<BossTask>("desktop_tasks_create", { task });
           } else if (JSON.stringify(old) !== JSON.stringify(task)) {
-            await invoke<number>("desktop_tasks_update", { task });
+                        const patch = Object.fromEntries(
+              (Object.keys(task) as (keyof BossTask)[])
+                .filter(key => JSON.stringify(old[key]) !== JSON.stringify(task[key]))
+                .map(key => [key, task[key]])
+            );
+            await invoke<number>("desktop_tasks_update", { id: task.id, patch });
           }
         }
         const authoritative = await invoke<BossTask[]>("desktop_tasks_load");
