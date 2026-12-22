@@ -152,3 +152,17 @@
 - No deployment, merge, Funnel, PC-to-PC replication or failover.
 - New immutable checkpoint: `docs/checkpoints/2026-12-22-unified-control-plane-implementation-followup.md`.
 - Next: validate CI, implement the authenticated loopback bridge, then connect Web PC/iPhone to PC2's one authoritative queue.
+
+
+## Latest update — Native Task Store startup recovery (2026-12-22)
+- Code branch: `feature/unified-control-plane-v1`.
+- New code HEAD: `0128415811f23ead78691673bd9d05690c463151`.
+- Moved recovery of persisted `running` and `cancel_requested` tasks into native `DesktopTaskStore::open`. Recovery marks them `interrupted`, appends a recovery note and persists a new snapshot revision before exposing tasks to React.
+- Removed renderer-owned startup recovery and the startup-path call to `desktop_tasks_update`.
+- Added a Windows-only regression test for both in-flight states, durable reopen and idempotent recovery.
+- Windows CI run #86 `51090430306` passed frontend build, Rust formatting and Windows Task Store tests on previous HEAD `4a9e27c267a381e67b0bae5d91d32f6b95867446`; it does NOT validate the new HEAD. New HEAD CI has not yet been observed.
+- Immutable checkpoint: `docs/checkpoints/2026-12-22-native-startup-recovery.md`, commit `40e6c8c9dd28e1a221c3af665d5636cf538e754d`.
+- Remaining: renderer full-record `desktop_tasks_update(task)` still exists for other lifecycle paths; task creation is still full-record; runtime claim/result authority and narrow native callback boundary are incomplete.
+- No bridge, pairing, Tailscale Serve/Funnel, Supabase shared queue, PC-to-PC replication, lease/fencing, failover, merge or production deployment.
+- Next: obtain Windows CI for exact HEAD `0128415811f23ead78691673bd9d05690c463151`; then remove renderer full-record lifecycle mutation and move runtime transitions into private native operations before any remote bridge.
+- Rollback reference: previous code HEAD `4a9e27c267a381e67b0bae5d91d32f6b95867446`.
