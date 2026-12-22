@@ -372,7 +372,10 @@ fn validate_task_shape(tasks: &[Value]) -> Result<(), String> {
         if !object.get("priority").and_then(Value::as_bool).is_some() {
             return Err("Task priority phải là boolean.".into());
         }
-        let progress = object.get("progress").and_then(Value::as_u64).ok_or("Task progress phải là số nguyên không âm.")?;
+        let progress = object
+.get("progress")
+.and_then(Value::as_u64)
+.ok_or("Task progress phải là số nguyên không âm.")?;
         if progress > 100 {
             return Err("Task progress không được vượt 100.".into());
         }
@@ -398,7 +401,11 @@ fn validate_task_shape(tasks: &[Value]) -> Result<(), String> {
         }
         if let Some(value) = object.get("selectedAgents") {
             let agents = value.as_array().ok_or("selectedAgents phải là mảng.")?;
-            if agents.len() > 20 || agents.iter().any(|agent| agent.as_str().map(str::len).unwrap_or(usize::MAX) > 128) {
+            if agents.len() > 20
+.or agents
+.    .iter()
+.    .any(|agent| agent.as_str().map(str::len).unwrap_or(usize::MAX) > 128)
+{
                 return Err("selectedAgents vượt giới hạn.".into());
             }
         }
