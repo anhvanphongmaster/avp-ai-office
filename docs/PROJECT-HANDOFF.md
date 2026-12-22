@@ -1,7 +1,7 @@
 ## Desktop Task Service Phase 2 — revised split-pool contract (2026-12-22)
 - Active work branch: `feature/desktop-task-service-phase2`; based on `feature/desktop-task-store-phase1` at `30d0208f973a54f54dd624109c865ad9fae72d68`.
-- Latest contract/checkpoint commit: `35e35b29ec62f8a940e6e6f86bc809bbee1e0fe6`.
-- Checkpoint: `docs/checkpoints/2026-12-22-task-service-phase2-capacity-contract.md`.
+- Latest contract commit: `95cb0bff785a588d996cce8f042e5a4b32ceb67c`.
+- Checkpoints: `docs/checkpoints/2026-12-22-task-service-phase2-capacity-contract.md`; follow-up `docs/checkpoints/2026-12-22-task-service-phase2-mode-policy.md`.
 - Updated Phase 2 contract, Mobile/Desktop bridge contract, AI runtime architecture and security review.
 - User-confirmed admission limits: Normal 5 + Codex 3 = 8 theoretical admitted active tasks. Current execution slots remain Normal 0 (runtime unavailable), Codex 1 (serialized app-server).
 - Over-capacity tasks are held in bounded `waiting_capacity`, not admitted/running, and never silently auto-start.
