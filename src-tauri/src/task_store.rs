@@ -281,9 +281,11 @@ impl DesktopTaskStore {
         if status == "cancel_requested" {
             return Ok(state.tasks.clone());
         }
-        let next_status = match status {
-            "queued" | "waiting_capacity" => "cancelled",
-            "running" => "cancel_requested",
+        let mode = state.tasks[index].get("mode").and_then(Value::as_str).unwrap_or("");
+        let next_status = match (status, mode) {
+            ("queued" | "waiting_capacity", _) => "cancelled",
+            ("running", "simulation") => "cancelled",
+            ("running", _) => "cancel_requested",
             _ => return Err("Task đã kết thúc; không thể hủy.".into()),
         };
         let mut proposed = state.tasks.clone();
@@ -302,7 +304,75 @@ impl DesktopTaskStore {
         Ok(state.tasks.clone())
     }
 
-    pub fn patch_task(
+    pub fn mark_codex_running(&self, task_id: &str) -> Result<u64, String> {
+        let mut state = self.state.lock().map_err(|_| "Task Store lock bị lỗi")?;
+        let index = state.tasks.iter().position(|task| {
+            task.get("id").and_then(Value::as_str) == Some(task_id)
+        }).ok_or("Không tìm thấy Codex task.")?;
+        let target = &state.tasks[index];
+        if target.get("mode").and_then(Value::as_str) != Some("codex")
+            || target.get("status").and_then(Value::as_str) != Some("queued")
+        {
+            return Err("Chỉ Codex task đang queued mới được runtime nhận chạy.".into());
+        }
+        let mut proposed = state.tasks.clone();
+        proposed[index].as_object_mut().ok_or("Task không hợp lệ.")?
+            .insert("status".into(), Value::String("running".into()));
+        validate_task_shape(&proposed)?;
+        validate_task_transition(&state.tasks, &proposed)?;
+        let revision = state.next_revision;
+        persist_snapshot(&self.directory, revision, &proposed)?;
+        state.tasks = proposed;
+        state.revision = revision;
+        state.next_revision = revision.saturating_add(1);
+        prune_snapshots(&self.directory);
+        Ok(revision)
+    }
+
+    pub fn finish_codex_task(
+        &self,
+        task_id: &str,
+        outcome: &str,
+        result: Option<String>,
+    ) -> Result<u64, String> {
+        let mut state = self.state.lock().map_err(|_| "Task Store lock bị lỗi")?;
+        let index = state.tasks.iter().position(|task| {
+            task.get("id").and_then(Value::as_str) == Some(task_id)
+        }).ok_or("Không tìm thấy Codex task cần kết thúc.")?;
+        let target = &state.tasks[index];
+        if target.get("mode").and_then(Value::as_str) != Some("codex") {
+            return Err("Runtime Codex chỉ được kết thúc task thuộc mode codex.".into());
+        }
+        let current_status = target.get("status").and_then(Value::as_str).unwrap_or("");
+        let next_status = match (current_status, outcome) {
+            ("running", "completed") => "completed",
+            ("running", "interrupted") => "interrupted",
+            ("running", "failed") => "failed",
+            ("cancel_requested", "interrupted" | "cancelled") => "cancelled",
+            ("cancel_requested", "failed") => "failed",
+            _ => return Err(format!("Không thể kết thúc Codex task từ trạng thái {current_status} với outcome {outcome}.")),
+        };
+        let mut proposed = state.tasks.clone();
+        let object = proposed[index].as_object_mut().ok_or("Task không hợp lệ.")?;
+        object.insert("status".into(), Value::String(next_status.into()));
+        if next_status == "completed" {
+            object.insert("progress".into(), Value::Number(6_u64.into()));
+        }
+        if let Some(value) = result {
+            object.insert("bossAnalysis".into(), Value::String(value));
+        }
+        validate_task_shape(&proposed)?;
+        validate_task_transition(&state.tasks, &proposed)?;
+        let revision = state.next_revision;
+        persist_snapshot(&self.directory, revision, &proposed)?;
+        state.tasks = proposed;
+        state.revision = revision;
+        state.next_revision = revision.saturating_add(1);
+        prune_snapshots(&self.directory);
+        Ok(revision)
+    }
+
+    pub fn patch_simulation_task(
         &self,
         task_id: &str,
         status: Option<String>,
@@ -319,6 +389,9 @@ impl DesktopTaskStore {
             .iter()
             .position(|existing| existing.get("id").and_then(Value::as_str) == Some(task_id))
             .ok_or("Không tìm thấy task cần cập nhật.")?;
+        if state.tasks[index].get("mode").and_then(Value::as_str) != Some("simulation") {
+            return Err("Renderer chỉ được cập nhật tiến trình của task simulation.".into());
+        }
 
         let mut proposed = state.tasks.clone();
         let object = proposed[index].as_object_mut().ok_or("Task không hợp lệ.")?;
@@ -1036,10 +1109,10 @@ mod tests {
         store.create_task(task("cancel-task", "queued", 2)).unwrap();
 
         store
-            .patch_task("running-task", Some("running".into()), None, None, None, None, None, None)
+            .patch_simulation_task("running-task", Some("running".into()), None, None, None, None, None, None)
             .unwrap();
         store
-            .patch_task("cancel-task", Some("running".into()), None, None, None, None, None, None)
+            .patch_simulation_task("cancel-task", Some("running".into()), None, None, None, None, None, None)
             .unwrap();
         store.cancel_task("cancel-task").unwrap();
         drop(store);
