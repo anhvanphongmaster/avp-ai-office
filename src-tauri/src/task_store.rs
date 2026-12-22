@@ -781,27 +781,80 @@ mod tests {
         let directory = std::env::temp_dir().join(format!(
             "avp-task-admission-test-{}-{}",
             std::process::id(),
-            SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_nanos()
+            SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
         ));
         let store = DesktopTaskStore::open(directory.clone()).expect("store opens");
         for index in 0..6 {
-            let created = store.create_task(task_with_mode(&format!("normal-{index}"), "queued", 0, "normal")).expect("Normal task accepted");
-            let expected = if index < 5 { "queued" } else { "waiting_capacity" };
-            assert_eq!(created.get("status").and_then(Value::as_str), Some(expected));
+            let created = store
+                .create_task(task_with_mode(
+                    &format!("normal-{index}"),
+                    "queued",
+                    0,
+                    "normal",
+                ))
+                .expect("Normal task accepted");
+            let expected = if index < 5 {
+                "queued"
+            } else {
+                "waiting_capacity"
+            };
+            assert_eq!(
+                created.get("status").and_then(Value::as_str),
+                Some(expected)
+            );
         }
         for index in 0..4 {
-            let created = store.create_task(task_with_mode(&format!("codex-{index}"), "queued", 0, "codex")).expect("Codex task accepted");
-            let expected = if index < 3 { "queued" } else { "waiting_capacity" };
-            assert_eq!(created.get("status").and_then(Value::as_str), Some(expected));
+            let created = store
+                .create_task(task_with_mode(
+                    &format!("codex-{index}"),
+                    "queued",
+                    0,
+                    "codex",
+                ))
+                .expect("Codex task accepted");
+            let expected = if index < 3 {
+                "queued"
+            } else {
+                "waiting_capacity"
+            };
+            assert_eq!(
+                created.get("status").and_then(Value::as_str),
+                Some(expected)
+            );
         }
         let all = store.load_tasks().expect("tasks load");
-        assert_eq!(all.iter().filter(|task| task.get("mode").and_then(Value::as_str) == Some("normal") && task.get("status").and_then(Value::as_str) == Some("queued")).count(), 5);
-        assert_eq!(all.iter().filter(|task| task.get("mode").and_then(Value::as_str) == Some("codex") && task.get("status").and_then(Value::as_str) == Some("queued")).count(), 3);
-        assert_eq!(all.iter().filter(|task| task.get("status").and_then(Value::as_str) == Some("waiting_capacity")).count(), 2);
+        assert_eq!(
+            all.iter()
+                .filter(
+                    |task| task.get("mode").and_then(Value::as_str) == Some("normal")
+                        && task.get("status").and_then(Value::as_str) == Some("queued")
+                )
+                .count(),
+            5
+        );
+        assert_eq!(
+            all.iter()
+                .filter(
+                    |task| task.get("mode").and_then(Value::as_str) == Some("codex")
+                        && task.get("status").and_then(Value::as_str) == Some("queued")
+                )
+                .count(),
+            3
+        );
+        assert_eq!(
+            all.iter()
+                .filter(|task| {
+                    task.get("status").and_then(Value::as_str) == Some("waiting_capacity")
+                })
+                .count(),
+            2
+        );
         drop(store);
         fs::remove_dir_all(directory).expect("test directory cleanup");
     }
-
     #[cfg(windows)]
     #[test]
     fn dpapi_round_trip_uses_current_windows_user() {
