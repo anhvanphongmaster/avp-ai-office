@@ -461,11 +461,7 @@ fn validate_task_transition(current: &[Value], proposed: &[Value]) -> Result<(),
         if new_progress < old_progress {
             return Err(format!("Không được giảm progress của task {id}."));
         }
-        if previous.get("priority").and_then(Value::as_bool) == Some(true)
-            && next.get("priority").and_then(Value::as_bool) != Some(true)
-        {
-            return Err(format!("Không được tự động gỡ cờ ưu tiên của task {id}."));
-        }
+
     }
     Ok(())
 }
