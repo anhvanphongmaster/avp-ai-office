@@ -115,3 +115,15 @@
 - Contract-only checkpoint: `docs/checkpoints/2026-12-22-native-task-intent-api-contract.md`, commit `0fe254f32562f14753ed7e0c08ee2f76f637e002` on `feature/two-pc-shared-load`.
 - Next implementation: native field-specific intents; private scheduler/runtime claim and result operations; startup recovery moved out of React; renderer full-record update IPC removed; Codex turn correlation; Windows CI and Desktop regression tests.
 - No bridge, network listener, Tailscale Serve, Funnel, queue replication, failover implementation, merge or production deployment. UI and 3D scene remain untouched.
+
+
+## Latest update — Unified task intents v1 implementation (2026-12-22)
+- Implementation branch: `feature/unified-control-plane-v1`; base `9ad296b688de617e96f05f098f33b7186b69f863`.
+- Latest implementation HEAD: `9160e8d7537d0e29e0109b260b6972c9ee913a71`.
+- Added native task prioritization and cancellation intent APIs, including `cancel_requested` semantics for running tasks; wired Desktop task controls to these native intents.
+- Added cancellation-state validation and tests.
+- Windows CI for latest HEAD run `51089111212` was queued when recorded; do not claim green until this exact SHA passes frontend build, rustfmt and Windows tests.
+- The unified Web/iPhone/Desktop control plane is NOT complete yet: existing phone UI remains separate, authenticated Desktop bridge/pairing/remote endpoints are not implemented, and renderer full-record update remains for other lifecycle paths.
+- No merge, deployment, Tailscale Serve, Supabase task replication, two-PC replication or failover.
+- New immutable checkpoint: `docs/checkpoints/2026-12-22-unified-task-intents-v1.md`.
+- Next: verify CI on latest HEAD; then complete native runtime lifecycle and integrate the existing phone control UI through the authenticated Desktop bridge so Web/iPhone/Desktop operate the same queue.
