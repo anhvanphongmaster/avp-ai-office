@@ -183,23 +183,45 @@ impl DesktopTaskStore {
         Ok(task)
     }
 
-    pub fn update_task(&self, task: Value) -> Result<u64, String> {
+    pub fn update_task(&self, id: &str, patch: Value) -> Result<u64, String> {
         let mut state = self.state.lock().map_err(|_| "Task Store lock bị lỗi")?;
-        let id = task
-.get("id")
-.and_then(Value::as_str)
-.ok_or("Thiếu task ID.")?;
+        let patch_object = patch.as_object().ok_or("Task patch phải là JSON object.")?;
+        if patch_object.is_empty() {
+            return Err("Task patch đang trống.".into());
+        }
+        const MUTABLE_FIELDS: [&str; 8] = [
+            "status",
+            "priority",
+            "progress",
+            "summary",
+            "bossAnalysis",
+            "selectedAgents",
+            "workflowPlan",
+            "completedAt",
+        ];
+        if patch_object.keys().any(|key| !MUTABLE_FIELDS.contains(&key.as_str())) {
+            return Err("Task patch chứa trường không được phép cập nhật.".into());
+        }
         let index = state
-.tasks
-.iter()
-.position(|existing| existing.get("id").and_then(Value::as_str) == Some(id))
-.ok_or("Không tìm thấy task cần cập nhật.")?;
+            .tasks
+            .iter()
+            .position(|existing| existing.get("id").and_then(Value::as_str) == Some(id))
+            .ok_or("Không tìm thấy task cần cập nhật.")?;
         let mut proposed = state.tasks.clone();
-        proposed[index] = task;
-        let priority_count = proposed.iter().filter(|item| {
-            item.get("priority").and_then(Value::as_bool) == Some(true)
-                && matches!(item.get("status").and_then(Value::as_str), Some("queued" | "running" | "waiting_capacity"))
-        }).count();
+        let target = proposed[index].as_object_mut().ok_or("Task đang lưu không hợp lệ.")?;
+        for (key, value) in patch_object {
+            target.insert(key.clone(), value.clone());
+        }
+        let priority_count = proposed
+            .iter()
+            .filter(|item| {
+                item.get("priority").and_then(Value::as_bool) == Some(true)
+                    && matches!(
+                        item.get("status").and_then(Value::as_str),
+                        Some("queued" | "running" | "waiting_capacity")
+                    )
+            })
+            .count();
         if priority_count > 1 {
             return Err("Chỉ cho phép một task ưu tiên toàn hệ thống.".into());
         }
