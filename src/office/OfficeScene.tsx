@@ -665,7 +665,7 @@ function buildHallRoute(from:THREE.Vector3,to:RoomId){
   return findOfficePath(from,target?roomVisitPoint(target,Math.abs(Math.round(from.x*10))):from);
 }
 
-function HallCourier({ index, color, label, task, workTask, onWorkComplete, warningCount, onComplete }: { index: number; color: string; label: string; task?: { to: RoomId; key: number }; workTask?: { agent: RoomId; key: number; taskId: string }; onWorkComplete: (key: number, taskId: string) => void; warningCount: number; onComplete: (key: number) => void }) {
+function HallCourier({ index, color, label, task, workTask, commandSignalKey, onWorkComplete, warningCount, onComplete }: { index: number; color: string; label: string; task?: { to: RoomId; key: number }; workTask?: { agent: RoomId; key: number; taskId: string }; commandSignalKey: number | null; onWorkComplete: (key: number, taskId: string) => void; warningCount: number; onComplete: (key: number) => void }) {
   const root=useRef<THREE.Group>(null);
   const position=useRef(new THREE.Vector3());
   const route=useRef<THREE.Vector3[]>([]);
@@ -675,9 +675,14 @@ function HallCourier({ index, color, label, task, workTask, onWorkComplete, warn
   const activeWorkKey=useRef<number|null>(null);
   const workUntil=useRef(0);
   const workReturning=useRef(false);
+  const workStage=useRef<"idle"|"toDesk"|"starting"|"running"|"done">("idle");
+  const seenCommandSignal=useRef<number|null>(null);
+  const returningForCommand=useRef(false);
+  const commandPauseUntil=useRef(0);
+  const loungeIndex=useRef(0);
   const destinationIndex=useRef<number|null>(null);
   const stopPhase=useRef<"destination"|"home"|null>(null);
-  const idleMode=useRef<"working"|"toBreak"|"resting"|"returning"|"visiting"|"returningVisit">("working");
+  const idleMode=useRef<"working"|"toBreak"|"resting"|"returning"|"visiting"|"returningVisit"|"lounging">("working");
   const idleTargetRoom=useRef<RoomId|null>(null);
   const idleStarted=useRef(false);
   const workingUntil=useRef(0);
@@ -690,30 +695,49 @@ function HallCourier({ index, color, label, task, workTask, onWorkComplete, warn
   const home=useMemo(()=>roomHome(room),[room]);
   const desk=useMemo(()=>roomHome(room),[room]);
   const randomBetween=(min:number,max:number)=>min+Math.random()*(max-min);
+  const loungeLoops:THREE.Vector3[][]=[
+    [[10.45,.16,.1],[10.55,.16,3.72],[16.05,.16,3.72],[16.1,.16,-3.72],[11.65,.16,-3.72]].map(([x,y,z])=>new THREE.Vector3(x,y,z)),
+    [[10.45,.16,.1],[12.1,.16,3.72],[16.05,.16,2.65],[16.1,.16,-3.72],[11.9,.16,-3.72]].map(([x,y,z])=>new THREE.Vector3(x,y,z)),
+    [[10.45,.16,.1],[10.55,.16,-.05],[12.0,.16,-3.72],[16.05,.16,-3.72],[16.1,.16,3.72]].map(([x,y,z])=>new THREE.Vector3(x,y,z)),
+    [[10.45,.16,.1],[12.0,.16,3.72],[16.1,.16,3.72],[16.1,.16,-.1],[11.7,.16,-3.72]].map(([x,y,z])=>new THREE.Vector3(x,y,z)),
+    [[10.45,.16,.1],[10.55,.16,3.72],[14.7,.16,3.72],[16.1,.16,-3.72],[11.8,.16,-3.72]].map(([x,y,z])=>new THREE.Vector3(x,y,z)),
+    [[10.45,.16,.1],[11.7,.16,-3.72],[16.1,.16,-3.72],[16.1,.16,3.72],[11.6,.16,3.72]].map(([x,y,z])=>new THREE.Vector3(x,y,z))
+  ];
   const loungeRoute=(from:THREE.Vector3, returning:boolean)=>{
-    const laneZ=room.side==="north"?-2.35:2.35;
-    const points=[from.clone()];
-    if(returning){
-      points.push(new THREE.Vector3(9.35,.16,0),new THREE.Vector3(8.65,.16,0),new THREE.Vector3(8.65,.16,laneZ),new THREE.Vector3(room.position[0],.16,laneZ),new THREE.Vector3(room.position[0]-.45,.16,room.side==="north"?-3.1:3.1),home.clone());
-    }else{
-      points.push(new THREE.Vector3(room.position[0]-.45,.16,room.side==="north"?-3.1:3.1),new THREE.Vector3(room.position[0],.16,laneZ),new THREE.Vector3(8.65,.16,laneZ),new THREE.Vector3(8.65,.16,0),new THREE.Vector3(9.35,.16,0),new THREE.Vector3(11.1,.16,-2.35));
-    }
-    return points;
+    if(returning)return findOfficePath(from,home);
+    const points=loungeLoops[index];
+    const target=points[loungeIndex.current%points.length];
+    loungeIndex.current=(loungeIndex.current+1)%points.length;
+    return findOfficePath(from,target);
   };
 
   useEffect(()=>{
     if(position.current.lengthSq()<.001) position.current.copy(home);
     if(workTask && activeWorkKey.current!==workTask.key && !task){
       activeWorkKey.current=workTask.key;
+      workStage.current="toDesk";
       idleStarted.current=false;
-      idleWalkingState(true);
-      route.current=position.current.x>8||position.current.x< -8?[...loungeRoute(position.current,true),new THREE.Vector3(room.position[0]-.45,.16,room.side==="north"?-3.65:3.65),desk.clone()]:[position.current.clone(),new THREE.Vector3(home.x,.16,room.side==="north"?-3.1:3.1),new THREE.Vector3(room.position[0]-.45,.16,room.side==="north"?-3.65:3.65),desk.clone()];
+      route.current=findOfficePath(position.current,desk);
       routeIndex.current=1;
       workUntil.current=0;
       workReturning.current=false;
+      idleWalkingState(true);
       setGesture(null);
     }
-    if(!workTask && activeWorkKey.current!==null){activeWorkKey.current=null;workUntil.current=0;route.current=[];routeIndex.current=0;}
+    if(!workTask && activeWorkKey.current!==null){
+      activeWorkKey.current=null;workUntil.current=0;workStage.current="idle";
+      route.current=[];routeIndex.current=0;idleStarted.current=false;
+    }
+    if(commandSignalKey!==null && seenCommandSignal.current!==commandSignalKey && !task && !workTask){
+      seenCommandSignal.current=commandSignalKey;
+      returningForCommand.current=true;
+      commandPauseUntil.current=0;
+      idleStarted.current=false;
+      route.current=findOfficePath(position.current,desk);
+      routeIndex.current=1;
+      idleWalkingState(true);
+      setGesture(null);
+    }
     if(task && activeTaskKey.current!==task.key){
       activeTaskKey.current=task.key;
       const outward=buildHallRoute(position.current,task.to);
@@ -734,16 +758,59 @@ function HallCourier({ index, color, label, task, workTask, onWorkComplete, warn
       setGesture(null);
       idleStarted.current=false;
     }
-  },[task?.key,task?.to,workTask?.key,index,home,desk]);
+  },[task?.key,task?.to,workTask?.key,commandSignalKey,index,home,desk]);
 
   useFrame(({clock},delta)=>{
     if(!root.current)return;
     const now=clock.getElapsedTime();
-    if(workTask && !task){
-      if(route.current.length>1){
+    if(workTask && !task && (workStage.current==="toDesk" || workStage.current==="starting")){
+      if(workStage.current==="toDesk"){
+        if(route.current.length>1){
+          const target=route.current[routeIndex.current];
+          if(target){
+            const direction=target.clone().sub(position.current),distance=direction.length();
+            if(distance<.07){
+              position.current.copy(target);routeIndex.current++;
+              if(routeIndex.current>=route.current.length){
+                route.current=[];routeIndex.current=0;workStage.current="starting";
+                workUntil.current=now+3;setGesture("receive");setIdleWalking(false);
+              }
+            }else{
+              direction.normalize();position.current.addScaledVector(direction,Math.min(distance,speed*delta));
+              root.current.rotation.y=Math.atan2(direction.x,direction.z);
+            }
+          }
+        }else{
+          workStage.current="starting";workUntil.current=now+3;setGesture("receive");setIdleWalking(false);
+        }
+      }else if(now>=workUntil.current){
+        workStage.current="running";workUntil.current=now+300;
+        setGesture(null);idleStarted.current=false;workingUntil.current=now+randomBetween(3,12);
+      }
+      root.current.position.copy(position.current);root.current.position.y+=Math.abs(Math.sin(now*3.8+index))*.02;return;
+    }
+    if(workTask && !task && workStage.current==="running" && now>=workUntil.current && activeWorkKey.current===workTask.key && workStage.current!=="done"){
+      workStage.current="done";onWorkComplete(workTask.key,workTask.taskId);
+    }
+    if(returningForCommand.current){
+      if(route.current.length>1 && routeIndex.current<route.current.length){
         const target=route.current[routeIndex.current];
-        if(target){const direction=target.clone().sub(position.current),distance=direction.length();if(distance<.07){position.current.copy(target);routeIndex.current++;if(routeIndex.current>=route.current.length){route.current=[];routeIndex.current=0;if(workReturning.current){workReturning.current=false;activeWorkKey.current=null;onWorkComplete(workTask.key,workTask.taskId);idleStarted.current=false;}else{workUntil.current=now+300;setIdleWalking(false);}}}else{direction.normalize();position.current.addScaledVector(direction,Math.min(distance,speed*delta));root.current.rotation.y=Math.atan2(direction.x,direction.z);}}
-      }else if(workUntil.current>0 && now>=workUntil.current){workUntil.current=0;workReturning.current=true;route.current=[position.current.clone(),new THREE.Vector3(room.position[0]-.45,.16,room.side==="north"?-3.65:3.65),new THREE.Vector3(home.x,.16,room.side==="north"?-3.1:3.1),home.clone()];routeIndex.current=1;setIdleWalking(true);}
+        const direction=target.clone().sub(position.current),distance=direction.length();
+        if(distance<.07){
+          position.current.copy(target);routeIndex.current++;
+          if(routeIndex.current>=route.current.length){
+            route.current=[];routeIndex.current=0;commandPauseUntil.current=now+3;setGesture("receive");setIdleWalking(false);
+          }
+        }else{
+          direction.normalize();position.current.addScaledVector(direction,Math.min(distance,speed*delta));
+          root.current.rotation.y=Math.atan2(direction.x,direction.z);setIdleWalking(true);
+        }
+      }else if(commandPauseUntil.current===0){
+        commandPauseUntil.current=now+3;setGesture("receive");setIdleWalking(false);
+      }else if(now>=commandPauseUntil.current){
+        returningForCommand.current=false;commandPauseUntil.current=0;setGesture(null);
+        idleStarted.current=false;workingUntil.current=now+randomBetween(2,8);
+      }
       root.current.position.copy(position.current);root.current.position.y+=Math.abs(Math.sin(now*3.8+index))*.02;return;
     }
     if(task){
@@ -811,11 +878,15 @@ function HallCourier({ index, color, label, task, workTask, onWorkComplete, warn
           route.current=findOfficePath(position.current,home);
           routeIndex.current=1;
           setIdleWalking(true);
-        }else{
-          idleMode.current="returning";
-          route.current=loungeRoute(position.current,true);
+        }else if(position.current.x>9){
+          idleMode.current="lounging";
+          route.current=loungeRoute(position.current,false);
           routeIndex.current=1;
           setIdleWalking(true);
+        }else{
+          idleMode.current="working";
+          workingUntil.current=now+randomBetween(8,45);
+          setIdleWalking(false);
         }
       }else if(idleMode.current==="toBreak"){
         idleMode.current="resting";
@@ -837,13 +908,13 @@ function HallCourier({ index, color, label, task, workTask, onWorkComplete, warn
           if(routeIndex.current>=route.current.length){
             route.current=[];
             routeIndex.current=0;
-            if(idleMode.current==="toBreak" || idleMode.current==="visiting"){
+            if(idleMode.current==="toBreak" || idleMode.current==="visiting" || idleMode.current==="lounging"){
               idleMode.current="resting";
               workingUntil.current=now+20;
             }else if(idleMode.current==="returning" || idleMode.current==="returningVisit"){
               idleMode.current="working";
               idleTargetRoom.current=null;
-              workingUntil.current=now+randomBetween(12,85);
+              workingUntil.current=now+randomBetween(8,45);
             }
             setIdleWalking(false);
           }
@@ -858,7 +929,7 @@ function HallCourier({ index, color, label, task, workTask, onWorkComplete, warn
     root.current.position.y+=Math.abs(Math.sin(now*3.1+index*1.7))*.018;
   });
   const isWorking=Boolean(task)||(!idleWalking&&idleMode.current==="working");
-  return <group ref={root} position={[home.x,home.y,home.z]}><Robot position={[0,0,0]} color={color} label={label} walking={Boolean(task)||idleWalking||Boolean(workTask)} working={Boolean(task)||Boolean(workTask)||isWorking} showLabel warningCount={warningCount} gesture={gesture}/></group>;
+  return <group ref={root} position={[home.x,home.y,home.z]}><Robot position={[0,0,0]} color={color} label={label} walking={Boolean(task)||idleWalking||Boolean(workTask)||returningForCommand.current} working={Boolean(task)||isWorking} showLabel warningCount={warningCount} gesture={gesture}/></group>;
 }
 
 function makeGlobeTexture() {
@@ -1278,7 +1349,7 @@ function Scene({ selected, onSelect, onBackground, dispatches, onDispatchComplet
     <ShipCabin onComputerSelect={onComputerSelect} />
     <OfficeFloor />
     {departments.map((room) => <Room key={room.id} room={room} onSelect={() => onSelect(room.id)} />)}
-    {agentQueues.map((tasks,index) => <HallCourier key={activeRobots[index]} index={index} color={departments[index].color} label={departments[index].title} warningCount={tasks.length} task={tasks[0] ? {to:tasks[0].to,key:tasks[0].key} : undefined} workTask={simulationJobs.find(job=>job.agent===activeRobots[index])} onWorkComplete={onSimulationJobComplete} onComplete={(key) => onDispatchComplete([key])} />)}
+    {agentQueues.map((tasks,index) => <HallCourier key={activeRobots[index]} index={index} color={departments[index].color} label={departments[index].title} commandSignalKey={broadcastKey} warningCount={tasks.length} task={tasks[0] ? {to:tasks[0].to,key:tasks[0].key} : undefined} workTask={simulationJobs.find(job=>job.agent===activeRobots[index])} onWorkComplete={onSimulationJobComplete} onComplete={(key) => onDispatchComplete([key])} />)}
     {broadcastKey !== null && <DepartmentSignalBurst key={broadcastKey} signalKey={broadcastKey} />}
     {prioritySignalKey !== null && <DepartmentSignalBurst key={`priority-${prioritySignalKey}`} signalKey={prioritySignalKey} priority />}
     <Hub selected={selected === "ceo"} onSelect={() => onSelect("ceo")} menuMode={compact} />
