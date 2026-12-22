@@ -1,3 +1,9 @@
+## Remove global scene blur veil — 2026-12-22
+- Code commit: `bba5be478925ed07f41729af1d055c52fc01cbc1`; checkpoint: `docs/checkpoints/2026-12-22-remove-global-scene-blur.md`.
+- Root cause was `.office-app:has(.detail-panel)::before` in `src/styles.css`: a full-screen fixed pseudo-element dimmed the office and applied `backdrop-filter: blur(8px)` whenever a detail panel existed.
+- Removed the full-screen veil; detail panels keep their own local contrast. Menu toggle no-blur rules remain.
+- No 3D geometry/camera/agent layout changes. Verify exact-SHA Pages deployment and manually inspect on iPhone Safari.
+
 ## Production menu clarity correction — 2026-12-22
 - Applied directly to `main`; code HEAD before docs: `2d702569abdf6bf554b8b1b9b49e544b6ba380c0`.
 - Menu toggle backdrop blur disabled in closed/open states; office root and canvas explicitly remain unfiltered and opaque.
