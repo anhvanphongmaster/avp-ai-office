@@ -300,8 +300,23 @@ fn desktop_tasks_load(store: State<'_, DesktopTaskStore>) -> Result<Vec<Value>, 
 }
 
 #[tauri::command]
-fn desktop_tasks_create(task: Value, store: State<'_, DesktopTaskStore>) -> Result<Value, String> {
-    store.create_task(task)
+fn desktop_tasks_create(
+    idempotency_key: String,
+    title: String,
+    prompt: String,
+    mode: String,
+    summary: String,
+    selected_agents: Option<Vec<String>>,
+    store: State<'_, DesktopTaskStore>,
+) -> Result<Value, String> {
+    store.create_task_intent(
+        &idempotency_key,
+        &title,
+        &prompt,
+        &mode,
+        &summary,
+        selected_agents,
+    )
 }
 
 #[tauri::command]
