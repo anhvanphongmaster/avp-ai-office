@@ -308,7 +308,9 @@ async fn handle(req: Request<Incoming>, state: Arc<State>, peer: SocketAddr) -> 
     if req.method() == Method::GET && path == "/api/v1/heartbeat" {
         let token = header(&req, hyper::header::AUTHORIZATION)
             .and_then(|value| value.strip_prefix("Bearer "))
-            .filter(|value| value.len() == 64 && value.bytes().all(|byte| byte.is_ascii_hexdigit()));
+            .filter(|value| {
+                value.len() == 64 && value.bytes().all(|byte| byte.is_ascii_hexdigit())
+            });
         let Some(token) = token else {
             return error(
                 StatusCode::UNAUTHORIZED,
