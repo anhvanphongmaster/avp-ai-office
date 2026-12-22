@@ -93,7 +93,7 @@ impl DesktopTaskStore {
         let max_revision = revisions.last().copied().unwrap_or(0);
         let (mut revision, mut tasks, migrated) = match loaded {
             Some(value) => value,
-            None if revisions.is_empty() => (0, Vec::new()),
+            None if revisions.is_empty() => (0, Vec::new(), false),
             None => {
                 return Err(
                     "Không tìm thấy snapshot Task Store hợp lệ. Dữ liệu gốc được giữ nguyên; AVP không tự tạo kho rỗng."
