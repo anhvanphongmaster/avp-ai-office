@@ -181,6 +181,16 @@ fn desktop_tasks_create(task: Value, store: State<'_, DesktopTaskStore>) -> Resu
 }
 
 #[tauri::command]
+fn desktop_tasks_prioritize(task_id: String, store: State<'_, DesktopTaskStore>) -> Result<Vec<Value>, String> {
+    store.prioritize_task(&task_id)
+}
+
+#[tauri::command]
+fn desktop_tasks_cancel(task_id: String, store: State<'_, DesktopTaskStore>) -> Result<Vec<Value>, String> {
+    store.cancel_task(&task_id)
+}
+
+#[tauri::command]
 fn desktop_tasks_update(task: Value, store: State<'_, DesktopTaskStore>) -> Result<u64, String> {
     store.update_task(task)
 }
@@ -213,6 +223,8 @@ pub fn run() {
             codex_poll,
             desktop_tasks_load,
             desktop_tasks_create,
+            desktop_tasks_prioritize,
+            desktop_tasks_cancel,
             desktop_tasks_update,
             desktop_tasks_import_legacy
         ])
