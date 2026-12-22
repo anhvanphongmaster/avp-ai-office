@@ -1,3 +1,12 @@
+## Latest production integration — PR #15 merged (2026-12-23)
+- PR #15 merged to `main`: https://github.com/anhvanphongmaster/avp-ai-office/pull/15.
+- Merge commit: `bcedbbbac0d4c5785c0683536ed4976bb1a2e69d`; validated PR head: `4c7da23abf957b09cbc27e024d23b703f80f3989`.
+- Exact-head Windows CI run `51121916793` SUCCESS: frontend install/build, Rust formatting and Windows Desktop Task Store tests all passed.
+- Immutable post-merge checkpoint: `docs/checkpoints/2026-12-23-pr15-merged-to-main.md`, committed as `2ff1be77bc6b5db53e877f56184ab8108524c8b0`.
+- Integrated runtime foundation while preserving production App/styles and 3D scene. This is not proof of two physical PCs, authenticated cross-PC execution, an approved ChatGPT Normal adapter, remote task API, or failover. Remote task API remains disabled; Normal unavailable; no automatic failover.
+- Rollback: revert merge commit `bcedbbbac0d4c5785c0683536ed4976bb1a2e69d` (pre-merge main `2ab682bd901fe8b7faf05a54f7842efd7ca4511c`).
+- Next action: port Runtime Connection Center UI as a focused change on current main without replacing `src/App.tsx`, `src/styles.css`, or the 3D scene wholesale; then implement authenticated pairing/heartbeat and supported runtime integration.
+
 ## Focused production integration PR #15 — 2026-12-23
 - PR #15: https://github.com/anhvanphongmaster/avp-ai-office/pull/15, base `main`, head `integration/runtime-foundation-from-main`, integration commit `d0d05a785dcc940a41cbde2a7b377e737d0e2e88`.
 - Based directly on main SHA `2ab682bd901fe8b7faf05a54f7842efd7ca4511c`; preserves current 3D office scene and production UI. Staging App.tsx/styles.css intentionally excluded because they overlap newer production UI.
