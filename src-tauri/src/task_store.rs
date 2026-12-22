@@ -556,9 +556,7 @@ mod tests {
         let mut tasks = (0..5)
             .map(|i| task_with_mode(&format!("n-{i}"), "queued", 0, "normal"))
             .collect::<Vec<_>>();
-        tasks.extend(
-            (0..3).map(|i| task_with_mode(&format!("c-{i}"), "queued", 0, "codex")),
-        );
+        tasks.extend((0..3).map(|i| task_with_mode(&format!("c-{i}"), "queued", 0, "codex")));
         assert!(validate_task_shape(&tasks).is_ok());
     }
 
