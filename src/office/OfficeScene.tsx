@@ -1763,7 +1763,7 @@ function CameraRig({ selected, compact, aiViewStage, computerFocus, onComputerFo
   const target = useRef(new THREE.Vector3(0, 0, 0));
   const focusArrived = useRef(false);
   const returnArrived = useRef(false);
-  const firstPersonPosition = useRef(new THREE.Vector3(0, 1.66, 2.42));
+  const firstPersonPosition = useRef(new THREE.Vector3(0, 1.68, 1.98));
   const yaw = useRef(0);
   const pitch = useRef(-0.025);
   const pressedKeys = useRef(new Set<string>());
@@ -1778,7 +1778,7 @@ function CameraRig({ selected, compact, aiViewStage, computerFocus, onComputerFo
     const firstPerson = aiViewStage === "entering" || aiViewStage === "active" || aiViewStage === "despawning";
     if (controls) controls.enabled = !firstPerson;
     if (aiViewStage === "entering") {
-      firstPersonPosition.current.set(0, 1.66, 2.42);
+      firstPersonPosition.current.set(0, 1.68, 1.98);
       yaw.current = 0;
       pitch.current = -0.025;
       pressedKeys.current.clear();
@@ -1867,7 +1867,8 @@ function CameraRig({ selected, compact, aiViewStage, computerFocus, onComputerFo
 
     if (aiViewStage === "entering") {
       controls.enabled = false;
-      const firstPersonTarget = new THREE.Vector3(0, 1.66, 2.42);
+      const firstPersonTarget = new THREE.Vector3(0, 1.68, 1.98);
+      if (camera instanceof THREE.PerspectiveCamera && camera.fov !== 72) { camera.fov = 72; camera.updateProjectionMatrix(); }
       camera.position.lerp(firstPersonTarget, 1 - Math.exp(-delta * 2.7));
       const desiredRotation = new THREE.Quaternion().setFromEuler(new THREE.Euler(pitch.current, yaw.current, 0, "YXZ"));
       camera.quaternion.slerp(desiredRotation, 1 - Math.exp(-delta * 2.4));
@@ -1876,6 +1877,7 @@ function CameraRig({ selected, compact, aiViewStage, computerFocus, onComputerFo
 
     if (aiViewStage === "active") {
       controls.enabled = false;
+      if (camera instanceof THREE.PerspectiveCamera && camera.fov !== 72) { camera.fov = 72; camera.updateProjectionMatrix(); }
       const keys = pressedKeys.current;
       const direction = new THREE.Vector3();
       const forward = new THREE.Vector3(0, 0, -1).applyAxisAngle(new THREE.Vector3(0, 1, 0), yaw.current);
@@ -1910,6 +1912,7 @@ function CameraRig({ selected, compact, aiViewStage, computerFocus, onComputerFo
 
     if (aiViewStage === "despawning") {
       controls.enabled = false;
+      if (camera instanceof THREE.PerspectiveCamera && camera.fov !== 38) { camera.fov = THREE.MathUtils.lerp(camera.fov, 38, blend); camera.updateProjectionMatrix(); }
       camera.position.lerp(destination.current, blend);
       camera.lookAt(target.current);
       if (camera.position.distanceTo(destination.current) < 0.18) {
@@ -1919,6 +1922,7 @@ function CameraRig({ selected, compact, aiViewStage, computerFocus, onComputerFo
     }
 
     controls.enabled = true;
+    if (camera instanceof THREE.PerspectiveCamera && camera.fov !== 38) { camera.fov = 38; camera.updateProjectionMatrix(); }
     camera.position.lerp(destination.current, blend);
     controls.target.lerp(target.current, blend);
     controls.update();
