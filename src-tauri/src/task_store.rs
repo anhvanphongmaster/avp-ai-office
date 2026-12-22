@@ -332,6 +332,7 @@ fn validate_task_shape(tasks: &[Value]) -> Result<(), String> {
     let mut normal_active_count = 0usize;
     let mut codex_active_count = 0usize;
     let mut waiting_capacity_count = 0usize;
+    let mut priority_count = 0usize;
 
     for task in tasks {
         let object = task
@@ -390,8 +391,9 @@ fn validate_task_shape(tasks: &[Value]) -> Result<(), String> {
         ) {
             return Err("Task status không được hỗ trợ.".into());
         }
-        if !object.get("priority").and_then(Value::as_bool).is_some() {
-            return Err("Task priority phải là boolean.".into());
+        let priority = object.get("priority").and_then(Value::as_bool).ok_or("Task priority phải là boolean.")?;
+        if priority && matches!(status, "queued" | "running" | "waiting_capacity") {
+            priority_count += 1;
         }
         let progress = object
 .get("progress")
@@ -460,6 +462,9 @@ fn validate_task_shape(tasks: &[Value]) -> Result<(), String> {
         return Err(format!(
             "Capacity wait list vượt giới hạn {MAX_WAITING_CAPACITY_TASKS}."
         ));
+    }
+    if priority_count > 1 {
+        return Err("Chỉ cho phép một task ưu tiên toàn hệ thống.".into());
     }
     Ok(())
 }
