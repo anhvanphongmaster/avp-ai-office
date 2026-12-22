@@ -845,6 +845,7 @@ function HallCourier({ index, color, label, task, workTask, commandSignalKey, cl
       returningForCommand.current=false;commandPauseUntil.current=0;
       activeWorkKey.current=workTask.key;
       workStage.current="toDesk";
+      idleMode.current="working";idleTargetRoom.current=null;
       idleStarted.current=false;
       route.current=findOfficePath(position.current,desk);
       routeIndex.current=1;
