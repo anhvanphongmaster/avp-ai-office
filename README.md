@@ -46,6 +46,10 @@ Các tích hợp dự kiến gồm ElevenLabs, TikTok, YouTube, email và về s
 - Máy hiện chưa có Rust/Cargo, vì vậy chưa chạy hoặc kiểm tra được ứng dụng Tauri native.
 - Supabase, đăng nhập, dữ liệu thật và quy trình AI chưa được triển khai.
 
+## Quy chuẩn vận hành Agent
+
+Tài liệu chuẩn đã được duyệt: [docs/AGENT-BEHAVIOR-SPEC.md](docs/AGENT-BEHAVIOR-SPEC.md). Mọi thay đổi về điều phối, chuyển động, Random/Idle và Cleaning phải tuân thủ tài liệu này và được audit theo mã tiêu chí.
+
 ## Bước tiếp theo
 
 Bắt đầu lại khâu thiết kế không gian và phong cách hình ảnh trước khi dựng scene 3D. Toolchain Desktop (Rust/Cargo và các thành phần Windows cần thiết) cũng cần được cài trước khi chạy ứng dụng Tauri native.
