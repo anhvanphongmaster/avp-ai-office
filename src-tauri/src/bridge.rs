@@ -181,9 +181,25 @@ async fn handle(req: Request<Incoming>, state: Arc<State>, peer: SocketAddr) -> 
             }
             Err(_) => error(StatusCode::BAD_REQUEST, "PAIRING_CODE_REJECTED", "Mã ghép đôi không hợp lệ, hết hạn hoặc đang có yêu cầu chờ.", origin, &id, false),
         }
-    } else if req.method() == Method::GET && path.starts_with("/api/v1/pair/poll/") {
-        let pair_id = path.trim_start_matches("/api/v1/pair/poll/");
-        if pair_id.is_empty() || pair_id.contains('/') || !pair_id.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-') {
+    } else if req.method() == Method::POST && path == "/api/v1/pair/poll" {
+        let content_type = req.headers().get(CONTENT_TYPE).and_then(|v| v.to_str().ok()).unwrap_or("");
+        if content_type.split(';').next().unwrap_or("").trim() != "application/json" {
+            return error(StatusCode::UNSUPPORTED_MEDIA_TYPE, "CONTENT_TYPE_REQUIRED", "Yêu cầu Content-Type application/json.", origin, &id, false);
+        }
+        let bytes = match bounded_body(req.into_body()).await {
+            Ok(v) => v,
+            Err(_) => return error(StatusCode::PAYLOAD_TOO_LARGE, "BODY_TOO_LARGE_OR_INVALID", "Nội dung quá lớn hoặc không hợp lệ.", origin, &id, false),
+        };
+        let value: Value = match serde_json::from_slice(&bytes) {
+            Ok(v) => v,
+            Err(_) => return error(StatusCode::BAD_REQUEST, "INVALID_JSON", "JSON không hợp lệ.", origin, &id, false),
+        };
+        let Some(obj) = value.as_object() else {
+            return error(StatusCode::BAD_REQUEST, "INVALID_REQUEST", "Body phải là JSON object.", origin, &id, false);
+        };
+        let pair_id = obj.get("requestId").and_then(Value::as_str).unwrap_or("");
+        if obj.len() != 1 || !pair_id.starts_with("pair-") || pair_id.len() != 37
+            || !pair_id[5..].bytes().all(|b| b.is_ascii_hexdigit()) {
             return error(StatusCode::BAD_REQUEST, "INVALID_PAIR_REQUEST", "Mã yêu cầu ghép đôi không hợp lệ.", origin, &id, false);
         }
         match state.pairing.poll_pair(pair_id) {

@@ -90,7 +90,7 @@ export default function PhoneControl({onClose}:{onClose:()=>void}) {
 
   const pair = async() => {
     if(!host)return;
-    if(!/^\d{6,8}$/.test(pairCode.trim())){setError("Mã ghép đôi phải gồm 6–8 chữ số.");return;}
+    if(!/^\d{6}$/.test(pairCode.trim())){setError("Mã ghép đôi phải gồm 6–8 chữ số.");return;}
     setBusy(true);setError("");setNotice("");
     try {
       const result=await request("/pair/exchange",{method:"POST",body:JSON.stringify({code:pairCode.trim(),clientName:"iPhone · Safari",clientRequestId:crypto.randomUUID()})});
@@ -100,7 +100,7 @@ export default function PhoneControl({onClose}:{onClose:()=>void}) {
       let approved:any=null;
       while(Date.now()<deadline) {
         await new Promise(resolve=>window.setTimeout(resolve,1500));
-        const poll=await request("/pair/poll/"+encodeURIComponent(result.requestId));
+        const poll=await request("/pair/poll",{method:"POST",body:JSON.stringify({requestId:result.requestId})});
         if(poll?.status==="approved"){approved=poll;break;}
       }
       if(!approved||typeof approved.sessionToken!=="string"||approved.sessionToken.length<32)throw new Error("Hết thời gian chờ Desktop phê duyệt. Hãy tạo mã mới và thử lại.");
@@ -182,7 +182,7 @@ export default function PhoneControl({onClose}:{onClose:()=>void}) {
           <input className="pc-text-input pc-code-input" value={pairCode} onChange={e=>setPairCode(e.target.value.replace(/\D/g,"").slice(0,8))} placeholder="000000" inputMode="numeric" autoComplete="one-time-code"/>
           <button className="pc-primary-button" onClick={()=>void pair()} disabled={!host||busy||connection==="offline"}>GHÉP ĐÔI IPHONE</button>
           <p className="pc-hint">Mã ngắn hạn phải được chấp thuận tại Desktop. Không gửi mã qua chat và không đưa mã vào URL.</p>
-          {paired&&<div className="pc-session-card"><b>PHIÊN ĐANG HOẠT ĐỘNG</b><span>{desktopName}</span><small>{expiry?"Hết hạn: "+new Date(expiry).toLocaleString("vi-VN"):"Thời hạn do Desktop quản lý"}</small><button onClick={()=>void revoke()} disabled={busy}>NGẮT / THU HỒI PHIÊN</button></div>}
+          {paired&&<div className="pc-session-card"><b>PHIÊN ĐANG HOẠT ĐỘNG</b><span>{desktopName}</span><small>{expiry?"Hết hạn: "+new Date(expiry).toLocaleString("vi-VN"):"Thời hạn do Desktop quản lý"}</small><button onClick={()=>void revoke()} disabled={busy}>XÓA TOKEN TRÊN IPHONE</button></div>}
         </>}
         {error&&<div className="pc-alert error">{error}</div>}
         {notice&&<div className="pc-alert notice">{notice}</div>}
