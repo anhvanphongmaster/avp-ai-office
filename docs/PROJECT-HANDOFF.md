@@ -236,3 +236,14 @@
 - Remaining: renderer full-record task creation; authenticated loopback bridge and pairing; Tailscale Serve; Supabase shared queue; PC replication, lease/fencing and failover.
 - Next: validate exact HEAD, then implement native task creation intent with native ID/time and persistent idempotency.
 - Rollback: previous lifecycle HEAD `5a99a7501d99091c5b9f811d1d11ddee9f285269`.
+
+
+## Validation retry — Correlated Codex interrupt, rustfmt pass (2026-12-22)
+- Exact current code HEAD: `ff4ecff43f4b66904c141cc14bca44a27ee0aaac`.
+- Draft PR #12 remains open/unmerged; validation base retargeted to `feature/unified-control-plane-validation-base-v6` at base SHA `9ad296b688de617e96f05f098f33b7186b69f863`.
+- Run #135 on prior HEAD `8d1f42f1c61cb063991f6092fb0f6f1d66c25b54` passed frontend build but failed rustfmt; exact diff was applied in current HEAD.
+- Windows CI run #138 `51095022479` is the first check against exact HEAD `ff4ecff43f4b66904c141cc14bca44a27ee0aaac`; result pending. Do not claim green until frontend, rustfmt and Rust tests pass.
+- New immutable checkpoint: `docs/checkpoints/2026-12-22-correlated-codex-interrupt-rustfmt-retry.md`, commit `35ef5cf0e5980e53fe9cf3d23276df982db2a9ef`.
+- Correlated interrupt design: task ID and turn ID share one atomic state; interrupt uses exact pair; final status comes from turn/completed; no thread-wide fallback.
+- Next: validate exact HEAD, then native task creation intent with native-generated ID/time and persistent idempotency.
+- No merge, production deployment, Tailscale Serve/Funnel, Supabase replication, PC failover or 3D changes.
