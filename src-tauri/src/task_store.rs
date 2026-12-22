@@ -113,6 +113,82 @@ impl DesktopTaskStore {
         Ok(state.tasks.clone())
     }
 
+    pub fn create_task(&self, mut task: Value) -> Result<Value, String> {
+        let mut state = self.state.lock().map_err(|_| "Task Store lock bị lỗi")?;
+        let object = task.as_object_mut().ok_or("Task phải là JSON object.")?;
+        let id = required_string(object, "id")?.to_string();
+        if state.tasks.iter().any(|existing| existing.get("id").and_then(Value::as_str) == Some(id.as_str())) {
+            return Err("Task ID đã tồn tại; không tạo trùng task.".into());
+        }
+        if object.get("status").and_then(Value::as_str) != Some("queued") {
+            return Err("Task mới phải được gửi ở trạng thái queued.".into());
+        }
+        if object.get("priority").and_then(Value::as_bool) == Some(true)
+            && state.tasks.iter().any(|existing| {
+                existing.get("priority").and_then(Value::as_bool) == Some(true)
+                    && matches!(existing.get("status").and_then(Value::as_str), Some("queued" | "running"))
+            })
+        {
+            return Err("Đã có một task ưu tiên; chỉ cho phép một task ưu tiên toàn hệ thống.".into());
+        }
+        let mode = required_string(object, "mode")?;
+        let status_count = |mode_filter: &str| state.tasks.iter().filter(|existing| {
+            existing.get("mode").and_then(Value::as_str).map(|value| {
+                (value == mode_filter || (mode_filter == "normal" && value == "local"))
+                    && matches!(existing.get("status").and_then(Value::as_str), Some("queued" | "running"))
+            }).unwrap_or(false)
+        }).count();
+        let pool_full = match mode {
+            "normal" | "local" => status_count("normal") >= MAX_NORMAL_ACTIVE_TASKS,
+            "codex" => status_count("codex") >= MAX_CODEX_ACTIVE_TASKS,
+            "simulation" => false,
+            _ => return Err("Task mode không được hỗ trợ.".into()),
+        };
+        if pool_full {
+            let waiting = state.tasks.iter().filter(|existing| existing.get("status").and_then(Value::as_str) == Some("waiting_capacity")).count();
+            if waiting >= MAX_WAITING_CAPACITY_TASKS {
+                return Err("Danh sách chờ quá tải; không thể tiếp nhận thêm task.".into());
+            }
+            object.insert("status".into(), Value::String("waiting_capacity".into()));
+            object.insert("capacityReason".into(), Value::String(format!("Pool {} đã đủ slot.", mode)));
+        }
+        let mut proposed = state.tasks.clone();
+        proposed.push(task.clone());
+        validate_task_shape(&proposed)?;
+        validate_task_transition(&state.tasks, &proposed)?;
+        let revision = state.next_revision;
+        persist_snapshot(&self.directory, revision, &proposed)?;
+        state.tasks = proposed;
+        state.revision = revision;
+        state.next_revision = revision.saturating_add(1);
+        prune_snapshots(&self.directory);
+        Ok(task)
+    }
+
+    pub fn update_task(&self, task: Value) -> Result<u64, String> {
+        let mut state = self.state.lock().map_err(|_| "Task Store lock bị lỗi")?;
+        let id = task.get("id").and_then(Value::as_str).ok_or("Thiếu task ID.")?;
+        let index = state.tasks.iter().position(|existing| existing.get("id").and_then(Value::as_str) == Some(id)).ok_or("Không tìm thấy task cần cập nhật.")?;
+        let mut proposed = state.tasks.clone();
+        proposed[index] = task;
+        let priority_count = proposed.iter().filter(|item| {
+            item.get("priority").and_then(Value::as_bool) == Some(true)
+                && matches!(item.get("status").and_then(Value::as_str), Some("queued" | "running" | "waiting_capacity"))
+        }).count();
+        if priority_count > 1 {
+            return Err("Chỉ cho phép một task ưu tiên toàn hệ thống.".into());
+        }
+        validate_task_shape(&proposed)?;
+        validate_task_transition(&state.tasks, &proposed)?;
+        let revision = state.next_revision;
+        persist_snapshot(&self.directory, revision, &proposed)?;
+        state.tasks = proposed;
+        state.revision = revision;
+        state.next_revision = revision.saturating_add(1);
+        prune_snapshots(&self.directory);
+        Ok(revision)
+    }
+
     pub fn import_legacy_tasks(&self, tasks: Vec<Value>) -> Result<Vec<Value>, String> {
         validate_task_shape(&tasks)?;
         let mut state = self.state.lock().map_err(|_| "Task Store lock bị lỗi")?;
