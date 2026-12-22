@@ -310,6 +310,19 @@ fn desktop_tasks_prioritize(
     store.prioritize_task(&task_id)
 }
 
+fn correlated_turn_id(
+    requested_task_id: &str,
+    active_task_id: Option<&str>,
+    active_turn_id: Option<&str>,
+) -> Result<String, String> {
+    if active_task_id != Some(requested_task_id) {
+        return Err("Từ chối ngắt: task yêu cầu không khớp task Codex đang hoạt động.".into());
+    }
+    active_turn_id
+        .map(str::to_string)
+        .ok_or("Codex chưa xác nhận turn ID; task vẫn ở trạng thái cancel_requested. Hãy thử lại sau.".into())
+}
+
 fn interrupt_codex_turn(
     task_id: &str,
     bridge: &CodexBridge,
@@ -319,15 +332,12 @@ fn interrupt_codex_turn(
         .lock()
         .map_err(|_| "Không đọc được task Codex đang hoạt động.")?
         .clone();
-    if active_task.as_deref() != Some(task_id) {
-        return Err("Từ chối ngắt: task yêu cầu không khớp task Codex đang hoạt động.".into());
-    }
-    let turn_id = bridge
+    let active_turn = bridge
         .active_turn_id
         .lock()
         .map_err(|_| "Không đọc được Codex turn đang hoạt động.")?
-        .clone()
-        .ok_or("Codex chưa xác nhận turn ID; task vẫn ở trạng thái cancel_requested. Hãy thử lại sau.")?;
+        .clone();
+    let turn_id = correlated_turn_id(task_id, active_task.as_deref(), active_turn.as_deref())?;
     let thread_id = bridge
         .thread_id
         .lock()
@@ -341,7 +351,7 @@ fn interrupt_codex_turn(
         .lock()
         .map_err(|_| "Không đăng ký được yêu cầu interrupt.")?
         .insert(request_id, sender);
-    let send_result = {
+    let send_result = (|| {
         let mut stdin = bridge
             .stdin
             .lock()
@@ -355,7 +365,7 @@ fn interrupt_codex_turn(
                 "params":{"threadId":thread_id,"turnId":turn_id}
             }),
         )
-    };
+    })();
     if let Err(error) = send_result {
         if let Ok(mut pending) = bridge.pending_responses.lock() {
             pending.remove(&request_id);
@@ -428,6 +438,30 @@ fn desktop_tasks_import_legacy(
     store.import_legacy_tasks(tasks)
 }
 
+#[cfg(test)]
+mod interrupt_tests {
+    use super::correlated_turn_id;
+
+    #[test]
+    fn interrupt_rejects_a_different_active_task() {
+        let result = correlated_turn_id(
+            "task-requested",
+            Some("task-current"),
+            Some("turn-current"),
+        );
+        assert!(result.is_err());
+    }
+
+    #[test]
+    fn interrupt_requires_a_confirmed_turn_for_the_matching_task() {
+        assert!(correlated_turn_id("task-current", Some("task-current"), None).is_err());
+        assert_eq!(
+            correlated_turn_id("task-current", Some("task-current"), Some("turn-current"))
+                .unwrap(),
+            "turn-current"
+        );
+    }
+}
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
