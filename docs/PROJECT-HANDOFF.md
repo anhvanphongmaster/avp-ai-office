@@ -202,3 +202,12 @@
 - PR #8 and #9 are closed, unmerged; PR #10 is the active validation PR.
 - New immutable checkpoint: `docs/checkpoints/2026-12-22-native-lifecycle-validation-revision.md`, commit `60ee69d913f91cf836056b81b37e0baadd1be7a2`.
 - No new production changes. 3D office remains untouched.
+
+
+## Validation retry — Native lifecycle formatting pass 2 (2026-12-22)
+- Current code HEAD: `356db6a55283cda21fdda922dd265dd2abf52b23`.
+- Active Draft PR #11: https://github.com/anhvanphongmaster/avp-ai-office/pull/11, validation base `feature/unified-control-plane-validation-base-v4`; do not merge.
+- PR #10 closed as superseded. Run #118 passed frontend build but failed Rust formatting on remaining style differences; those exact differences were corrected in current HEAD.
+- Windows CI run #121 `51093529896` is running against the exact current HEAD. Do not claim green until frontend build, rustfmt and Windows Task Store tests pass.
+- New immutable checkpoint: `docs/checkpoints/2026-12-22-native-lifecycle-validation-pass2.md`, commit `1d21c1884e57c2a14eb060ebec7d0bbc702d5503`.
+- No merge, production deployment, bridge or 3D changes.
