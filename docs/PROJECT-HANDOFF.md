@@ -33,6 +33,7 @@
 - Desktop task recovery must mark interrupted work honestly; do not auto-resubmit potentially non-idempotent work without evidence/user approval.
 
 ## Latest verified project state (2026-12-22)
+- Phone Control UI branch: `feature/phone-control-ui`, latest commit `2297d60902c45e6687109536f69f686a0a1ebff8`; CI PASS: https://github.com/anhvanphongmaster/avp-ai-office/actions/runs/51033082074. The Web-side mobile control panel and connection client build successfully, but Desktop bridge/pairing server and actual device connectivity are not implemented. See `docs/checkpoints/2026-12-22-phone-control-ui.md`.
 - Production web baseline checkpoint: `docs/checkpoints/2026-12-22-full-web-baseline.md`, baseline commit `991d8ddb701151586502343243403b65f9232a3a`.
 - Current implementation branch: `feature/desktop-task-store-phase1`.
 - Latest code commit on feature branch: `219c18a5f59efb8e360222d11b389e5eff63a61a` (latest feature-branch documentation/contract commit: `30d0208f973a54f54dd624109c865ad9fae72d68`).
@@ -51,13 +52,14 @@
   - `docs/PHONE-DESKTOP-CONNECTIVITY-POC.md`
 
 ## Current next action
-1. Review the Phase 1 diff, especially task transition semantics, DPAPI handling, startup recovery, and legacy migration.
-2. Verify migration/recovery using real legacy Desktop data on the Windows laptop before merge.
-3. Implement Phase 2 contract at `docs/DESKTOP-TASK-SERVICE-PHASE2-CONTRACT.md`: Desktop-owned task service with narrow operations; remove arbitrary renderer snapshot writes; do not expose task-store commands to the phone.
-4. Keep the authenticated phone bridge gated behind device pairing, revocation, origin validation, request limits, and negative tests.
-5. Create a new immutable checkpoint and update this handoff after each milestone. Do not merge until review and real-device acceptance pass.
+1. Continue the phone-first path because the home laptop is currently unavailable: implement the Desktop bridge's authenticated read-only health/state endpoints and Desktop-side pairing approval/session lifecycle on a feature branch.
+2. Do not enable remote task creation, priority or cancellation until the native Desktop task service owns state transitions and passes security tests.
+3. When the home laptop becomes available, validate Tailscale auto-start, loopback bridge, Tailscale Serve HTTPS and iPhone Safari pairing. No real connection is currently verified.
+4. Review Phase 1 DPAPI/recovery/migration and Phase 2 service design before merging those Desktop changes.
+5. Create a new immutable checkpoint and update this handoff after each milestone. Do not merge until CI, security review and real-device acceptance pass.
 
 ## Latest checkpoint
+- Phone Control UI: `docs/checkpoints/2026-12-22-phone-control-ui.md`
 - Task Service Phase 2 contract: `docs/checkpoints/2026-12-22-task-service-phase2-contract.md`
 - Task Store Phase 1 CI pass: `docs/checkpoints/2026-12-22-task-store-phase1-ci-pass.md`
 - Handoff protocol checkpoint: `docs/checkpoints/2026-12-22-handoff-protocol.md`
