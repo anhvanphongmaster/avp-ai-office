@@ -142,7 +142,8 @@ export default function App() {
         for (const task of orderedTasks) {
           const old = previousById.get(task.id);
           if (!old) {
-            await invoke<BossTask>("desktop_tasks_create", { task });
+            // New Desktop tasks are created only through the explicit native intent command.
+            continue;
           } else if (JSON.stringify(old) !== JSON.stringify(task) && task.mode === "simulation") {
             const patch: Record<string, unknown> = { taskId: task.id };
             if (old.status !== task.status) patch.status = task.status;
@@ -240,8 +241,7 @@ export default function App() {
     const prompt=taskDraft.trim();
     if(!prompt){setTaskError("Hãy nhập yêu cầu trước khi bắt đầu.");return;}
     if(!isTauri() && activeTasks.length>=5){setTaskError("Bản Web mô phỏng giới hạn 5 nhiệm vụ cục bộ; Desktop dùng hai pool riêng và danh sách chờ do native service quản lý.");return;}
-    const task:BossTask={id:`task-${Date.now()}-${Math.random().toString(36).slice(2,7)}`,title:taskTitleFromPrompt(prompt),prompt,mode:taskMode,status:"queued",priority:false,createdAt:new Date().toISOString(),progress:0,summary:taskSummaryFromPrompt(prompt)};
-    if(taskMode!=="simulation") setTasks((current)=>[...current,task]);
+    let selectedAgents: RoomId[] | undefined;
     if(taskMode==="simulation"){
       const p=prompt.toLocaleLowerCase();
       const relevant: RoomId[] = [];
@@ -252,11 +252,49 @@ export default function App() {
       if(/khách hàng|phản hồi|email|tin nhắn|chăm sóc|hỗ trợ|tư vấn/.test(p)) add("customer");
       if(/kiểm tra|kiểm soát|chất lượng|lỗi|đối chiếu|đánh giá|rà soát|excel|bảng tính|công thức/.test(p)) add("technology");
       if(/đăng bài|kênh|tiktok|youtube|facebook|phân phối|lịch đăng|truyền thông|marketing/.test(p)) add("social");
-      // The shared scheduler starts only one simulation task/stage at a time.
       const allAgents:RoomId[]=["research","content","media","customer","technology","social"];
-      const workflow = relevant.length ? [...relevant] : [allAgents[Math.floor(Math.random()*allAgents.length)]];
-      if ((relevant.includes("content") || relevant.includes("media")) && !workflow.includes("technology")) workflow.push("technology");
-      setTasks(current=>[...current,{...task,status:"queued",selectedAgents:workflow,progress:0}]);
+      selectedAgents = relevant.length ? [...relevant] : [allAgents[Math.floor(Math.random()*allAgents.length)]];
+      if ((relevant.includes("content") || relevant.includes("media")) && !selectedAgents.includes("technology")) selectedAgents.push("technology");
+    }
+    let task:BossTask={
+      id:isTauri()?"":`task-${Date.now()}-${Math.random().toString(36).slice(2,7)}`,
+      title:taskTitleFromPrompt(prompt),
+      prompt,
+      mode:taskMode,
+      status:"queued",
+      priority:false,
+      createdAt:isTauri()?"":new Date().toISOString(),
+      progress:0,
+      summary:taskSummaryFromPrompt(prompt),
+      ...(selectedAgents ? {selectedAgents} : {})
+    };
+    if(isTauri()){
+      const idempotencyKey=crypto.randomUUID();
+      try {
+        try {
+          task=await invoke<BossTask>("desktop_tasks_create",{
+            idempotencyKey,
+            title:task.title,
+            prompt:task.prompt,
+            mode:task.mode,
+            summary:task.summary,
+            selectedAgents:task.selectedAgents??null
+          });
+        } catch(createError) {
+          const recovered=await invoke<BossTask[]>("desktop_tasks_load");
+          const existing=recovered.find(item=>(item as BossTask & {idempotencyKey?:string}).idempotencyKey===idempotencyKey);
+          if(!existing) throw createError;
+          task=existing;
+        }
+        const authoritative=await invoke<BossTask[]>("desktop_tasks_load");
+        lastPersistedTasks.current=JSON.stringify(authoritative);
+        setTasks(authoritative);
+      } catch(error) {
+        setTaskError("Native Task Store không tạo được nhiệm vụ: "+String(error));
+        return;
+      }
+    } else {
+      setTasks(current=>[...current,task]);
     }
     setWorkstationReadyTaskId(null);
     setPendingCleaningStart(false);
