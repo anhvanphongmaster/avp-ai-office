@@ -591,29 +591,32 @@ function findOfficePath(from:THREE.Vector3,to:THREE.Vector3){
   const gScore=new Float64Array(total);gScore.fill(Infinity);
   const cameFrom=new Int32Array(total);cameFrom.fill(-1);
   const closed=new Uint8Array(total);
-  const open:number[]=[];
+  const open:{index:number;score:number}[]=[];
   const fScore=new Float64Array(total);fScore.fill(Infinity);
   const heuristic=(a:number,b:number)=>{
     const p=navCoords(a),q=navCoords(b);
     const dx=Math.abs(p.col-q.col),dz=Math.abs(p.row-q.row);
     return Math.max(dx,dz)+(Math.SQRT2-1)*Math.min(dx,dz);
   };
-  const push=(value:number)=>{
-    open.push(value);let i=open.length-1;
-    while(i>0){const parent=(i-1)>>1;if(fScore[open[parent]]<=fScore[value])break;open[i]=open[parent];i=parent;}
-    open[i]=value;
+  // Heap entries keep an immutable score snapshot so improved nodes cannot corrupt heap order.
+  const push=(index:number)=>{
+    const entry={index,score:fScore[index]};
+    open.push(entry);let i=open.length-1;
+    while(i>0){const parent=(i-1)>>1;if(open[parent].score<=entry.score)break;open[i]=open[parent];i=parent;}
+    open[i]=entry;
   };
   const pop=()=>{
     const first=open[0],last=open.pop()!;
-    if(open.length){let i=0;while(true){const left=i*2+1,right=left+1;if(left>=open.length)break;let child=left;if(right<open.length&&fScore[open[right]]<fScore[open[left]])child=right;if(fScore[last]<=fScore[open[child]])break;open[i]=open[child];i=child;}open[i]=last;}
+    if(open.length){let i=0;while(true){const left=i*2+1,right=left+1;if(left>=open.length)break;let child=left;if(right<open.length&&open[right].score<open[left].score)child=right;if(last.score<=open[child].score)break;open[i]=open[child];i=child;}open[i]=last;}
     return first;
   };
   gScore[startIndex]=0;fScore[startIndex]=heuristic(startIndex,goalIndex);push(startIndex);
   const neighbors=[[-1,0,1],[1,0,1],[0,-1,1],[0,1,1],[-1,-1,Math.SQRT2],[-1,1,Math.SQRT2],[1,-1,Math.SQRT2],[1,1,Math.SQRT2]] as const;
   let found=false;
   while(open.length){
-    const current=pop();
-    if(closed[current])continue;
+    const entry=pop();
+    const current=entry.index;
+    if(entry.score>fScore[current]||closed[current])continue;
     if(current===goalIndex){found=true;break;}
     closed[current]=1;
     const {col,row}=navCoords(current);
