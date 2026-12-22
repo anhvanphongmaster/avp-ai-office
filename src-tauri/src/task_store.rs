@@ -185,8 +185,15 @@ impl DesktopTaskStore {
 
     pub fn update_task(&self, task: Value) -> Result<u64, String> {
         let mut state = self.state.lock().map_err(|_| "Task Store lock bị lỗi")?;
-        let id = task.get("id").and_then(Value::as_str).ok_or("Thiếu task ID.")?;
-        let index = state.tasks.iter().position(|existing| existing.get("id").and_then(Value::as_str) == Some(id)).ok_or("Không tìm thấy task cần cập nhật.")?;
+        let id = task
+.get("id")
+.and_then(Value::as_str)
+.ok_or("Thiếu task ID.")?;
+        let index = state
+.tasks
+.iter()
+.position(|existing| existing.get("id").and_then(Value::as_str) == Some(id))
+.ok_or("Không tìm thấy task cần cập nhật.")?;
         let mut proposed = state.tasks.clone();
         proposed[index] = task;
         let priority_count = proposed.iter().filter(|item| {
@@ -463,7 +470,9 @@ fn validate_task_transition(current: &[Value], proposed: &[Value]) -> Result<(),
                 next.get("status").and_then(Value::as_str),
                 Some("queued" | "waiting_capacity")
             ) {
-                return Err("Task mới chỉ được tạo ở trạng thái queued hoặc waiting_capacity.".into());
+                return Err(
+    "Task mới chỉ được tạo ở trạng thái queued hoặc waiting_capacity.".into(),
+);
             }
             continue;
         };
