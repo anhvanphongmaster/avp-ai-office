@@ -372,3 +372,8 @@
 
 /* Priority broadcast uses one strong red signal, not department colors. */
 .priority-signal-indicator{color:#ff2020;text-shadow:0 0 12px #ff1717,0 0 24px #ff1717}
+
+
+/* Prevent browser pinch-zoom inside the 2D detail panels without affecting 3D canvas gestures. */
+.detail-panel{touch-action:pan-y;}
+.detail-panel *{touch-action:pan-y;}
