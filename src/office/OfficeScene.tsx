@@ -1758,26 +1758,98 @@ function Scene({ selected, onSelect, onBackground, dispatches, onDispatchComplet
 
 function CameraRig({ selected, compact, aiViewStage, computerFocus, onComputerFocusComplete, onComputerReturnComplete }: { selected: AreaId; compact: boolean; aiViewStage: AiViewStage; computerFocus: number | null; onComputerFocusComplete: () => void; onComputerReturnComplete: () => void }) {
   const orbit = useRef<React.ElementRef<typeof OrbitControls>>(null);
-  const { camera } = useThree();
+  const { camera, gl } = useThree();
   const destination = useRef(new THREE.Vector3(20, 21, 23));
   const target = useRef(new THREE.Vector3(0, 0, 0));
   const focusArrived = useRef(false);
   const returnArrived = useRef(false);
+  const firstPersonPosition = useRef(new THREE.Vector3(0, 1.66, 3.55));
+  const yaw = useRef(0);
+  const pitch = useRef(-0.025);
+  const pressedKeys = useRef(new Set<string>());
   const destinations = useMemo(() => new Map<AreaId, [THREE.Vector3, THREE.Vector3]>([
     [null, [new THREE.Vector3(20, 21, 23), new THREE.Vector3(0, 0, 0)]],
     ["ceo", [new THREE.Vector3(12, 12, 14), new THREE.Vector3(0, 0.6, 0)]],
     ...departments.map((room) => [room.id, [new THREE.Vector3(room.position[0] + 9.5, 11.5, room.position[2] + (room.side === "north" ? 11 : -11)), new THREE.Vector3(room.position[0], 0.4, room.position[2])]] as [RoomId, [THREE.Vector3, THREE.Vector3]]),
   ]), []);
+
+  useEffect(() => {
+    const controls = orbit.current;
+    const firstPerson = aiViewStage === "entering" || aiViewStage === "active" || aiViewStage === "despawning";
+    if (controls) controls.enabled = !firstPerson;
+    if (aiViewStage === "entering") {
+      firstPersonPosition.current.set(0, 1.66, 3.55);
+      yaw.current = 0;
+      pitch.current = -0.025;
+      pressedKeys.current.clear();
+    }
+    if (aiViewStage === "despawning" && document.pointerLockElement === gl.domElement) {
+      document.exitPointerLock?.();
+    }
+    if (aiViewStage === "off") {
+      pressedKeys.current.clear();
+      if (controls) {
+        controls.enabled = true;
+        controls.target.set(0, 0, 0);
+        controls.update();
+      }
+    }
+    return () => { if (controls) controls.enabled = true; };
+  }, [aiViewStage, gl.domElement]);
+
+  useEffect(() => {
+    if (aiViewStage !== "active") return;
+    const canvas = gl.domElement;
+    const editableTarget = (target: EventTarget | null) => target instanceof HTMLElement && Boolean(target.closest("input,textarea,select,[contenteditable=true]"));
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (editableTarget(event.target)) return;
+      const key = event.key.toLowerCase();
+      if (["w","a","s","d","arrowup","arrowdown","arrowleft","arrowright"," "].includes(key)) event.preventDefault();
+      pressedKeys.current.add(key);
+      if (key === "escape" && document.pointerLockElement === canvas) document.exitPointerLock?.();
+    };
+    const onKeyUp = (event: KeyboardEvent) => pressedKeys.current.delete(event.key.toLowerCase());
+    const onBlur = () => pressedKeys.current.clear();
+    const onCanvasClick = () => {
+      if (document.pointerLockElement !== canvas && canvas.requestPointerLock) {
+        try { void canvas.requestPointerLock(); } catch { /* Pointer lock is optional; click-to-interact remains available. */ }
+      }
+    };
+    const onMouseMove = (event: MouseEvent) => {
+      if (document.pointerLockElement !== canvas) return;
+      yaw.current -= event.movementX * 0.0022;
+      pitch.current = THREE.MathUtils.clamp(pitch.current - event.movementY * 0.002, -1.15, 1.15);
+    };
+    window.addEventListener("keydown", onKeyDown, { passive: false });
+    window.addEventListener("keyup", onKeyUp);
+    window.addEventListener("blur", onBlur);
+    canvas.addEventListener("click", onCanvasClick);
+    document.addEventListener("mousemove", onMouseMove);
+    return () => {
+      window.removeEventListener("keydown", onKeyDown);
+      window.removeEventListener("keyup", onKeyUp);
+      window.removeEventListener("blur", onBlur);
+      canvas.removeEventListener("click", onCanvasClick);
+      document.removeEventListener("mousemove", onMouseMove);
+      if (document.pointerLockElement === canvas) document.exitPointerLock?.();
+    };
+  }, [aiViewStage, gl.domElement]);
+
   useEffect(() => {
     if (computerFocus !== null) {
       const z = [-5.55, 0, 5.55][computerFocus];
       destination.current.set(-11.95, 1.72, z);
       target.current.set(-13.48, 1.48, z);
       focusArrived.current = false;
-      returnArrived.current = false;
       return;
     }
     returnArrived.current = false;
+    if (aiViewStage === "entering" || aiViewStage === "active") return;
+    if (aiViewStage === "despawning") {
+      destination.current.set(compact ? 25 : 20, compact ? 26 : 21, compact ? 29 : 23);
+      target.current.set(0, 0, 0);
+      return;
+    }
     if (compact) {
       destination.current.set(25, 26, 29);
       target.current.set(0, 0, 0);
@@ -1786,11 +1858,67 @@ function CameraRig({ selected, compact, aiViewStage, computerFocus, onComputerFo
     const next = destinations.get(selected)!;
     destination.current.copy(next[0]);
     target.current.copy(next[1]);
-  }, [compact, destinations, selected, computerFocus]);
+  }, [compact, destinations, selected, computerFocus, aiViewStage]);
+
   useFrame((_, delta) => {
     const controls = orbit.current;
     if (!controls) return;
     const blend = 1 - Math.exp(-delta * 2.1);
+
+    if (aiViewStage === "entering") {
+      controls.enabled = false;
+      const firstPersonTarget = new THREE.Vector3(0, 1.66, 3.55);
+      camera.position.lerp(firstPersonTarget, 1 - Math.exp(-delta * 2.7));
+      const desiredRotation = new THREE.Quaternion().setFromEuler(new THREE.Euler(pitch.current, yaw.current, 0, "YXZ"));
+      camera.quaternion.slerp(desiredRotation, 1 - Math.exp(-delta * 2.4));
+      return;
+    }
+
+    if (aiViewStage === "active") {
+      controls.enabled = false;
+      const keys = pressedKeys.current;
+      const direction = new THREE.Vector3();
+      const forward = new THREE.Vector3(0, 0, -1).applyAxisAngle(new THREE.Vector3(0, 1, 0), yaw.current);
+      const right = new THREE.Vector3(1, 0, 0).applyAxisAngle(new THREE.Vector3(0, 1, 0), yaw.current);
+      if (keys.has("w") || keys.has("arrowup")) direction.add(forward);
+      if (keys.has("s") || keys.has("arrowdown")) direction.sub(forward);
+      if (keys.has("d") || keys.has("arrowright")) direction.add(right);
+      if (keys.has("a") || keys.has("arrowleft")) direction.sub(right);
+      if (direction.lengthSq() > 0) {
+        direction.normalize();
+        const speed = (keys.has("shift") ? 5.4 : 3.0) * Math.min(delta, 0.05);
+        const current = firstPersonPosition.current;
+        const nextX = THREE.MathUtils.clamp(current.x + direction.x * speed, -16.15, 16.15);
+        const nextZ = THREE.MathUtils.clamp(current.z + direction.z * speed, -8.45, 8.45);
+        const collidesWithRoomWall = (x: number, z: number) => departments.some((room) => {
+          const halfWidth = ROOM_W / 2;
+          const halfDepth = ROOM_D / 2;
+          const leftWall = Math.abs(x - (room.position[0] - halfWidth)) < 0.28 && z >= room.position[2] - halfDepth - 0.16 && z <= room.position[2] + halfDepth + 0.16;
+          const rightWall = Math.abs(x - (room.position[0] + halfWidth)) < 0.28 && z >= room.position[2] - halfDepth - 0.16 && z <= room.position[2] + halfDepth + 0.16;
+          const backZ = room.position[2] + (room.side === "north" ? -halfDepth : halfDepth);
+          const backWall = Math.abs(z - backZ) < 0.28 && Math.abs(x - room.position[0]) <= halfWidth + 0.16;
+          return leftWall || rightWall || backWall;
+        });
+        if (!collidesWithRoomWall(nextX, current.z)) current.x = nextX;
+        if (!collidesWithRoomWall(current.x, nextZ)) current.z = nextZ;
+      }
+      camera.position.copy(firstPersonPosition.current);
+      camera.rotation.order = "YXZ";
+      camera.rotation.set(pitch.current, yaw.current, 0);
+      return;
+    }
+
+    if (aiViewStage === "despawning") {
+      controls.enabled = false;
+      camera.position.lerp(destination.current, blend);
+      camera.lookAt(target.current);
+      if (camera.position.distanceTo(destination.current) < 0.18) {
+        controls.target.copy(target.current);
+      }
+      return;
+    }
+
+    controls.enabled = true;
     camera.position.lerp(destination.current, blend);
     controls.target.lerp(target.current, blend);
     controls.update();
@@ -1803,8 +1931,9 @@ function CameraRig({ selected, compact, aiViewStage, computerFocus, onComputerFo
       onComputerReturnComplete();
     }
   });
-  return <OrbitControls ref={orbit} makeDefault enableDamping dampingFactor={0.08} minDistance={computerFocus !== null ? 1.1 : 9.5} maxDistance={90} minPolarAngle={0.25} maxPolarAngle={Math.PI / 2.08} autoRotate={selected === null && !compact && computerFocus === null} autoRotateSpeed={0.12} />;
+  return <OrbitControls ref={orbit} makeDefault enableDamping dampingFactor={0.08} minDistance={computerFocus !== null ? 1.1 : 9.5} maxDistance={90} minPolarAngle={0.25} maxPolarAngle={Math.PI / 2.08} enabled={aiViewStage === "off" || aiViewStage === "revealing" || aiViewStage === "settling"} autoRotate={selected === null && !compact && computerFocus === null && aiViewStage === "off"} autoRotateSpeed={0.12} />;
 }
+
 
 export default function OfficeScene({ selected, onSelect, onBackground, dispatches, onDispatchComplete, simulationJobs = [], onSimulationJobComplete = () => undefined, onCommandReady = () => undefined, cleaningJob = null, onCleaningEvent = () => undefined, onNavigationError = () => undefined, compact = false, aiViewStage = "off", onComputerSelect, computerFocus = null, onComputerFocusComplete = () => undefined, onComputerReturnComplete = () => undefined, broadcastKey = null, prioritySignalKey = null }: { selected: AreaId; onSelect: (id: AreaId) => void; onBackground: () => void; dispatches: { from: RoomId; to: RoomId; key: number }[]; onDispatchComplete: (keys: number[]) => void; simulationJobs?: { agent: RoomId; key: number; taskId: string }[]; onSimulationJobComplete?: (key: number, taskId: string) => void; onCommandReady?: (agent:RoomId)=>void; cleaningJob?:CleaningJob|null; onCleaningEvent?:(event:CleaningEvent)=>void; onNavigationError?:(event:NavigationEvent)=>void; compact?: boolean; aiViewStage?: AiViewStage; onComputerSelect: (station: number) => void; computerFocus?: number | null; onComputerFocusComplete?: () => void; onComputerReturnComplete?: () => void; broadcastKey?: number | null; prioritySignalKey?: number | null }) {
   return <Scene selected={selected} onSelect={onSelect} onBackground={onBackground} dispatches={dispatches} onDispatchComplete={onDispatchComplete} simulationJobs={simulationJobs} onSimulationJobComplete={onSimulationJobComplete} onCommandReady={onCommandReady} cleaningJob={cleaningJob} onCleaningEvent={onCleaningEvent} onNavigationError={onNavigationError} compact={compact} aiViewStage={aiViewStage} broadcastKey={broadcastKey} prioritySignalKey={prioritySignalKey} onComputerSelect={onComputerSelect} computerFocus={computerFocus} onComputerFocusComplete={onComputerFocusComplete} onComputerReturnComplete={onComputerReturnComplete} />;
