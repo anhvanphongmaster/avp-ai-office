@@ -257,3 +257,18 @@
 - New immutable checkpoint: `docs/checkpoints/2026-12-22-correlated-codex-interrupt-rustfmt-pass2.md`, commit `ba103564397c5bab3f83e93b772c9991b2f066f9`.
 - Correlated interrupt remains exact-task/exact-turn only; no thread-wide fallback.
 - Next: verify #140, then replace full-record renderer task creation with native-generated identity/time and idempotency.
+
+
+## Latest implementation — Native task creation intent (2026-12-22)
+- Exact code HEAD: `ee584a3be5422816d563f3c0af5826d4f08afd5e`, branch `feature/unified-control-plane-v1`.
+- Replaced renderer full-record task creation with narrow native intent (idempotency key, title, prompt, mode, summary, optional simulation agents).
+- Native generates task ID and UTC ISO timestamp, sets initial status/priority/progress, validates input and applies admission limits.
+- Persistent idempotency key is stored in encrypted Task Store snapshots; same key/same intent returns existing task, key reuse for a different intent is rejected under the store mutex.
+- Renderer reuses pending key for retry of same mode/prompt and reloads authoritative native snapshot after creation.
+- Runs #151/#152 on previous HEAD `b256148370df7cf0a044999718eff0aa91a3d28b` passed frontend build but failed rustfmt on five exact differences; those have been applied.
+- Windows CI runs #153 `51097062966` (push) and #154 `51097082325` (PR) are pending against exact current HEAD. Do not claim green until all three checks pass.
+- Previous validated lifecycle + correlated interrupt HEAD `e481314e6af7633008643076655137b1615667b4` passed Windows CI run #140.
+- Draft PR #12 remains open and unmerged; no deployment.
+- New immutable checkpoint: `docs/checkpoints/2026-12-22-native-task-create-intent.md`, commit `57a13f273b809a3536529046e428a8b64b654295`.
+- Next: validate exact HEAD, then design authenticated loopback bridge with pairing, local approval, expiry and revocation before any remote task mutation.
+- No Tailscale Serve/Funnel, Supabase shared queue, PC replication/failover or 3D changes.
