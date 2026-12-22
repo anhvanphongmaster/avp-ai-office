@@ -110,3 +110,78 @@ This transport is a design choice to validate with a Windows + iOS proof of conc
 - No sharing, pooling, transferring, or reselling one account's plan usage or tokens.
 - No public/LAN runtime endpoint; Tailscale Serve is private-tailnet-only.
 - No redesign or scaling changes to the 3D office scene.
+
+
+## 10. Home-host operating profile (user-confirmed)
+
+The intended deployment is a personal Windows laptop kept at home while the user controls AVP AI OFFICE from an iPhone at work. The user confirms that the laptop can remain powered on and connected to home Wi-Fi.
+
+### 10.1 Expected topology
+
+- Home laptop: Windows Tauri Desktop, Tailscale, AVP Desktop bridge, authoritative task service, and the locally approved AI runtime.
+- Home network: Wi-Fi router with normal outbound Internet access. No static public IP, router port forwarding, or public DNS record is required for the private-tailnet design.
+- iPhone: Tailscale connected to the same private tailnet; Safari opens the AVP Web UI and pairs with the home Desktop.
+- The laptop is the execution host. The iPhone is only a remote control and result viewer.
+
+### 10.2 Windows host configuration
+
+For a reliable always-on host, configure and verify these items on the actual laptop:
+
+1. Connect the laptop to its charger and the trusted home Wi-Fi network.
+2. Set Windows sleep to **Never while plugged in**. Screen-off is allowed; sleep/hibernate is not. Do not disable thermal protections.
+3. If the lid will be closed, configure the plugged-in lid action deliberately and verify temperatures under sustained load. Prefer leaving the lid open with adequate ventilation; never place a running laptop in a bag or enclosed space.
+4. Configure Tailscale to start automatically with Windows and confirm the device remains signed in to the intended tailnet.
+5. Configure AVP Desktop bridge/task service to start only after the user session and required credential store are available. Do not launch an AI runtime in an insecure pre-login context.
+6. Add a health monitor that reports Desktop, bridge, network, and runtime states separately. A reachable bridge does not prove that Codex/SIWC is authenticated or ready.
+7. On Windows update/reboot, power loss, Wi-Fi outage, router reboot, or runtime crash, the phone must show Offline/Unavailable until the host recovers and reconciles task state.
+
+### 10.3 Laptop power and reliability boundaries
+
+- “Always on” is an operating target, not a guarantee of 24/7 availability. Wi-Fi, ISP, router, Windows updates, battery/charger, thermal throttling, and process crashes can interrupt service.
+- Do not automatically wake the laptop by exposing Wake-on-LAN to the public Internet. A later wake strategy must remain inside the private network and be tested on the actual hardware/router.
+- A task accepted before a disconnect remains in the Desktop's durable task store. On restart, recover its last confirmed state; mark interrupted execution as needing reconciliation, not completed.
+- Do not automatically re-run a non-idempotent task after a crash. Require runtime evidence or an explicit user retry decision.
+- Provide an optional low-power/maintenance state that rejects new work while Windows is updating, overheating, low on battery, or the AI runtime is unavailable.
+
+### 10.4 Phone experience while away
+
+The phone home screen should show:
+- Paired host name and last-seen time.
+- Connection status: Online, Offline, Reconnecting, or Session expired.
+- Runtime status independently: Ready, Signing in, Permission required, Usage limit, or Error.
+- Active task count (for example, 2/5), current task, stage, and last confirmed update time.
+- A clear warning when the host is reachable but the AI runtime is not ready.
+
+Actions while online and authorized:
+- Submit a task to the Desktop-owned queue.
+- View queue and task details.
+- Reprioritize or cancel according to Desktop scheduler rules.
+- View progress, final response, and result links.
+- Reconnect and revoke the phone session.
+
+Actions while offline:
+- Read only the last confirmed cached snapshot, visibly marked stale with its timestamp.
+- Do not claim a task was submitted, queued, started, cancelled, or completed.
+- Do not silently save an offline command for later dispatch. If offline drafts are added in a future version, require the user to explicitly press Send again after reconnection.
+
+### 10.5 Remote-access security
+
+- Tailscale Serve only; no Funnel, router port forwarding, or direct public listener.
+- The bridge listens on 127.0.0.1 and the phone reaches it only through the private tailnet HTTPS endpoint.
+- Pair the phone through explicit Desktop approval; maintain per-device sessions so one lost phone can be revoked without changing the Desktop runtime.
+- Require authentication and authorization on every task and state endpoint. Keep task-control permissions separate from AI provider credentials.
+- Keep the Desktop host's OS account protected with a strong sign-in method and disk encryption where supported. Do not expose Windows Remote Desktop or arbitrary shell access as part of the AVP phone-control feature.
+
+### 10.6 Deployment stages
+
+A. **Design and code preparation (can be done without the laptop):** define the Desktop-owned task service, pairing/session model, API schemas, phone UI states, and tests.
+
+B. **First physical validation (requires the home laptop):** confirm Tailscale auto-start, Wi-Fi reachability, Windows sleep policy, loopback bridge, Tailscale Serve HTTPS, and iPhone Safari access.
+
+C. **Authenticated read-only integration:** pair the phone, revoke it, and read Desktop/runtime/task snapshots. Do not enable task mutations yet.
+
+D. **Task-control integration:** enable submit, priority, and cancel only after durable queue storage, idempotency, authorization, and reconnect reconciliation pass tests.
+
+E. **Production hardening:** test Windows restart, Wi-Fi loss, router restart, Tailscale disconnect, runtime sign-out, usage-limit errors, duplicate requests, and interrupted tasks.
+
+The home-host profile does not mean the laptop has been tested or configured. These settings must be applied and verified on the actual device before remote operation is enabled.
