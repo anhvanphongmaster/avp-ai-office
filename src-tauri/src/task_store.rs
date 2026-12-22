@@ -285,13 +285,19 @@ fn validate_task_shape(tasks: &[Value]) -> Result<(), String> {
         }
     }
     if normal_active_count > MAX_NORMAL_ACTIVE_TASKS {
-        return Err(format!("Normal task pool vượt giới hạn {MAX_NORMAL_ACTIVE_TASKS}."));
+        return Err(format!(
+            "Normal task pool vượt giới hạn {MAX_NORMAL_ACTIVE_TASKS}."
+        ));
     }
     if codex_active_count > MAX_CODEX_ACTIVE_TASKS {
-        return Err(format!("Codex task pool vượt giới hạn {MAX_CODEX_ACTIVE_TASKS}."));
+        return Err(format!(
+            "Codex task pool vượt giới hạn {MAX_CODEX_ACTIVE_TASKS}."
+        ));
     }
     if waiting_capacity_count > MAX_WAITING_CAPACITY_TASKS {
-        return Err(format!("Capacity wait list vượt giới hạn {MAX_WAITING_CAPACITY_TASKS}."));
+        return Err(format!(
+            "Capacity wait list vượt giới hạn {MAX_WAITING_CAPACITY_TASKS}."
+        ));
     }
     Ok(())
 }
@@ -525,20 +531,28 @@ mod tests {
 
     #[test]
     fn rejects_sixth_active_normal_task() {
-        let tasks = (0..6).map(|i| task_with_mode(&format!("n-{i}"), "queued", 0, "normal")).collect::<Vec<_>>();
+        let tasks = (0..6)
+            .map(|i| task_with_mode(&format!("n-{i}"), "queued", 0, "normal"))
+            .collect::<Vec<_>>();
         assert!(validate_task_shape(&tasks).is_err());
     }
 
     #[test]
     fn rejects_fourth_active_codex_task() {
-        let tasks = (0..4).map(|i| task_with_mode(&format!("c-{i}"), "queued", 0, "codex")).collect::<Vec<_>>();
+        let tasks = (0..4)
+            .map(|i| task_with_mode(&format!("c-{i}"), "queued", 0, "codex"))
+            .collect::<Vec<_>>();
         assert!(validate_task_shape(&tasks).is_err());
     }
 
     #[test]
     fn permits_five_normal_and_three_codex_admitted_tasks() {
-        let mut tasks = (0..5).map(|i| task_with_mode(&format!("n-{i}"), "queued", 0, "normal")).collect::<Vec<_>>();
-        tasks.extend((0..3).map(|i| task_with_mode(&format!("c-{i}"), "queued", 0, "codex")));
+        let mut tasks = (0..5)
+            .map(|i| task_with_mode(&format!("n-{i}"), "queued", 0, "normal"))
+            .collect::<Vec<_>>();
+        tasks.extend(
+            (0..3).map(|i| task_with_mode(&format!("c-{i}"), "queued", 0, "codex")),
+        );
         assert!(validate_task_shape(&tasks).is_ok());
     }
 
