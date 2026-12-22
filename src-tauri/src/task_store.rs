@@ -258,7 +258,13 @@ fn validate_task_shape(tasks: &[Value]) -> Result<(), String> {
         }
         if !matches!(
             status,
-            "queued" | "running" | "waiting_capacity" | "completed" | "failed" | "cancelled" | "interrupted"
+            "queued"
+                | "running"
+                | "waiting_capacity"
+                | "completed"
+                | "failed"
+                | "cancelled"
+                | "interrupted"
         ) {
             return Err("Task status không được hỗ trợ.".into());
         }
@@ -558,7 +564,9 @@ mod tests {
 
     #[test]
     fn waiting_capacity_task_does_not_consume_admission_slot() {
-        let mut tasks = (0..5).map(|i| task_with_mode(&format!("n-{i}"), "queued", 0, "normal")).collect::<Vec<_>>();
+        let mut tasks = (0..5)
+            .map(|i| task_with_mode(&format!("n-{i}"), "queued", 0, "normal"))
+            .collect::<Vec<_>>();
         tasks.push(task_with_mode("n-wait", "waiting_capacity", 0, "normal"));
         assert!(validate_task_shape(&tasks).is_ok());
     }
