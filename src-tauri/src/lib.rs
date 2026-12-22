@@ -138,11 +138,42 @@ fn codex_connect(app: AppHandle, bridge: State<'_, CodexBridge>) -> Result<Strin
                     event.get("method").and_then(Value::as_str) == Some("turn/completed");
                 let is_turn_start_error = event.get("id").and_then(Value::as_u64) == Some(2)
                     && event.get("error").is_some();
-                if let Ok(active) = active_task_id.lock() {
-                    if let Some(task_id) = active.as_ref() {
-                        if let Some(object) = event.as_object_mut() {
-                            object.insert("avpTaskId".into(), Value::String(task_id.clone()));
-                        }
+                let correlated_task_id = active_task_id
+                    .lock()
+                    .ok()
+                    .and_then(|active| active.clone());
+                if let Some(task_id) = correlated_task_id.as_ref() {
+                    if let Some(object) = event.as_object_mut() {
+                        object.insert("avpTaskId".into(), Value::String(task_id.clone()));
+                    }
+                    if is_turn_end {
+                        let turn = event.pointer("/params/turn");
+                        let status = turn
+                            .and_then(|value| value.get("status"))
+                            .and_then(Value::as_str)
+                            .unwrap_or("failed");
+                        let outcome = match status {
+                            "completed" | "complete" => "completed",
+                            "interrupted" => "interrupted",
+                            _ => "failed",
+                        };
+                        let result = turn
+                            .and_then(|value| value.get("items"))
+                            .and_then(Value::as_array)
+                            .and_then(|items| {
+                                items.iter().find_map(|item| {
+                                    (item.get("type").and_then(Value::as_str) == Some("agentMessage"))
+                                        .then(|| item.get("text").and_then(Value::as_str))
+                                        .flatten()
+                                })
+                            })
+                            .map(str::to_string);
+                        let store = app_for_events.state::<DesktopTaskStore>();
+                        let _ = store.finish_codex_task(task_id, outcome, result);
+                    } else if is_turn_start_error {
+                        let error = event.get("error").map(Value::to_string);
+                        let store = app_for_events.state::<DesktopTaskStore>();
+                        let _ = store.finish_codex_task(task_id, "failed", error);
                     }
                 }
                 let _ = app_for_events.emit("codex://event", event);
@@ -176,6 +207,7 @@ fn codex_send_prompt(
     prompt: String,
     task_id: Option<String>,
     bridge: State<'_, CodexBridge>,
+    store: State<'_, DesktopTaskStore>,
 ) -> Result<(), String> {
     let thread_id = bridge
         .thread_id
@@ -194,11 +226,17 @@ fn codex_send_prompt(
     if active_task.is_some() {
         return Err("Codex đang có một lượt AVP chưa kết thúc.".into());
     }
-    *active_task = task_id;
+    if let Some(id) = task_id.as_deref() {
+        store.mark_codex_running(id)?;
+    }
+    *active_task = task_id.clone();
     if let Err(error) = send(
         stdin,
         json!({"method":"turn/start","id":2,"params":{"threadId":thread_id,"input":[{"type":"text","text":prompt}]}}),
     ) {
+        if let Some(id) = task_id.as_deref() {
+            let _ = store.finish_codex_task(id, "failed", Some(error.clone()));
+        }
         *active_task = None;
         return Err(error);
     }
@@ -232,7 +270,7 @@ fn desktop_tasks_cancel(
 }
 
 #[tauri::command]
-fn desktop_tasks_patch(
+fn desktop_tasks_patch_simulation(
     task_id: String,
     status: Option<String>,
     progress: Option<u64>,
@@ -243,7 +281,7 @@ fn desktop_tasks_patch(
     completed_at: Option<String>,
     store: State<'_, DesktopTaskStore>,
 ) -> Result<u64, String> {
-    store.patch_task(
+    store.patch_simulation_task(
         &task_id,
         status,
         progress,
@@ -285,7 +323,7 @@ pub fn run() {
             desktop_tasks_create,
             desktop_tasks_prioritize,
             desktop_tasks_cancel,
-            desktop_tasks_patch,
+            desktop_tasks_patch_simulation,
             desktop_tasks_import_legacy
         ])
         .run(tauri::generate_context!())
