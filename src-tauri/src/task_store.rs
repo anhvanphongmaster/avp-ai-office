@@ -200,13 +200,14 @@ impl DesktopTaskStore {
         let mut state = self.state.lock().map_err(|_| "Task Store lock bị lỗi")?;
         let target = state.tasks.iter().find(|task| task.get("id").and_then(Value::as_str) == Some(task_id))
             .ok_or("Không tìm thấy task cần ưu tiên.")?;
-        if !matches!(target.get("status").and_then(Value::as_str), Some("queued" | "running" | "cancel_requested" | "waiting_capacity")) {
+        if !matches!(target.get("status").and_then(Value::as_str), Some("queued" | "running" | "waiting_capacity")) {
             return Err("Chỉ có thể ưu tiên task đang hoạt động hoặc chờ capacity.".into());
         }
         let mut proposed = state.tasks.clone();
         for task in &mut proposed {
             if let Some(object) = task.as_object_mut() {
-                object.insert("priority".into(), Value::Bool(object.get("id").and_then(Value::as_str) == Some(task_id)));
+                let is_target = object.get("id").and_then(Value::as_str) == Some(task_id);
+                object.insert("priority".into(), Value::Bool(is_target));
             }
         }
         validate_task_shape(&proposed)?;
@@ -411,6 +412,7 @@ fn validate_task_shape(tasks: &[Value]) -> Result<(), String> {
             status,
             "queued"
                 | "running"
+                | "cancel_requested"
                 | "waiting_capacity"
                 | "completed"
                 | "failed"
@@ -467,7 +469,7 @@ fn validate_task_shape(tasks: &[Value]) -> Result<(), String> {
             waiting_capacity_count += 1;
             continue;
         }
-        if matches!(status, "queued" | "running") {
+        if matches!(status, "queued" | "running" | "cancel_requested") {
             match mode {
                 "normal" | "local" => normal_active_count += 1,
                 "codex" => codex_active_count += 1,
