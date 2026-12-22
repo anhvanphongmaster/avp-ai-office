@@ -479,3 +479,5 @@
   .ai-view-hint{max-width:calc(100vw - 18px);white-space:normal;text-align:center;font-size:8px}
   .ai-view-hint span{display:inline-block;margin:5px 4px 0}
 }
+
+.office-app:has(.detail-backdrop) .ai-view-toggle{z-index:20;pointer-events:none;opacity:.25}
