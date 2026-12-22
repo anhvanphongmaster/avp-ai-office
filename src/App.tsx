@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
-import OfficeScene, { departments, type AreaId, type RoomId } from "./office/OfficeScene";
+import OfficeScene, { CLEANING_ZONE_COUNT, departments, type AreaId, type CleaningEvent, type CleaningJob, type RoomId } from "./office/OfficeScene";
 import ReportsWorkspace from "./ReportsWorkspace";
 
 type TaskMode = "simulation" | "local" | "codex";
@@ -27,6 +27,7 @@ const extractSection = (text:string, heading:string) => {
   return (next<0?tail:tail.slice(0,next)).trim();
 };
 const agentNames = ["Research & Intelligence","Planner & Content","Production Studio","Client Desk","Quality Control","Channel Operator"];
+const CLEANING_ORDER:RoomId[]=["research","content","media","customer","technology","social"];
 const agentsMentioned = (text:string) => agentNames.filter((name)=>text.toLocaleLowerCase().includes(name.toLocaleLowerCase()));
 
 
@@ -60,6 +61,10 @@ export default function App() {
   const [selected, setSelected] = useState<AreaId>(null);
   const [dispatches, setDispatches] = useState<{ from: RoomId; to: RoomId; key: number }[]>([]);
   const [simulationJobs, setSimulationJobs] = useState<{ agent: RoomId; key: number; taskId: string }[]>([]);
+  const [cleaningJob,setCleaningJob]=useState<CleaningJob|null>(null);
+  const [cleaningOrderIndex,setCleaningOrderIndex]=useState(0);
+  const [cleaningHeld,setCleaningHeld]=useState(false);
+  const [pendingCleaningStart,setPendingCleaningStart]=useState(false);
   const [workstationReadyTaskId, setWorkstationReadyTaskId] = useState<string | null>(null);
   const [broadcastKey, setBroadcastKey] = useState<number | null>(null);
   const [prioritySignalKey, setPrioritySignalKey] = useState<number | null>(null);
@@ -92,9 +97,14 @@ export default function App() {
   useEffect(() => { window.localStorage.setItem("avp-boss-tasks-v1", JSON.stringify(tasks)); }, [tasks]);
   useEffect(() => { window.localStorage.setItem("avp-agent-brain-v1", JSON.stringify(agentBrain)); }, [agentBrain]);
   const activeTasks=tasks.filter((task)=>task.status==="queued"||task.status==="running").sort((x,y)=>Number(y.priority)-Number(x.priority)||x.createdAt.localeCompare(y.createdAt));
+  const startCleaningTurn=(orderIndex:number)=>{
+    const index=((orderIndex%CLEANING_ORDER.length)+CLEANING_ORDER.length)%CLEANING_ORDER.length;
+    setCleaningJob({cycleKey:Date.now(),agent:CLEANING_ORDER[index],phase:"pickup",zoneIndex:0});
+    setPendingCleaningStart(false);
+  };
   // Shared FIFO/priority scheduler: at most one simulation stage may execute at once.
   useEffect(()=>{
-    if(!simulationEnabled || simulationJobs.length>0)return;
+    if(!simulationEnabled || simulationJobs.length>0 || cleaningHeld)return;
     const head=activeTasks[0];
     if(!head || head.mode!=="simulation" || (head.status!=="queued"&&head.status!=="running"))return;
     const workflow=(head.selectedAgents??[]) as RoomId[];
@@ -105,7 +115,7 @@ export default function App() {
     }
     setTasks(current=>current.map(task=>task.id===head.id?{...task,status:"running"}:task));
     setSimulationJobs([{agent,key:Date.now()+Math.floor(Math.random()*1000),taskId:head.id}]);
-  },[simulationEnabled,simulationJobs.length,activeTasks[0]?.id,activeTasks[0]?.status,activeTasks[0]?.progress]);
+  },[simulationEnabled,simulationJobs.length,cleaningHeld,activeTasks[0]?.id,activeTasks[0]?.status,activeTasks[0]?.progress]);
   useEffect(() => {
     const head=activeTasks[0];
     if(!head || head.mode!=="codex" || head.status!=="queued" || !codexThread || codexSendingTaskId || workstationReadyTaskId!==head.id) return;
@@ -160,6 +170,8 @@ export default function App() {
       setTasks(current=>[...current,{...task,status:"queued",selectedAgents:workflow,progress:0}]);
     }
     setWorkstationReadyTaskId(null);
+    setPendingCleaningStart(false);
+    setCleaningJob(null);
     setBroadcastKey(Date.now());
     const receivedAt = new Date().toISOString();
     setAgentBrain((brain) => Object.fromEntries(departments.map((room) => [room.id, [...(brain[room.id] ?? []), { id:`signal-${task.id}-${room.id}`, taskId:task.id, taskTitle:task.title, content:`BOSS BROADCAST · THÔNG BÁO NHIỆM VỤ; CHỈ AGENT ĐƯỢC PHÂN CÔNG MỚI BẮT ĐẦU XỬ LÝ.\n${task.prompt}`, kind:"signal" as const, priority:false, createdAt:receivedAt }].slice(-100)])) as AgentBrain);
@@ -175,6 +187,11 @@ export default function App() {
     setSimulationJobs(current=>current.filter(job=>job.taskId!==id));
     setWorkstationReadyTaskId((current)=>current===id?null:current);
     setBroadcastKey(Date.now());
+    const otherActive=tasks.some(task=>task.id!==id&&(task.status==="queued"||task.status==="running"));
+    if(!otherActive){
+      setPendingCleaningStart(true);
+      if(!cleaningHeld && !cleaningJob) startCleaningTurn(cleaningOrderIndex);
+    }
     setSimulationLogs(current=>[...current,{time:new Date().toLocaleTimeString("vi-VN",{hour12:false}),agent:"BOSS",action:`Đã huỷ nhiệm vụ “${target.title}”`}].slice(-30));
   };
   const prioritizeTask = (id:string) => {
@@ -279,7 +296,7 @@ export default function App() {
 
   return (
     <main className={`office-app ${compact ? "compact-mode" : "expanded-mode"}`}>
-      <OfficeScene prioritySignalKey={prioritySignalKey} selected={selected} onSelect={(id) => { setSelected(id); const room=departments.find(item=>item.id===id); if(room && "speechSynthesis" in window){ const job=simulationJobs.find(item=>item.agent===room.id); const task=job?tasks.find(item=>item.id===job.taskId):undefined; const line=task?`Tôi là ${room.title}. Tôi đang xử lý nhiệm vụ ${task.title}. ${task.summary}`:`Tôi là ${room.title}. Hiện tại tôi ${activeTasks.length?"đang chờ Boss phân công":"đang sẵn sàng nhận nhiệm vụ"}.`; window.speechSynthesis.cancel(); const utterance=new SpeechSynthesisUtterance(line); utterance.lang="vi-VN"; utterance.rate=.96; window.speechSynthesis.speak(utterance); } }} onBackground={() => setSelected(null)} dispatches={dispatches} onDispatchComplete={(keys) => setDispatches((items) => items.filter((item) => !keys.includes(item.key)))} simulationJobs={simulationJobs} onCommandReady={(agent)=>{ 
+      <OfficeScene cleaningJob={cleaningJob} onCleaningEvent={(event:CleaningEvent)=>{ selected={selected} onSelect={(id) => { setSelected(id); const room=departments.find(item=>item.id===id); if(room && "speechSynthesis" in window){ const job=simulationJobs.find(item=>item.agent===room.id); const task=job?tasks.find(item=>item.id===job.taskId):undefined; const line=task?`Tôi là ${room.title}. Tôi đang xử lý nhiệm vụ ${task.title}. ${task.summary}`:`Tôi là ${room.title}. Hiện tại tôi ${activeTasks.length?"đang chờ Boss phân công":"đang sẵn sàng nhận nhiệm vụ"}.`; window.speechSynthesis.cancel(); const utterance=new SpeechSynthesisUtterance(line); utterance.lang="vi-VN"; utterance.rate=.96; window.speechSynthesis.speak(utterance); } }} onBackground={() => setSelected(null)} dispatches={dispatches} onDispatchComplete={(keys) => setDispatches((items) => items.filter((item) => !keys.includes(item.key)))} simulationJobs={simulationJobs} onCommandReady={(agent)=>{ 
         setSimulationLogs(logs=>[...logs,{time:new Date().toLocaleTimeString("vi-VN",{hour12:false}),agent:agent.toUpperCase(),action:"Đã về workstation và hoàn tất chu kỳ chờ 3 giây."}].slice(-30));
         const pending=activeTasks.find(task=>task.status==="queued"&&task.mode==="codex");
         if(pending) setWorkstationReadyTaskId(current=>current??pending.id);
@@ -303,7 +320,34 @@ export default function App() {
         }else{
           setTasks(items=>items.map(task=>task.id===taskId?{...task,status:"completed",progress:workflow.length,completedAt:new Date().toISOString()}:task));
         }
-      }} broadcastKey={broadcastKey} compact={compact} onComputerSelect={(station) => { setComputer(station); setComputerStage("zooming"); }} computerFocus={computerStage === "zooming" || computerStage === "screen" ? computer : null} onComputerFocusComplete={() => setComputerStage((stage) => stage === "zooming" ? "screen" : stage)} onComputerReturnComplete={() => { setComputer(null); setComputerStage(null); }} />
+      }} onCleaningEvent={(event:CleaningEvent)=>{
+        if(event.type==="picked"){
+          setCleaningHeld(true);
+          setCleaningJob(current=>current&&current.cycleKey===event.cycleKey?{...current,phase:"sweeping",zoneIndex:0}:current);
+          return;
+        }
+        if(event.type==="zone-complete"){
+          setCleaningJob(current=>{
+            if(!current||current.cycleKey!==event.cycleKey)return current;
+            const nextZone=(event.zoneIndex??current.zoneIndex)+1;
+            return nextZone>=CLEANING_ZONE_COUNT?{...current,phase:"returning"}:{...current,zoneIndex:nextZone};
+          });
+          return;
+        }
+        if(event.type==="returned"){
+          setCleaningHeld(false);
+          const nextIndex=(cleaningOrderIndex+1)%CLEANING_ORDER.length;
+          setCleaningOrderIndex(nextIndex);
+          setCleaningJob(null);
+          if(activeTasks.length===0) startCleaningTurn(nextIndex);
+          return;
+        }
+        if(event.type==="interrupted-return"){
+          setCleaningHeld(false);
+          setCleaningJob(null);
+          if(pendingCleaningStart && activeTasks.length===0) startCleaningTurn(cleaningOrderIndex);
+        }
+      }}}} broadcastKey={broadcastKey} compact={compact} onComputerSelect={(station) => { setComputer(station); setComputerStage("zooming"); }} computerFocus={computerStage === "zooming" || computerStage === "screen" ? computer : null} onComputerFocusComplete={() => setComputerStage((stage) => stage === "zooming" ? "screen" : stage)} onComputerReturnComplete={() => { setComputer(null); setComputerStage(null); }} />
       <button className={`office-menu-button ${compact ? "menu-open" : ""}`} onClick={() => { setCompact((value) => !value); setSelected(null); setPage("office"); }} aria-pressed={compact} aria-label={compact ? "Đóng menu, trở về văn phòng" : "Mở menu văn phòng"}><span className="menu-button-icon">{compact ? "×" : "☰"}</span><span>{compact ? "ĐÓNG MENU" : "MENU"}</span></button>
       <header className="topbar">
         <div className="brand"><span className="brand-icon">AVP</span><div><small>ANH VĂN PHÒNG</small><strong>AI OFFICE</strong></div></div>
