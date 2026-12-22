@@ -658,7 +658,7 @@ const roomHome=(room:(typeof departments)[number])=>new THREE.Vector3(
 );
 const roomVisitPoint=(room:(typeof departments)[number],variant:number)=>new THREE.Vector3(
   room.position[0]+[-1.45,-.25,1.15,.75,-1.0,.2][variant%6],.16,
-  room.position[2]+(room.side==="north"?1.35:-1.35)
+  room.position[2]+(room.side==="north"?1.7:-1.7)
 );
 function buildHallRoute(from:THREE.Vector3,to:RoomId){
   const target=departments.find(item=>item.id===to);
@@ -695,13 +695,14 @@ function HallCourier({ index, color, label, task, workTask, commandSignalKey, on
   const home=useMemo(()=>roomHome(room),[room]);
   const desk=useMemo(()=>roomHome(room),[room]);
   const randomBetween=(min:number,max:number)=>min+Math.random()*(max-min);
+  // Six distinct lounge loops. A* connects each stop around fixed lounge furniture.
   const loungeLoops:THREE.Vector3[][]=[
-    [[10.45,.16,.1],[10.55,.16,3.72],[16.05,.16,3.72],[16.1,.16,-3.72],[11.65,.16,-3.72]].map(([x,y,z])=>new THREE.Vector3(x,y,z)),
-    [[10.45,.16,.1],[12.1,.16,3.72],[16.05,.16,2.65],[16.1,.16,-3.72],[11.9,.16,-3.72]].map(([x,y,z])=>new THREE.Vector3(x,y,z)),
-    [[10.45,.16,.1],[10.55,.16,-.05],[12.0,.16,-3.72],[16.05,.16,-3.72],[16.1,.16,3.72]].map(([x,y,z])=>new THREE.Vector3(x,y,z)),
-    [[10.45,.16,.1],[12.0,.16,3.72],[16.1,.16,3.72],[16.1,.16,-.1],[11.7,.16,-3.72]].map(([x,y,z])=>new THREE.Vector3(x,y,z)),
-    [[10.45,.16,.1],[10.55,.16,3.72],[14.7,.16,3.72],[16.1,.16,-3.72],[11.8,.16,-3.72]].map(([x,y,z])=>new THREE.Vector3(x,y,z)),
-    [[10.45,.16,.1],[11.7,.16,-3.72],[16.1,.16,-3.72],[16.1,.16,3.72],[11.6,.16,3.72]].map(([x,y,z])=>new THREE.Vector3(x,y,z))
+    [[10.45,.16,.1],[10.45,.16,3.85],[16.1,.16,3.85],[16.1,.16,-3.85],[11.7,.16,-3.85]].map(([x,y,z])=>new THREE.Vector3(x,y,z)),
+    [[10.45,.16,.1],[12.2,.16,3.85],[16.1,.16,2.95],[16.1,.16,-3.85],[12.0,.16,-3.85]].map(([x,y,z])=>new THREE.Vector3(x,y,z)),
+    [[10.45,.16,.1],[11.5,.16,3.85],[16.1,.16,3.85],[15.9,.16,-.1],[16.1,.16,-3.85]].map(([x,y,z])=>new THREE.Vector3(x,y,z)),
+    [[10.45,.16,.1],[12.0,.16,-.1],[11.8,.16,-3.85],[16.1,.16,-3.85],[16.1,.16,3.85]].map(([x,y,z])=>new THREE.Vector3(x,y,z)),
+    [[10.45,.16,.1],[10.45,.16,3.85],[14.5,.16,3.85],[16.1,.16,-3.85],[11.9,.16,-3.85]].map(([x,y,z])=>new THREE.Vector3(x,y,z)),
+    [[10.45,.16,.1],[11.7,.16,-3.85],[16.1,.16,-3.85],[16.1,.16,3.85],[12.0,.16,3.85]].map(([x,y,z])=>new THREE.Vector3(x,y,z))
   ];
   const loungeRoute=(from:THREE.Vector3, returning:boolean)=>{
     if(returning)return findOfficePath(from,home);
