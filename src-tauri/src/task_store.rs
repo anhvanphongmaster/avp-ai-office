@@ -927,9 +927,9 @@ mod tests {
 
     #[test]
     fn running_task_must_request_cancellation_before_cancelled() {
-        let current = vec![task("running", "running", 2)];
-        let requested = vec![task("running", "cancel_requested", 2)];
-        let cancelled = vec![task("running", "cancelled", 2)];
+        let current = vec![task_with_mode("running", "running", 2, "codex")];
+        let requested = vec![task_with_mode("running", "cancel_requested", 2, "codex")];
+        let cancelled = vec![task_with_mode("running", "cancelled", 2, "codex")];
         assert!(validate_task_transition(&current, &requested).is_ok());
         assert!(validate_task_transition(&current, &cancelled).is_err());
         assert!(validate_task_transition(&requested, &cancelled).is_ok());
