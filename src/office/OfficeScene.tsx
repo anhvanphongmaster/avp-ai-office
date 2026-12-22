@@ -538,7 +538,8 @@ function HallCourier({ index, color, label, task, workTask, onWorkComplete, warn
   const [gesture,setGesture]=useState<"handoff"|"receive"|null>(null);
   const [idleWalking,setIdleWalking]=useState(false);
   const idleWalkingState=(value:boolean)=>setIdleWalking(value);
-  const speed=.62;
+  // 1.5x baseline movement speed (0.62 -> 0.93 world units/second).
+  const speed=.93;
   const room=departments.find(item=>item.id===activeRobots[index])!;
   const home=useMemo(()=>new THREE.Vector3(room.position[0]-.45,.16,room.side==="north"?-4.87:4.77),[room]);
   const desk=useMemo(()=>new THREE.Vector3(room.position[0]-.45,.16,room.side==="north"?-5.7:5.6),[room]);
@@ -672,11 +673,11 @@ function HallCourier({ index, color, label, task, workTask, onWorkComplete, warn
         }
       }else if(idleMode.current==="toBreak"){
         idleMode.current="resting";
-        workingUntil.current=now+randomBetween(18,32);
+        workingUntil.current=now+20;
         setIdleWalking(false);
       }else{
         idleMode.current="working";
-        workingUntil.current=now+randomBetween(12,85);
+        workingUntil.current=now+20;
         setIdleWalking(false);
       }
     }
@@ -692,7 +693,7 @@ function HallCourier({ index, color, label, task, workTask, onWorkComplete, warn
             routeIndex.current=0;
             if(idleMode.current==="toBreak" || idleMode.current==="visiting"){
               idleMode.current="resting";
-              workingUntil.current=now+randomBetween(12,38);
+              workingUntil.current=now+20;
             }else if(idleMode.current==="returning" || idleMode.current==="returningVisit"){
               idleMode.current="working";
               idleTargetRoom.current=null;
