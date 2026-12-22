@@ -211,3 +211,12 @@
 - Windows CI run #121 `51093529896` is running against the exact current HEAD. Do not claim green until frontend build, rustfmt and Windows Task Store tests pass.
 - New immutable checkpoint: `docs/checkpoints/2026-12-22-native-lifecycle-validation-pass2.md`, commit `1d21c1884e57c2a14eb060ebec7d0bbc702d5503`.
 - No merge, production deployment, bridge or 3D changes.
+
+
+## Validation retry — Native lifecycle formatting pass 3 (2026-12-22)
+- Current code HEAD: `5a99a7501d99091c5b9f811d1d11ddee9f285269`.
+- Active Draft PR #12: https://github.com/anhvanphongmaster/avp-ai-office/pull/12; base `feature/unified-control-plane-validation-base-v5`; do not merge.
+- PR #11 closed as superseded. Run #121 passed frontend build but failed rustfmt on two remaining `lib.rs` formatting differences; current HEAD applies those changes.
+- Windows CI runs #124 `51093809087` and #125 `51093818992` were both in progress for current HEAD. Verify exact-head results before claiming validation.
+- New immutable checkpoint: `docs/checkpoints/2026-12-22-native-lifecycle-validation-pass3.md`, commit `dd253ed126f35c05f3ce5b325a4621d3d9855139`.
+- No merge, deployment, bridge, or 3D scene changes.
