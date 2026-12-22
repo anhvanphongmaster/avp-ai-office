@@ -823,7 +823,7 @@ function MeteorStreams() {
 }
 
 
-function ShipCabin({ onComputerSelect }: { onComputerSelect: (station: number) => void }) {
+function ShipCabin({ onComputerSelect, showMachineLabels }: { onComputerSelect: (station: number) => void; showMachineLabels: boolean }) {
   const engineLights = useRef<THREE.Group>(null);
   useFrame(({ clock }) => {
     if (engineLights.current) {
@@ -906,7 +906,7 @@ function ShipCabin({ onComputerSelect }: { onComputerSelect: (station: number) =
       {[-8.8,8.8].map(z=><mesh key={z} position={[3.43,1.58,z]}><boxGeometry args={[0.2,3.18,0.18]}/><meshStandardMaterial color="#385d70" metalness={0.82}/></mesh>)}
       {/* Three forward-facing command stations, screens, keyboards and angular pilot chairs */}
       {[-5.55,0,5.55].map((z,i)=><group key={z} position={[0.72,0,z]}>
-        <Html position={[-0.25,2.1,0]} center distanceFactor={15} style={{pointerEvents:"none",whiteSpace:"nowrap"}}><span className="cockpit-machine-label"><i/>{["BOSS AI · CODE","MEDIA AI · VIDEO","CLIENT AI · MAIL / ZALO"][i]}</span></Html>
+        <Html visible={showMachineLabels} position={[-0.25,2.2,0]} center distanceFactor={9} style={{pointerEvents:"none",whiteSpace:"nowrap"}}><span className="cockpit-machine-label"><i/>{["BOSS AI · CODE","MEDIA AI · VIDEO","INBOX AI · CHECK"][i]}</span></Html>
         {/* Console desk with a thin surface and visible support frame. */}
         <mesh position={[-0.25,0.88,0]}><boxGeometry args={[1.78,0.13,2.42]}/><meshStandardMaterial color="#263f50" metalness={0.72} roughness={0.3}/></mesh>
         <mesh position={[-0.25,0.955,0]}><boxGeometry args={[1.58,0.018,2.18]}/><meshStandardMaterial color="#7896a2" metalness={0.55} roughness={0.35}/></mesh>
@@ -952,8 +952,8 @@ function ShipCabin({ onComputerSelect }: { onComputerSelect: (station: number) =
     </group>
     {/* Regression guard: removing this Html node previously made all Robot Html labels disappear.
         Keep it until the Drei Html overlay behavior is independently refactored and regression-tested. */}
-    <Html position={[-12.25, 2.55, 0]} center distanceFactor={22} zIndexRange={[15, 0]}>
-      <div style={{ color: "#8ce8df", fontSize: "10px", letterSpacing: "5px", fontWeight: 800, textShadow: "0 0 14px #3ccfc0" }}>AVP · DEEP SPACE OPERATIONS</div>
+    <Html visible={showMachineLabels} position={[-16.15, 3.02, 0]} center distanceFactor={24} zIndexRange={[15, 0]}>
+      <div style={{ color: "#8ce8df", fontSize: "8px", letterSpacing: "2px", fontWeight: 800, textShadow: "0 0 14px #3ccfc0" }}>AVP · COMMAND DECK</div>
     </Html>
     <group ref={engineLights}>
       {[-1, 1].map((side) => <mesh key={side} position={[17.8, 0.15, side * 6.65]}>
@@ -1012,7 +1012,7 @@ function Scene({ selected, onSelect, onBackground, dispatches, onDispatchComplet
     <ambientLight intensity={1.45} />
     <hemisphereLight args={["#d3f5ff", "#1b2930", 1.1]} />
     <directionalLight position={[10, 19, 10]} intensity={2.1} />
-    <ShipCabin onComputerSelect={onComputerSelect} />
+    <ShipCabin onComputerSelect={onComputerSelect} showMachineLabels={!compact} />
     <OfficeFloor />
     {departments.map((room) => <Room key={room.id} room={room} onSelect={() => onSelect(room.id)} />)}
     {agentQueues.map((tasks,index) => <HallCourier key={activeRobots[index]} index={index} color={departments[index].color} label={departments[index].title} warningCount={tasks.length} task={tasks[0] ? {to:tasks[0].to,key:tasks[0].key} : undefined} onComplete={(key) => onDispatchComplete([key])} />)}

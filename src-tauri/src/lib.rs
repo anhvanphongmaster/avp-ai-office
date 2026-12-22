@@ -2,6 +2,7 @@ use serde_json::{json, Value};
 use std::io::{BufRead, BufReader, Write};
 use std::process::{Child, ChildStdin, Command, Stdio};
 use std::sync::{Arc, Mutex};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::{env, fs, path::PathBuf};
 use tauri::{AppHandle, Emitter, State};
 
@@ -10,11 +11,12 @@ struct CodexBridge {
     stdin: Mutex<Option<ChildStdin>>,
     thread_id: Mutex<Option<String>>,
     latest_message: Arc<Mutex<Option<String>>>,
+    next_request_id: AtomicU64,
 }
 
 impl Default for CodexBridge {
     fn default() -> Self {
-        Self { child: Mutex::new(None), stdin: Mutex::new(None), thread_id: Mutex::new(None), latest_message: Arc::new(Mutex::new(None)) }
+        Self { child: Mutex::new(None), stdin: Mutex::new(None), thread_id: Mutex::new(None), latest_message: Arc::new(Mutex::new(None)), next_request_id: AtomicU64::new(2) }
     }
 }
 
@@ -114,7 +116,8 @@ fn codex_send_prompt(prompt: String, bridge: State<'_, CodexBridge>) -> Result<(
     if prompt.trim().is_empty() { return Err("Prompt đang trống".into()); }
     let mut stdin = bridge.stdin.lock().map_err(|e| e.to_string())?;
     let stdin = stdin.as_mut().ok_or("Kênh gửi tới Codex chưa sẵn sàng")?;
-    send(stdin, json!({"method":"turn/start","id":2,"params":{"threadId":thread_id,"input":[{"type":"text","text":prompt}]}}))
+    let request_id = bridge.next_request_id.fetch_add(1, Ordering::Relaxed);
+    send(stdin, json!({"method":"turn/start","id":request_id,"params":{"threadId":thread_id,"input":[{"type":"text","text":prompt}]}}))
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]

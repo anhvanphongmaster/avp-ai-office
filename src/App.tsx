@@ -30,8 +30,7 @@ const agentNames = ["Research & Intelligence","Planner & Content","Production St
 const agentsMentioned = (text:string) => agentNames.filter((name)=>text.toLocaleLowerCase().includes(name.toLocaleLowerCase()));
 const workflowPresets = [
   { id:"video", label:"VIDEO NGẮN · 5 GIÂY", prompt:"Chạy quy trình sản xuất một video dọc 5 giây. Chủ đề: [điền chủ đề].\n\nCác bước bắt buộc: (1) kiểm tra CapCut, FFmpeg và công cụ tạo voice thực sự có trên máy; (2) chốt thông điệp, viết voice 5 giây và storyboard theo từng giây; (3) nếu có footage/asset và công cụ phù hợp thì dựng, xuất MP4 1080×1920 vào thư mục đầu ra AVP; nếu thiếu thì tạo brief, shot list, voice và project assets có thể dùng tiếp; (4) mở QC kiểm tra độ dài, khung hình, âm thanh và nội dung. Không được nói đã quay cảnh thật, dùng ElevenLabs hay xuất CapCut nếu chưa thực sự làm. Ghi rõ file đầu ra và bước bị chặn." },
-  { id:"mail", label:"KIỂM TRA EMAIL", prompt:"Nếu Boss đã đính kèm .eml/.txt/.json thì phân tích trực tiếp nội dung đó; nếu không, kiểm tra email mới/hợp tác/đơn hàng qua connector email local đã cấu hình. Chỉ đọc, phân loại người gửi, mục đích, hạn phản hồi và thông tin còn thiếu; soạn bản nháp trả lời phù hợp nhưng tuyệt đối không gửi. Nếu app-server không có connector hoặc không tìm được email export do Boss cung cấp, dừng và báo chính xác nguồn/kết nối cần thiết; không đọc dữ liệu đăng nhập thô và không bịa email." },
-  { id:"zalo", label:"KIỂM TRA ZALO", prompt:"Nếu Boss đã đính kèm nội dung chat .txt/.json thì phân tích trực tiếp; nếu không, kiểm tra tin nhắn Zalo mới từ khách hàng qua connector local đã cấu hình. Phân biệt hỏi đáp, đơn hàng, hỗ trợ dự án và hợp tác; trích thông tin, điều còn thiếu, đề xuất bước tiếp theo. Không tự nhắn lại, nhận đơn, hoặc cam kết với khách. Nếu Zalo local UI/connector không truy cập được, dừng và báo rõ; có thể phân tích nội dung chat Boss dán kèm trong yêu cầu." }
+  { id:"inbox", label:"INBOX · KIỂM TRA EMAIL + ZALO", prompt:"Chạy một quy trình duy nhất: kiểm tra và phân loại tin đến từ email và Zalo. Đọc các file .eml/.txt/.json hoặc nội dung chat Boss đã đính kèm; nếu có connector local đã cấu hình thì kiểm tra tin mới từ đó. Tách kết quả theo kênh, phân loại hợp tác/đơn hàng/hỗ trợ/hỏi đáp, nêu người gửi, yêu cầu, hạn, dữ liệu còn thiếu và bước tiếp theo. Soạn nháp phản hồi nếu cần nhưng tuyệt đối không gửi, không nhận đơn và không cam kết. Nếu không có nội dung đính kèm và connector không truy cập được thì báo rõ nguồn cần kết nối; không bịa dữ liệu." }
 ];
 
 
@@ -43,6 +42,9 @@ export default function App() {
   const [agentBrain, setAgentBrain] = useState<AgentBrain>(() => { try { return JSON.parse(window.localStorage.getItem("avp-agent-brain-v1") || "{}") as AgentBrain; } catch { return {} as AgentBrain; } });
   const [codexThread, setCodexThread] = useState<string | null>(null);
   const [codexBusy, setCodexBusy] = useState(false);
+  const [codexTurnActive, setCodexTurnActive] = useState(false);
+  const [codexConversation, setCodexConversation] = useState<{role:"you"|"codex";text:string;at:string}[]>([]);
+  const [followupDraft, setFollowupDraft] = useState("");
   const [codexError, setCodexError] = useState("");
   const [lastCodexEvent, setLastCodexEvent] = useState("");
   const [page, setPage] = useState<"office" | "reports" | "knowledge">("office");
@@ -98,6 +100,7 @@ export default function App() {
     if(!head || head.mode!=="codex" || head.status!=="queued" || !codexThread || codexSendingTaskId) return;
     setCodexSendingTaskId(head.id);
     setCodexBusy(true);
+    setCodexTurnActive(true);
     setCodexError("");
     const codexPrompt = [
       "BỐI CẢNH VẬN HÀNH AVP AI OFFICE",
@@ -117,6 +120,7 @@ export default function App() {
     void invoke("codex_send_prompt",{prompt:codexPrompt}).then(()=>{
       setLastCodexEvent("Codex đã nhận nhiệm vụ: "+head.title);
     }).catch((error)=>{
+      setCodexTurnActive(false);
       setTasks((current)=>current.map((task)=>task.id===head.id?{...task,status:"failed"}:task));
       setTaskError(String(error));
     }).finally(()=>{setCodexSendingTaskId(null);setCodexBusy(false);});
@@ -136,6 +140,7 @@ export default function App() {
     }
     const task:BossTask={id:`task-${Date.now()}-${Math.random().toString(36).slice(2,7)}`,title:taskTitleFromPrompt(prompt),prompt,mode:"codex",status:"queued",priority:false,createdAt:new Date().toISOString(),progress:0,summary:taskSummaryFromPrompt(prompt)};
     setTasks((current)=>[...current,task]);
+    setCodexConversation((current)=>[...current,{role:"you" as const,text:prompt,at:new Date().toISOString()}].slice(-20));
     setBroadcastKey(Date.now());
     const receivedAt = new Date().toISOString();
     setAgentBrain((brain) => Object.fromEntries(departments.map((room) => [room.id, [...(brain[room.id] ?? []), { id:`signal-${task.id}-${room.id}`, taskId:task.id, taskTitle:task.title, content:`BOSS BROADCAST · CHỈ ĐÁNH GIÁ MỨC ĐỘ LIÊN QUAN, CHƯA PHẢI LỆNH TRIỂN KHAI.\n${task.prompt}`, kind:"signal" as const, priority:false, createdAt:receivedAt }].slice(-100)])) as AgentBrain);
@@ -184,7 +189,7 @@ export default function App() {
     });
     void listen<Record<string, unknown>>("codex://event", (event) => {
       const p = event.payload;
-      if (p.id === 2) {
+      if (typeof p.id === "number" && p.id >= 2) {
         if (p.error) setCodexError(`Codex từ chối lượt: ${JSON.stringify(p.error)}`);
         else setLastCodexEvent("Codex đã xác nhận nhận lượt làm việc.");
       } else if (p.method === "item/agentMessage/delta") {
@@ -195,6 +200,7 @@ export default function App() {
         const item = params?.item as Record<string, unknown> | undefined;
         if (item?.type === "agentMessage" && typeof item.text === "string") setLastCodexEvent(`Codex: ${item.text}`);
       } else if (p.method === "turn/completed") {
+        setCodexTurnActive(false);
         const params = p.params as Record<string, unknown> | undefined;
         const turn = params?.turn as Record<string, unknown> | undefined;
         const items = Array.isArray(turn?.items) ? turn.items as Record<string, unknown>[] : [];
@@ -202,6 +208,7 @@ export default function App() {
         const turnStatus = String(turn?.status ?? "completed");
         setLastCodexEvent(answer ? `Codex: ${answer.text}` : `Codex kết thúc lượt: ${turnStatus}`);
         const finalText=typeof answer?.text==="string"?answer.text:"";
+        setCodexConversation((current)=>[...current,{role:"codex" as const,text:finalText||`Codex kết thúc lượt với trạng thái ${turnStatus}.`,at:new Date().toISOString()}].slice(-20));
         setTasks((current)=>current.map((task)=>{
           if(task.mode!=="codex" || task.status!=="running") return task;
           if(turnStatus==="completed" || turnStatus==="complete") return {...task,status:"completed",completedAt:new Date().toISOString(),progress:6,bossAnalysis:finalText,selectedAgents:agentsMentioned(extractSection(finalText,"AGENT ĐƯỢC CHỌN")),workflowPlan:extractSection(finalText,"THỨ TỰ CÔNG VIỆC / PHỤ THUỘC")};
@@ -227,6 +234,19 @@ export default function App() {
       setCodexThread(await invoke<string>("codex_connect"));
     } catch (error) { setCodexError(String(error)); }
     finally { setCodexBusy(false); }
+  };
+  const sendFollowup = async () => {
+    const message=followupDraft.trim();
+    if(!message) return;
+    if(!codexThread){setCodexError("Chưa kết nối Codex.");return;}
+    if(codexTurnActive||activeTasks.length){setCodexError("Đợi lượt Codex hiện tại hoàn tất rồi gửi yêu cầu tiếp theo.");return;}
+    setCodexBusy(true);setCodexTurnActive(true);setCodexError("");
+    try{
+      await invoke("codex_send_prompt",{prompt:`TIẾP TỤC HỘI THOẠI / CÔNG VIỆC AVP VỪA XỬ LÝ. Dùng ngữ cảnh và đầu ra của các lượt trước trong cùng phiên Codex. Thực hiện yêu cầu tiếp theo dưới đây; tiếp tục làm trong workspace, báo rõ việc đã làm và bằng chứng.\n\nYÊU CẦU TIẾP THEO:\n${message}`});
+      setCodexConversation((current)=>[...current,{role:"you" as const,text:message,at:new Date().toISOString()}].slice(-20));
+      setFollowupDraft("");
+    }catch(error){setCodexTurnActive(false);setCodexError(String(error));}
+    finally{setCodexBusy(false);}
   };
   const attachLocalSources = async (event:ChangeEvent<HTMLInputElement>) => {
     const files=Array.from(event.target.files ?? []);
@@ -371,13 +391,14 @@ export default function App() {
       {compact && page === "office" && <section className="compact-dashboard" aria-label="Dashboard quản trị"><div className="compact-dashboard-heading"><span>AVP · OPERATIONS</span><strong>Dashboard văn phòng</strong><small>Không gian quản trị · Agent vẫn hoạt động nền</small></div><article><small>AGENT</small><b>{departments.length.toString().padStart(2, "0")}</b><span>Được khai báo trong hệ thống</span></article><article><small>ĐIỀU PHỐI</small><b>01</b><span>BOSS trung tâm</span></article><article><small>KHU VỰC</small><b>06</b><span>Phòng ban</span></article><article><small>KẾT NỐI</small><b>{codexThread ? "ON" : "LOCAL"}</b><span>{codexThread ? "Codex đã kết nối" : "Chưa kết nối Codex"}</span></article></section>}
       {page !== "office" && <ReportsWorkspace page={page} />}
       {computerStage === "screen" && computer !== null && <section className="terminal-screen" role="dialog" aria-modal="true" aria-label={`Máy trạm ${computer+1}`}>
-        <header className="terminal-top"><div className="terminal-brand"><b>AVP</b><span>AI OFFICE <small>COCKPIT WORKSTATION 0{computer+1}</small></span></div><div className="terminal-head-title">{["BOSS AI · CODE","MEDIA AI · VIDEO","CLIENT AI · EMAIL / ZALO"][computer]}</div><div className={`terminal-head-right ${codexThread?"":"offline"}`}><i/> {codexThread?"CODEX · ĐÃ KẾT NỐI":"CODEX · CHƯA KẾT NỐI"}<button onClick={()=>setComputerStage("returning")} aria-label="Thu màn hình và quay lại buồng lái">↙ QUAY LẠI</button></div></header>
-        <div className="terminal-workspace"><div className="terminal-workspace-heading"><span>ĐIỀU KHIỂN MÁY TRẠM</span><h2>{["Giao nhiệm vụ trực tiếp cho Codex","Chuẩn bị và sản xuất video","Kiểm tra email và tin nhắn Zalo"][computer]}</h2><p>{["Nhập việc cần làm. Codex sẽ xử lý trên workspace AVP đã cấu hình.","Chọn quy trình video. Codex sẽ kiểm tra công cụ local và báo rõ phần nào thực thi được.","Nạp nội dung email/chat đã xuất để phân tích cùng Codex. Chưa có quyền tự quét inbox/Zalo."][computer]}</p></div>
-          {computer!==0&&<div className="terminal-workflow-buttons">{workflowPresets.filter((workflow)=>computer===1?workflow.id==="video":workflow.id==="mail"||workflow.id==="zalo").map((workflow)=><button key={workflow.id} onClick={()=>setTaskDraft(workflow.prompt)}>{workflow.label}</button>)}</div>}
+        <header className="terminal-top"><div className="terminal-brand"><b>AVP</b><span>AI OFFICE <small>COCKPIT WORKSTATION 0{computer+1}</small></span></div><div className="terminal-head-title">{["BOSS AI · CODE","MEDIA AI · VIDEO","INBOX AI · CHECK"][computer]}</div><div className={`terminal-head-right ${codexThread?"":"offline"}`}><i/> {codexThread?"CODEX · ĐÃ KẾT NỐI":"CODEX · CHƯA KẾT NỐI"}<button onClick={()=>setComputerStage("returning")} aria-label="Thu màn hình và quay lại buồng lái">↙ QUAY LẠI</button></div></header>
+        <div className="terminal-workspace"><div className="terminal-workspace-heading"><span>MÁY TRẠM 0{computer+1} · { ["LẬP TRÌNH / ĐIỀU PHỐI","SẢN XUẤT VIDEO","KIỂM TRA HỘP THƯ"][computer] }</span><h2>{["Giao nhiệm vụ trực tiếp cho Codex","Chuẩn bị và sản xuất video","Kiểm tra và phân loại tin đến"][computer]}</h2><p>{["Nhập việc cần làm. Codex sẽ xử lý trên workspace AVP đã cấu hình.","Một nhiệm vụ: chuẩn bị và sản xuất video. Codex kiểm tra công cụ local rồi báo rõ phần nào thực thi được.","Một nhiệm vụ: kiểm tra và phân loại email/Zalo đến. Nạp nội dung đã xuất để phân tích; chưa có quyền tự quét inbox."][computer]}</p></div>
+          {computer===1&&<div className="terminal-workflow-buttons">{workflowPresets.filter((workflow)=>workflow.id==="video").map((workflow)=><button key={workflow.id} onClick={()=>setTaskDraft(workflow.prompt)}>{workflow.label}</button>)}</div>}{computer===2&&<div className="terminal-workflow-buttons">{workflowPresets.filter((workflow)=>workflow.id==="inbox").map((workflow)=><button key={workflow.id} onClick={()=>setTaskDraft(workflow.prompt)}>{workflow.label}</button>)}</div>}
           <textarea className="terminal-task-input" value={taskDraft} onChange={event=>setTaskDraft(event.target.value)} placeholder={computer===0?"Mô tả nhiệm vụ cho Codex…":computer===1?"Chọn quy trình Video hoặc nhập yêu cầu sản xuất…":"Chọn Email/Zalo, dán nội dung hoặc đính kèm file đã xuất…"}/>
           <label className="terminal-attach">ĐÍNH KÈM TỆP EMAIL / CHAT (.eml, .txt, .json)<input type="file" accept=".eml,.txt,.json,.md,text/plain,application/json,message/rfc822" multiple onChange={attachLocalSources}/></label>
           <div className="terminal-workspace-actions"><span className={codexThread?"connected":""}><i/> {codexThread?"GIAO VIỆC TỚI CODEX THẬT":"ĐANG CHỜ KẾT NỐI CODEX"}</span><button onClick={connectCodex} disabled={codexBusy}>{codexBusy?"ĐANG NỐI…":"KẾT NỐI LẠI"}</button><button className="terminal-send-task" onClick={addBossTask} disabled={codexBusy||!taskDraft.trim()}>{codexBusy?"ĐANG GỬI…":"GIAO VIỆC ↗"}</button></div>
           {activeTasks.length>0&&<div className="terminal-active-queue"><b>HÀNG ĐỢI CODEX</b>{activeTasks.map((task)=> <article key={task.id}><span>{task.title}</span><small>{task.status==="running"?"CODEX ĐANG XỬ LÝ":"CHỜ LƯỢT CODEX"}</small></article>)}</div>}
+          <section className="terminal-followup"><div className="terminal-followup-title"><b>HỘI THOẠI CODEX</b><span>{codexTurnActive?"CODEX ĐANG XỬ LÝ…":"CÓ THỂ GỬI YÊU CẦU TIẾP"}</span></div><div className="terminal-conversation">{codexConversation.length===0?<p>Phản hồi của Codex và các yêu cầu tiếp theo sẽ hiện ở đây.</p>:codexConversation.slice(-8).map((item,index)=><article className={item.role} key={`${item.at}-${index}`}><small>{item.role==="you"?"BẠN":"CODEX"} · {new Date(item.at).toLocaleTimeString("vi-VN",{hour12:false})}</small><pre>{item.text}</pre></article>)}</div><div className="terminal-followup-compose"><textarea value={followupDraft} onChange={event=>setFollowupDraft(event.target.value)} placeholder="Ra lệnh tiếp cho Codex… ví dụ: sửa phần này theo nhận xét trên"/><button onClick={sendFollowup} disabled={!followupDraft.trim()||codexTurnActive||activeTasks.length>0||codexBusy}>{codexTurnActive||activeTasks.length>0?"ĐỢI CODEX TRẢ LỜI…":"GỬI LỆNH TIẾP ↗"}</button></div></section>
         </div>
         <footer className="terminal-footer">AVP AI OFFICE · WORKSTATION 0{computer+1}<span>{computer===2?"CHỈ PHÂN TÍCH NGUỒN ĐƯỢC CUNG CẤP · KHÔNG TỰ GỬI":"CODEX APP-SERVER LOCAL"}</span></footer>
       </section>}
