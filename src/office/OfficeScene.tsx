@@ -1670,9 +1670,9 @@ function Scene({ selected, onSelect, onBackground, dispatches, onDispatchComplet
   return <Canvas
     // Keep the 3D office responsive on integrated GPUs and laptop displays.
     shadows={false}
-    dpr={[0.72, 1.08]}
+    dpr={[1, 1.2]}
     camera={{ position: [20, 21, 23], fov: 38, near: 0.1, far: 260 }}
-    gl={{ antialias: false, powerPreference: "high-performance", toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: 1.08 }}
+    gl={{ antialias: true, powerPreference: "high-performance", toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: 1.08 }}
     onPointerMissed={onBackground}
   >
     <color attach="background" args={["#020812"]} />
@@ -1722,7 +1722,7 @@ function CameraRig({ selected, compact, computerFocus, onComputerFocusComplete, 
     }
     returnArrived.current = false;
     if (compact) {
-      destination.current.set(40, 43, 47);
+      destination.current.set(25, 26, 29);
       target.current.set(0, 0, 0);
       return;
     }
