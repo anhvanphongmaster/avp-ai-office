@@ -1,70 +1,73 @@
 # AVP AI OFFICE — Project Handoff
 
-> **Mandatory entry point for every new ChatGPT/Codex session.** Read this file, then inspect the latest checkpoint and verify the live GitHub branch/CI state before editing code. This file is a pointer and summary; GitHub history and checkpoint files are the audit record.
+> Mandatory entry point. Read this file, the latest checkpoint, and verify live branch/CI state before code changes. GitHub history and immutable checkpoints are the audit record.
 
 ## Project identity
 - Repository: https://github.com/anhvanphongmaster/avp-ai-office
 - Production web: https://anhvanphongmaster.github.io/avp-ai-office/
 - Default branch: `main`
-- Repository remains public by user decision. Do not propose making it private as a prerequisite.
-- Preserve the existing 3D office layout, room geometry, camera, agent positions/scales and movement unless the user explicitly requests a change.
+- Repository remains public by user decision.
+- Preserve the existing 3D office layout, room geometry, camera, agent positions/scales and movement unless explicitly requested.
 
 ## Operating rules
-1. Before any code change, fetch this file, list/read the newest `docs/checkpoints/` entries, inspect the target branch HEAD and working tree/commit history where available, and check relevant CI.
-2. Do not infer that a prior chat's branch, commit or CI status is still current. Verify it live.
-3. Every implementation milestone gets a **new immutable file** under `docs/checkpoints/` using `YYYY-MM-DD-short-description.md`. Never overwrite or delete old checkpoints.
-4. After creating a checkpoint, update this handoff file with the latest checkpoint pointer, current branch/commit, CI state and next action.
-5. Record only verified facts. Distinguish implemented, built, tested, deployed and manually verified. Never call a change deployed just because it was committed.
-6. Keep risky implementation on a feature branch. Do not merge to `main` until required CI checks pass and the change has been reviewed.
-7. Before a commit, preserve a rollback reference (last known-good commit). Do not modify the production web or 3D scene outside the requested scope.
-8. If chat context is missing, this repository is the source of truth. Do not ask the user to repeat details already recorded here; recover them from these files first.
+1. Before code changes, read this file and latest checkpoint; verify target branch HEAD, history and relevant CI.
+2. Never assume prior branch/commit/CI state is current.
+3. Every implementation milestone gets a new immutable `docs/checkpoints/YYYY-MM-DD-short-description.md`; never overwrite old checkpoints.
+4. After a checkpoint, update this handoff with verified state and next action.
+5. Distinguish documented, implemented, built, tested, deployed and manually verified.
+6. Keep risky work on feature branches. Do not merge without review and required CI.
+7. Preserve a rollback reference. Do not change production web or 3D scene outside scope.
+8. Repository is source of truth; recover context from it rather than asking user to repeat known details.
 
-## Architecture decisions already agreed
-- Web: normal web experience only; Codex execution is blocked on Web.
-- Desktop: normal mode plus Codex mode.
-- Detect Web/Desktop automatically; enforcement must exist in native/backend dispatch, not merely hide a UI option.
-- No paid API fallback.
-- Desktop is the authoritative AI runtime. The phone is a remote control surface; it does not run Codex itself.
-- Phone control is intended through the private tailnet using Tailscale Serve to a loopback-only Desktop bridge. No Funnel, public port forwarding, public RDP, arbitrary shell endpoint, or direct exposure of Codex app-server.
-- Desktop may remain at home on power and home Wi-Fi. The phone must show offline when Desktop/bridge/runtime is unavailable; never fake task execution.
-- App-level device pairing/authentication and revocation are required in addition to tailnet membership.
-- SIWC / Sign in with ChatGPT was selected for evaluation, but eligibility/licensing must be checked before implementation. The DevKit's noncommercial license is a material restriction; do not assume business/employer/commercial use is permitted.
-- Existing Simulation is a simulation, not a real AI runtime. Do not represent it as real AI.
-- Desktop task recovery must mark interrupted work honestly; do not auto-resubmit potentially non-idempotent work without evidence/user approval.
+## Current approved two-PC hardware deployment (supersedes older topology for this setup)
+- **PC 2 — Lenovo 20Q1S3RK00:** primary AVP runtime and Codex machine. Screenshot-observed: Intel Core i5-8365U, 16 GB DDR4-2667, Intel UHD 620, Toshiba M.2 256 GB SSD (238 GB shown; 74 GB used), Windows 10. User says Codex is on this PC.
+- **PC 1 — ASUS K45VD:** restricted support worker. Screenshot-observed: Intel Core i5-3210M, 8 GB DDR3, NVIDIA GeForce 610M 2 GB + Intel HD 4000, PNY CS900 120 GB SSD (112 GB shown; 56 GB used), Windows 10.
+- Both PCs are at the same location and use the same Wi-Fi/router, per user.
+- These are screenshot-observed specifications, not performance benchmarks. Recheck Windows build/edition, free disk, thermals, network quality and Codex readiness before installation.
+- PC 2 is the **only** primary runtime/control plane and owns the only global task queue, priority, task IDs, cancellation, state transitions and final results. iPhone/Web connects only to PC 2.
+- PC 1 is a subordinate Support Worker for bounded deterministic tasks: file inventory/metadata, bounded CSV/Excel preprocessing and validation, non-secret log collection, image resize/thumbnail/compression, explicitly selected artifact/checkpoint backups, and lightweight health probes.
+- AI reasoning, Codex coding, final decisions, cross-agent orchestration and final approval remain on PC 2. PC 1 must not initially run another AI model/Codex or arbitrary shell jobs.
+- Start with one support job at a time and benchmark before increasing concurrency; this is a conservative rollout setting, not measured capacity.
+- Existing global maximum of 5 active tasks remains owned by PC 2. PC 1 child assignments do not add user-visible global tasks.
+- PC 1 offline must not stop PC 2's primary work. PC 2 offline means AVP task control/execution unavailable; PC 1 must not fail over or create a second queue.
+- No third PC. No public ingress, Funnel, port forwarding, public RDP, arbitrary shell/filesystem endpoint or raw Codex app-server proxy. Require private Tailscale, app-level pairing/auth, short-lived sessions, scoped authorization, replay protection and revocation. Never copy Codex credentials to PC 1.
+- Normal AI provider eligibility/licensing remains a separate hard gate; no paid API fallback. Existing Simulation is not a real AI runtime.
+- The older `docs/architecture/TWO-PC-NORMAL-COORDINATOR-CODEX-WORKER.md` is retained as immutable history and is superseded for this selected hardware deployment by `docs/architecture/TWO-PC-PRIMARY-COORDINATOR-SUPPORT-WORKER.md`.
+
+## Other established product constraints
+- Web: normal web experience only; Codex execution is blocked on Web at UI and native/backend dispatch.
+- Desktop: normal mode plus Codex mode, subject to actual runtime readiness.
+- Phone is a remote control surface; it does not run Codex.
+- SIWC / Sign in with ChatGPT was selected for evaluation, but eligibility/licensing must be checked; DevKit noncommercial license is a material restriction.
+- Task recovery must mark interrupted work honestly; do not auto-resubmit potentially non-idempotent work without evidence/user approval.
 
 ## Latest verified project state (2026-12-22)
-- Boss AI Core Normal/Codex mode alignment is on main: `d50b2fd98cfe25d5e0b84c0c058cd8de376de348`. Web shows Normal only; Desktop shows Normal + Codex; Normal submission remains blocked until an approved real runtime is integrated. This is a UI/guard change, not a completed Normal runtime. No Actions run was returned for this commit. See `docs/checkpoints/2026-12-22-boss-ai-core-normal-runtime.md`.
-- Phone Control UI branch: `feature/phone-control-ui`, latest commit `e81236a28b990903a3a38cc65428f17a2f2c5b43`; CI PASS: https://github.com/anhvanphongmaster/avp-ai-office/actions/runs/51033503701. Draft PR #2 is open: https://github.com/anhvanphongmaster/avp-ai-office/pull/2. Web-side mobile control UI/client builds successfully, but Desktop bridge/pairing server and actual device connectivity are not implemented. See `docs/checkpoints/2026-12-22-phone-control-ui-pr.md`.
-- Production web baseline checkpoint: `docs/checkpoints/2026-12-22-full-web-baseline.md`, baseline commit `991d8ddb701151586502343243403b65f9232a3a`.
-- Current implementation branch: `feature/desktop-task-store-phase1`.
-- Latest code commit on feature branch: `219c18a5f59efb8e360222d11b389e5eff63a61a` (latest feature-branch documentation/contract commit: `30d0208f973a54f54dd624109c865ad9fae72d68`).
-- Latest checked CI run: https://github.com/anhvanphongmaster/avp-ai-office/actions/runs/51030576415
-  - Frontend dependency install: passed.
-  - Frontend build: passed.
-  - Rust formatting: passed.
-  - Windows Rust task-store tests: passed.
-  - Phase 1 has passed CI, but code review and real Windows laptop migration/recovery verification remain pending. Do not merge yet.
-- Phase 1 implementation is a native Desktop task snapshot store with Windows DPAPI, validation/recovery and React integration; it is not yet the final backend-owned scheduler.
-- No authenticated phone bridge/task API has been implemented. The existing connectivity POC is read-only health-check only.
-- Existing project docs:
-  - `docs/AI-RUNTIME-ARCHITECTURE.md`
-  - `docs/MOBILE-DESKTOP-BRIDGE-CONTRACT.md`
-  - `docs/DESKTOP-TASK-SERVICE-PHASE1.md`
-  - `docs/PHONE-DESKTOP-CONNECTIVITY-POC.md`
+- Production/main remains unchanged by the shared-load architecture documentation.
+- Existing Boss AI Core UI alignment on main: `d50b2fd98cfe25d5e0b84c0c058cd8de376de348`; this is not a completed Normal runtime.
+- Phone Control UI branch: `feature/phone-control-ui`, commit `e81236a28b990903a3a38cc65428f17a2f2c5b43`; CI PASS run https://github.com/anhvanphongmaster/avp-ai-office/actions/runs/51033503701; draft PR #2 open. Desktop bridge/pairing and actual connectivity remain unimplemented.
+- Task Store Phase 1 branch: `feature/desktop-task-store-phase1`; code commit `219c18a5f59efb8e360222d11b389e5eff63a61a`; CI PASS run https://github.com/anhvanphongmaster/avp-ai-office/actions/runs/51030576415. Review and real Windows migration/recovery verification remain pending; do not merge yet.
+- Phase 1 is a native Desktop snapshot store with Windows DPAPI, validation/recovery and React integration; it is not yet the final backend-owned scheduler.
+- The Phase 2 task-service contract is design-only on its own feature branch; audit its live location/branch before relying on it.
+- No authenticated phone bridge, PC-to-PC support-worker bridge, pairing/session service, delegation, or real dual-PC execution is implemented.
+- New shared-load architecture branch: `feature/two-pc-shared-load`.
+- Architecture document commit: `b4bf6fb1d9fd996225cf58cebf4620c9d106ca0d`.
+- Shared-load checkpoint commit: `803a777fb83c98859a5b6906089ba08ed4270b73`.
+- CI for the shared-load docs branch has not been run/verified. No application code or production deployment changed.
 
 ## Current next action
-1. Resolve the approved Normal AI runtime and licensing/authorization basis before integrating any provider. SIWC DevKit's noncommercial license is a hard gate; no paid API fallback.
-2. Define a provider-neutral Rust runtime/status contract, then move task queue dispatch and state transitions into the Desktop-owned durable task service. Integrate/test Codex on Desktop first.
-3. Keep Web Normal routed only through the authenticated Desktop bridge; keep Codex blocked in Web at both UI and native dispatch layers.
-4. Continue the phone-first path: authenticated read-only health/state endpoints and Desktop-side pairing approval/session lifecycle on a feature branch. Do not enable remote task mutations until native task service and security tests pass.
-5. When the home laptop becomes available, validate Tailscale auto-start, loopback bridge, Tailscale Serve HTTPS and iPhone Safari pairing. No real connection is currently verified.
-6. Review Phase 1 DPAPI/recovery/migration and Phase 2 service design before merging Desktop changes. Create a new immutable checkpoint after each milestone.
+1. Audit Task Store Phase 1 code and the Phase 2 contract against the selected topology: PC 2 must own one durable authoritative task service.
+2. Identify required changes to keep task state on PC 2 and represent PC 1 support work as child assignments.
+3. Define the typed support-worker protocol and security tests before implementing remote mutations.
+4. Implement the narrow PC 1 worker only after native task ownership and validation boundaries are sound.
+5. Add authenticated PC 2 Web/iPhone bridge and private Tailscale routing only after security tests pass.
+6. Validate online/offline, restart, duplicate delivery, cancellation, revocation, workspace escape denial, backup/restore and measured PC 1 resource limits on actual laptops.
+7. Resolve Normal runtime provider eligibility/licensing before integrating any provider.
 
 ## Latest checkpoint
+- Two-PC shared-load topology: `docs/checkpoints/2026-12-22-two-pc-shared-load.md`
+- Previous two-PC topology (historical): `docs/checkpoints/2026-12-22-two-pc-runtime-topology.md`
 - Boss AI Core Normal Runtime: `docs/checkpoints/2026-12-22-boss-ai-core-normal-runtime.md`
 - Phone Control UI PR: `docs/checkpoints/2026-12-22-phone-control-ui-pr.md`
-- Phone Control UI initial checkpoint: `docs/checkpoints/2026-12-22-phone-control-ui.md`
 - Task Service Phase 2 contract: `docs/checkpoints/2026-12-22-task-service-phase2-contract.md`
 - Task Store Phase 1 CI pass: `docs/checkpoints/2026-12-22-task-store-phase1-ci-pass.md`
-- Handoff protocol checkpoint: `docs/checkpoints/2026-12-22-handoff-protocol.md`
 - Checkpoint template: `docs/checkpoints/CHECKPOINT-TEMPLATE.md`
