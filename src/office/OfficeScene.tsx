@@ -7,6 +7,7 @@ export type RoomId = "content" | "media" | "social" | "customer" | "research" | 
 export type AreaId = RoomId | "ceo" | "lounge" | null;
 export type CleaningJob = { cycleKey:number; agent:RoomId; phase:"pickup"|"sweeping"|"returning"; zoneIndex:number };
 export type CleaningEvent = { cycleKey:number; agent:RoomId; type:"picked"|"zone-complete"|"returned"|"interrupted-return"; zoneIndex?:number };
+export type NavigationEvent = { agent:RoomId; reason:string; from:[number,number,number]; to:[number,number,number] };
 
 export const departments = [
   { id: "research" as const, title: "Research & Intelligence", color: "#85aeb9", locked: false, position: [-6.6, 0, -5.15] as [number, number, number], side: "north" as const },
@@ -629,7 +630,7 @@ const navSegmentClear=(a:THREE.Vector3,b:THREE.Vector3)=>{
 };
 function findOfficePath(from:THREE.Vector3,to:THREE.Vector3){
   const startIndex=nearestWalkable(from),goalIndex=nearestWalkable(to);
-  if(startIndex<0||goalIndex<0){console.warn("[AVP NAV] Start or goal is outside the walkable map.",{from:from.toArray(),to:to.toArray()});return [from.clone()];}
+  if(startIndex<0||goalIndex<0){console.warn("[AVP NAV] Start or goal is outside the walkable map.",{from:from.toArray(),to:to.toArray()});return [];}
   const total=NAV_COLS*NAV_ROWS;
   const gScore=new Float64Array(total);gScore.fill(Infinity);
   const cameFrom=new Int32Array(total);cameFrom.fill(-1);
@@ -677,7 +678,7 @@ function findOfficePath(from:THREE.Vector3,to:THREE.Vector3){
       cameFrom[next]=current;gScore[next]=tentative;fScore[next]=tentative+heuristic(next,goalIndex);push(next);
     }
   }
-  if(!found){console.warn("[AVP NAV] No collision-free route was found.",{from:from.toArray(),to:to.toArray()});return [from.clone()];}
+  if(!found){console.warn("[AVP NAV] No collision-free route was found.",{from:from.toArray(),to:to.toArray()});return [];}
   const cells:number[]=[];
   for(let cursor=goalIndex;cursor!==-1;cursor=cameFrom[cursor]){cells.push(cursor);if(cursor===startIndex)break;}
   cells.reverse();
@@ -693,13 +694,22 @@ function findOfficePath(from:THREE.Vector3,to:THREE.Vector3){
   const end=to.clone();end.y=.16;
   if(smooth.length>0&&!navSegmentClear(start,smooth[0])){
     console.warn("[AVP NAV] Start connector intersects an obstacle.",{from:from.toArray(),first:smooth[0].toArray()});
-    return [from.clone()];
+    return [];
+  }
+  if(navBlocked(end.x,end.z)){
+    console.warn("[AVP NAV] Destination lies inside an obstacle.",{to:to.toArray()});
+    return [];
   }
   const points=[start,...smooth.filter(p=>p.distanceTo(start)>.18)];
   const last=points[points.length-1];
-  if(navSegmentClear(last,end)&&last.distanceTo(end)>.12)points.push(end);
-  else if(last.distanceTo(end)>.12)points.push(raw[raw.length-1]);
-  return points.length>1?points:[start,end];
+  if(last.distanceTo(end)>.12){
+    if(!navSegmentClear(last,end)){
+      console.warn("[AVP NAV] Destination connector intersects an obstacle.",{last:last.toArray(),to:end.toArray()});
+      return [];
+    }
+    points.push(end);
+  }
+  return points.length>1?points:(start.distanceTo(end)<=.08?[start,end]:[]);
 }
 const roomHome=(room:(typeof departments)[number])=>new THREE.Vector3(
   room.position[0]-.45,.16,room.position[2]+(room.side==="north"?1.55:-1.55)
