@@ -332,14 +332,17 @@ fn interrupt_codex_turn(
     task_id: &str,
     bridge: &CodexBridge,
 ) -> Result<(), String> {
-    let active = bridge
-        .active_turn
-        .lock()
-        .map_err(|_| "Không đọc được Codex turn đang hoạt động.")?;
+    let (active_task_id, active_turn_id) = {
+        let active = bridge
+            .active_turn
+            .lock()
+            .map_err(|_| "Không đọc được Codex turn đang hoạt động.")?;
+        (active.task_id.clone(), active.turn_id.clone())
+    };
     let turn_id = correlated_turn_id(
         task_id,
-        active.task_id.as_deref(),
-        active.turn_id.as_deref(),
+        active_task_id.as_deref(),
+        active_turn_id.as_deref(),
     )?;
     let thread_id = bridge
         .thread_id
