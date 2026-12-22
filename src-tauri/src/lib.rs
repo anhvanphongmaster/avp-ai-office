@@ -178,9 +178,7 @@ fn codex_connect(app: AppHandle, bridge: State<'_, CodexBridge>) -> Result<Strin
                 let is_turn_start_error = event.get("id").and_then(Value::as_u64) == Some(2)
                     && event.get("error").is_some();
                 if is_turn_started {
-                    if let Some(turn_id) = event
-                        .pointer("/params/turn/id")
-                        .and_then(Value::as_str)
+                    if let Some(turn_id) = event.pointer("/params/turn/id").and_then(Value::as_str)
                     {
                         if let Ok(mut active) = active_turn.lock() {
                             active.turn_id = Some(turn_id.to_string());
@@ -323,15 +321,13 @@ fn correlated_turn_id(
     if active_task_id != Some(requested_task_id) {
         return Err("Từ chối ngắt: task yêu cầu không khớp task Codex đang hoạt động.".into());
     }
-    active_turn_id
-        .map(str::to_string)
-        .ok_or("Codex chưa xác nhận turn ID; task vẫn ở trạng thái cancel_requested. Hãy thử lại sau.".into())
+    active_turn_id.map(str::to_string).ok_or(
+        "Codex chưa xác nhận turn ID; task vẫn ở trạng thái cancel_requested. Hãy thử lại sau."
+            .into(),
+    )
 }
 
-fn interrupt_codex_turn(
-    task_id: &str,
-    bridge: &CodexBridge,
-) -> Result<(), String> {
+fn interrupt_codex_turn(task_id: &str, bridge: &CodexBridge) -> Result<(), String> {
     let (active_task_id, active_turn_id) = {
         let active = bridge
             .active_turn
@@ -450,11 +446,8 @@ mod interrupt_tests {
 
     #[test]
     fn interrupt_rejects_a_different_active_task() {
-        let result = correlated_turn_id(
-            "task-requested",
-            Some("task-current"),
-            Some("turn-current"),
-        );
+        let result =
+            correlated_turn_id("task-requested", Some("task-current"), Some("turn-current"));
         assert!(result.is_err());
     }
 
@@ -462,8 +455,7 @@ mod interrupt_tests {
     fn interrupt_requires_a_confirmed_turn_for_the_matching_task() {
         assert!(correlated_turn_id("task-current", Some("task-current"), None).is_err());
         assert_eq!(
-            correlated_turn_id("task-current", Some("task-current"), Some("turn-current"))
-                .unwrap(),
+            correlated_turn_id("task-current", Some("task-current"), Some("turn-current")).unwrap(),
             "turn-current"
         );
     }
