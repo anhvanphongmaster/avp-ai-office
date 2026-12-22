@@ -247,3 +247,13 @@
 - Correlated interrupt design: task ID and turn ID share one atomic state; interrupt uses exact pair; final status comes from turn/completed; no thread-wide fallback.
 - Next: validate exact HEAD, then native task creation intent with native-generated ID/time and persistent idempotency.
 - No merge, production deployment, Tailscale Serve/Funnel, Supabase replication, PC failover or 3D changes.
+
+
+## Validation retry — Correlated Codex interrupt, rustfmt pass 2 (2026-12-22)
+- Current exact code HEAD: `e481314e6af7633008643076655137b1615667b4`.
+- Draft PR #12 remains open/unmerged; validation base now `feature/unified-control-plane-validation-base-v7`.
+- Run #138 on previous HEAD `ff4ecff43f4b66904c141cc14bca44a27ee0aaac` passed frontend build but failed rustfmt on import order and one response-pointer layout. Exact reported changes applied in current HEAD.
+- Windows CI run #140 `51095352643` is the first validation for exact current HEAD; pending. Do not claim green until frontend, rustfmt and Rust tests pass.
+- New immutable checkpoint: `docs/checkpoints/2026-12-22-correlated-codex-interrupt-rustfmt-pass2.md`, commit `ba103564397c5bab3f83e93b772c9991b2f066f9`.
+- Correlated interrupt remains exact-task/exact-turn only; no thread-wide fallback.
+- Next: verify #140, then replace full-record renderer task creation with native-generated identity/time and idempotency.
