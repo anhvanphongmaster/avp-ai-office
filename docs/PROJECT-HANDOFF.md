@@ -60,6 +60,15 @@
 5. When the home laptop becomes available, validate Tailscale auto-start, loopback bridge, Tailscale Serve HTTPS and iPhone Safari pairing. No real connection is currently verified.
 6. Review Phase 1 DPAPI/recovery/migration and Phase 2 service design before merging Desktop changes. Create a new immutable checkpoint after each milestone.
 
+## Boss Core in-place capacity UI — 2026-12-22
+- Feature branch: `feature/boss-core-capacity-ui`.
+- Latest implementation/checkpoint commit before handoff update: `bb84348c67bfd4f7e5d915b8f9b1a6e162604eaa` (checkpoint file: `docs/checkpoints/2026-12-22-boss-core-in-place-capacity-ui.md`).
+- UI edits are in-place inside the existing Boss Core panel; no separate Boss screen, modal overlay, or 3D scene changes.
+- Normal 5 + Codex 3 are currently UI/renderer-level pool limits only. Normal runtime is unavailable; Codex is Desktop-only and currently serialized to one active turn. No 3-way Codex execution claim.
+- Queue remains React/localStorage-backed on main; native authoritative task service, safe runtime pause, and remote task mutation are not implemented.
+- No CI run/build/manual verification or deployment for this branch. Pages workflow currently triggers on main pushes only.
+- Rollback: `main` baseline `d8b6d1362637e87fa216165eebb3a31885d4face`.
+
 ## Latest checkpoint
 - Boss AI Core Normal Runtime: `docs/checkpoints/2026-12-22-boss-ai-core-normal-runtime.md`
 - Phone Control UI PR: `docs/checkpoints/2026-12-22-phone-control-ui-pr.md`
