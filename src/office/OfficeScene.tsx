@@ -965,9 +965,17 @@ function HallCourier({ index, color, label, task, workTask, commandSignalKey, cl
         position.current.copy(target);routeIndex.current++;
         if(routeIndex.current>=route.current.length){
           route.current=[];routeIndex.current=0;cleaningState.current=arrivalState;
-          // Face Boss AI while pausing at the globe; the vacuum is not shown until this 3s pause ends.
-          root.current!.rotation.y=-Math.PI/2;
-          cleaningWaitUntil.current=now+3;setGesture("receive");setIdleWalking(false);
+          if(arrivalState==="zoneWait"){
+            // Sweep continuously through each zone: no 3s dwell and no receive gesture.
+            cleaningWaitUntil.current=now;
+            setGesture(null);
+          }else{
+            // Only pickup/drop-off at Boss AI use the 3s interaction pause.
+            root.current!.rotation.y=-Math.PI/2;
+            cleaningWaitUntil.current=now+3;
+            setGesture("receive");
+          }
+          setIdleWalking(false);
         }
       }else{
         direction.normalize();position.current.addScaledVector(direction,Math.min(distance,speed*delta));
