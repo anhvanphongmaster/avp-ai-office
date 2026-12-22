@@ -6,6 +6,7 @@ use std::{env, fs, path::PathBuf};
 use tauri::{AppHandle, Emitter, Manager, State};
 
 mod task_store;
+mod worker_protocol;
 use task_store::DesktopTaskStore;
 
 struct CodexBridge {
