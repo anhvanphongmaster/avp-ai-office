@@ -29,6 +29,7 @@ export default function PhoneControl({onClose}:{onClose:()=>void}) {
   const [lastSync,setLastSync] = useState("");
   const [pairCode,setPairCode] = useState("");
   const [token,setToken] = useState<string|null>(null);
+  const [pendingAck,setPendingAck] = useState<{requestId:string;token:string;expiresInSeconds:number}|null>(null);
   const [expiry,setExpiry] = useState("");
   const [prompt,setPrompt] = useState("");
   const [pendingSubmissionId,setPendingSubmissionId] = useState<string|null>(null);
@@ -103,13 +104,31 @@ export default function PhoneControl({onClose}:{onClose:()=>void}) {
         const poll=await request("/pair/poll",{method:"POST",body:JSON.stringify({requestId:result.requestId})});
         if(poll?.status==="approved"){approved=poll;break;}
       }
-      if(!approved||typeof approved.sessionToken!=="string"||approved.sessionToken.length<32)throw new Error("Hết thời gian chờ Desktop phê duyệt. Hãy tạo mã mới và thử lại.");
-      setToken(approved.sessionToken);
-      setExpiry(new Date(Date.now()+Number(approved.expiresInSeconds||28800)*1000).toISOString());
+      if(!approved||typeof approved.sessionToken!=="string"||approved.sessionToken.length!==64)throw new Error("Hết thời gian chờ Desktop phê duyệt. Hãy tạo mã mới và thử lại.");
+      const candidate={requestId:result.requestId,token:approved.sessionToken,expiresInSeconds:Number(approved.expiresInSeconds||28800)};
+      setPendingAck(candidate);
+      await request("/pair/ack",{method:"POST",body:JSON.stringify({requestId:candidate.requestId})},true,candidate.token);
+      setPendingAck(null);
+      setToken(candidate.token);
+      setExpiry(new Date(Date.now()+candidate.expiresInSeconds*1000).toISOString());
       setPairCode("");
       setConnection("paired");
-      setNotice("Đã ghép đôi. Token chỉ được giữ trong bộ nhớ của trang này.");
+      setNotice("Đã ghép đôi và Desktop đã xác nhận phiên. Token chỉ được giữ trong bộ nhớ của trang này.");
     } catch(e){setToken(null);setConnection("error");setError(errorText(e));}
+    finally{setBusy(false);}
+  };
+
+  const retryPairAck = async() => {
+    if(!pendingAck)return;
+    setBusy(true);setError("");setNotice("");
+    try {
+      await request("/pair/ack",{method:"POST",body:JSON.stringify({requestId:pendingAck.requestId})},true,pendingAck.token);
+      setToken(pendingAck.token);
+      setExpiry(new Date(Date.now()+pendingAck.expiresInSeconds*1000).toISOString());
+      setPendingAck(null);
+      setConnection("paired");
+      setNotice("Desktop đã xác nhận lại phiên ghép đôi.");
+    } catch(e){setError(errorText(e));}
     finally{setBusy(false);}
   };
 
@@ -182,6 +201,7 @@ export default function PhoneControl({onClose}:{onClose:()=>void}) {
           <input className="pc-text-input pc-code-input" value={pairCode} onChange={e=>setPairCode(e.target.value.replace(/\D/g,"").slice(0,8))} placeholder="000000" inputMode="numeric" autoComplete="one-time-code"/>
           <button className="pc-primary-button" onClick={()=>void pair()} disabled={!host||busy||connection==="offline"}>GHÉP ĐÔI IPHONE</button>
           <p className="pc-hint">Mã ngắn hạn phải được chấp thuận tại Desktop. Không gửi mã qua chat và không đưa mã vào URL.</p>
+          {pendingAck&&<div className="pc-session-card"><b>ĐANG CHỜ XÁC NHẬN PHIÊN</b><span>Token đã nhận; Desktop chưa xác nhận phản hồi cuối cùng.</span><button onClick={()=>void retryPairAck()} disabled={busy}>THỬ XÁC NHẬN LẠI</button></div>}
           {paired&&<div className="pc-session-card"><b>PHIÊN ĐANG HOẠT ĐỘNG</b><span>{desktopName}</span><small>{expiry?"Hết hạn: "+new Date(expiry).toLocaleString("vi-VN"):"Thời hạn do Desktop quản lý"}</small><button onClick={()=>void revoke()} disabled={busy}>XÓA TOKEN TRÊN IPHONE</button></div>}
         </>}
         {error&&<div className="pc-alert error">{error}</div>}
