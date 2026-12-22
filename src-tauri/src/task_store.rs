@@ -57,7 +57,10 @@ impl DesktopTaskStore {
                 Ok(value) => value,
                 Err(_) => continue,
             };
-            let schema = envelope.get("schemaVersion").and_then(Value::as_u64).unwrap_or(0);
+            let schema = envelope
+                .get("schemaVersion")
+                .and_then(Value::as_u64)
+                .unwrap_or(0);
             if schema > SCHEMA_VERSION {
                 return Err(format!(
                     "Task Store được tạo bởi schema mới hơn ({}). AVP từ chối ghi đè dữ liệu.",
@@ -111,7 +114,9 @@ impl DesktopTaskStore {
         validate_task_shape(&tasks)?;
         let mut state = self.state.lock().map_err(|_| "Task Store lock bị lỗi")?;
         if state.revision != 0 || !state.tasks.is_empty() {
-            return Err("Chỉ được nhập dữ liệu localStorage khi Task Store Desktop còn trống.".into());
+            return Err(
+                "Chỉ được nhập dữ liệu localStorage khi Task Store Desktop còn trống.".into(),
+            );
         }
         if tasks.is_empty() {
             return Ok(Vec::new());
@@ -151,7 +156,9 @@ fn snapshot_path(directory: &Path, revision: u64) -> PathBuf {
 
 fn revision_from_path(path: &Path) -> Option<u64> {
     let name = path.file_name()?.to_str()?;
-    let number = name.strip_prefix(SNAPSHOT_PREFIX)?.strip_suffix(SNAPSHOT_SUFFIX)?;
+    let number = name
+        .strip_prefix(SNAPSHOT_PREFIX)?
+        .strip_suffix(SNAPSHOT_SUFFIX)?;
     number.parse().ok()
 }
 
@@ -201,14 +208,18 @@ fn prune_snapshots(directory: &Path) {
 
 fn validate_task_shape(tasks: &[Value]) -> Result<(), String> {
     if tasks.len() > MAX_TOTAL_TASKS {
-        return Err(format!("Task Store vượt giới hạn {MAX_TOTAL_TASKS} bản ghi."));
+        return Err(format!(
+            "Task Store vượt giới hạn {MAX_TOTAL_TASKS} bản ghi."
+        ));
     }
 
     let mut ids = HashSet::with_capacity(tasks.len());
     let mut active_count = 0usize;
 
     for task in tasks {
-        let object = task.as_object().ok_or("Mỗi task phải là một JSON object.")?;
+        let object = task
+            .as_object()
+            .ok_or("Mỗi task phải là một JSON object.")?;
         let id = required_string(object, "id")?;
         let title = required_string(object, "title")?;
         let prompt = required_string(object, "prompt")?;
@@ -221,7 +232,9 @@ fn validate_task_shape(tasks: &[Value]) -> Result<(), String> {
             return Err("Task chứa ID, tiêu đề hoặc tóm tắt vượt giới hạn.".into());
         }
         if prompt.is_empty() || prompt.len() > MAX_PROMPT_BYTES {
-            return Err(format!("Prompt phải có nội dung và không vượt {MAX_PROMPT_BYTES} byte."));
+            return Err(format!(
+                "Prompt phải có nội dung và không vượt {MAX_PROMPT_BYTES} byte."
+            ));
         }
         if created_at.len() > 64 {
             return Err("createdAt không hợp lệ.".into());
@@ -296,7 +309,9 @@ fn validate_task_transition(current: &[Value], proposed: &[Value]) -> Result<(),
 
         for immutable_key in ["id", "title", "prompt", "mode", "createdAt"] {
             if previous_object.get(immutable_key) != next_object.get(immutable_key) {
-                return Err(format!("Không được sửa trường bất biến {immutable_key} của task {id}."));
+                return Err(format!(
+                    "Không được sửa trường bất biến {immutable_key} của task {id}."
+                ));
             }
         }
 
@@ -315,10 +330,15 @@ fn validate_task_transition(current: &[Value], proposed: &[Value]) -> Result<(),
             _ => false,
         };
         if !valid_transition {
-            return Err(format!("Chuyển trạng thái task không hợp lệ: {old_status} → {new_status}."));
+            return Err(format!(
+                "Chuyển trạng thái task không hợp lệ: {old_status} → {new_status}."
+            ));
         }
 
-        let old_progress = previous.get("progress").and_then(Value::as_u64).unwrap_or(0);
+        let old_progress = previous
+            .get("progress")
+            .and_then(Value::as_u64)
+            .unwrap_or(0);
         let new_progress = next.get("progress").and_then(Value::as_u64).unwrap_or(0);
         if new_progress < old_progress {
             return Err(format!("Không được giảm progress của task {id}."));
@@ -398,7 +418,10 @@ fn dpapi_transform(input: &[u8], encrypt: bool) -> std::io::Result<Vec<u8>> {
     }
 
     if input.len() > u32::MAX as usize {
-        return Err(io::Error::new(io::ErrorKind::InvalidInput, "Dữ liệu quá lớn cho DPAPI."));
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            "Dữ liệu quá lớn cho DPAPI.",
+        ));
     }
     let input_blob = DataBlob {
         cb_data: input.len() as u32,
@@ -480,7 +503,10 @@ mod tests {
 
     #[test]
     fn rejects_duplicate_task_ids() {
-        let tasks = vec![task("duplicate", "queued", 0), task("duplicate", "queued", 0)];
+        let tasks = vec![
+            task("duplicate", "queued", 0),
+            task("duplicate", "queued", 0),
+        ];
         assert!(validate_task_shape(&tasks).is_err());
     }
 
@@ -527,7 +553,10 @@ mod tests {
         let directory = std::env::temp_dir().join(format!(
             "avp-task-store-test-{}-{}",
             std::process::id(),
-            SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_nanos()
+            SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
         ));
         let store = DesktopTaskStore::open(directory.clone()).expect("store opens");
         store
