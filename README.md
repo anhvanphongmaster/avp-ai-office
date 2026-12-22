@@ -34,17 +34,19 @@ Các tích hợp dự kiến gồm ElevenLabs, TikTok, YouTube, email và về s
 6. Phản biện khi yêu cầu hoặc kiến trúc có vấn đề, đồng thời nêu lý do và phương án.
 7. Email trả lời cần được người dùng duyệt trước khi gửi. Các hành động bên ngoài khác sẽ có quy tắc phê duyệt rõ ràng trước khi tự động hóa.
 
-## Trạng thái
+## Trạng thái hiện tại
 
-- Giai đoạn hiện tại: Foundation.
-- Repository đã được tạo private trên GitHub và clone về local.
-- Đã có khung React + TypeScript và cấu hình Tauri 2.
-- Scene 3D thử nghiệm và dữ liệu mặt bằng cũ đã được gỡ khỏi giao diện sau khi không đạt yêu cầu.
-- Giao diện hiện được để trống để bắt đầu lại phần thiết kế; chưa có mô hình văn phòng nào được duyệt.
-- Đã thêm cấu hình Tauri 2 cho ứng dụng Desktop.
-- Build web đã chạy thành công sau khi gỡ scene thử nghiệm.
-- Máy hiện chưa có Rust/Cargo, vì vậy chưa chạy hoặc kiểm tra được ứng dụng Tauri native.
-- Supabase, đăng nhập, dữ liệu thật và quy trình AI chưa được triển khai.
+- Giai đoạn: hoàn thiện mô phỏng văn phòng 3D và hành vi Agent trước khi kết nối runtime thực.
+- Frontend React + TypeScript, React Three Fiber và Tauri 2 đã có trong repository.
+- Scene hiện có Boss, sáu Agent, sáu phòng ban, quả địa cầu, khu giải trí, workstation và các bảng điều khiển.
+- Đã có mô phỏng hàng đợi nhiệm vụ, ưu tiên, hủy nhiệm vụ và luồng Codex trong ứng dụng desktop; các cơ chế này vẫn cần được đối chiếu với quy chuẩn Agent mới.
+- Chưa được xem là hệ thống Agent độc lập hoàn chỉnh: trạng thái thực thi phải được phân biệt với hoạt ảnh di chuyển.
+- Định tuyến tránh mọi vật cản, state machine vệ sinh tuần tự, checkpoint ưu tiên thực tế và audit va chạm vẫn đang triển khai.
+- Build web được cấu hình qua script `npm run build`; kết quả triển khai phải được xác nhận từ GitHub Actions trước khi kết luận.
+
+## Bước tiếp theo
+
+Triển khai theo thứ tự: (1) định tuyến và kiểm tra va chạm; (2) state machine chuyển động/idle độc lập cho sáu Agent; (3) điều phối nhiệm vụ, checkpoint ưu tiên và hủy; (4) chu kỳ vệ sinh tuần tự; (5) kiểm thử và audit theo từng mã tiêu chí. Không thay đổi bố cục 3D, camera hoặc kiến trúc văn phòng ngoài phạm vi cần thiết cho hành vi Agent.
 
 ## Quy chuẩn vận hành Agent
 
