@@ -560,8 +560,9 @@ async fn handle(req: Request<Incoming>, state: Arc<State>, peer: SocketAddr) -> 
             .and_then(|value| value.strip_prefix("Bearer "))
             .filter(|value| {
                 value.len() == 64 && value.bytes().all(|byte| byte.is_ascii_hexdigit())
-            });
-        let Some(token) = authorization else {
+            })
+            .map(str::to_string);
+        let Some(token) = authorization.as_deref() else {
             return error(
                 StatusCode::UNAUTHORIZED,
                 "PAIR_ACK_REJECTED",
