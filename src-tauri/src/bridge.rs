@@ -13,7 +13,7 @@ use hyper_util::rt::{TokioIo, TokioTimer};
 use serde_json::{json, Value};
 use std::collections::{HashMap, VecDeque};
 use std::convert::Infallible;
-use std::net::{IpAddr, SocketAddr, TcpListener as StdTcpListener};
+use std::net::{SocketAddr, TcpListener as StdTcpListener};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -149,7 +149,7 @@ fn valid_host(host: &str) -> bool {
         })
 }
 fn normalize_expected_host(value: &str) -> Option<String> {
-    let host = value.trim().trim_end_matches('.').to_ascii_lowercase();
+    let host = value.trim().to_ascii_lowercase();
     valid_host(&host).then_some(host)
 }
 fn host_matches_pin(received: &str, expected: Option<&str>) -> bool {
@@ -558,7 +558,9 @@ async fn handle(req: Request<Incoming>, state: Arc<State>, peer: SocketAddr) -> 
     } else if req.method() == Method::POST && path == "/api/v1/pair/ack" {
         let authorization = header(&req, hyper::header::AUTHORIZATION)
             .and_then(|value| value.strip_prefix("Bearer "))
-            .filter(|value| value.len() == 64 && value.bytes().all(|byte| byte.is_ascii_hexdigit()));
+            .filter(|value| {
+                value.len() == 64 && value.bytes().all(|byte| byte.is_ascii_hexdigit())
+            });
         let Some(token) = authorization else {
             return error(
                 StatusCode::UNAUTHORIZED,
@@ -569,29 +571,87 @@ async fn handle(req: Request<Incoming>, state: Arc<State>, peer: SocketAddr) -> 
                 false,
             );
         };
-        let content_type = req.headers().get(CONTENT_TYPE).and_then(|v| v.to_str().ok()).unwrap_or("");
+        let content_type = req
+            .headers()
+            .get(CONTENT_TYPE)
+            .and_then(|v| v.to_str().ok())
+            .unwrap_or("");
         if content_type.split(';').next().unwrap_or("").trim() != "application/json" {
-            return error(StatusCode::UNSUPPORTED_MEDIA_TYPE, "CONTENT_TYPE_REQUIRED", "Yêu cầu Content-Type application/json.", &origin, &id, false);
+            return error(
+                StatusCode::UNSUPPORTED_MEDIA_TYPE,
+                "CONTENT_TYPE_REQUIRED",
+                "Yêu cầu Content-Type application/json.",
+                &origin,
+                &id,
+                false,
+            );
         }
         let bytes = match bounded_body(req.into_body()).await {
             Ok(v) => v,
-            Err(_) => return error(StatusCode::PAYLOAD_TOO_LARGE, "BODY_TOO_LARGE_OR_INVALID", "Nội dung quá lớn hoặc không hợp lệ.", &origin, &id, false),
+            Err(_) => {
+                return error(
+                    StatusCode::PAYLOAD_TOO_LARGE,
+                    "BODY_TOO_LARGE_OR_INVALID",
+                    "Nội dung quá lớn hoặc không hợp lệ.",
+                    &origin,
+                    &id,
+                    false,
+                )
+            }
         };
         let value: Value = match serde_json::from_slice(&bytes) {
             Ok(v) => v,
-            Err(_) => return error(StatusCode::BAD_REQUEST, "INVALID_JSON", "JSON không hợp lệ.", &origin, &id, false),
+            Err(_) => {
+                return error(
+                    StatusCode::BAD_REQUEST,
+                    "INVALID_JSON",
+                    "JSON không hợp lệ.",
+                    &origin,
+                    &id,
+                    false,
+                )
+            }
         };
         let Some(obj) = value.as_object() else {
-            return error(StatusCode::BAD_REQUEST, "INVALID_REQUEST", "Body phải là JSON object.", &origin, &id, false);
+            return error(
+                StatusCode::BAD_REQUEST,
+                "INVALID_REQUEST",
+                "Body phải là JSON object.",
+                &origin,
+                &id,
+                false,
+            );
         };
         let pair_id = obj.get("requestId").and_then(Value::as_str).unwrap_or("");
-        if obj.len() != 1 || !pair_id.starts_with("pair-") || pair_id.len() != 37
-            || !pair_id[5..].bytes().all(|byte| byte.is_ascii_hexdigit()) {
-            return error(StatusCode::BAD_REQUEST, "INVALID_PAIR_REQUEST", "Mã yêu cầu ghép đôi không hợp lệ.", &origin, &id, false);
+        if obj.len() != 1
+            || !pair_id.starts_with("pair-")
+            || pair_id.len() != 37
+            || !pair_id[5..].bytes().all(|byte| byte.is_ascii_hexdigit())
+        {
+            return error(
+                StatusCode::BAD_REQUEST,
+                "INVALID_PAIR_REQUEST",
+                "Mã yêu cầu ghép đôi không hợp lệ.",
+                &origin,
+                &id,
+                false,
+            );
         }
         match state.pairing.acknowledge_pair(pair_id, token) {
-            Ok(()) => reply(StatusCode::OK, json!({"status":"paired","expiresInSeconds":8*60*60}), &origin, &id),
-            Err(_) => error(StatusCode::UNAUTHORIZED, "PAIR_ACK_REJECTED", "Không thể xác nhận phiên ghép đôi; yêu cầu có thể đã hết hạn hoặc bị từ chối.", &origin, &id, false),
+            Ok(()) => reply(
+                StatusCode::OK,
+                json!({"status":"paired","expiresInSeconds":8*60*60}),
+                &origin,
+                &id,
+            ),
+            Err(_) => error(
+                StatusCode::UNAUTHORIZED,
+                "PAIR_ACK_REJECTED",
+                "Không thể xác nhận phiên ghép đôi; yêu cầu có thể đã hết hạn hoặc bị từ chối.",
+                &origin,
+                &id,
+                false,
+            ),
         }
     } else {
         error(
@@ -703,11 +763,21 @@ mod tests {
     fn exact_host_pin_rejects_other_tailnet_machines() {
         let pin = normalize_expected_host(" TuAn.example-tailnet.ts.net ");
         assert_eq!(pin.as_deref(), Some("tuan.example-tailnet.ts.net"));
-        assert!(host_matches_pin("TUAN.example-tailnet.ts.net", pin.as_deref()));
-        assert!(!host_matches_pin("other.example-tailnet.ts.net", pin.as_deref()));
-        assert!(!host_matches_pin("tuan.example-tailnet.ts.net.", pin.as_deref()));
+        assert!(host_matches_pin(
+            "TUAN.example-tailnet.ts.net",
+            pin.as_deref()
+        ));
+        assert!(!host_matches_pin(
+            "other.example-tailnet.ts.net",
+            pin.as_deref()
+        ));
+        assert!(!host_matches_pin(
+            "tuan.example-tailnet.ts.net.",
+            pin.as_deref()
+        ));
         assert!(!host_matches_pin("tuan.example-tailnet.ts.net", None));
         assert!(normalize_expected_host("localhost").is_none());
+        assert!(normalize_expected_host("tuan.example-tailnet.ts.net.").is_none());
     }
 
     #[test]
