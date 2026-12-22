@@ -3,7 +3,10 @@ use std::io::{BufRead, BufReader, Write};
 use std::process::{Child, ChildStdin, Command, Stdio};
 use std::sync::{Arc, Mutex};
 use std::{env, fs, path::PathBuf};
-use tauri::{AppHandle, Emitter, State};
+use tauri::{AppHandle, Emitter, Manager, State};
+
+mod task_store;
+use task_store::DesktopTaskStore;
 
 struct CodexBridge {
     child: Mutex<Option<Child>>,
@@ -114,11 +117,50 @@ fn codex_send_prompt(prompt: String, bridge: State<'_, CodexBridge>) -> Result<(
     send(stdin, json!({"method":"turn/start","id":2,"params":{"threadId":thread_id,"input":[{"type":"text","text":prompt}]}}))
 }
 
+#[tauri::command]
+fn desktop_tasks_load(store: State<'_, DesktopTaskStore>) -> Result<Vec<Value>, String> {
+    store.load_tasks()
+}
+
+#[tauri::command]
+fn desktop_tasks_save(
+    tasks: Vec<Value>,
+    store: State<'_, DesktopTaskStore>,
+) -> Result<u64, String> {
+    store.save_tasks(tasks)
+}
+
+#[tauri::command]
+fn desktop_tasks_import_legacy(
+    tasks: Vec<Value>,
+    store: State<'_, DesktopTaskStore>,
+) -> Result<Vec<Value>, String> {
+    store.import_legacy_tasks(tasks)
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
         .manage(CodexBridge::default())
-        .invoke_handler(tauri::generate_handler![codex_connect, codex_status, codex_send_prompt, codex_poll])
+        .setup(|app| {
+            let app_data_dir = app
+                .path()
+                .app_data_dir()
+                .map_err(|error| std::io::Error::other(error.to_string()))?;
+            let task_store = DesktopTaskStore::open(app_data_dir)
+                .map_err(std::io::Error::other)?;
+            app.manage(task_store);
+            Ok(())
+        })
+        .invoke_handler(tauri::generate_handler![
+            codex_connect,
+            codex_status,
+            codex_send_prompt,
+            codex_poll,
+            desktop_tasks_load,
+            desktop_tasks_save,
+            desktop_tasks_import_legacy
+        ])
         .run(tauri::generate_context!())
         .expect("error while running AVP AI OFFICE");
 }
