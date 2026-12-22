@@ -220,7 +220,7 @@
 .boss-report-note{margin-top:8px;font-size:8px;line-height:1.5;color:#8298aa}
 .boss-empty{padding:14px 8px;text-align:center;border:1px dashed #354b5c;color:#8da3b4;font-size:9px}
 .boss-approval{display:flex;align-items:center;gap:8px;margin-top:8px;padding:8px;background:#182033;color:#a5b5c8;font-size:8px}.boss-approval b{font-size:17px;color:#f1c778}.boss-approval span:last-child{margin-left:auto}
-@media(max-width:600px){.detail-panel.detail-open:has(.boss-console){right:8px;width:calc(100vw - 16px);max-height:78vh;padding:12px}.boss-console{gap:8px}.boss-summary small{font-size:6px}.boss-report-grid{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:600px){.detail-panel.detail-open:has(.boss-console){right:8px;width:calc(100vw - 16px);max-height:78vh;padding:12px}.boss-command textarea{font-size:16px}.boss-console{gap:8px}.boss-summary small{font-size:6px}.boss-report-grid{grid-template-columns:repeat(2,1fr)}}
 
 /* Agent operating mode controls */
 .agent-control{display:flex;flex-direction:column;gap:9px;margin-top:10px}
