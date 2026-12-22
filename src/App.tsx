@@ -59,6 +59,18 @@ export default function App() {
   }, []);
 
   const [selected, setSelected] = useState<AreaId>(null);
+  useEffect(() => {
+    if (!selected) return;
+    const dismissOnOutside = (event: PointerEvent) => {
+      const target = event.target;
+      if (!(target instanceof Element)) return;
+      if (target.closest(".detail-panel") || target.closest(".admin-sidebar-rail") || target.closest(".avp-dialog-backdrop")) return;
+      setSelected(null);
+    };
+    document.addEventListener("pointerdown", dismissOnOutside);
+    return () => document.removeEventListener("pointerdown", dismissOnOutside);
+  }, [selected]);
+
   const [dispatches, setDispatches] = useState<{ from: RoomId; to: RoomId; key: number }[]>([]);
   const [simulationJobs, setSimulationJobs] = useState<{ agent: RoomId; key: number; taskId: string }[]>([]);
   const [cleaningJob,setCleaningJob]=useState<CleaningJob|null>(null);
