@@ -192,3 +192,13 @@
 - No Tailscale Serve/Funnel, Supabase shared queue, PC replication/lease/failover, merge or production deployment. 3D office untouched.
 - Next: validate exact HEAD; implement safe correlated Codex interrupt; replace full-record create with native-generated identity/time and idempotency; then implement authenticated loopback bridge.
 - Rollback reference: previous code checkpoint HEAD `0128415811f23ead78691673bd9d05690c463151`.
+
+
+## Validation retry — Native lifecycle boundary (2026-12-22)
+- Current code HEAD: `fa44c4ec990d821b5c6ccdcf549bc08375ec80ae`.
+- Draft PR #10: https://github.com/anhvanphongmaster/avp-ai-office/pull/10, base `feature/unified-control-plane-validation-base-v3`; do not merge without explicit approval.
+- Previous PR #9 was closed after run #115 failed only Rust formatting. Frontend build passed on that earlier head. Rust formatting was corrected in current HEAD.
+- Windows CI run #118 `51093222660` is running against the exact current HEAD. Do not claim green until frontend build, rustfmt and Windows Task Store tests all pass.
+- PR #8 and #9 are closed, unmerged; PR #10 is the active validation PR.
+- New immutable checkpoint: `docs/checkpoints/2026-12-22-native-lifecycle-validation-revision.md`, commit `60ee69d913f91cf836056b81b37e0baadd1be7a2`.
+- No new production changes. 3D office remains untouched.
