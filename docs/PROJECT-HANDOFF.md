@@ -216,3 +216,10 @@
 - Builds NSIS EXE and MSI from main using Tauri Action; release defaults to draft and prerelease.
 - Immutable checkpoint: `docs/checkpoints/2026-12-23-desktop-installer-workflow.md` (checkpoint commit `a2056cf386ccdc8e11aaa681447513fa2188cc74`).
 - No Preview 3 built yet. Next: dispatch with tag `desktop-preview-3`, verify assets/checksums, then physical smoke test on both PCs. Do not treat build CI as two-PC validation.
+
+
+## Preview 3 initial build trigger — 2026-12-23
+- Installer workflow updated to trigger on its main-branch workflow-file push and manual dispatch; default tag `desktop-preview-3`, draft prerelease.
+- Workflow commit: `a1f9b2f02adac22a17d17eb3abff779d54962e4c`.
+- Checkpoint: `docs/checkpoints/2026-12-23-desktop-preview3-build-trigger.md` (commit `1698cacc1fd3c069ea3627adddd379c38a3a94b6`).
+- Awaiting Actions result and EXE/MSI asset verification; physical testing on both PCs remains outstanding.
