@@ -1,15 +1,15 @@
 ## Desktop Task Service Phase 2 — revised split-pool contract (2026-12-22)
 - Active work branch: `feature/desktop-task-service-phase2`; based on `feature/desktop-task-store-phase1` at `30d0208f973a54f54dd624109c865ad9fae72d68`.
-- Latest contract commit: `95cb0bff785a588d996cce8f042e5a4b32ceb67c`.
-- Checkpoints: `docs/checkpoints/2026-12-22-task-service-phase2-capacity-contract.md`; follow-up `docs/checkpoints/2026-12-22-task-service-phase2-mode-policy.md`.
+- Latest code commit: `f387773561496ff7ecc169bf545fd780abc8f53c`; CI run `51053884712` was in progress at checkpoint time.
+- Checkpoints: `docs/checkpoints/2026-12-22-task-service-phase2-capacity-contract.md`; `docs/checkpoints/2026-12-22-task-service-phase2-mode-policy.md`; `docs/checkpoints/2026-12-22-task-service-phase2-split-pool-validation.md`.
 - Updated Phase 2 contract, Mobile/Desktop bridge contract, AI runtime architecture and security review.
 - User-confirmed admission limits: Normal 5 + Codex 3 = 8 theoretical admitted active tasks. Current execution slots remain Normal 0 (runtime unavailable), Codex 1 (serialized app-server).
 - Over-capacity tasks are held in bounded `waiting_capacity`, not admitted/running, and never silently auto-start.
 - Scheduler design: one global priority task; checkpoint-and-park rather than assumed process freeze; dependency-aware subtasks; per-agent locks; durable/idempotent handoffs; ETA range/confidence from measured data.
 - Web Codex: remote typed task intent through authenticated paired Desktop bridge; process and credentials remain Desktop-local. Pairing/bridge not implemented.
-- Important code gap: Phase 1 Task Store still has one five-active-task validator and renderer full-snapshot save. Phase 2 Rust service is NOT implemented.
-- No Rust/React code changed, no CI for this docs-only revision, no deployment. Prior Phase 1 CI run `51030576415` validates only predecessor commit `219c18a5f59efb8e360222d11b389e5eff63a61a`.
-- Next: implement native Phase 2 service and tests before any authenticated phone bridge.
+- First Phase 2 Rust slice now validates Normal 5 / Codex 3 snapshot pool caps and bounded `waiting_capacity`; unit tests added. This is not yet atomic admission or a native task service. Renderer still exposes full-snapshot save. See latest checkpoint.
+- Rust code changed in `src-tauri/src/task_store.rs`; CI run `51053884712` pending at checkpoint creation. Prior Phase 1 CI run `51030576415` validates only its predecessor commit. No deployment.
+- Next: finish CI, implement native atomic task service and narrow commands, remove renderer full-snapshot writes, then add the authenticated phone bridge.
 - Production main baseline: `295db636b717a45a99e3212aed110c97198e0b8f`; no production changes in this branch.
 
 ## Global Web modal flows deployed — 2026-12-22
