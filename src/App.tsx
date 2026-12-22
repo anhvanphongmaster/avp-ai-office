@@ -5,6 +5,7 @@ import OfficeScene, { CLEANING_ZONE_COUNT, departments, type AreaId, type Cleani
 import ReportsWorkspace from "./ReportsWorkspace";
 
 type TaskMode = "simulation" | "codex" | "archived";
+type AiViewStage = "off" | "revealing" | "settling" | "entering" | "active" | "despawning";
 type TaskStatus = "queued" | "running" | "completed" | "failed" | "cancelled";
 type BrainRecord = { id:string; taskId:string; taskTitle:string; content:string; kind:"signal"|"checkpoint"; priority:boolean; createdAt:string; checkpoint?:{progress:number;stage:string;nextStep:string;filePaths:string[];notes:string} };
 type AgentBrain = Record<RoomId, BrainRecord[]>;
@@ -267,6 +268,19 @@ export default function App() {
 
   const [computer, setComputer] = useState<number | null>(null);
   const [computerStage, setComputerStage] = useState<"zooming" | "screen" | "returning" | null>(null);
+  const [aiViewStage, setAiViewStage] = useState<AiViewStage>("off");
+  useEffect(() => {
+    const transitions: Partial<Record<AiViewStage, { next: AiViewStage; delay: number }>> = {
+      revealing: { next: "settling", delay: 2200 },
+      settling: { next: "entering", delay: 2000 },
+      entering: { next: "active", delay: 1350 },
+      despawning: { next: "off", delay: 1100 },
+    };
+    const transition = transitions[aiViewStage];
+    if (!transition) return;
+    const timer = window.setTimeout(() => setAiViewStage(current => current === aiViewStage ? transition.next : current), transition.delay);
+    return () => window.clearTimeout(timer);
+  }, [aiViewStage]);
   // Computer panels must not depend exclusively on the 3D camera callback.
   // On touch/mobile devices the camera can reach the workstation while the
   // frame callback is missed; reveal the selected workstation after a bounded
@@ -444,12 +458,15 @@ export default function App() {
         }}
         compact={compact}
         onComputerSelect={(station) => {setComputer(station);setComputerStage("zooming");}}
+        aiViewStage={aiViewStage}
         computerFocus={computerStage==="zooming"||computerStage==="screen"?computer:null}
         onComputerFocusComplete={()=>setComputerStage(stage=>stage==="zooming"?"screen":stage)}
         onComputerReturnComplete={()=>{setComputer(null);setComputerStage(null);}}
         broadcastKey={broadcastKey}
       />
-      <button className={`office-menu-button ${compact ? "menu-open" : ""} ${selected ? "detail-active" : ""}`} onClick={() => { setCompact((value) => !value); setSelected(null); setPage("office"); }} aria-pressed={compact} aria-label={compact ? "Đóng menu, trở về văn phòng" : "Mở menu văn phòng"}><span className="menu-button-icon">{compact ? "×" : "☰"}</span><span>{compact ? "ĐÓNG MENU" : "MENU"}</span></button>
+      <button className={`office-menu-button ${compact ? "menu-open" : ""} ${selected ? "detail-active" : ""}`} onClick={() => { if (aiViewStage !== "off") setAiViewStage("despawning"); setCompact((value) => !value); setSelected(null); setPage("office"); }} aria-pressed={compact} aria-label={compact ? "Đóng menu, trở về văn phòng" : "Mở menu văn phòng"}><span className="menu-button-icon">{compact ? "×" : "☰"}</span><span>{compact ? "ĐÓNG MENU" : "MENU"}</span></button>
+      {!compact && <button className={`ai-view-toggle ${aiViewStage !== "off" ? "is-active" : ""}`} onClick={() => { if (aiViewStage === "off") { setSelected(null); setComputer(null); setComputerStage(null); setPage("office"); setCompact(false); setAiViewStage("revealing"); } else if (aiViewStage !== "despawning") { setAiViewStage("despawning"); } }} aria-label={aiViewStage === "off" ? "Triệu hồi AI và vào góc nhìn thứ nhất" : "Giải tán AI và trở về góc nhìn văn phòng"} title={aiViewStage === "off" ? "Góc nhìn AI" : "Thoát góc nhìn AI"}><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 5.5c-8.2 0-14 5.9-14 14.1v7.1c0 2.1 1.1 4.1 2.9 5.2l3.3 2.1 1.4 6.1h13l1.4-6.1 3.3-2.1c1.8-1.1 2.9-3.1 2.9-5.2v-7.1C38 11.4 32.2 5.5 24 5.5Z" fill="#05080d" stroke="currentColor" strokeWidth="1.8"/><path d="M16 21.5h5m6 0h5M20 29h8M24 2v4" fill="none" stroke="#ff4358" strokeWidth="2.5" strokeLinecap="round"/><path d="m12 16-4 2m28-2 4 2M14 35l-3 3m23-3 3 3" stroke="#ff4358" strokeWidth="1.8" strokeLinecap="round"/></svg></button>}
+      {aiViewStage === "active" && <><div className="ai-view-reticle" aria-hidden="true"/><div className="ai-view-hint">W A S D · DI CHUYỂN <span>SHIFT · CHẠY</span><span>ESC · THẢ CHUỘT</span></div></>}
       <header className="topbar">
         <div className="brand"><span className="brand-icon">AVP</span><div><small>ANH VĂN PHÒNG</small><strong>AI OFFICE</strong></div></div>
         
