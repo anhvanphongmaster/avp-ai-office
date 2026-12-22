@@ -164,7 +164,7 @@ async fn bounded_body(mut body: Incoming) -> Result<Vec<u8>, ()> {
 async fn handle(req: Request<Incoming>, state: Arc<State>, peer: SocketAddr) -> Reply {
     let id = state.request_id();
     let origin = match header(&req, ORIGIN) {
-        Some(v) if v == ALLOWED_ORIGIN => v,
+        Some(v) if v == ALLOWED_ORIGIN => v.to_string(),
         _ => {
             return error(
                 StatusCode::FORBIDDEN,
@@ -181,19 +181,19 @@ async fn handle(req: Request<Incoming>, state: Arc<State>, peer: SocketAddr) -> 
             StatusCode::BAD_REQUEST,
             "HOST_NOT_ALLOWED",
             "Chỉ chấp nhận Host thuộc Tailscale Serve.",
-            origin,
+            &origin,
             &id,
             false,
         );
     }
     let tailscale_login = match header(&req, HeaderName::from_static("tailscale-user-login")) {
-        Some(value) if valid_login(value) => value,
+        Some(value) if valid_login(value) => value.to_string(),
         _ => {
             return error(
                 StatusCode::FORBIDDEN,
                 "TAILSCALE_IDENTITY_REQUIRED",
                 "Yêu cầu phải đi qua Tailscale Serve đã xác thực.",
-                origin,
+                &origin,
                 &id,
                 false,
             )
@@ -204,7 +204,7 @@ async fn handle(req: Request<Incoming>, state: Arc<State>, peer: SocketAddr) -> 
             StatusCode::TOO_MANY_REQUESTS,
             "RATE_LIMITED",
             "Quá nhiều yêu cầu; hãy thử lại sau.",
-            origin,
+            &origin,
             &id,
             true,
         );
@@ -225,14 +225,14 @@ async fn handle(req: Request<Incoming>, state: Arc<State>, peer: SocketAddr) -> 
                 StatusCode::FORBIDDEN,
                 "PREFLIGHT_NOT_ALLOWED",
                 "CORS preflight không được phép.",
-                origin,
+                &origin,
                 &id,
                 false,
             );
         }
         return Response::builder()
             .status(StatusCode::NO_CONTENT)
-            .header(ACCESS_CONTROL_ALLOW_ORIGIN, origin)
+            .header(ACCESS_CONTROL_ALLOW_ORIGIN, &origin)
             .header(ACCESS_CONTROL_ALLOW_METHODS, "GET, POST, DELETE, OPTIONS")
             .header(
                 ACCESS_CONTROL_ALLOW_HEADERS,
@@ -252,7 +252,7 @@ async fn handle(req: Request<Incoming>, state: Arc<State>, peer: SocketAddr) -> 
             StatusCode::BAD_REQUEST,
             "INVALID_REQUEST_TARGET",
             "Request target không hợp lệ.",
-            origin,
+            &origin,
             &id,
             false,
         );
@@ -262,7 +262,7 @@ async fn handle(req: Request<Incoming>, state: Arc<State>, peer: SocketAddr) -> 
         return reply(
             StatusCode::OK,
             json!({"status":"online","desktop":{"name":"AVP AI OFFICE Desktop"},"bridge":{"protocolVersion":1}}),
-            origin,
+            &origin,
             &id,
         );
     }
@@ -277,7 +277,7 @@ async fn handle(req: Request<Incoming>, state: Arc<State>, peer: SocketAddr) -> 
                 StatusCode::UNSUPPORTED_MEDIA_TYPE,
                 "CONTENT_TYPE_REQUIRED",
                 "Yêu cầu Content-Type application/json.",
-                origin,
+                &origin,
                 &id,
                 false,
             );
@@ -293,7 +293,7 @@ async fn handle(req: Request<Incoming>, state: Arc<State>, peer: SocketAddr) -> 
                 StatusCode::PAYLOAD_TOO_LARGE,
                 "BODY_TOO_LARGE",
                 "Nội dung yêu cầu vượt giới hạn.",
-                origin,
+                &origin,
                 &id,
                 false,
             );
@@ -305,7 +305,7 @@ async fn handle(req: Request<Incoming>, state: Arc<State>, peer: SocketAddr) -> 
                     StatusCode::PAYLOAD_TOO_LARGE,
                     "BODY_TOO_LARGE_OR_INVALID",
                     "Nội dung quá lớn hoặc không hợp lệ.",
-                    origin,
+                    &origin,
                     &id,
                     false,
                 )
@@ -318,7 +318,7 @@ async fn handle(req: Request<Incoming>, state: Arc<State>, peer: SocketAddr) -> 
                     StatusCode::BAD_REQUEST,
                     "INVALID_JSON",
                     "JSON không hợp lệ.",
-                    origin,
+                    &origin,
                     &id,
                     false,
                 )
@@ -329,7 +329,7 @@ async fn handle(req: Request<Incoming>, state: Arc<State>, peer: SocketAddr) -> 
                 StatusCode::BAD_REQUEST,
                 "INVALID_REQUEST",
                 "Body phải là JSON object.",
-                origin,
+                &origin,
                 &id,
                 false,
             );
@@ -355,7 +355,7 @@ async fn handle(req: Request<Incoming>, state: Arc<State>, peer: SocketAddr) -> 
                 StatusCode::BAD_REQUEST,
                 "INVALID_REQUEST",
                 "Thông tin ghép đôi không hợp lệ.",
-                origin,
+                &origin,
                 &id,
                 false,
             );
@@ -371,7 +371,7 @@ async fn handle(req: Request<Incoming>, state: Arc<State>, peer: SocketAddr) -> 
                     StatusCode::SERVICE_UNAVAILABLE,
                     "PAIRING_UNAVAILABLE",
                     "Dịch vụ ghép đôi tạm thời không khả dụng.",
-                    origin,
+                    &origin,
                     &id,
                     true,
                 );
@@ -387,7 +387,7 @@ async fn handle(req: Request<Incoming>, state: Arc<State>, peer: SocketAddr) -> 
                     StatusCode::CONFLICT,
                     "IDEMPOTENCY_CONFLICT",
                     "clientRequestId đã dùng cho yêu cầu khác.",
-                    origin,
+                    &origin,
                     &id,
                     false,
                 );
@@ -395,7 +395,7 @@ async fn handle(req: Request<Incoming>, state: Arc<State>, peer: SocketAddr) -> 
             return reply(
                 StatusCode::ACCEPTED,
                 json!({"status":"pending","requestId":request_id}),
-                origin,
+                &origin,
                 &id,
             );
         }
@@ -414,7 +414,7 @@ async fn handle(req: Request<Incoming>, state: Arc<State>, peer: SocketAddr) -> 
                 reply(
                     StatusCode::ACCEPTED,
                     json!({"status":"pending","requestId":pair_id}),
-                    origin,
+                    &origin,
                     &id,
                 )
             }
@@ -422,7 +422,7 @@ async fn handle(req: Request<Incoming>, state: Arc<State>, peer: SocketAddr) -> 
                 StatusCode::BAD_REQUEST,
                 "PAIRING_CODE_REJECTED",
                 "Mã ghép đôi không hợp lệ, hết hạn hoặc đang có yêu cầu chờ.",
-                origin,
+                &origin,
                 &id,
                 false,
             ),
@@ -438,7 +438,7 @@ async fn handle(req: Request<Incoming>, state: Arc<State>, peer: SocketAddr) -> 
                 StatusCode::UNSUPPORTED_MEDIA_TYPE,
                 "CONTENT_TYPE_REQUIRED",
                 "Yêu cầu Content-Type application/json.",
-                origin,
+                &origin,
                 &id,
                 false,
             );
@@ -450,7 +450,7 @@ async fn handle(req: Request<Incoming>, state: Arc<State>, peer: SocketAddr) -> 
                     StatusCode::PAYLOAD_TOO_LARGE,
                     "BODY_TOO_LARGE_OR_INVALID",
                     "Nội dung quá lớn hoặc không hợp lệ.",
-                    origin,
+                    &origin,
                     &id,
                     false,
                 )
@@ -463,7 +463,7 @@ async fn handle(req: Request<Incoming>, state: Arc<State>, peer: SocketAddr) -> 
                     StatusCode::BAD_REQUEST,
                     "INVALID_JSON",
                     "JSON không hợp lệ.",
-                    origin,
+                    &origin,
                     &id,
                     false,
                 )
@@ -474,7 +474,7 @@ async fn handle(req: Request<Incoming>, state: Arc<State>, peer: SocketAddr) -> 
                 StatusCode::BAD_REQUEST,
                 "INVALID_REQUEST",
                 "Body phải là JSON object.",
-                origin,
+                &origin,
                 &id,
                 false,
             );
@@ -489,7 +489,7 @@ async fn handle(req: Request<Incoming>, state: Arc<State>, peer: SocketAddr) -> 
                 StatusCode::BAD_REQUEST,
                 "INVALID_PAIR_REQUEST",
                 "Mã yêu cầu ghép đôi không hợp lệ.",
-                origin,
+                &origin,
                 &id,
                 false,
             );
@@ -498,7 +498,7 @@ async fn handle(req: Request<Incoming>, state: Arc<State>, peer: SocketAddr) -> 
             Ok(PairPoll::Pending) => reply(
                 StatusCode::ACCEPTED,
                 json!({"status":"pending"}),
-                origin,
+                &origin,
                 &id,
             ),
             Ok(PairPoll::Approved {
@@ -507,14 +507,14 @@ async fn handle(req: Request<Incoming>, state: Arc<State>, peer: SocketAddr) -> 
             }) => reply(
                 StatusCode::OK,
                 json!({"status":"approved","sessionToken":session_token,"expiresInSeconds":expires_in_seconds}),
-                origin,
+                &origin,
                 &id,
             ),
             Err(_) => error(
                 StatusCode::GONE,
                 "PAIR_REQUEST_EXPIRED_OR_CONSUMED",
                 "Yêu cầu đã hết hạn, bị từ chối hoặc token đã được cấp.",
-                origin,
+                &origin,
                 &id,
                 false,
             ),
@@ -524,7 +524,7 @@ async fn handle(req: Request<Incoming>, state: Arc<State>, peer: SocketAddr) -> 
             StatusCode::NOT_FOUND,
             "NOT_FOUND",
             "Endpoint chưa được mở trong giai đoạn bridge hiện tại.",
-            origin,
+            &origin,
             &id,
             false,
         )
