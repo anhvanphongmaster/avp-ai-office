@@ -606,7 +606,6 @@ fn validate_task_transition(current: &[Value], proposed: &[Value]) -> Result<(),
                     | "queued"
                     | "completed"
                     | "failed"
-                    | "cancelled"
                     | "interrupted"
             ),
             "cancel_requested" => {
@@ -790,7 +789,7 @@ mod tests {
         let requested = vec![task("running", "cancel_requested", 2)];
         let cancelled = vec![task("running", "cancelled", 2)];
         assert!(validate_task_transition(&current, &requested).is_ok());
-        assert!(validate_task_transition(&current, &cancelled).is_ok());
+        assert!(validate_task_transition(&current, &cancelled).is_err());
         assert!(validate_task_transition(&requested, &cancelled).is_ok());
     }
 
