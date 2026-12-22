@@ -181,8 +181,12 @@ fn desktop_tasks_create(task: Value, store: State<'_, DesktopTaskStore>) -> Resu
 }
 
 #[tauri::command]
-fn desktop_tasks_update(task: Value, store: State<'_, DesktopTaskStore>) -> Result<u64, String> {
-    store.update_task(task)
+fn desktop_tasks_update(
+    id: String,
+    patch: Value,
+    store: State<'_, DesktopTaskStore>,
+) -> Result<u64, String> {
+    store.update_task(&id, patch)
 }
 
 #[tauri::command]
