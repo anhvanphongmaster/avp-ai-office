@@ -1,4 +1,13 @@
-## Web NORMAL unused-state build fix — 2026-12-23
+## Web NORMAL stale Desktop pairing poll fix — 2026-12-23
+- Active branch: `feature/web-normal-chatgpt-runtime`.
+- Code commit: `d39d25c53cfed237d91105ba5f117d3e315c5ee2`.
+- Root cause of failed CI: an orphaned Desktop remote-pairing polling effect still referenced the removed setters `setRemotePendingPair` and `setRuntimeActionMessage`.
+- Removed only that obsolete effect; it had no remaining state consumer. Boss task queue, task flow, and 3D office are unchanged.
+- Immutable checkpoint: `docs/checkpoints/2026-12-23-web-normal-stale-pair-poll-fix.md` (commit `6c636865a93a1e7598a427567d278369efd72b85`).
+- Fresh exact-head Windows + frontend CI must pass; no build success claimed yet.
+- No merge, main/production deployment, OAuth client, credentials, or Supabase changes.
+- Rollback: revert `d39d25c53cfed237d91105ba5f117d3e315c5ee2`.
+
 - Active branch: `feature/web-normal-chatgpt-runtime`.
 - Code commit: `76f1d153569cb6553d2ab4cba7fa89fe837a8521`.
 - Diagnosed Windows CI run `51147574266`: frontend TypeScript build failed on eight unused state declarations left after removing the old PC1/PC2 + CODEX settings UI.
