@@ -1,3 +1,16 @@
+## Browser-guided paired Desktop onboarding — CI/rebase pending (2026-12-23)
+- Branch: `feature/paired-runtime-heartbeat`; latest code/documentation head before this handoff update: `ea438cc0ae3c1163f7dbf926cde6bf53815e994a`.
+- Added `src/RuntimePairingPanel.tsx`: browser sends a one-time code to each pinned Tailscale Serve endpoint, polls for Desktop approval, acknowledges the approved session token, and passes it to the existing dual-heartbeat probe.
+- Runtime Connection Center now has separate pairing steps for Tuấn PC2 and Doãn PC1. Tokens are kept in browser sessionStorage, not displayed or requested manually.
+- Desktop remains approval authority. User creates a 6-digit code on the target Desktop and approves the pending request locally.
+- Added `docs/REMOTE-DESKTOP-PAIRING-WINDOWS.md` covering Tailscale Serve, `AVP_TAILSCALE_SERVE_HOST`, Desktop restart and the two-device pairing sequence.
+- Security: loopback bridge, exact host pin, production Pages Origin, Tailscale Serve identity; do not use Funnel/public ports.
+- Checkpoint: `docs/checkpoints/2026-12-23-browser-paired-desktop-onboarding.md`.
+- Validation: PR #17 remains open; latest observed PR head `acfb6674ef4667faab7f65889b9a81bb62829604`; GitHub reported `mergeable=false`; no exact-head CI run returned. Not merged/deployed; no physical two-PC test.
+- Important: pairing + authenticated heartbeat only. Remote task API, Web→Codex dispatch, distributed leases/fencing and failover remain unimplemented. Do not claim Web Codex is usable.
+- Next: reconcile PR #17 against latest main (PR base is behind the Runtime Connection Center merge), run frontend + Windows/Rust CI on exact reconciled SHA, then perform physical pairing test on both PCs.
+- Rollback: revert `bc8a962b0ca66ff2a0db3684b4cb63c28bdb2b97`, `982626ab2a2aee50512298b77132b0e67ebf48c1`, and `acfb6674ef4667faab7f65889b9a81bb62829604`; earlier heartbeat commits are independently revertible.
+
 ## Web dual-Desktop heartbeat control — CI pending (2026-12-23)
 - Branch: `feature/paired-runtime-heartbeat`; latest implementation commit `68416951946b40aed3293b9320289abf5ab68b22`.
 - Web now has one action that probes Tuấn PC2 and Doãn PC1 concurrently through authenticated HTTPS `/api/v1/heartbeat` endpoints; per-machine results are displayed.
