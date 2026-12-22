@@ -1,3 +1,13 @@
+## Web dual-Desktop heartbeat control — CI pending (2026-12-23)
+- Branch: `feature/paired-runtime-heartbeat`; latest implementation commit `68416951946b40aed3293b9320289abf5ab68b22`.
+- Web now has one action that probes Tuấn PC2 and Doãn PC1 concurrently through authenticated HTTPS `/api/v1/heartbeat` endpoints; per-machine results are displayed.
+- Endpoint and paired-session token are held in browser sessionStorage only. Both machines must already have valid paired tokens provisioned.
+- This is NOT remote Codex task execution. Browser pairing flow and authenticated remote task API/dispatch are still missing. Do not claim Codex can yet be run from Web.
+- Checkpoint: `docs/checkpoints/2026-12-23-web-dual-desktop-heartbeat.md`.
+- CI: Windows Desktop run `51127525740` in progress; no physical two-PC test.
+- Next: browser pairing exchange/approval flow, then Desktop-authoritative task endpoints and Web Codex dispatch.
+- Rollback: revert latest Web commits `d076e9e40db2c82d5d40e2b5874449ce950866f5`, `68416951946b40aed3293b9320289abf5ab68b22` and heartbeat commit `9cb3112df9e531fda114fae7a3b015b03652f955`.
+
 ## Authenticated Desktop heartbeat slice — implementation pending CI (2026-12-23)
 - Branch: `feature/paired-runtime-heartbeat`, based on main `a8d4f8794447c99b8178bba9f6333511ea01f574`.
 - Implementation commit: `9cb3112df9e531fda114fae7a3b015b03652f955`.
