@@ -1,3 +1,14 @@
+## Boss Core UI deployed — 2026-12-22
+- Main commit: `b9282553a1d9f248d1bba966abb3b1572916bf4c`; PR #5 merged.
+- GitHub Pages deployment workflow run `51046989231`: SUCCESS (build + deploy).
+- Production URL: `https://anhvanphongmaster.github.io/avp-ai-office/`.
+- Deployed Boss Core changes stay inside the existing panel; no 3D scene/camera/agent geometry changes.
+- Normal remains unavailable and blocked. Codex is Desktop-only and serialized; 3 is a pool intake limit, not concurrent execution.
+- Pool enforcement is still renderer/local only; native authoritative Task Service and remote phone bridge are not implemented.
+- Manual physical-phone visual check remains outstanding.
+- Immutable deployment checkpoint: `docs/checkpoints/2026-12-22-boss-core-ui-deployed.md`.
+- Rollback baseline: `d8b6d1362637e87fa216165eebb3a31885d4face`.
+
 ## Boss Core in-place UI — build verified
 - Branch: `feature/boss-core-capacity-ui`; feature HEAD at validation: `5a9b8ba76168efb718845388c86c4f030b7c1a6e`.
 - Draft PR #5: `https://github.com/anhvanphongmaster/avp-ai-office/pull/5`; not merged.
