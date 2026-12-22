@@ -1,3 +1,16 @@
+## PR #13 merged — dual-machine runtime orchestration (2026-12-23)
+- PR #13: https://github.com/anhvanphongmaster/avp-ai-office/pull/13 — MERGED by squash into `feature/unified-control-plane-validation-base-v7`, not main.
+- Merge commit / current branch HEAD at merge: `62d0d974c83dae9390bcda6647cc05df12560e94`.
+- PR head validated: `b80474d554d677dbd1ee2dbdaa21932c255579fd`; Windows CI succeeded on that exact SHA for push run `51119314975` and pull_request run `51119336312`.
+- Checkpoint: `docs/checkpoints/2026-12-23-pr13-dual-machine-runtime-merged.md` (checkpoint commit `430de129e695448e84860cc7b67d3a02a01d8496`).
+- Implemented/merged: dual NORMAL/CODEX lane routing policy, Runtime Connection Center and confirmation UI, NORMAL default, fail-closed NORMAL submission guard, and related native bridge/task-store changes.
+- Not implemented: signed-in ChatGPT runtime adapter; cross-PC authenticated heartbeat/readiness; distributed leases/fencing and shared durable state; peer-PC CODEX execution; real failover/failback; runtime-loss agent freeze/Boss warning; physical two-PC/Tailscale validation.
+- Safety: Phone task API remains disabled. NORMAL submission must remain blocked until an approved supported signed-in adapter is implemented and verified. Do not claim real dual-PC runtime execution.
+- Production: `main` was unchanged; last verified main HEAD before this merge was `2ab682bd901fe8b7faf05a54f7842efd7ca4511c`. No Pages deployment claimed.
+- Integration blocker: staging base `feature/unified-control-plane-validation-base-v7` was divergent from main (70 commits ahead, 37 behind before PR #13 merge). Do not merge this staging branch wholesale into main. Create a dedicated integration branch, reconcile/review dependencies and conflicts, then run CI on the exact resulting SHA and open a separate PR to main.
+- Related PRs #12 and #7 remain open Draft. PR #13 head included the PR #12 implementation plus eight later commits; PR #12 was not closed by this merge.
+- Rollback: revert squash commit `62d0d974c83dae9390bcda6647cc05df12560e94` on the staging branch; pre-merge branch HEAD was `9ad296b688de617e96f05f098f33b7186b69f863`.
+ 
 ## Desktop Task Service Phase 2 — revised split-pool contract (2026-12-22)
 - Active work branch: `feature/desktop-task-service-phase2`; based on `feature/desktop-task-store-phase1` at `30d0208f973a54f54dd624109c865ad9fae72d68`.
 - Latest code commit: `321fb2821dc4be67971fe5fe98050a0d558c5ac9`; fresh Windows CI required.
