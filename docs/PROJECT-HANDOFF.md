@@ -19,17 +19,19 @@
 7. Preserve a rollback reference. Do not change production web or 3D scene outside scope.
 8. Repository is source of truth; recover context from it rather than asking user to repeat known details.
 
-## Current approved two-PC hardware deployment (user-confirmed, 2026-12-22)
-- Tuấn (PC 2 — Lenovo 20Q1S3RK00): normal primary AVP runtime and Codex machine. Screenshot-observed: Intel Core i5-8365U, 16 GB DDR4-2667, Intel UHD 620, Toshiba M.2 256 GB SSD (238 GB shown; 74 GB used), Windows 10.
-- Doãn (PC 1 — ASUS K45VD): standby/failover machine. Screenshot-observed: Intel Core i5-3210M, 8 GB DDR3, NVIDIA GeForce 610M 2 GB + Intel HD 4000, PNY CS900 120 GB SSD (112 GB shown; 56 GB used), Windows 10.
-- Tuấn is primary during normal operation. Doãn may take over only after Tuấn is verified unavailable, Doãn passes readiness checks and the user explicitly approves.
-- No automatic failover, no automatic failback, and no failover merely from one missed heartbeat. No response to the prompt means remain paused.
-- Exactly one logical global task queue and one active writer/coordinator. Require an exclusive lease and fencing epoch/token so a recovered Tuấn cannot write concurrently after Doãn takes over.
-- Reconcile durable task state before takeover; uncertain in-flight work becomes interrupted/needs_review and is not automatically replayed.
-- Doãn's AVP runtime/Codex installation, sign-in, compatibility and readiness are not yet verified. Do not offer it as an executable fallback until checks pass.
-- Display aliases are Tuấn / Doãn; technical IDs are primary_pc / standby_pc. See docs/architecture/TWO-PC-NAMING-CONVENTION.md.
-- Private Tailscale only; no public ingress, Funnel, port forwarding, public RDP, arbitrary shell/filesystem endpoint or raw Codex app-server proxy. Credentials remain local to each machine.
-- The older normal-coordinator/Codex-worker topology is historical; the current approved design is primary + consent-based standby failover.
+## Current approved two-PC hardware deployment (user-confirmed, 2026-12-23)
+
+- **Doãn (PC 1 — ASUS K45VD):** default NORMAL runtime host, using ChatGPT signed-in account session; CODEX failover host.
+- **Tuấn (PC 2 — Lenovo 20Q1S3RK00):** default CODEX runtime host, using signed-in Codex app-server; NORMAL failover host.
+- Both PCs are active simultaneously when online. Each runtime lane has one active executor.
+- If either PC is unavailable, the remaining PC hosts both lanes after confirmed failure, authenticated readiness checks, durable-state reconciliation and per-lane lease/fencing. If both are unavailable, all execution pauses.
+- Automatic failover is approved after confirmed machine loss; automatic failback is controlled per lane after fencing and reconciliation. Never allow two executors for one lane.
+- One durable logical task queue and authoritative scheduler; separate NORMAL/CODEX lane leases and monotonically increasing fencing epochs.
+- Uncertain in-flight tasks become interrupted/needs_review and are not blindly replayed.
+- NORMAL must use a supported ChatGPT sign-in/authorization integration, not an OpenAI API key or paid API fallback. Do not extract cookies, scrape private endpoints or store passwords. Eligibility/licensing must be verified.
+- Credentials and signed-in sessions remain local to each machine.
+- Private Tailscale only; no Funnel, public ingress, port forwarding, public RDP, arbitrary shell/filesystem endpoint or raw Codex app-server proxy.
+- See `docs/architecture/DUAL-RUNTIME-FAILOVER.md` for the full contract. This is approved target behavior, not proof that either machine or runtime is currently connected.
 
 ## Other established product constraints
 - Web: normal web experience only; Codex execution is blocked on Web at UI and native/backend dispatch.
@@ -38,34 +40,36 @@
 - SIWC / Sign in with ChatGPT was selected for evaluation, but eligibility/licensing must be checked; DevKit noncommercial license is a material restriction.
 - Task recovery must mark interrupted work honestly; do not auto-resubmit potentially non-idempotent work without evidence/user approval.
 
-## Latest verified project state (2026-12-22)
+## Latest verified project state (2026-12-23)
 
-- Production/main remains unchanged. No merge or deployment from the current control-plane branch.
-- Current code branch: `feature/unified-control-plane-v1`, exact HEAD `e5b9d3a4a754b664a6359b33232a976194b9da1a`.
-- Draft PR #12 remains open/unmerged: https://github.com/anhvanphongmaster/avp-ai-office/pull/12.
-- Windows CI run #207 (`51113392386`) passed on that exact SHA: frontend install/build, Rust setup, rustfmt and all 40 Windows Rust tests.
-- Immutable checkpoint: `docs/checkpoints/2026-12-22-loopback-http-integration-tests.md`.
-- Loopback bridge has real TCP-level HTTP integration coverage for allowed health, Host/Origin rejection, pairing exchange, local approval, token poll, acknowledgement and idempotent acknowledgement.
-- Desktop Codex app-server launcher exists in Tauri and is wired to the Boss UI, but a live handshake on PC2 has not been performed.
-- The UI exposes SIMULATION, LOCAL and CODEX. LOCAL currently only queues tasks and explicitly reports that a Local runtime must be connected; there is no Local runtime adapter/executor yet.
-- The bridge still has no authenticated session introspection/revoke HTTP endpoints or authenticated state/task snapshot. Web cannot yet share the Desktop runtime safely.
-- No actual PC2 Host pin/Tailscale Serve configuration, no manual PC2 execution test, no Supabase global queue, lease/fencing, replication or PC1 failover.
-- Rust CI currently reports dead-code warnings for session validation and per-session revoke methods because those methods are not yet exposed through authenticated HTTP endpoints.
+- Production/main unchanged. No merge or deployment.
+- Baseline code branch: `feature/unified-control-plane-v1`, exact HEAD `e5b9d3a4a754b664a6359b33232a976194b9da1a`.
+- Windows CI run #208 (`51113407226`) completed SUCCESS on that exact SHA. This validates existing code only, not the new dual-runtime requirements.
+- Draft PR #12 remains open, draft and unmerged.
+- New implementation branch: `feature/dual-machine-runtime-orchestration-v1`, created from the exact baseline code branch.
+- New user-approved target topology and architecture contract are recorded in `docs/architecture/DUAL-RUNTIME-FAILOVER.md` and checkpoint `docs/checkpoints/2026-12-23-dual-machine-dual-runtime-policy.md`.
+- Existing Tauri Codex app-server launcher and loopback bridge pairing/health code remain present. No live PC2 Codex handshake has been manually verified.
+- No NORMAL ChatGPT sign-in adapter, per-lane runtime lease/fencing, machine heartbeat, durable cross-PC task replication, authenticated machine/task snapshot or automatic failover/failback is implemented yet.
+- Loopback bridge still has pairing/health routes only; remote task control is not enabled. Tailscale Serve has not been configured.
+- The current Settings page still contains obsolete Simulation/Local/Workflow rows and has not yet been replaced by the Runtime Connection Center.
+- Agent freeze and Boss AI Core runtime-loss warning behavior have not yet been implemented or verified.
+- No physical two-PC test and no production deployment.
 
 ## Current next action
-1. Continue isolated Task Store Rust syntax/formatting repair on feature/task-service-rust-syntax-fix. Run 51077266519 failed at rustfmt after frontend build passed. Correct the two exact formatter diffs, then require frontend build, rustfmt and Windows Rust tests to pass before review/merge. Draft PR #7 targets a temporary base at the exact Phase 2 implementation commit.
-2. Replace complete-record desktop_tasks_update with field-specific native intents and runtime-authoritative state transitions.
-3. Implement safe cancellation, runtime claim/result authority and restart recovery.
-4. Design and test single-writer lease/fencing and durable state replication before any failover implementation.
-5. Add verified failure detection and explicit user consent prompt; Doãn takeover only after readiness checks.
-6. Add authenticated Web/iPhone bridge only after pairing, session lifecycle, origin validation, revocation and negative tests pass.
-7. Validate local runtime/Codex lifecycle on Tuấn and fallback readiness on Doãn; physical failover tests are separate from CI.
-8. Resolve Normal runtime provider eligibility/licensing before integrating any provider.
+1. Implement native typed machine/runtime registry for Doãn and Tuấn, with separate NORMAL and CODEX readiness states.
+2. Add authenticated heartbeats and per-lane exclusive lease/fencing; stale owners must be rejected.
+3. Integrate CODEX local app-server lifecycle on Tuấn first; validate on Doãn before claiming failover readiness.
+4. Verify a supported ChatGPT sign-in/authorization integration for NORMAL; no API-key fallback, cookie extraction or private endpoint scraping.
+5. Add authenticated read-only machine/runtime/task snapshots to the Desktop bridge before enabling remote mutations.
+6. Implement automatic failover/failback with durable reconciliation, duplicate prevention and Windows tests.
+7. Replace Settings with Runtime Connection Center; add confirmation dialogs for connect/disconnect actions.
+8. Freeze affected agents on runtime loss and show Boss AI Core `!`; preserve a separate overload warning for agents assigned more than three active tasks.
+9. Physically test both PCs online, each PC off, recovery, and both offline. No production deploy or merge without explicit approval.
 
 ## Machine naming
-- Tuấn = PC 2 primary in normal operation (Lenovo i5-8365U / 16 GB).
-- Doãn = PC 1 standby/failover only after verified outage, readiness checks and explicit user approval (ASUS i5-3210M / 8 GB).
-- Technical IDs: primary_pc and standby_pc. See docs/architecture/TWO-PC-NAMING-CONVENTION.md.
+- Doãn = PC 1 / ASUS K45VD: NORMAL default host; CODEX failover host.
+- Tuấn = PC 2 / Lenovo 20Q1S3RK00: CODEX default host; NORMAL failover host.
+- Technical IDs: `doan_pc` and `tuan_pc`. See `docs/architecture/TWO-PC-NAMING-CONVENTION.md`.
 
 ## Latest audit
 - Desktop Task Service shared-load audit: `docs/audits/2026-12-22-desktop-task-service-shared-load-audit.md`.
