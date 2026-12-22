@@ -51,6 +51,6 @@ jobs:
             Windows desktop installer for AVP AI OFFICE.
             Built from the main branch after the relative asset path fix.
             Verify on both Doãn PC and Tuấn PC before operational use.
-          releaseDraft: ${{ inputs.draft }}
+          releaseDraft: ${{ inputs.draft != false }}
           prerelease: true
           includeDebug: false
