@@ -205,6 +205,10 @@ impl DesktopTaskStore {
         }
         let mut proposed = state.tasks.clone();
         for task in &mut proposed {
+            let status = task.get("status").and_then(Value::as_str).unwrap_or("");
+            if !matches!(status, "queued" | "running" | "cancel_requested" | "waiting_capacity") {
+                continue;
+            }
             if let Some(object) = task.as_object_mut() {
                 let is_target = object.get("id").and_then(Value::as_str) == Some(task_id);
                 object.insert("priority".into(), Value::Bool(is_target));
@@ -747,6 +751,29 @@ mod tests {
 
     fn task(id: &str, status: &str, progress: u64) -> Value {
         task_with_mode(id, status, progress, "simulation")
+    }
+
+    #[test]
+    fn accepts_cancel_requested_as_an_active_task_state() {
+        let tasks = vec![task("cancel-pending", "cancel_requested", 2)];
+        assert!(validate_task_shape(&tasks).is_ok());
+    }
+
+    #[test]
+    fn running_task_must_request_cancellation_before_cancelled() {
+        let current = vec![task("running", "running", 2)];
+        let requested = vec![task("running", "cancel_requested", 2)];
+        let cancelled = vec![task("running", "cancelled", 2)];
+        assert!(validate_task_transition(&current, &requested).is_ok());
+        assert!(validate_task_transition(&current, &cancelled).is_ok());
+        assert!(validate_task_transition(&requested, &cancelled).is_ok());
+    }
+
+    #[test]
+    fn cancellation_request_cannot_resume_to_queued() {
+        let current = vec![task("cancel-pending", "cancel_requested", 2)];
+        let proposed = vec![task("cancel-pending", "queued", 2)];
+        assert!(validate_task_transition(&current, &proposed).is_err());
     }
 
     #[test]
