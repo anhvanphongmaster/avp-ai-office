@@ -505,12 +505,12 @@ fn dpapi_transform(input: &[u8], encrypt: bool) -> std::io::Result<Vec<u8>> {
 mod tests {
     use super::*;
 
-    fn task(id: &str, status: &str, progress: u64) -> Value {
+    fn task_with_mode(id: &str, status: &str, progress: u64, mode: &str) -> Value {
         json!({
             "id": id,
             "title": format!("Task {id}"),
             "prompt": "Kiểm thử Task Store",
-            "mode": "simulation",
+            "mode": mode,
             "status": status,
             "priority": false,
             "createdAt": "2026-12-22T00:00:00.000Z",
@@ -519,12 +519,34 @@ mod tests {
         })
     }
 
+    fn task(id: &str, status: &str, progress: u64) -> Value {
+        task_with_mode(id, status, progress, "simulation")
+    }
+
     #[test]
-    fn rejects_more_than_five_active_tasks() {
-        let tasks = (0..6)
-            .map(|index| task(&format!("task-{index}"), "queued", 0))
-            .collect::<Vec<_>>();
+    fn rejects_sixth_active_normal_task() {
+        let tasks = (0..6).map(|i| task_with_mode(&format!("n-{i}"), "queued", 0, "normal")).collect::<Vec<_>>();
         assert!(validate_task_shape(&tasks).is_err());
+    }
+
+    #[test]
+    fn rejects_fourth_active_codex_task() {
+        let tasks = (0..4).map(|i| task_with_mode(&format!("c-{i}"), "queued", 0, "codex")).collect::<Vec<_>>();
+        assert!(validate_task_shape(&tasks).is_err());
+    }
+
+    #[test]
+    fn permits_five_normal_and_three_codex_admitted_tasks() {
+        let mut tasks = (0..5).map(|i| task_with_mode(&format!("n-{i}"), "queued", 0, "normal")).collect::<Vec<_>>();
+        tasks.extend((0..3).map(|i| task_with_mode(&format!("c-{i}"), "queued", 0, "codex")));
+        assert!(validate_task_shape(&tasks).is_ok());
+    }
+
+    #[test]
+    fn waiting_capacity_task_does_not_consume_admission_slot() {
+        let mut tasks = (0..5).map(|i| task_with_mode(&format!("n-{i}"), "queued", 0, "normal")).collect::<Vec<_>>();
+        tasks.push(task_with_mode("n-wait", "waiting_capacity", 0, "normal"));
+        assert!(validate_task_shape(&tasks).is_ok());
     }
 
     #[test]
