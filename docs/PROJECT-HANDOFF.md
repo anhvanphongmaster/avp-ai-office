@@ -1,3 +1,9 @@
+## Menu no-blur CI result — 2026-12-22
+- Latest branch HEAD at audit: `3ae79539f79cb65de3dff88a8613940e1d0c3bdd`; checkpoint: `docs/checkpoints/2026-12-22-menu-no-blur-ci-result.md`.
+- Actions run `51058885593`: frontend build PASS; Rust formatting FAIL in `src-tauri/src/task_store.rs`; Windows task-store tests skipped. UI changes did not touch Rust.
+- Menu toggle backdrop blur disabled in both states; canvas DPR raised to [1,1.35] and antialias enabled. Manual iPhone visual/performance QA pending.
+- No deploy/merge. Next: separate Rustfmt correction, complete Windows CI, then iPhone QA and reviewed merge.
+
 ## Menu toggle no-blur + sharper office render — 2026-12-22
 - Code HEAD: `03e1db38adf069a38a04436161237f6d334c1344`; checkpoint: `docs/checkpoints/2026-12-22-menu-toggle-no-blur-sharp-render.md`.
 - Both menu toggle states now explicitly avoid backdrop blur; office root/canvas explicitly remain unfiltered and fully opaque.
