@@ -17,13 +17,20 @@ struct CodexBridge {
 
 impl Default for CodexBridge {
     fn default() -> Self {
-        Self { child: Mutex::new(None), stdin: Mutex::new(None), thread_id: Mutex::new(None), latest_message: Arc::new(Mutex::new(None)) }
+        Self {
+            child: Mutex::new(None),
+            stdin: Mutex::new(None),
+            thread_id: Mutex::new(None),
+            latest_message: Arc::new(Mutex::new(None)),
+        }
     }
 }
 
 fn send(stdin: &mut ChildStdin, message: Value) -> Result<(), String> {
     writeln!(stdin, "{}", message).map_err(|e| format!("Không gửi được JSON-RPC: {e}"))?;
-    stdin.flush().map_err(|e| format!("Không flush được JSON-RPC: {e}"))
+    stdin
+        .flush()
+        .map_err(|e| format!("Không flush được JSON-RPC: {e}"))
 }
 
 fn response(reader: &mut BufReader<std::process::ChildStdout>, id: u64) -> Result<Value, String> {
@@ -32,9 +39,12 @@ fn response(reader: &mut BufReader<std::process::ChildStdout>, id: u64) -> Resul
         if reader.read_line(&mut line).map_err(|e| e.to_string())? == 0 {
             return Err("Codex app-server đóng kết nối trước khi trả lời".into());
         }
-        let msg: Value = serde_json::from_str(&line).map_err(|e| format!("JSON-RPC không hợp lệ: {e}"))?;
+        let msg: Value =
+            serde_json::from_str(&line).map_err(|e| format!("JSON-RPC không hợp lệ: {e}"))?;
         if msg.get("id").and_then(Value::as_u64) == Some(id) {
-            if let Some(err) = msg.get("error") { return Err(err.to_string()); }
+            if let Some(err) = msg.get("error") {
+                return Err(err.to_string());
+            }
             return Ok(msg.get("result").cloned().unwrap_or(Value::Null));
         }
     }
@@ -42,10 +52,16 @@ fn response(reader: &mut BufReader<std::process::ChildStdout>, id: u64) -> Resul
 
 fn find_codex() -> Result<PathBuf, String> {
     if let Ok(local) = env::var("LOCALAPPDATA") {
-        let bin = PathBuf::from(local).join("OpenAI").join("Codex").join("bin");
+        let bin = PathBuf::from(local)
+            .join("OpenAI")
+            .join("Codex")
+            .join("bin");
         if let Ok(entries) = fs::read_dir(bin) {
-            let mut candidates = entries.flatten().map(|entry| entry.path().join("codex.exe"))
-                .filter(|path| path.is_file()).collect::<Vec<_>>();
+            let mut candidates = entries
+                .flatten()
+                .map(|entry| entry.path().join("codex.exe"))
+                .filter(|path| path.is_file())
+                .collect::<Vec<_>>();
             candidates.sort();
             if let Some(path) = candidates.pop() { return Ok(path); }
         }
@@ -61,8 +77,16 @@ fn codex_connect(app: AppHandle, bridge: State<'_, CodexBridge>) -> Result<Strin
     let codex = find_codex()?;
     let mut child = Command::new(&codex)
         .arg("app-server")
-        .stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null())
-        .spawn().map_err(|e| format!("Không khởi chạy được codex app-server tại {}: {e}", codex.display()))?;
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .spawn()
+        .map_err(|e| {
+            format!(
+                "Không khởi chạy được codex app-server tại {}: {e}",
+                codex.display()
+            )
+        })?;
     let mut stdin = child.stdin.take().ok_or("Không mở được stdin của app-server")?;
     let stdout = child.stdout.take().ok_or("Không mở được stdout của app-server")?;
     let mut reader = BufReader::new(stdout);
@@ -81,7 +105,9 @@ fn codex_connect(app: AppHandle, bridge: State<'_, CodexBridge>) -> Result<Strin
                     if let Some(item) = value.pointer("/params/item") {
                         if item.get("type").and_then(Value::as_str) == Some("agentMessage") {
                             if let Some(text) = item.get("text").and_then(Value::as_str) {
-                                if let Ok(mut latest) = latest_message.lock() { *latest = Some(text.to_string()); }
+                                if let Ok(mut latest) = latest_message.lock() {
+                                    *latest = Some(text.to_string());
+                                }
                             }
                         }
                     }
@@ -109,12 +135,21 @@ fn codex_poll(bridge: State<'_, CodexBridge>) -> Option<String> {
 
 #[tauri::command]
 fn codex_send_prompt(prompt: String, bridge: State<'_, CodexBridge>) -> Result<(), String> {
-    let thread_id = bridge.thread_id.lock().map_err(|e| e.to_string())?.clone()
+    let thread_id = bridge
+        .thread_id
+        .lock()
+        .map_err(|e| e.to_string())?
+        .clone()
         .ok_or("Chưa kết nối Codex")?;
-    if prompt.trim().is_empty() { return Err("Prompt đang trống".into()); }
+    if prompt.trim().is_empty() {
+        return Err("Prompt đang trống".into());
+    }
     let mut stdin = bridge.stdin.lock().map_err(|e| e.to_string())?;
     let stdin = stdin.as_mut().ok_or("Kênh gửi tới Codex chưa sẵn sàng")?;
-    send(stdin, json!({"method":"turn/start","id":2,"params":{"threadId":thread_id,"input":[{"type":"text","text":prompt}]}}))
+    send(
+        stdin,
+        json!({"method":"turn/start","id":2,"params":{"threadId":thread_id,"input":[{"type":"text","text":prompt}]}}),
+    )
 }
 
 #[tauri::command]
@@ -147,8 +182,7 @@ pub fn run() {
                 .path()
                 .app_data_dir()
                 .map_err(|error| std::io::Error::other(error.to_string()))?;
-            let task_store = DesktopTaskStore::open(app_data_dir)
-                .map_err(std::io::Error::other)?;
+            let task_store = DesktopTaskStore::open(app_data_dir).map_err(std::io::Error::other)?;
             app.manage(task_store);
             Ok(())
         })
