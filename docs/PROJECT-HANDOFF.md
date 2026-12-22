@@ -55,7 +55,7 @@
 - Shared-load task-service audit: `docs/audits/2026-12-22-desktop-task-service-shared-load-audit.md`. The audit is documentation-only; no application code or production deployment changed. CI for the shared-load docs branch has not been run/verified.
 
 ## Current next action
-1. Repair Phase 2 Rust formatting and obtain passing Windows CI on the exact task-service implementation commit; keep unrelated UI commits out of the task-service integration.
+1. Finish isolated Task Store Rust syntax/formatting repair on `feature/task-service-rust-syntax-fix`; review Windows CI run `51077266519` on exact candidate commit `b0d7a77f2a311e3558d9374ce570da781c7b9448`. Draft PR #7 targets a temporary base at the exact Phase 2 implementation commit, excluding later UI commits. Do not merge unless frontend build, Rust formatting and Windows Rust tests all pass.
 2. Replace complete-record `desktop_tasks_update` with field-specific native intents and runtime-authoritative state transitions.
 3. Implement safe cancellation, runtime claim/result authority, restart recovery, and parent/subtask/support-assignment records on PC 2.
 4. Add authenticated PC 2 Web/iPhone bridge only after pairing, revocation, origin validation and negative tests pass.
@@ -72,6 +72,7 @@
 - Desktop Task Service shared-load audit: `docs/audits/2026-12-22-desktop-task-service-shared-load-audit.md`.
 
 ## Latest checkpoint
+- Task Store Rust syntax repair: `docs/checkpoints/2026-12-22-task-store-rust-syntax-repair.md`.
 - Tuấn Codex / Doãn ordinary-chat-only role: `docs/checkpoints/2026-12-22-tuan-codex-doan-chat-only.md`.
 - Machine aliases Tuấn / Doãn: `docs/checkpoints/2026-12-22-machine-aliases-tuan-doan.md`.
 - Task Service shared-load audit: `docs/checkpoints/2026-12-22-task-service-shared-load-audit.md`.
