@@ -295,3 +295,18 @@
 - Next: implement a strictly loopback-bound Desktop HTTP bridge (`127.0.0.1` only), initially exposing health and pairing exchange/poll only. Apply strict HTTP parsing, bounded headers/body, origin/host allowlists, explicit CORS policy without wildcard, no redirects, throttling, replay/idempotency controls and session revocation; add negative security tests. Do not add task mutation endpoints yet.
 - No Tailscale Serve/Funnel, Supabase shared queue, PC replication, lease/fencing, failover, merge, production deployment or 3D scene changes.
 - Rollback reference: previous validated task-create milestone `ee584a3be5422816d563f3c0af5826d4f08afd5e`; current validated pairing code SHA `113b1a0133405bb1b170f6e81f8184eb89829663`.
+
+## Latest update — Loopback bridge phase 1: health + pairing (2026-12-22)
+- Code branch: feature/unified-control-plane-v1.
+- Exact validated code HEAD: 3918b264bc0585fce7b4553c42f21074e578d72c.
+- Draft PR #12 remains open, draft and unmerged; head SHA matches the validated code.
+- Windows PR CI run #51105834891, job 157812867004: SUCCESS. Frontend install/build, Rust setup, rustfmt and Windows tests passed; 36 Rust tests passed.
+- Added a Hyper/Tokio HTTP/1.1 bridge bound only to 127.0.0.1:39741. Exposes only GET /api/v1/health, POST /api/v1/pair/exchange and POST /api/v1/pair/poll.
+- Pair exchange creates a pending request (HTTP 202); Desktop local approval is required; phone polls with requestId in the JSON body; approved token is delivered once. Native creates the session only when the token is retrieved.
+- PhoneControl now implements the approval-polling flow. Task API is deliberately disabled; there is no HTTP session/state/task endpoint yet.
+- Transport guards include exact GitHub Pages Origin, .ts.net Host-pattern validation, required Tailscale-User-Login, no wildcard CORS, bounded headers/body, header/request timeouts, concurrency cap, loopback-peer rate limiting, exchange idempotency and no keep-alive.
+- New immutable checkpoint: docs/checkpoints/2026-12-22-loopback-bridge-phase1.md, docs commit 4af4aa1b12e00719964d824eb8e90ea9d4376959.
+- Bridge contract updated: docs/MOBILE-DESKTOP-BRIDGE-CONTRACT.md, docs commit be3b033dd8ae062a197ab588f976c962e160f045.
+- Important limitations: Tailscale Serve is NOT configured; no remote iPhone-to-Desktop test; exact machine FQDN pinning and per-Tailscale-login rate limits are not implemented; no HTTP session validation/revocation or task snapshot/mutation endpoints; a lost one-time token response can strand an inaccessible session until expiry/global revoke.
+- Next: exact Host pinning and per-user throttling; token acknowledgement/retry semantics; real loopback HTTP integration and negative security tests; authenticated session validation/revocation; read-only task snapshot. Only then add task mutation endpoints.
+- No Funnel, public port forwarding, deployment, merge, Supabase shared queue, PC replication/failover, or 3D scene changes.
