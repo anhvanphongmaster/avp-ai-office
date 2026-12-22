@@ -1,3 +1,12 @@
+## Preview 3 Windows installer build — 2026-12-23
+- Actions run `51138904462` SUCCESS on source commit `0c3b1f9be1e8a461785f50933620537023dcc757`; both installer assets uploaded.
+- Release `desktop-preview-3`: https://github.com/anhvanphongmaster/avp-ai-office/releases/tag/desktop-preview-3 (GitHub metadata says published prerelease, `draft=false`).
+- EXE `AVP.AI.OFFICE_0.1.0_x64-setup.exe` (3,537,287 bytes), SHA-256 `ded16d10de5cbfa365d3943c10400c5af6c59f8a1cd38c1a08f3fde54fc0827d`.
+- MSI `AVP.AI.OFFICE_0.1.0_x64_en-US.msi` (4,562,944 bytes), SHA-256 `3d659c637e0bf6d43269506ddc0052f51c93193f63ae3450e31c1d36c9c8f915`.
+- Immutable checkpoint: `docs/checkpoints/2026-12-23-preview3-installer-build-success.md` (commit `e111700c4fe02ac48fda001d2ca589ea488a65a6`).
+- Note: actual release is published despite intended Draft default; correct expression before next build. Do not delete this prerelease without approval.
+- Next: user installs and smoke-tests both Doãn PC1 and Tuấn PC2. Build success does not prove runtime connection or two-PC task execution.
+
 ## Desktop installer draft-input fix — 2026-12-23
 - Failed run `51138509757` was diagnosed from its job log: Tauri Action rejected `releaseDraft` because push-triggered workflow runs have no `inputs.draft` value (null), not a boolean.
 - Fixed `.github/workflows/desktop-windows-installer.yml`: `releaseDraft: ${{ inputs.draft != false }}`. Push builds now default to Draft; manual dispatch can explicitly choose false.
