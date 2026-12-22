@@ -529,7 +529,7 @@ fn validate_task_transition(current: &[Value], proposed: &[Value]) -> Result<(),
                 new_status,
                 "running" | "queued" | "completed" | "failed" | "cancelled" | "interrupted"
             ),
-            "completed" | "failed" | "cancelled" | "interrupted" => *previous == &next,
+            "completed" | "failed" | "cancelled" | "interrupted" => *previous == next,
             _ => false,
         };
         if !valid_transition {
