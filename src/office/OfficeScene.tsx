@@ -1564,8 +1564,8 @@ function ShipCabin({ onComputerSelect }: { onComputerSelect: (station: number) =
         <mesh position={[-0.25,0.955,0]}><boxGeometry args={[1.58,0.018,2.18]}/><meshStandardMaterial color="#7896a2" metalness={0.55} roughness={0.35}/></mesh>
         {[-0.95,0.95].map(side=><mesh key={side} position={[-0.25+side*0.68,0.56,0]}><boxGeometry args={[0.055,0.62,0.055]}/><meshStandardMaterial color="#506d7a" metalness={0.82}/></mesh>)}
         {/* Landscape command display: correct the old portrait-oriented screen plane. */}
-        <group position={[-1.05,1.48,0]} rotation={[0,0,-0.08]}>
-          <mesh onClick={(event)=>{event.stopPropagation();onComputerSelect(i);}} onPointerOver={(event)=>{event.stopPropagation();document.body.style.cursor="pointer";}} onPointerOut={()=>{document.body.style.cursor="auto";}}>
+        <group position={[-1.05,1.48,0]} rotation={[0,0,-0.08]} onClick={(event)=>{event.stopPropagation();onComputerSelect(i);}} onPointerOver={(event)=>{event.stopPropagation();document.body.style.cursor="pointer";}} onPointerOut={()=>{document.body.style.cursor="auto";}}>
+          <mesh>
             <boxGeometry args={[0.075,0.92,2.02]}/>
             <meshStandardMaterial color="#101d29" metalness={0.82} roughness={0.22}/>
           </mesh>
