@@ -1,19 +1,20 @@
 # Two-PC Naming Convention
 
 Date: 2026-12-22
-Status: User-confirmed labels for all AVP two-PC planning, documentation and UI.
-
-Use these names consistently:
+Status: User-confirmed labels and consent-based failover roles.
 
 | Friendly name | Hardware identity | Runtime role |
 |---|---|---|
-| **Tuấn** | PC 2 — Lenovo 20Q1S3RK00, Intel Core i5-8365U, RAM 16 GB | Primary AVP machine; owns the authoritative task service, task admission/priority/cancellation/final state, runs Codex Desktop, and is the only user-facing Web/iPhone control endpoint. |
-| **Doãn** | PC 1 — ASUS K45VD, Intel Core i5-3210M, RAM 8 GB | Ordinary chat only, used manually. No Codex, Codex app-server/CLI, automated coding agent, AVP worker, task delegation or access to Tuấn's secrets. |
+| **Tuấn** | PC 2 — Lenovo 20Q1S3RK00, Intel Core i5-8365U, RAM 16 GB | Normal primary AVP machine; owns the authoritative task service and runs Codex in normal operation. |
+| **Doãn** | PC 1 — ASUS K45VD, Intel Core i5-3210M, RAM 8 GB | Standby machine. May take over AVP runtime only after Tuấn is verified unavailable, Doãn passes readiness checks and the user explicitly approves failover. |
 
-## Language rules
-- In user-facing explanations and AVP UI, call PC 2 **Tuấn** and PC 1 **Doãn**.
-- In code, protocol fields, logs and security policies, use stable machine identifiers such as `primary_pc` and `support_worker`; do not use a person's name as an authorization identity or hostname assumption.
-- Display labels are aliases only. They do not rename Windows accounts, Windows device names, Tailscale device names, hostnames, folders or network identities.
-- Keep the hardware mapping fixed: Tuấn = PC 2; Doãn = PC 1. Do not reverse them.
-- Tuấn is the only AVP/Codex execution machine and sole task authority. Doãn is not an AVP worker; its availability is irrelevant to AVP execution.
-- Do not modify the 3D office geometry, camera or agent placement for this naming change.
+## Language and identity rules
+- In user-facing explanations and AVP UI, call PC 2 Tuấn and PC 1 Doãn.
+- In code, protocol fields, logs and security policies, use stable technical identities primary_pc and standby_pc. Do not use display names as authorization identities.
+- These aliases do not rename Windows accounts, device names, Tailscale names, hostnames, folders or network identities.
+- Keep the hardware mapping fixed: Tuấn = PC 2; Doãn = PC 1.
+- Tuấn remains primary in normal operation. Doãn is standby, not a simultaneously active worker.
+- Failover always requires verified failure, Doãn readiness and explicit user approval. No automatic failover or automatic failback.
+- Exactly one active coordinator and one logical global task queue must exist. Enforce single-writer authority with a lease and fencing epoch/token.
+- Never replay uncertain non-idempotent work automatically.
+- Do not modify the 3D office geometry, camera or agent placement for this architecture change.
