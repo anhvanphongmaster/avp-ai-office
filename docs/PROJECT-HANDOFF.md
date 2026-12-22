@@ -1,3 +1,14 @@
+## Full Web modal and Codex audit — 2026-12-22
+- Working branch: `feature/global-dialog-flows-codex-web-audit`; PR #6 draft: `https://github.com/anhvanphongmaster/avp-ai-office/pull/6`.
+- Audit: `docs/audits/2026-12-22-full-web-dialog-and-codex-audit.md`.
+- Checkpoint: `docs/checkpoints/2026-12-22-full-web-dialog-codex-audit.md`.
+- Boss runtime picker, Admin, Reports/Knowledge, Workstation and task cancellation have been moved toward centered backdrop-dismissable dialogs; visible Admin/Workstation close controls removed.
+- Build status pending at checkpoint time; no production deployment and no physical-phone visual validation.
+- Codex product direction updated: Web can request Codex only through paired/authenticated Desktop bridge when it advertises availability. Codex process remains on Desktop; do not expose raw app-server JSON-RPC.
+- Bridge/pairing/task API/native authoritative queue are still not implemented. Do not enable Web Codex execution yet.
+- Current Codex execution is one active turn; pool cap 3 is not concurrency 3. Normal runtime remains unavailable.
+- Base/rollback: `c256274241bcbf90468287d440f2ea6f57d3d19f`.
+
 ## Boss Core UI deployed — 2026-12-22
 - Main commit: `b9282553a1d9f248d1bba966abb3b1572916bf4c`; PR #5 merged.
 - GitHub Pages deployment workflow run `51046989231`: SUCCESS (build + deploy).
