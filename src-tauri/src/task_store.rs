@@ -212,7 +212,10 @@ impl DesktopTaskStore {
         let mut proposed = state.tasks.clone();
         for task in &mut proposed {
             let status = task.get("status").and_then(Value::as_str).unwrap_or("");
-            if !matches!(status, "queued" | "running" | "cancel_requested" | "waiting_capacity") {
+            if !matches!(
+                status,
+                "queued" | "running" | "cancel_requested" | "waiting_capacity"
+            ) {
                 continue;
             }
             if let Some(object) = task.as_object_mut() {
@@ -608,7 +611,7 @@ fn validate_task_transition(current: &[Value], proposed: &[Value]) -> Result<(),
             ),
             "cancel_requested" => {
                 matches!(new_status, "cancel_requested" | "cancelled" | "interrupted")
-            },
+            }
             "completed" | "failed" | "cancelled" | "interrupted" => *previous == next,
             _ => false,
         };
