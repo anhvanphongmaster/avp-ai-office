@@ -24,8 +24,11 @@ pub const LOOPBACK_BRIDGE_PORT: u16 = 39741;
 const ALLOWED_ORIGIN: &str = "https://anhvanphongmaster.github.io";
 const MAX_BODY: usize = 2048;
 const MAX_PER_MINUTE: usize = 120;
+const MAX_PER_IDENTITY_PER_MINUTE: usize = 60;
+const MAX_RATE_BUCKETS: usize = 256;
 const MAX_CONNECTIONS: usize = 32;
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(10);
+const EXPECTED_HOST_ENV: &str = "AVP_TAILSCALE_SERVE_HOST";
 
 struct CachedPair {
     request_id: String,
@@ -34,22 +37,28 @@ struct CachedPair {
 }
 #[derive(Default)]
 struct RateLimiter {
-    buckets: Mutex<HashMap<IpAddr, VecDeque<Instant>>>,
+    buckets: Mutex<HashMap<String, VecDeque<Instant>>>,
 }
 impl RateLimiter {
-    fn allow(&self, ip: IpAddr) -> bool {
+    fn allow(&self, key: &str, limit: usize) -> bool {
         let now = Instant::now();
         let Ok(mut buckets) = self.buckets.lock() else {
             return false;
         };
-        let bucket = buckets.entry(ip).or_default();
-        while bucket
-            .front()
-            .is_some_and(|t| now.duration_since(*t) >= Duration::from_secs(60))
-        {
-            bucket.pop_front();
+        buckets.retain(|_, bucket| {
+            while bucket
+                .front()
+                .is_some_and(|t| now.duration_since(*t) >= Duration::from_secs(60))
+            {
+                bucket.pop_front();
+            }
+            !bucket.is_empty()
+        });
+        if !buckets.contains_key(key) && buckets.len() >= MAX_RATE_BUCKETS {
+            return false;
         }
-        if bucket.len() >= MAX_PER_MINUTE {
+        let bucket = buckets.entry(key.to_string()).or_default();
+        if bucket.len() >= limit {
             return false;
         }
         bucket.push_back(now);
@@ -59,14 +68,19 @@ impl RateLimiter {
 struct State {
     pairing: RemoteAccessManager,
     limiter: RateLimiter,
+    expected_host: Option<String>,
     cache: Mutex<HashMap<String, CachedPair>>,
     sequence: AtomicU64,
 }
 impl State {
     fn new(pairing: RemoteAccessManager) -> Self {
+        let expected_host = std::env::var(EXPECTED_HOST_ENV)
+            .ok()
+            .and_then(|value| normalize_expected_host(&value));
         Self {
             pairing,
             limiter: RateLimiter::default(),
+            expected_host,
             cache: Mutex::new(HashMap::new()),
             sequence: AtomicU64::new(1),
         }
@@ -134,6 +148,13 @@ fn valid_host(host: &str) -> bool {
                     .all(|b| b.is_ascii_alphanumeric() || b == b'-')
         })
 }
+fn normalize_expected_host(value: &str) -> Option<String> {
+    let host = value.trim().trim_end_matches('.').to_ascii_lowercase();
+    valid_host(&host).then_some(host)
+}
+fn host_matches_pin(received: &str, expected: Option<&str>) -> bool {
+    expected.is_some_and(|pinned| valid_host(received) && received.eq_ignore_ascii_case(pinned))
+}
 fn valid_login(login: &str) -> bool {
     !login.is_empty()
         && login.len() <= 254
@@ -178,15 +199,22 @@ async fn handle(req: Request<Incoming>, state: Arc<State>, peer: SocketAddr) -> 
             )
         }
     };
-    if !header(&req, HOST).is_some_and(valid_host) {
-        return error(
-            StatusCode::BAD_REQUEST,
-            "HOST_NOT_ALLOWED",
-            "Chỉ chấp nhận Host thuộc Tailscale Serve.",
-            &origin,
-            &id,
-            false,
-        );
+    let received_host = header(&req, HOST).unwrap_or("");
+    if !host_matches_pin(received_host, state.expected_host.as_deref()) {
+        let (status, code, message) = if state.expected_host.is_some() {
+            (
+                StatusCode::BAD_REQUEST,
+                "HOST_NOT_ALLOWED",
+                "Host không khớp chính xác Tailscale Serve hostname đã ghim.",
+            )
+        } else {
+            (
+                StatusCode::SERVICE_UNAVAILABLE,
+                "HOST_PIN_NOT_CONFIGURED",
+                "Desktop chưa cấu hình AVP_TAILSCALE_SERVE_HOST.",
+            )
+        };
+        return error(status, code, message, &origin, &id, false);
     }
     let tailscale_login = match header(&req, HeaderName::from_static("tailscale-user-login")) {
         Some(value) if valid_login(value) => value.to_string(),
@@ -201,11 +229,17 @@ async fn handle(req: Request<Incoming>, state: Arc<State>, peer: SocketAddr) -> 
             )
         }
     };
-    if !state.limiter.allow(peer.ip()) {
+    let peer_key = format!("peer:{}", peer.ip());
+    let identity_key = format!("identity:{}", tailscale_login.to_ascii_lowercase());
+    if !state.limiter.allow(&peer_key, MAX_PER_MINUTE)
+        || !state
+            .limiter
+            .allow(&identity_key, MAX_PER_IDENTITY_PER_MINUTE)
+    {
         return error(
             StatusCode::TOO_MANY_REQUESTS,
             "RATE_LIMITED",
-            "Quá nhiều yêu cầu; hãy thử lại sau.",
+            "Danh tính Tailscale đã vượt giới hạn yêu cầu; hãy thử lại sau.",
             &origin,
             &id,
             true,
@@ -639,7 +673,10 @@ pub fn start(pairing: RemoteAccessManager) -> Result<(), String> {
 
 #[cfg(test)]
 mod tests {
-    use super::{valid_cors_headers, valid_host, valid_login, RateLimiter, MAX_PER_MINUTE};
+    use super::{
+        host_matches_pin, normalize_expected_host, valid_cors_headers, valid_host, valid_login,
+        RateLimiter, MAX_PER_IDENTITY_PER_MINUTE, MAX_PER_MINUTE,
+    };
     #[test]
     fn only_tailnet_fqdn_hosts_are_accepted() {
         assert!(valid_host("desktop.tailnet.ts.net"));
@@ -663,12 +700,32 @@ mod tests {
     }
 
     #[test]
+    fn exact_host_pin_rejects_other_tailnet_machines() {
+        let pin = normalize_expected_host(" TuAn.example-tailnet.ts.net ");
+        assert_eq!(pin.as_deref(), Some("tuan.example-tailnet.ts.net"));
+        assert!(host_matches_pin("TUAN.example-tailnet.ts.net", pin.as_deref()));
+        assert!(!host_matches_pin("other.example-tailnet.ts.net", pin.as_deref()));
+        assert!(!host_matches_pin("tuan.example-tailnet.ts.net.", pin.as_deref()));
+        assert!(!host_matches_pin("tuan.example-tailnet.ts.net", None));
+        assert!(normalize_expected_host("localhost").is_none());
+    }
+
+    #[test]
     fn rate_limiter_caps_requests_per_loopback_peer() {
         let limiter = RateLimiter::default();
-        let peer = "127.0.0.1".parse().unwrap();
         for _ in 0..MAX_PER_MINUTE {
-            assert!(limiter.allow(peer));
+            assert!(limiter.allow("peer:127.0.0.1", MAX_PER_MINUTE));
         }
-        assert!(!limiter.allow(peer));
+        assert!(!limiter.allow("peer:127.0.0.1", MAX_PER_MINUTE));
+    }
+
+    #[test]
+    fn rate_limiter_caps_requests_per_tailscale_identity() {
+        let limiter = RateLimiter::default();
+        for _ in 0..MAX_PER_IDENTITY_PER_MINUTE {
+            assert!(limiter.allow("identity:owner@example.com", MAX_PER_IDENTITY_PER_MINUTE));
+        }
+        assert!(!limiter.allow("identity:owner@example.com", MAX_PER_IDENTITY_PER_MINUTE));
+        assert!(limiter.allow("identity:other@example.com", MAX_PER_IDENTITY_PER_MINUTE));
     }
 }
