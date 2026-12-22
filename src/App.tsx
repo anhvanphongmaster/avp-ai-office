@@ -3,6 +3,7 @@ import { invoke, isTauri } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import OfficeScene, { CLEANING_ZONE_COUNT, departments, type AreaId, type CleaningEvent, type CleaningJob, type NavigationEvent, type RoomId } from "./office/OfficeScene";
 import ReportsWorkspace from "./ReportsWorkspace";
+import PhoneControl from "./PhoneControl";
 
 type TaskMode = "simulation" | "local" | "codex";
 type TaskStatus = "queued" | "running" | "completed" | "failed" | "cancelled";
@@ -76,6 +77,7 @@ export default function App() {
   const [codexError, setCodexError] = useState("");
   const [lastCodexEvent, setLastCodexEvent] = useState("");
   const [page, setPage] = useState<"office" | "reports" | "knowledge">("office");
+  const [phoneControlOpen, setPhoneControlOpen] = useState(false);
   const [compact, setCompact] = useState(false);
   const [adminSection, setAdminSection] = useState<"training" | "agents" | "workflow" | "tasks" | "reports" | "knowledge" | "settings" | "history" | null>(null);
   const [taskMode, setTaskMode] = useState<TaskMode>("simulation");
@@ -414,6 +416,7 @@ export default function App() {
       <button className={`office-menu-button ${compact ? "menu-open" : ""}`} onClick={() => { setCompact((value) => !value); setSelected(null); setPage("office"); }} aria-pressed={compact} aria-label={compact ? "Đóng menu, trở về văn phòng" : "Mở menu văn phòng"}><span className="menu-button-icon">{compact ? "×" : "☰"}</span><span>{compact ? "ĐÓNG MENU" : "MENU"}</span></button>
       <header className="topbar">
         <div className="brand"><span className="brand-icon">AVP</span><div><small>ANH VĂN PHÒNG</small><strong>AI OFFICE</strong></div></div>
+        {!isTauri() && <button className="remote-open-button" onClick={() => setPhoneControlOpen(true)}>ĐIỀU KHIỂN TỪ XA ↗</button>}
         
         {isTauri() && <div className="top-actions"><div className="live-state"><i /> {codexThread ? "CODEX · ĐÃ KẾT NỐI" : "CODEX · CHƯA KẾT NỐI"}</div><button className="connect-button" onClick={connectCodex} disabled={codexBusy}>{codexBusy ? "ĐANG NỐI…" : codexThread ? "CODEX ✓" : "NỐI CODEX"}</button></div>}
       </header>
@@ -558,6 +561,7 @@ export default function App() {
         {computer===2 && <div className="terminal-content"><div className="terminal-metrics">{[["ĐẦU VÀO","6","var(--term-cyan)"],["ĐÃ KIỂM TRA","4","var(--term-green)"],["CẦN SỬA","1","var(--term-red)"],["ĐẦU RA ĐẠT","3","var(--term-white)"]].map(x=><article key={x[0]}><small>{x[0]}</small><strong style={{color:x[2]}}>{x[1]}</strong></article>)}</div><div className="terminal-columns"><section className="terminal-panel"><h2>KIỂM TRA ĐẦU VÀO</h2>{[["Yêu cầu video Excel","Đủ mục tiêu · thiếu thời lượng","ĐANG KIỂM TRA"],["Dữ liệu KPI tuần","Đủ cột · kiểu dữ liệu hợp lệ","ĐẠT"],["Phản hồi khách hàng","Thiếu mã hội thoại","CẦN BỔ SUNG"],["Nguồn nghiên cứu","Đã đối chiếu nguồn","ĐẠT"]].map(x=><div className="terminal-task" key={x[0]}><span>{x[0]}<small>{x[1]}</small></span><b>{x[2]}</b></div>)}</section><section className="terminal-panel"><h2>KẾT QUẢ TỪ CÁC AGENT</h2>{[["Research Agent","Báo cáo nguồn và trích dẫn","ĐẠT"],["Content Agent","Kịch bản video bản nháp","CHỜ DUYỆT"],["Media Agent","Video preview 00:42","CẦN SỬA"],["Social Agent","Lịch đăng dự kiến","CHỜ DUYỆT"]].map(x=><div className="terminal-task" key={x[0]}><span>{x[0]}<small>{x[1]}</small></span><b>{x[2]}</b></div>)}</section></div><section className="terminal-panel terminal-final-check"><h2>ĐỐI CHIẾU YÊU CẦU VÀ KẾT QUẢ ĐẦU RA</h2>{[["Đúng nội dung","Yêu cầu 5 ý chính","Kết quả 5/5","ĐẠT"],["Độ chính xác","Có nguồn đối chiếu","4 nguồn demo","ĐẠT"],["Định dạng bàn giao","Video + mô tả","Thiếu mô tả","CHƯA ĐẠT"]].map(x=><div className="terminal-task" key={x[0]}><span>{x[0]} · {x[1]} · {x[2]}</span><b>{x[3]}</b></div>)}</section></div>}
         <footer className="terminal-footer">AVP AI OFFICE · WORKSTATION 0{computer+1} <span>DEMO DATA · CHƯA KẾT NỐI NGUỒN THỰC</span></footer>
       </section>}
+      {phoneControlOpen && <PhoneControl onClose={() => setPhoneControlOpen(false)} />}
       {codexError && <div className="connection-error">{codexError}</div>}
       {isTauri() && page === "office" && codexThread && <div className="connection-event"><input aria-label="Prompt Codex" value={testPrompt} onChange={(event) => setTestPrompt(event.target.value)} /><button onClick={sendTestPrompt}>Gửi thử</button><small>{lastCodexEvent || "Thread đã mở · chưa gửi lượt làm việc"}</small></div>}
     </main>
