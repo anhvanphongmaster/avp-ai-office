@@ -5,7 +5,7 @@ import OfficeScene, { CLEANING_ZONE_COUNT, departments, type AreaId, type Cleani
 import ReportsWorkspace from "./ReportsWorkspace";
 
 type TaskMode = "simulation" | "local" | "codex";
-type TaskStatus = "queued" | "running" | "completed" | "failed" | "cancelled" | "interrupted";
+type TaskStatus = "queued" | "running" | "waiting_capacity" | "completed" | "failed" | "cancelled" | "interrupted";
 type BrainRecord = { id:string; taskId:string; taskTitle:string; content:string; kind:"signal"|"checkpoint"; priority:boolean; createdAt:string; checkpoint?:{progress:number;stage:string;nextStep:string;filePaths:string[];notes:string} };
 type AgentBrain = Record<RoomId, BrainRecord[]>;
 type BossTask = { id:string; title:string; prompt:string; mode:TaskMode; status:TaskStatus; priority:boolean; createdAt:string; completedAt?:string; progress:number; summary:string; bossAnalysis?:string; selectedAgents?:string[]; workflowPlan?:string };
@@ -127,8 +127,10 @@ export default function App() {
               ].filter(Boolean).join("\n\n")
             }
           : task);
-        if (recovered.some((task, index) => task.status !== stored[index]?.status)) {
-          await invoke<number>("desktop_tasks_save", { tasks: recovered });
+        for (let index = 0; index < recovered.length; index += 1) {
+          if (recovered[index].status !== stored[index]?.status) {
+            await invoke<number>("desktop_tasks_update", { task: recovered[index] });
+          }
         }
         lastPersistedTasks.current = JSON.stringify(recovered);
         if (cancelled) return;
@@ -150,16 +152,27 @@ export default function App() {
       window.localStorage.setItem("avp-boss-tasks-v1", JSON.stringify(tasks));
       return;
     }
-    const snapshot = tasks;
-    const serialized = JSON.stringify(snapshot);
+    const serialized = JSON.stringify(tasks);
     if (lastPersistedTasks.current === serialized) return;
+    const previous = lastPersistedTasks.current ? JSON.parse(lastPersistedTasks.current) as BossTask[] : [];
+    const previousById = new Map(previous.map(task => [task.id, task]));
     taskPersistenceQueue.current = taskPersistenceQueue.current
       .catch(() => undefined)
-      .then(() => invoke<number>("desktop_tasks_save", { tasks: snapshot }).then(() => {
-        lastPersistedTasks.current = serialized;
-      }))
+      .then(async () => {
+        for (const task of tasks) {
+          const old = previousById.get(task.id);
+          if (!old) {
+            await invoke<BossTask>("desktop_tasks_create", { task });
+          } else if (JSON.stringify(old) !== JSON.stringify(task)) {
+            await invoke<number>("desktop_tasks_update", { task });
+          }
+        }
+        const authoritative = await invoke<BossTask[]>("desktop_tasks_load");
+        lastPersistedTasks.current = JSON.stringify(authoritative);
+        setTasks(current => JSON.stringify(current) === serialized ? authoritative : current);
+      })
       .catch((error) => {
-        setTaskError("Không lưu được Task Store Desktop: " + String(error));
+        setTaskError("Native Task Service từ chối thay đổi: " + String(error));
       });
   }, [tasks, taskStoreReady]);
   useEffect(() => { window.localStorage.setItem("avp-agent-brain-v1", JSON.stringify(agentBrain)); }, [agentBrain]);
