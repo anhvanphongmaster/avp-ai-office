@@ -35,13 +35,13 @@
 ## Latest verified project state (2026-12-22)
 - Production web baseline checkpoint: `docs/checkpoints/2026-12-22-full-web-baseline.md`, baseline commit `991d8ddb701151586502343243403b65f9232a3a`.
 - Current implementation branch: `feature/desktop-task-store-phase1`.
-- Latest known branch HEAD: `c3c2b260bd1b7e91cb203db1dd857b186361efd0`.
-- Latest checked CI run: https://github.com/anhvanphongmaster/avp-ai-office/actions/runs/51030138642
+- Latest code commit on feature branch: `219c18a5f59efb8e360222d11b389e5eff63a61a` (latest feature-branch documentation commit: `ca4c85ef1d26ba52f6d30f92cd9793876bae98d9`).
+- Latest checked CI run: https://github.com/anhvanphongmaster/avp-ai-office/actions/runs/51030576415
   - Frontend dependency install: passed.
   - Frontend build: passed.
-  - Rust formatting: failed.
-  - Windows Rust task-store tests: skipped because formatting failed.
-  - Therefore Phase 1 is **not validated and must not be merged**.
+  - Rust formatting: passed.
+  - Windows Rust task-store tests: passed.
+  - Phase 1 has passed CI, but code review and real Windows laptop migration/recovery verification remain pending. Do not merge yet.
 - Phase 1 implementation is a native Desktop task snapshot store with Windows DPAPI, validation/recovery and React integration; it is not yet the final backend-owned scheduler.
 - No authenticated phone bridge/task API has been implemented. The existing connectivity POC is read-only health-check only.
 - Existing project docs:
@@ -51,12 +51,13 @@
   - `docs/PHONE-DESKTOP-CONNECTIVITY-POC.md`
 
 ## Current next action
-1. Fix the exact Rust formatting failure on `feature/desktop-task-store-phase1`.
-2. Re-run Windows CI; require frontend build, rustfmt and Rust tests all pass.
-3. Review the diff and task-store security/recovery behavior.
-4. Create a new checkpoint file and update this handoff before starting the next phase.
-5. Do not merge until all gates pass.
+1. Review the Phase 1 diff, especially task transition semantics, DPAPI handling, startup recovery, and legacy migration.
+2. Verify migration/recovery using real legacy Desktop data on the Windows laptop before merge.
+3. Design and implement Phase 2: Desktop-owned task service with narrow operations; do not expose arbitrary snapshot writes to the phone.
+4. Keep the authenticated phone bridge gated behind device pairing, revocation, origin validation, request limits, and negative tests.
+5. Create a new immutable checkpoint and update this handoff after each milestone. Do not merge until review and real-device acceptance pass.
 
 ## Latest checkpoint
-- Protocol checkpoint: `docs/checkpoints/2026-12-22-handoff-protocol.md`
+- Task Store Phase 1 CI pass: `docs/checkpoints/2026-12-22-task-store-phase1-ci-pass.md`
+- Handoff protocol checkpoint: `docs/checkpoints/2026-12-22-handoff-protocol.md`
 - Checkpoint template: `docs/checkpoints/CHECKPOINT-TEMPLATE.md`
