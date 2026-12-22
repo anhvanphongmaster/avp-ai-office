@@ -1,3 +1,13 @@
+## Windows Desktop installer workflow — build pending (2026-12-23)
+- Branch: `feature/paired-runtime-heartbeat`.
+- Workflow commit: `5d6d80b578ba8465781de3167d10bcad3f9bd965`; checkpoint commit: `8684343bab21693a475e0ffc672e47b6eeac8578`.
+- Added `.github/workflows/avp-desktop-installer.yml`: Windows x64 Tauri build for NSIS EXE + MSI, uploads artifact `avp-ai-office-windows-installers` (14-day retention).
+- Tauri config already declares bundle targets `nsis` and `msi`.
+- At handoff update, GitHub had not yet returned a workflow run for workflow commit. Installer build and artifact are NOT yet verified; no download link exists yet.
+- Checkpoint: `docs/checkpoints/2026-12-23-windows-desktop-installer-workflow.md`.
+- Next: verify Actions run; if successful inspect artifact filenames and provide installer. If failed, inspect logs and fix workflow/build errors. No PR merge or physical PC validation claimed.
+- Rollback: revert `5d6d80b578ba8465781de3167d10bcad3f9bd965`.
+
 ## Browser-guided paired Desktop onboarding — CI/rebase pending (2026-12-23)
 - Branch: `feature/paired-runtime-heartbeat`; latest code/documentation head before this handoff update: `ea438cc0ae3c1163f7dbf926cde6bf53815e994a`.
 - Added `src/RuntimePairingPanel.tsx`: browser sends a one-time code to each pinned Tailscale Serve endpoint, polls for Desktop approval, acknowledges the approved session token, and passes it to the existing dual-heartbeat probe.
