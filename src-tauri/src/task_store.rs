@@ -336,9 +336,11 @@ impl DesktopTaskStore {
         result: Option<String>,
     ) -> Result<u64, String> {
         let mut state = self.state.lock().map_err(|_| "Task Store lock bị lỗi")?;
-        let index = state.tasks.iter().position(|task| {
-            task.get("id").and_then(Value::as_str) == Some(task_id)
-        }).ok_or("Không tìm thấy Codex task cần kết thúc.")?;
+        let index = state
+            .tasks
+            .iter()
+            .position(|task| task.get("id").and_then(Value::as_str) == Some(task_id))
+            .ok_or("Không tìm thấy Codex task cần kết thúc.")?;
         let target = &state.tasks[index];
         if target.get("mode").and_then(Value::as_str) != Some("codex") {
             return Err("Runtime Codex chỉ được kết thúc task thuộc mode codex.".into());
@@ -350,10 +352,16 @@ impl DesktopTaskStore {
             ("running", "failed") => "failed",
             ("cancel_requested", "interrupted" | "cancelled") => "cancelled",
             ("cancel_requested", "failed") => "failed",
-            _ => return Err(format!("Không thể kết thúc Codex task từ trạng thái {current_status} với outcome {outcome}.")),
+            _ => {
+                return Err(format!(
+                    "Không thể kết thúc Codex task từ trạng thái {current_status} với outcome {outcome}."
+                ));
+            }
         };
         let mut proposed = state.tasks.clone();
-        let object = proposed[index].as_object_mut().ok_or("Task không hợp lệ.")?;
+        let object = proposed[index]
+            .as_object_mut()
+            .ok_or("Task không hợp lệ.")?;
         object.insert("status".into(), Value::String(next_status.into()));
         if next_status == "completed" {
             object.insert("progress".into(), Value::Number(6_u64.into()));
@@ -725,7 +733,12 @@ fn validate_task_transition(current: &[Value], proposed: &[Value]) -> Result<(),
             "running" => {
                 matches!(
                     new_status,
-                    "running" | "cancel_requested" | "queued" | "completed" | "failed" | "interrupted"
+                    "running"
+                        | "cancel_requested"
+                        | "queued"
+                        | "completed"
+                        | "failed"
+                        | "interrupted"
                 ) || (previous_mode == "simulation" && new_status == "cancelled")
             },
             "cancel_requested" => {
@@ -1114,7 +1127,16 @@ mod tests {
             .unwrap();
 
         store
-            .patch_simulation_task("running-task", Some("running".into()), None, None, None, None, None, None)
+            .patch_simulation_task(
+                "running-task",
+                Some("running".into()),
+                None,
+                None,
+                None,
+                None,
+                None,
+                None,
+            )
             .unwrap();
         store.mark_codex_running("cancel-task").unwrap();
         store.cancel_task("cancel-task").unwrap();
