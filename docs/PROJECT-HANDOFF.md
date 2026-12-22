@@ -272,3 +272,15 @@
 - New immutable checkpoint: `docs/checkpoints/2026-12-22-native-task-create-intent.md`, commit `57a13f273b809a3536529046e428a8b64b654295`.
 - Next: validate exact HEAD, then design authenticated loopback bridge with pairing, local approval, expiry and revocation before any remote task mutation.
 - No Tailscale Serve/Funnel, Supabase shared queue, PC replication/failover or 3D changes.
+
+
+## Latest implementation — Native remote pairing authority (2026-12-22)
+- Exact code HEAD: `87352bd53f84544ef34b289edd4396ed2b2bfe66`, branch `feature/unified-control-plane-v1`.
+- Prior task-create SHA `ee584a3be5422816d563f3c0af5826d4f08afd5e` passed Windows PR CI run #154 `51097082325` (frontend, rustfmt, Windows Task Store tests).
+- Added Native in-memory pairing/session authority: six-digit OS-CSPRNG pairing code, 90s expiry, one-time use, five-attempt lockout, 120s pending approval, explicit Desktop approval, 256-bit session token delivered once, 8h expiry, max five active sessions, individual/global revocation.
+- Added Tauri commands and Desktop Settings UI to generate code, review pending device, approve/deny and revoke all sessions.
+- No HTTP listener or remote task endpoint is exposed yet; PhoneControl cannot pair end-to-end yet.
+- Exact current SHA validation is pending Windows CI run #161 `51098459286`; do not claim green until frontend build, rustfmt and Windows tests all pass.
+- Immutable checkpoint: `docs/checkpoints/2026-12-22-native-remote-pairing-authority.md`, docs commit `392302658c935990da10891012c1c1c81a0158f1`.
+- Next: validate exact SHA, then loopback-only HTTP bridge; start with health + pairing only, no task mutation endpoints.
+- No Tailscale Serve/Funnel, Supabase shared queue, PC replication/failover, production deploy, merge or 3D changes.
