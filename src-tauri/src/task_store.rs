@@ -601,12 +601,7 @@ fn validate_task_transition(current: &[Value], proposed: &[Value]) -> Result<(),
             ),
             "running" => matches!(
                 new_status,
-                "running"
-                    | "cancel_requested"
-                    | "queued"
-                    | "completed"
-                    | "failed"
-                    | "interrupted"
+                "running" | "cancel_requested" | "queued" | "completed" | "failed" | "interrupted"
             ),
             "cancel_requested" => {
                 matches!(new_status, "cancel_requested" | "cancelled" | "interrupted")
