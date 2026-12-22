@@ -305,6 +305,45 @@ async fn handle(req: Request<Incoming>, state: Arc<State>, peer: SocketAddr) -> 
             &id,
         );
     }
+    if req.method() == Method::GET && path == "/api/v1/heartbeat" {
+        let token = header(&req, hyper::header::AUTHORIZATION)
+            .and_then(|value| value.strip_prefix("Bearer "))
+            .filter(|value| value.len() == 64 && value.bytes().all(|byte| byte.is_ascii_hexdigit()));
+        let Some(token) = token else {
+            return error(
+                StatusCode::UNAUTHORIZED,
+                "HEARTBEAT_AUTH_REQUIRED",
+                "Heartbeat yêu cầu phiên Desktop đã ghép đôi.",
+                &origin,
+                &id,
+                false,
+            );
+        };
+        let paired_client = match state.pairing.validate_session(token) {
+            Ok(name) => name,
+            Err(_) => {
+                return error(
+                    StatusCode::UNAUTHORIZED,
+                    "HEARTBEAT_SESSION_INVALID",
+                    "Phiên Desktop đã hết hạn hoặc bị thu hồi.",
+                    &origin,
+                    &id,
+                    false,
+                );
+            }
+        };
+        return reply(
+            StatusCode::OK,
+            json!({
+                "status":"online",
+                "desktop":{"name":"AVP AI OFFICE Desktop"},
+                "pairedClient":paired_client,
+                "heartbeat":{"protocolVersion":1,"authenticated":true}
+            }),
+            &origin,
+            &id,
+        );
+    }
     if req.method() == Method::POST && path == "/api/v1/pair/exchange" {
         let content_type = req
             .headers()
