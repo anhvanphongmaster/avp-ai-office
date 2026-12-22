@@ -1747,7 +1747,7 @@ function Scene({ selected, onSelect, onBackground, dispatches, onDispatchComplet
     {broadcastKey !== null && <DepartmentSignalBurst key={broadcastKey} signalKey={broadcastKey} />}
     {prioritySignalKey !== null && <DepartmentSignalBurst key={`priority-${prioritySignalKey}`} signalKey={prioritySignalKey} priority />}
     <Hub selected={selected === "ceo"} onSelect={() => onSelect("ceo")} menuMode={compact} />
-    {aiViewStage !== "off" && <AIProjection key="avp-ai-projection" stage={aiViewStage} />}
+    {(aiViewStage === "revealing" || aiViewStage === "settling" || aiViewStage === "entering" || aiViewStage === "despawning") && <AIProjection key="avp-ai-projection" stage={aiViewStage} />}
     <Lounge />
     <SideEngines />
     <PowerConduits />
@@ -1767,6 +1767,7 @@ function CameraRig({ selected, compact, aiViewStage, computerFocus, onComputerFo
   const yaw = useRef(0);
   const pitch = useRef(-0.025);
   const pressedKeys = useRef(new Set<string>());
+  const mobileInput = useRef({ x: 0, y: 0 });
   const destinations = useMemo(() => new Map<AreaId, [THREE.Vector3, THREE.Vector3]>([
     [null, [new THREE.Vector3(20, 21, 23), new THREE.Vector3(0, 0, 0)]],
     ["ceo", [new THREE.Vector3(12, 12, 14), new THREE.Vector3(0, 0.6, 0)]],
@@ -1782,6 +1783,7 @@ function CameraRig({ selected, compact, aiViewStage, computerFocus, onComputerFo
       yaw.current = 0;
       pitch.current = -0.025;
       pressedKeys.current.clear();
+      mobileInput.current = { x: 0, y: 0 };
     }
     if (aiViewStage === "despawning" && document.pointerLockElement === gl.domElement) {
       document.exitPointerLock?.();
@@ -1810,6 +1812,17 @@ function CameraRig({ selected, compact, aiViewStage, computerFocus, onComputerFo
     };
     const onKeyUp = (event: KeyboardEvent) => pressedKeys.current.delete(event.key.toLowerCase());
     const onBlur = () => pressedKeys.current.clear();
+    const onTouchControl = (event: Event) => {
+      const detail = (event as CustomEvent<{ kind: "move" | "look"; x: number; y: number }>).detail;
+      if (!detail) return;
+      if (detail.kind === "move") {
+        mobileInput.current.x = THREE.MathUtils.clamp(detail.x, -1, 1);
+        mobileInput.current.y = THREE.MathUtils.clamp(detail.y, -1, 1);
+      } else {
+        yaw.current -= detail.x * 0.0042;
+        pitch.current = THREE.MathUtils.clamp(pitch.current - detail.y * 0.0034, -1.15, 1.15);
+      }
+    };
     const onCanvasClick = () => {
       if (document.pointerLockElement !== canvas && canvas.requestPointerLock) {
         try { void canvas.requestPointerLock(); } catch { /* Pointer lock is optional; click-to-interact remains available. */ }
@@ -1823,12 +1836,15 @@ function CameraRig({ selected, compact, aiViewStage, computerFocus, onComputerFo
     window.addEventListener("keydown", onKeyDown, { passive: false });
     window.addEventListener("keyup", onKeyUp);
     window.addEventListener("blur", onBlur);
+    window.addEventListener("avp:fp-control", onTouchControl);
     canvas.addEventListener("click", onCanvasClick);
     document.addEventListener("mousemove", onMouseMove);
     return () => {
       window.removeEventListener("keydown", onKeyDown);
       window.removeEventListener("keyup", onKeyUp);
       window.removeEventListener("blur", onBlur);
+      window.removeEventListener("avp:fp-control", onTouchControl);
+      mobileInput.current = { x: 0, y: 0 };
       canvas.removeEventListener("click", onCanvasClick);
       document.removeEventListener("mousemove", onMouseMove);
       if (document.pointerLockElement === canvas) document.exitPointerLock?.();
@@ -1886,6 +1902,8 @@ function CameraRig({ selected, compact, aiViewStage, computerFocus, onComputerFo
       if (keys.has("s") || keys.has("arrowdown")) direction.sub(forward);
       if (keys.has("d") || keys.has("arrowright")) direction.add(right);
       if (keys.has("a") || keys.has("arrowleft")) direction.sub(right);
+      direction.addScaledVector(forward, mobileInput.current.y);
+      direction.addScaledVector(right, mobileInput.current.x);
       if (direction.lengthSq() > 0) {
         direction.normalize();
         const speed = (keys.has("shift") ? 5.4 : 3.0) * Math.min(delta, 0.05);
