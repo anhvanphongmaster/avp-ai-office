@@ -60,12 +60,9 @@ These are screenshot-observed values, not a hardware benchmark. Recheck free dis
 
 ## Failure semantics
 
-- PC 1 offline: PC 2 continues primary work; delegated support work remains pending/interrupted and is not silently assumed complete. PC 2 may do the support work locally only through an explicit fallback decision.
-- PC 2 offline: AVP task control and execution are unavailable. PC 1 does not accept user tasks or create a split-brain queue.
-- Duplicate delivery: idempotency key and durable assignment state prevent duplicate effects.
-- Non-idempotent work is never automatically replayed after uncertain disconnect.
-- PC 1 compromise/revocation must not expose PC 2 credentials or allow control of the primary runtime.
-- PC 2 remains authoritative for cancellation and final state; cancellation acknowledgement is distinct from confirmed cancellation completion.
+- Doãn offline: AVP execution on Tuấn continues normally; there are no delegated Doãn jobs to recover.
+- Tuấn offline: AVP task control and Codex execution are unavailable. Doãn remains ordinary chat only and cannot accept or execute AVP tasks.
+- PC 1 has no AVP authorization scope and receives no Codex credentials or coordinator secrets.
 
 ## Implementation order
 
@@ -89,6 +86,6 @@ E. Do not build a Doãn worker bridge or task delegation unless the user explici
 
 - This document records an approved direction, not implemented software.
 - No Doãn worker bridge, coordinator delegation, pairing/session service or dual-PC execution has been implemented or approved under the current role split.
-- No physical Tailscale, Windows worker, backup/restore or performance test has been performed.
+- No physical Tailscale bridge, worker, backup/restore or two-PC performance test has been performed.
 - Normal AI provider eligibility/licensing remains a separate gate; no paid API fallback is authorized.
 - Preserve existing 3D office geometry, camera, agent positions/scales and movement.
