@@ -1,4 +1,6 @@
+#[cfg(not(windows))]
 use std::fs::File;
+#[cfg(not(windows))]
 use std::io::Read;
 use std::time::{Duration, Instant};
 
@@ -402,7 +404,7 @@ mod tests {
     }
 
     #[test]
-    fn denying_an_approved_but_unclaimed_pair_revokes_its_session() {
+    fn denying_an_approved_but_unclaimed_pair_does_not_create_a_session() {
         let manager = RemoteAccessManager::default();
         let code = manager.create_pairing_code().unwrap();
         let request_id = manager.request_pair(&code, "iPhone").unwrap();

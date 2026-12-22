@@ -143,11 +143,13 @@ fn valid_login(login: &str) -> bool {
             .any(|b| b.is_ascii_control() || b.is_ascii_whitespace())
 }
 fn valid_cors_headers(value: &str) -> bool {
-    value.split(',').all(|h| {
-        matches!(
-            h.trim().to_ascii_lowercase().as_str(),
-            "authorization" | "content-type" | "idempotency-key"
-        )
+    value.split(',').all(|header| {
+        let header = header.trim().to_ascii_lowercase();
+        header.is_empty()
+            || matches!(
+                header.as_str(),
+                "authorization" | "content-type" | "idempotency-key"
+            )
     })
 }
 async fn bounded_body(mut body: Incoming) -> Result<Vec<u8>, ()> {
