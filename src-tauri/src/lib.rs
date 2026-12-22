@@ -185,13 +185,15 @@ fn codex_send_prompt(
     if prompt.trim().is_empty() {
         return Err("Prompt đang trống".into());
     }
+    let mut stdin_guard = bridge.stdin.lock().map_err(|e| e.to_string())?;
+    let stdin = stdin_guard
+        .as_mut()
+        .ok_or("Kênh gửi tới Codex chưa sẵn sàng")?;
     let mut active_task = bridge.active_task_id.lock().map_err(|e| e.to_string())?;
     if active_task.is_some() {
         return Err("Codex đang có một lượt AVP chưa kết thúc.".into());
     }
     *active_task = task_id;
-    let mut stdin = bridge.stdin.lock().map_err(|e| e.to_string())?;
-    let stdin = stdin.as_mut().ok_or("Kênh gửi tới Codex chưa sẵn sàng")?;
     if let Err(error) = send(
         stdin,
         json!({"method":"turn/start","id":2,"params":{"threadId":thread_id,"input":[{"type":"text","text":prompt}]}}),
