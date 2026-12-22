@@ -82,6 +82,7 @@ export default function App() {
   const [modePickerOpen, setModePickerOpen] = useState(false);
   const [taskDraft, setTaskDraft] = useState("");
   const [taskError, setTaskError] = useState("");
+  const [cancelConfirmTaskId, setCancelConfirmTaskId] = useState<string | null>(null);
   const [codexSendingTaskId, setCodexSendingTaskId] = useState<string | null>(null);
   const [tasks, setTasks] = useState<BossTask[]>(() => {
     try { return JSON.parse(window.localStorage.getItem("avp-boss-tasks-v1") || "[]") as BossTask[]; } catch { return []; }
@@ -198,7 +199,12 @@ export default function App() {
   const cancelTask = (id:string) => {
     const target=tasks.find(task=>task.id===id);
     if(!target || ["completed","failed","cancelled"].includes(target.status)) return;
-    if(!window.confirm(`Bạn có chắc muốn huỷ nhiệm vụ “${target.title}” không?`)) return;
+    setCancelConfirmTaskId(id);
+  };
+  const confirmCancelTask = () => {
+    const id=cancelConfirmTaskId;
+    const target=tasks.find(task=>task.id===id);
+    if(!id || !target || ["completed","failed","cancelled"].includes(target.status)){setCancelConfirmTaskId(null);return;}
     setTasks(current=>current.map(task=>task.id===id?{...task,status:"cancelled"}:task));
     setSimulationJobs(current=>current.filter(job=>job.taskId!==id));
     setWorkstationReadyTaskId((current)=>current===id?null:current);
@@ -209,6 +215,7 @@ export default function App() {
       if(!cleaningHeld && !cleaningJob) startCleaningTurn(cleaningOrderIndex);
     }
     setSimulationLogs(current=>[...current,{time:new Date().toLocaleTimeString("vi-VN",{hour12:false}),agent:"BOSS",action:`Đã huỷ nhiệm vụ “${target.title}”`}].slice(-30));
+    setCancelConfirmTaskId(null);
   };
   const prioritizeTask = (id:string) => {
     const target = tasks.find((task) => task.id === id);
@@ -551,6 +558,7 @@ export default function App() {
       </>}
       {compact && page === "office" && <section className="compact-dashboard" aria-label="Dashboard quản trị"><div className="compact-dashboard-heading"><span>AVP · OPERATIONS</span><strong>Dashboard văn phòng</strong><small>Không gian quản trị · Agent vẫn hoạt động nền</small></div><article><small>AGENT</small><b>{departments.length.toString().padStart(2, "0")}</b><span>Được khai báo trong hệ thống</span></article><article><small>ĐIỀU PHỐI</small><b>01</b><span>BOSS trung tâm</span></article><article><small>KHU VỰC</small><b>06</b><span>Phòng ban</span></article><article><small>KẾT NỐI</small><b>{codexThread ? "ON" : "LOCAL"}</b><span>{codexThread ? "Codex đã kết nối" : "Chưa kết nối Codex"}</span></article></section>}
       {page !== "office" && <div className="avp-dialog-backdrop workspace-dialog-backdrop" onMouseDown={(event)=>{if(event.target===event.currentTarget)setPage("office");}}><div className="avp-dialog workspace-dialog"><ReportsWorkspace page={page} /></div></div>}
+      {cancelConfirmTaskId && <div className="avp-dialog-backdrop" onMouseDown={(event)=>{if(event.target===event.currentTarget)setCancelConfirmTaskId(null);}}><section className="avp-dialog avp-confirm-dialog" role="dialog" aria-modal="true" aria-label="Xác nhận huỷ nhiệm vụ"><div><small>AVP · BOSS AI</small><h2>HUỶ NHIỆM VỤ?</h2><p>{tasks.find(task=>task.id===cancelConfirmTaskId)?.title}</p><span>Yêu cầu huỷ sẽ được ghi nhận trong hàng đợi.</span></div><button onClick={confirmCancelTask}>XÁC NHẬN HUỶ</button></section></div>}
       {modePickerOpen && <div className="avp-dialog-backdrop" onMouseDown={(event)=>{if(event.target===event.currentTarget)setModePickerOpen(false);}}><section className="avp-dialog boss-mode-dialog" role="dialog" aria-modal="true" aria-label="Chọn chế độ thực thi"><div className="boss-inline-mode"><div className="boss-inline-mode-title"><b>CHỌN CHẾ ĐỘ THỰC THI</b><small>Chọn runtime trước khi gửi nhiệm vụ.</small></div><div className="boss-inline-mode-options"><button className={taskMode==="normal"?"selected":""} onClick={()=>setTaskMode("normal")}><b>NORMAL</b><strong>5 SLOT</strong><small>{normalRuntimeReady?"Sẵn sàng":"Runtime chưa khả dụng"}</small></button><button className={taskMode==="codex"?"selected":""} disabled={!isTauri()} onClick={()=>setTaskMode("codex")}><b>CODEX</b><strong>3 SLOT</strong><small>{!isTauri()?"Chỉ chạy trên Desktop":codexThread?"Đã kết nối":"Chưa kết nối phiên Codex"}</small></button></div><div className="boss-inline-runtime-note">{taskMode==="normal"?"Normal chưa được phép nhận task cho đến khi tích hợp runtime thật.":!isTauri()?"Web không trực tiếp chạy Codex; cần Desktop được ghép nối.":codexThread?"Codex đã kết nối. Runtime hiện chỉ xác nhận một lượt thực thi tại một thời điểm; task khác sẽ xếp hàng.":"Desktop chưa kết nối Codex; chưa thể gửi task."}</div><button className="boss-inline-confirm" onClick={()=>void addBossTask()} disabled={taskMode==="normal"?!normalRuntimeReady:(!isTauri()||!codexThread||codexActiveCount>=3||codexBusy)}>{taskMode==="normal"?"NORMAL CHƯA SẴN SÀNG":!isTauri()?"CODEX CHỈ TRÊN DESKTOP":!codexThread?"CHỜ KẾT NỐI CODEX":codexActiveCount>=3?"CODEX ĐÃ ĐẦY 3 SLOT":"XÁC NHẬN GỬI NHIỆM VỤ"}</button></div></section></div>}
       {computerStage === "screen" && computer !== null && <div className="avp-dialog-backdrop terminal-dialog-backdrop" onMouseDown={(event)=>{if(event.target===event.currentTarget)setComputerStage("returning");}}><section className="terminal-screen" role="dialog" aria-modal="true" aria-label={`Màn hình máy tính ${computer+1}`}>
         <header className="terminal-top"><div className="terminal-brand"><b>AVP</b><span>AI OFFICE <small>COMMAND CENTER</small></span></div><div className="terminal-head-title">{["GIÁM SÁT & ĐIỀU PHỐI","KINH DOANH & NỘI DUNG","KIỂM ĐỊNH ĐẦU VÀO / ĐẦU RA"][computer]}</div><div className="terminal-head-right"><i/> SYSTEM ONLINE </div></header>
