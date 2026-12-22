@@ -1,9 +1,6 @@
 name: Boss Core UI validation
 
 on:
-  push:
-    branches:
-      - feature/boss-core-capacity-ui
   pull_request:
     branches:
       - main
