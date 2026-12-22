@@ -152,7 +152,7 @@ export default function App() {
           const old = previousById.get(task.id);
           if (!old) {
             await invoke<BossTask>("desktop_tasks_create", { task });
-          } else if (JSON.stringify(old) !== JSON.stringify(task)) {
+          } else if (JSON.stringify(old) !== JSON.stringify(task) && task.mode === "simulation") {
             const patch: Record<string, unknown> = { taskId: task.id };
             if (old.status !== task.status) patch.status = task.status;
             if (old.progress !== task.progress) patch.progress = task.progress;
@@ -162,7 +162,7 @@ export default function App() {
             if (old.workflowPlan !== task.workflowPlan) patch.workflowPlan = task.workflowPlan;
             if (old.completedAt !== task.completedAt) patch.completedAt = task.completedAt;
             if (Object.keys(patch).length > 1) {
-              await invoke<number>("desktop_tasks_patch", patch);
+              await invoke<number>("desktop_tasks_patch_simulation", patch);
             }
           }
         }
@@ -226,12 +226,18 @@ export default function App() {
       "NHIỆM VỤ DO BOSS GIAO:",
       head.prompt
     ].join("\n\n");
-    setTasks((current)=>current.map((task)=>task.id===head.id?{...task,status:"running"}:task));
-    void invoke("codex_send_prompt",{prompt:codexPrompt,taskId:head.id}).then(()=>{
+    void invoke("codex_send_prompt",{prompt:codexPrompt,taskId:head.id}).then(async ()=>{
+      const authoritative = await invoke<BossTask[]>("desktop_tasks_load");
+      lastPersistedTasks.current = JSON.stringify(authoritative);
+      setTasks(authoritative);
       setLastCodexEvent("Codex đã nhận nhiệm vụ: "+head.title);
-    }).catch((error)=>{
+    }).catch(async (error)=>{
       setCodexTurnActive(false);
-      setTasks((current)=>current.map((task)=>task.id===head.id?{...task,status:"failed"}:task));
+      try {
+        const authoritative = await invoke<BossTask[]>("desktop_tasks_load");
+        lastPersistedTasks.current = JSON.stringify(authoritative);
+        setTasks(authoritative);
+      } catch { /* Keep the last known snapshot visible. */ }
       setTaskError(String(error));
     }).finally(()=>{setCodexSendingTaskId(null);setCodexBusy(false);});
   },[activeTasks[0]?.id,activeTasks[0]?.status,codexThread,codexSendingTaskId,codexTurnActive,workstationReadyTaskId]);
@@ -346,8 +352,10 @@ export default function App() {
         if (p.error) {
           setCodexTurnActive(false);
           setCodexError(`Codex từ chối lượt: ${JSON.stringify(p.error)}`);
-          const failedTaskId=typeof p.avpTaskId==="string"?p.avpTaskId:null;
-          setTasks(current=>current.map(task=>task.id===failedTaskId&&task.mode==="codex"&&task.status==="running"?{...task,status:"failed",bossAnalysis:JSON.stringify(p.error)}:task));
+          void invoke<BossTask[]>("desktop_tasks_load").then(authoritative => {
+            lastPersistedTasks.current = JSON.stringify(authoritative);
+            setTasks(authoritative);
+          });
         } else setLastCodexEvent("Codex đã xác nhận nhận lượt làm việc.");
       } else if (p.method === "item/agentMessage/delta") {
         const params = p.params as Record<string, unknown> | undefined;
@@ -366,14 +374,10 @@ export default function App() {
         setCodexTurnActive(false);
         setWorkstationReadyTaskId(null);
         setBroadcastKey(Date.now());
-        const finalText=typeof answer?.text==="string"?answer.text:"";
-        const completedTaskId=typeof p.avpTaskId==="string"?p.avpTaskId:null;
-        setTasks((current)=>current.map((task)=>{
-          if(!completedTaskId || task.id!==completedTaskId || task.mode!=="codex" || !["running","cancel_requested"].includes(task.status)) return task;
-          if(turnStatus==="completed" || turnStatus==="complete") return {...task,status:"completed",completedAt:new Date().toISOString(),progress:6,bossAnalysis:finalText,selectedAgents:agentsMentioned(extractSection(finalText,"AGENT ĐƯỢC CHỌN")),workflowPlan:extractSection(finalText,"THỨ TỰ CÔNG VIỆC / PHỤ THUỘC")};
-          if(task.status==="cancel_requested" && ["interrupted","cancelled","canceled"].includes(turnStatus)) return {...task,status:"cancelled",completedAt:new Date().toISOString(),bossAnalysis:finalText};
-          return {...task,status:"failed",completedAt:new Date().toISOString(),bossAnalysis:finalText};
-        }));
+        void invoke<BossTask[]>("desktop_tasks_load").then(authoritative => {
+          lastPersistedTasks.current = JSON.stringify(authoritative);
+          setTasks(authoritative);
+        });
       }
     }).then((stop) => { unlisten = stop; });
     return () => unlisten?.();
