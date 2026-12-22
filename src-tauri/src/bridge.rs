@@ -77,6 +77,12 @@ impl State {
         let expected_host = std::env::var(EXPECTED_HOST_ENV)
             .ok()
             .and_then(|value| normalize_expected_host(&value));
+        Self::with_expected_host(pairing, expected_host)
+    }
+    fn with_expected_host(
+        pairing: RemoteAccessManager,
+        expected_host: Option<String>,
+    ) -> Self {
         Self {
             pairing,
             limiter: RateLimiter::default(),
@@ -732,10 +738,228 @@ pub fn start(pairing: RemoteAccessManager) -> Result<(), String> {
 
 #[cfg(test)]
 mod tests {
-    use super::{
-        host_matches_pin, normalize_expected_host, valid_cors_headers, valid_host, valid_login,
-        RateLimiter, MAX_PER_IDENTITY_PER_MINUTE, MAX_PER_MINUTE,
-    };
+    use super::*;
+    use std::io::{Read, Write};
+    use std::net::TcpStream;
+    fn start_test_server(pairing: RemoteAccessManager) -> SocketAddr {
+        let listener = StdTcpListener::bind(("127.0.0.1", 0)).unwrap();
+        let address = listener.local_addr().unwrap();
+        listener.set_nonblocking(true).unwrap();
+        let state = Arc::new(State::with_expected_host(
+            pairing,
+            Some("desktop.tailnet.ts.net".to_string()),
+        ));
+        std::thread::spawn(move || {
+            let runtime = tokio::runtime::Builder::new_multi_thread()
+                .worker_threads(1)
+                .enable_all()
+                .build()
+                .unwrap();
+            runtime.block_on(async move {
+                let listener = TcpListener::from_std(listener).unwrap();
+                let slots = Arc::new(Semaphore::new(MAX_CONNECTIONS));
+                loop {
+                    let Ok((stream, peer)) = listener.accept().await else {
+                        continue;
+                    };
+                    let Ok(permit) = slots.clone().try_acquire_owned() else {
+                        drop(stream);
+                        continue;
+                    };
+                    let state = state.clone();
+                    tokio::spawn(async move {
+                        let service = service_fn(move |req: Request<Incoming>| {
+                            let state = state.clone();
+                            async move {
+                                let result =
+                                    tokio::time::timeout(REQUEST_TIMEOUT, handle(req, state, peer))
+                                        .await;
+                                let response = result.unwrap_or_else(|_| {
+                                    error(
+                                        StatusCode::REQUEST_TIMEOUT,
+                                        "REQUEST_TIMEOUT",
+                                        "Yêu cầu quá thời gian xử lý.",
+                                        ALLOWED_ORIGIN,
+                                        "timeout",
+                                        true,
+                                    )
+                                });
+                                Ok::<Reply, Infallible>(response)
+                            }
+                        });
+                        let _permit = permit;
+                        let mut http = http1::Builder::new();
+                        http.timer(TokioTimer::new())
+                            .header_read_timeout(Duration::from_secs(5))
+                            .max_headers(32)
+                            .max_header_size(16 * 1024)
+                            .max_buf_size(16 * 1024)
+                            .keep_alive(false);
+                        let _ = http.serve_connection(TokioIo::new(stream), service).await;
+                    });
+                }
+            });
+        });
+        address
+    }
+
+    fn send_http(
+        address: SocketAddr,
+        method: &str,
+        path: &str,
+        host: &str,
+        origin: Option<&str>,
+        login: Option<&str>,
+        extra_headers: &[(&str, &str)],
+        body: &str,
+    ) -> (u16, Value) {
+        let mut stream = TcpStream::connect(address).unwrap();
+        stream
+            .set_read_timeout(Some(Duration::from_secs(5)))
+            .unwrap();
+        let mut request = format!(
+            "{method} {path} HTTP/1.1\\r\\nHost: {host}\\r\\nConnection: close\\r\\n"
+        );
+        if let Some(origin) = origin {
+            request.push_str(&format!("Origin: {origin}\\r\\n"));
+        }
+        if let Some(login) = login {
+            request.push_str(&format!("Tailscale-User-Login: {login}\\r\\n"));
+        }
+        for (name, value) in extra_headers {
+            request.push_str(&format!("{name}: {value}\\r\\n"));
+        }
+        if !body.is_empty() {
+            request.push_str(&format!(
+                "Content-Type: application/json\\r\\nContent-Length: {}\\r\\n",
+                body.len()
+            ));
+        }
+        request.push_str("\\r\\n");
+        request.push_str(body);
+        stream.write_all(request.as_bytes()).unwrap();
+        let mut response = Vec::new();
+        stream.read_to_end(&mut response).unwrap();
+        let response = String::from_utf8(response).unwrap();
+        let (headers, body) = response.split_once("\\r\\n\\r\\n").unwrap();
+        let status = headers
+            .lines()
+            .next()
+            .unwrap()
+            .split_whitespace()
+            .nth(1)
+            .unwrap()
+            .parse()
+            .unwrap();
+        let value = serde_json::from_str(body).unwrap_or(Value::Null);
+        (status, value)
+    }
+
+    #[test]
+    fn loopback_http_enforces_host_origin_and_pairing_acknowledgement() {
+        let pairing = RemoteAccessManager::default();
+        let code = pairing.create_pairing_code().unwrap();
+        let address = start_test_server(pairing.clone());
+
+        let (status, _) = send_http(
+            address,
+            "GET",
+            "/api/v1/health",
+            "desktop.tailnet.ts.net",
+            Some(ALLOWED_ORIGIN),
+            Some("owner@example.com"),
+            &[],
+            "",
+        );
+        assert_eq!(status, 200);
+
+        let (status, _) = send_http(
+            address,
+            "GET",
+            "/api/v1/health",
+            "other.tailnet.ts.net",
+            Some(ALLOWED_ORIGIN),
+            Some("owner@example.com"),
+            &[],
+            "",
+        );
+        assert_eq!(status, 400);
+
+        let (status, _) = send_http(
+            address,
+            "GET",
+            "/api/v1/health",
+            "desktop.tailnet.ts.net",
+            Some("https://attacker.example"),
+            Some("owner@example.com"),
+            &[],
+            "",
+        );
+        assert_eq!(status, 403);
+
+        let exchange_body = json!({
+            "code": code,
+            "clientName": "iPhone Integration Test",
+            "clientRequestId": "integration-test-request-0001"
+        })
+        .to_string();
+        let (status, exchange) = send_http(
+            address,
+            "POST",
+            "/api/v1/pair/exchange",
+            "desktop.tailnet.ts.net",
+            Some(ALLOWED_ORIGIN),
+            Some("owner@example.com"),
+            &[],
+            &exchange_body,
+        );
+        assert_eq!(status, 202);
+        let request_id = exchange["requestId"].as_str().unwrap().to_string();
+        pairing.approve_pair(&request_id).unwrap();
+
+        let poll_body = json!({"requestId": request_id}).to_string();
+        let (status, poll) = send_http(
+            address,
+            "POST",
+            "/api/v1/pair/poll",
+            "desktop.tailnet.ts.net",
+            Some(ALLOWED_ORIGIN),
+            Some("owner@example.com"),
+            &[],
+            &poll_body,
+        );
+        assert_eq!(status, 200);
+        let token = poll["sessionToken"].as_str().unwrap().to_string();
+        assert!(pairing.validate_session(&token).is_err());
+
+        let ack_body = json!({"requestId": request_id}).to_string();
+        let authorization = format!("Bearer {token}");
+        let (status, _) = send_http(
+            address,
+            "POST",
+            "/api/v1/pair/ack",
+            "desktop.tailnet.ts.net",
+            Some(ALLOWED_ORIGIN),
+            Some("owner@example.com"),
+            &[("Authorization", authorization.as_str())],
+            &ack_body,
+        );
+        assert_eq!(status, 200);
+        assert!(pairing.validate_session(&token).is_ok());
+
+        let (status, _) = send_http(
+            address,
+            "POST",
+            "/api/v1/pair/ack",
+            "desktop.tailnet.ts.net",
+            Some(ALLOWED_ORIGIN),
+            Some("owner@example.com"),
+            &[("Authorization", authorization.as_str())],
+            &ack_body,
+        );
+        assert_eq!(status, 200);
+    }
+
     #[test]
     fn only_tailnet_fqdn_hosts_are_accepted() {
         assert!(valid_host("desktop.tailnet.ts.net"));
