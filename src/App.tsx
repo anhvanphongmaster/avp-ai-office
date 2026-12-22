@@ -121,7 +121,6 @@ export default function App() {
       setTasks(current=>current.map(task=>task.id===head.id?{...task,status:"completed",completedAt:task.completedAt??new Date().toISOString()}:task));
       return;
     }
-    setTasks(current=>current.map(task=>task.id===head.id?{...task,status:"running"}:task));
     setSimulationJobs([{agent,key:Date.now()+Math.floor(Math.random()*1000),taskId:head.id}]);
   },[simulationEnabled,simulationJobs.length,cleaningHeld,cleaningHolder,activeTasks[0]?.id,activeTasks[0]?.status,activeTasks[0]?.progress]);
   useEffect(() => {
@@ -342,6 +341,11 @@ export default function App() {
         }}
         onNavigationError={(event:NavigationEvent)=>{
           const message=`NAVIGATION ERROR · ${event.agent} · ${event.reason} · from [${event.from.map(v=>v.toFixed(2)).join(", ")}] to [${event.to.map(v=>v.toFixed(2)).join(", ")}]`;
+          const blockedJob=simulationJobs.find(job=>job.agent===event.agent);
+          if(blockedJob){
+            setTasks(current=>current.map(task=>task.id===blockedJob.taskId?{...task,status:"failed",bossAnalysis:message}:task));
+            setSimulationJobs(current=>current.filter(job=>job.key!==blockedJob.key));
+          }
           setTaskError(message);
           setLastCodexEvent(message);
           setSimulationLogs(logs=>[...logs,{time:new Date().toLocaleTimeString("vi-VN",{hour12:false}),agent:event.agent.toUpperCase(),action:message}].slice(-30));
@@ -365,10 +369,12 @@ export default function App() {
         simulationJobs={simulationJobs}
         onCommandReady={(agent)=>{
           setSimulationLogs(logs=>[...logs,{time:new Date().toLocaleTimeString("vi-VN",{hour12:false}),agent:agent.toUpperCase(),action:"Đã về workstation và hoàn tất chu kỳ chờ 3 giây."}].slice(-30));
+          const simulationJob=simulationJobs.find(job=>job.agent===agent);
+          if(simulationJob)setTasks(current=>current.map(task=>task.id===simulationJob.taskId&&task.status==="queued"?{...task,status:"running"}:task));
           const pending=activeTasks.find(task=>task.status==="queued"&&task.mode==="codex");
           if(pending)setWorkstationReadyTaskId(current=>current??pending.id);
           const localPending=activeTasks.find(task=>task.status==="queued"&&task.mode==="local");
-          if(localPending)setLastCodexEvent("Workstation đã sẵn sàng. Local runtime hiện chưa được kết nối; nhiệm vụ vẫn ở trạng thái chờ.");
+          if(localPending)setLastCodexEvent("Workstation đã sẵn sàng. Local runtime chưa được triển khai; nhiệm vụ giữ trạng thái chờ và không giả lập chạy lệnh.");
         }}
         onSimulationJobComplete={(key,taskId)=>{
           const finishedJob=simulationJobs.find(job=>job.key===key);
