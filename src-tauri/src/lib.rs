@@ -155,6 +155,7 @@ fn codex_connect(app: AppHandle, bridge: State<'_, CodexBridge>) -> Result<Strin
                         let outcome = match status {
                             "completed" | "complete" => "completed",
                             "interrupted" => "interrupted",
+                            "cancelled" | "canceled" => "cancelled",
                             _ => "failed",
                         };
                         let result = turn
