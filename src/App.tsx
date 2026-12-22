@@ -159,7 +159,8 @@ export default function App() {
     taskPersistenceQueue.current = taskPersistenceQueue.current
       .catch(() => undefined)
       .then(async () => {
-        for (const task of tasks) {
+        const orderedTasks = [...tasks].sort((left, right) => Number(left.priority) - Number(right.priority));
+        for (const task of orderedTasks) {
           const old = previousById.get(task.id);
           if (!old) {
             await invoke<BossTask>("desktop_tasks_create", { task });
@@ -293,7 +294,7 @@ export default function App() {
       const checkpoint = { progress:running.progress, stage:["Tiếp nhận và phân tích","Nghiên cứu đầu vào","Lập kế hoạch","Thực hiện chuyên môn","Kiểm tra chất lượng","Tổng hợp kết quả"][Math.min(5,running.progress)] ?? "Đang xử lý", nextStep:"Tiếp tục từ tiến độ đã lưu sau khi nhiệm vụ ưu tiên hoàn tất.", filePaths:[] as string[], notes:"Chưa nhận được đường dẫn file từ runtime." };
       setAgentBrain((brain) => Object.fromEntries(departments.map((room) => [room.id,[...(brain[room.id]??[]),{id:`checkpoint-${running.id}-${room.id}-${now}`,taskId:running.id,taskTitle:running.title,content:`Tạm dừng có checkpoint. Tiến độ ${running.progress}/6; ${checkpoint.stage}; tiếp theo: ${checkpoint.nextStep}`,kind:"checkpoint" as const,priority:true,createdAt:now,checkpoint}].slice(-100)])) as AgentBrain);
     }
-    setTasks((current)=>current.map((task)=>task.id===id?{...task,priority:true,status:task.status==="running"?"running":"queued"}:task));
+    setTasks((current)=>current.map((task)=>task.id===id?{...task,priority:true,status:task.status==="running"?"running":"queued"}:task.priority?{...task,priority:false}:task));
     setWorkstationReadyTaskId(null);
     setBroadcastKey(Date.now());
     setPrioritySignalKey(Date.now());
