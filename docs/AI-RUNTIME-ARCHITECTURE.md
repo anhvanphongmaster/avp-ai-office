@@ -10,14 +10,14 @@ AVP has two task execution surfaces:
 
 | Surface | Normal mode | Codex mode |
 |---|---|---|
-| Web on phone or browser | Available only while paired Desktop runtime is reachable | Not available |
+| Web on phone or browser | Available only while paired Desktop runtime is reachable and Normal is approved | Remote task submission only through paired/authenticated Desktop; Codex executes on Desktop |
 | Desktop (Tauri) | Intended to run through the local Sign in with ChatGPT runtime | Runs through the existing Codex app-server connection |
 
 The Web application is a remote control surface only. It does not become an AI runtime, does not store SIWC tokens, and does not call a paid API as a fallback.
 
 If the Desktop runtime is closed, unpaired, disconnected, not signed in, lacks the ChatGPT Plan permission, or has reached a usage limit, Web must show a precise unavailable/error state. It must not mark work as running or completed without runtime evidence.
 
-Codex remains Desktop-only. Both modes must be gated at the task-dispatch and native-command layers, not merely hidden in the UI.
+Codex execution remains Desktop-only. Web may submit a typed Codex task intent only through the authenticated Desktop bridge; the browser cannot launch Codex or access app-server transport. Both modes must be gated at task-dispatch and native-command layers, not merely hidden in the UI.
 
 ## 2. Request flow
 
@@ -78,7 +78,7 @@ This transport is a design choice to validate with a Windows + iOS proof of conc
 - Web submission is not proof that an AI request has started. The task remains queued until Desktop acknowledges acceptance.
 - Running, streamed progress, completion, failure, and cancellation must come from the local runtime.
 - If the connection drops, preserve the last confirmed state and show that execution status is unknown until Desktop reconnects and reconciles the task. Do not manufacture a completion.
-- The shared task queue limit remains five active tasks. Web and Desktop must coordinate against one authoritative Desktop queue for Normal tasks to avoid duplicate execution.
+- Desktop owns two admission pools: Normal 5 and Codex 3 (8 theoretical admitted active tasks total). Web and Desktop coordinate against the same authoritative Desktop scheduler. Admission limits are distinct from actual execution concurrency.
 - A user action in Web may trigger only that user's own connected SIWC account. No other user's activity may trigger requests against that account.
 - Background or automated requests require explicit user authorization; do not infer blanket consent from the initial sign-in.
 
@@ -185,3 +185,22 @@ D. **Task-control integration:** enable submit, priority, and cancel only after 
 E. **Production hardening:** test Windows restart, Wi-Fi loss, router restart, Tailscale disconnect, runtime sign-out, usage-limit errors, duplicate requests, and interrupted tasks.
 
 The home-host profile does not mean the laptop has been tested or configured. These settings must be applied and verified on the actual device before remote operation is enabled.
+
+
+## 11. Updated split-pool and remote Codex decision — 2026-12-22
+
+The user-confirmed target admission capacity is **5 Normal + 3 Codex = 8**. This is an admission ceiling, not eight concurrent runtime executions.
+
+| Runtime pool | Admission limit | Current execution limit | Current readiness |
+|---|---:|---:|---|
+| Normal | 5 | 0 | Unavailable until a real approved runtime is integrated |
+| Codex | 3 | 1 | Desktop app-server; one active turn in current implementation |
+
+- `queued`, `planned`, `running`, `pausing` and `paused` consume admission capacity. Terminal states do not.
+- Tasks beyond admission capacity are held in a separate bounded `waiting_capacity` list and are not considered accepted/running. Desktop explicitly admits them when capacity is freed.
+- Web Codex is a remote command surface: a paired browser submits a typed task request; Desktop validates it and dispatches through its private Codex app-server process.
+- The Web bridge never exposes Codex credentials, child-process stdin/stdout, thread internals or raw JSON-RPC.
+- If Desktop is offline, unpaired, revoked, or Codex is unavailable, Web must disable submission and report the precise reason.
+- One global priority task is permitted. Priority interruption requires a durable business checkpoint and safe park; it must not assume OS-process suspension.
+- Agent execution locks are per agent. Independent subtasks may run in parallel on different agents; dependency-bound subtasks wait for their prerequisites. Handoffs are durable and idempotent.
+- This is an architecture decision, not evidence of an implemented bridge. Current Tauri commands remain local-only; the Web-to-Desktop bridge and shared native task service must be implemented and tested before enabling Web Codex.
