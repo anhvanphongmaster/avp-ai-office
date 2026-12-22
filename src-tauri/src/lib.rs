@@ -11,13 +11,18 @@ use tauri::{AppHandle, Emitter, Manager, State};
 mod task_store;
 use task_store::DesktopTaskStore;
 
+#[derive(Default)]
+struct ActiveCodexTurn {
+    task_id: Option<String>,
+    turn_id: Option<String>,
+}
+
 struct CodexBridge {
     child: Mutex<Option<Child>>,
     stdin: Mutex<Option<ChildStdin>>,
     thread_id: Mutex<Option<String>>,
     latest_message: Arc<Mutex<Option<String>>>,
-    active_task_id: Arc<Mutex<Option<String>>>,
-    active_turn_id: Arc<Mutex<Option<String>>>,
+    active_turn: Arc<Mutex<ActiveCodexTurn>>,
     pending_responses: Arc<Mutex<HashMap<u64, mpsc::Sender<Result<Value, String>>>>>,
     next_request_id: AtomicU64,
 }
@@ -29,8 +34,7 @@ impl Default for CodexBridge {
             stdin: Mutex::new(None),
             thread_id: Mutex::new(None),
             latest_message: Arc::new(Mutex::new(None)),
-            active_task_id: Arc::new(Mutex::new(None)),
-            active_turn_id: Arc::new(Mutex::new(None)),
+            active_turn: Arc::new(Mutex::new(ActiveCodexTurn::default())),
             pending_responses: Arc::new(Mutex::new(HashMap::new())),
             next_request_id: AtomicU64::new(3),
         }
@@ -127,8 +131,7 @@ fn codex_connect(app: AppHandle, bridge: State<'_, CodexBridge>) -> Result<Strin
         .to_string();
     let app_for_events = app.clone();
     let latest_message = bridge.latest_message.clone();
-    let active_task_id = bridge.active_task_id.clone();
-    let active_turn_id = bridge.active_turn_id.clone();
+    let active_turn = bridge.active_turn.clone();
     let pending_responses = bridge.pending_responses.clone();
     std::thread::spawn(move || {
         for line in reader.lines().flatten() {
@@ -150,8 +153,8 @@ fn codex_connect(app: AppHandle, bridge: State<'_, CodexBridge>) -> Result<Strin
                             .pointer("/result/turn/id")
                             .and_then(Value::as_str)
                         {
-                            if let Ok(mut active_turn) = active_turn_id.lock() {
-                                *active_turn = Some(turn_id.to_string());
+                            if let Ok(mut active) = active_turn.lock() {
+                                active.turn_id = Some(turn_id.to_string());
                             }
                         }
                     } else if let Some(sender) = pending_responses
@@ -179,13 +182,15 @@ fn codex_connect(app: AppHandle, bridge: State<'_, CodexBridge>) -> Result<Strin
                         .pointer("/params/turn/id")
                         .and_then(Value::as_str)
                     {
-                        if let Ok(mut active_turn) = active_turn_id.lock() {
-                            *active_turn = Some(turn_id.to_string());
+                        if let Ok(mut active) = active_turn.lock() {
+                            active.turn_id = Some(turn_id.to_string());
                         }
                     }
                 }
-                let correlated_task_id =
-                    active_task_id.lock().ok().and_then(|active| active.clone());
+                let correlated_task_id = active_turn
+                    .lock()
+                    .ok()
+                    .and_then(|active| active.task_id.clone());
                 if let Some(task_id) = correlated_task_id.as_ref() {
                     if let Some(object) = event.as_object_mut() {
                         object.insert("avpTaskId".into(), Value::String(task_id.clone()));
@@ -224,11 +229,8 @@ fn codex_connect(app: AppHandle, bridge: State<'_, CodexBridge>) -> Result<Strin
                 }
                 let _ = app_for_events.emit("codex://event", event);
                 if is_turn_end || is_turn_start_error {
-                    if let Ok(mut active) = active_task_id.lock() {
-                        *active = None;
-                    }
-                    if let Ok(mut turn) = active_turn_id.lock() {
-                        *turn = None;
+                    if let Ok(mut active) = active_turn.lock() {
+                        *active = ActiveCodexTurn::default();
                     }
                 }
             }
@@ -271,14 +273,17 @@ fn codex_send_prompt(
     let stdin = stdin_guard
         .as_mut()
         .ok_or("Kênh gửi tới Codex chưa sẵn sàng")?;
-    let mut active_task = bridge.active_task_id.lock().map_err(|e| e.to_string())?;
-    if active_task.is_some() {
+    let mut active = bridge.active_turn.lock().map_err(|e| e.to_string())?;
+    if active.task_id.is_some() {
         return Err("Codex đang có một lượt AVP chưa kết thúc.".into());
     }
     if let Some(id) = task_id.as_deref() {
         store.mark_codex_running(id)?;
     }
-    *active_task = task_id.clone();
+    *active = ActiveCodexTurn {
+        task_id: task_id.clone(),
+        turn_id: None,
+    };
     if let Err(error) = send(
         stdin,
         json!({"method":"turn/start","id":2,"params":{"threadId":thread_id,"input":[{"type":"text","text":prompt}]}}),
@@ -286,7 +291,7 @@ fn codex_send_prompt(
         if let Some(id) = task_id.as_deref() {
             let _ = store.finish_codex_task(id, "failed", Some(error.clone()));
         }
-        *active_task = None;
+        *active = ActiveCodexTurn::default();
         return Err(error);
     }
     Ok(())
@@ -327,17 +332,15 @@ fn interrupt_codex_turn(
     task_id: &str,
     bridge: &CodexBridge,
 ) -> Result<(), String> {
-    let active_task = bridge
-        .active_task_id
+    let active = bridge
+        .active_turn
         .lock()
-        .map_err(|_| "Không đọc được task Codex đang hoạt động.")?
-        .clone();
-    let active_turn = bridge
-        .active_turn_id
-        .lock()
-        .map_err(|_| "Không đọc được Codex turn đang hoạt động.")?
-        .clone();
-    let turn_id = correlated_turn_id(task_id, active_task.as_deref(), active_turn.as_deref())?;
+        .map_err(|_| "Không đọc được Codex turn đang hoạt động.")?;
+    let turn_id = correlated_turn_id(
+        task_id,
+        active.task_id.as_deref(),
+        active.turn_id.as_deref(),
+    )?;
     let thread_id = bridge
         .thread_id
         .lock()
