@@ -520,7 +520,8 @@ const NAV_MIN_Z = -8.85;
 const NAV_MAX_Z = 8.85;
 const NAV_COLS = Math.floor((NAV_MAX_X-NAV_MIN_X)/NAV_CELL)+1;
 const NAV_ROWS = Math.floor((NAV_MAX_Z-NAV_MIN_Z)/NAV_CELL)+1;
-const NAV_AGENT_RADIUS = 0.31;
+// Includes the robot's extended shoulder/arm envelope at its rendered 1.12 scale.
+const NAV_AGENT_RADIUS = 0.46;
 const navRects:NavRect[] = [];
 const addNavRect=(cx:number,cz:number,w:number,d:number)=>navRects.push({minX:cx-w/2,maxX:cx+w/2,minZ:cz-d/2,maxZ:cz+d/2});
 const addNavWall=(cx:number,cz:number,w:number,d:number)=>addNavRect(cx,cz,w,d);
