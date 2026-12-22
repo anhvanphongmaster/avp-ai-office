@@ -1,3 +1,12 @@
+## 3D camera zoom clamp + Boss/Agent overlay stacking correction — 2026-12-22
+- User screenshot showed the 3D scene zoomed extremely close, clipping the office and enlarging Html labels.
+- Root cause confirmed in `src/office/OfficeScene.tsx`: OrbitControls allowed `minDistance={1}`, far below the intended room-view camera distances.
+- Raised minimum camera distance to 9.5. This preserves the existing default camera, selected Boss/Agent camera destinations, room geometry, and agent transforms while preventing extreme close zoom.
+- Corrected Boss/Agent detail stacking: `.detail-backdrop` z-index 35, selected detail panel z-index 60, and active Menu button z-index 20 with pointer events disabled and reduced opacity. This puts the Menu control behind the dim/blur veil.
+- No visual redesign, scene geometry changes, or agent movement changes.
+- Checkpoint: `docs/checkpoints/2026-12-22-camera-zoom-and-detail-overlay-fix.md`.
+- Verify exact-SHA GitHub Pages build and deploy; physical iPhone Safari QA remains pending.
+
 ## Menu toggle moves behind modal/tab overlay — 2026-12-22
 - Corrected the previous mistake: the menu toggle had been set to z-index 130, which placed it ABOVE the shared modal layers (120–126).
 - New rule: while `.avp-dialog-backdrop` exists, `.office-menu-button` uses z-index 100, below the global/admin/workspace/terminal overlays, with `pointer-events:none` and reduced opacity. It can no longer be tapped through the modal.
