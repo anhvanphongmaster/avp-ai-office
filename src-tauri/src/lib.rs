@@ -1,7 +1,10 @@
 use serde_json::{json, Value};
+use std::collections::HashMap;
 use std::io::{BufRead, BufReader, Write};
 use std::process::{Child, ChildStdin, Command, Stdio};
-use std::sync::{Arc, Mutex};
+use std::sync::{mpsc, Arc, Mutex};
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::time::Duration;
 use std::{env, fs, path::PathBuf};
 use tauri::{AppHandle, Emitter, Manager, State};
 
@@ -14,6 +17,9 @@ struct CodexBridge {
     thread_id: Mutex<Option<String>>,
     latest_message: Arc<Mutex<Option<String>>>,
     active_task_id: Arc<Mutex<Option<String>>>,
+    active_turn_id: Arc<Mutex<Option<String>>>,
+    pending_responses: Arc<Mutex<HashMap<u64, mpsc::Sender<Result<Value, String>>>>>,
+    next_request_id: AtomicU64,
 }
 
 impl Default for CodexBridge {
@@ -24,6 +30,9 @@ impl Default for CodexBridge {
             thread_id: Mutex::new(None),
             latest_message: Arc::new(Mutex::new(None)),
             active_task_id: Arc::new(Mutex::new(None)),
+            active_turn_id: Arc::new(Mutex::new(None)),
+            pending_responses: Arc::new(Mutex::new(HashMap::new())),
+            next_request_id: AtomicU64::new(3),
         }
     }
 }
@@ -119,6 +128,8 @@ fn codex_connect(app: AppHandle, bridge: State<'_, CodexBridge>) -> Result<Strin
     let app_for_events = app.clone();
     let latest_message = bridge.latest_message.clone();
     let active_task_id = bridge.active_task_id.clone();
+    let active_turn_id = bridge.active_turn_id.clone();
+    let pending_responses = bridge.pending_responses.clone();
     std::thread::spawn(move || {
         for line in reader.lines().flatten() {
             if let Ok(value) = serde_json::from_str::<Value>(&line) {
@@ -133,11 +144,46 @@ fn codex_connect(app: AppHandle, bridge: State<'_, CodexBridge>) -> Result<Strin
                         }
                     }
                 }
+                if let Some(response_id) = value.get("id").and_then(Value::as_u64) {
+                    if response_id == 2 {
+                        if let Some(turn_id) = value
+                            .pointer("/result/turn/id")
+                            .and_then(Value::as_str)
+                        {
+                            if let Ok(mut active_turn) = active_turn_id.lock() {
+                                *active_turn = Some(turn_id.to_string());
+                            }
+                        }
+                    } else if let Some(sender) = pending_responses
+                        .lock()
+                        .ok()
+                        .and_then(|mut pending| pending.remove(&response_id))
+                    {
+                        let response = if let Some(error) = value.get("error") {
+                            Err(error.to_string())
+                        } else {
+                            Ok(value.get("result").cloned().unwrap_or(Value::Null))
+                        };
+                        let _ = sender.send(response);
+                        continue;
+                    }
+                }
                 let mut event = value;
-                let is_turn_end =
-                    event.get("method").and_then(Value::as_str) == Some("turn/completed");
+                let event_method = event.get("method").and_then(Value::as_str);
+                let is_turn_started = event_method == Some("turn/started");
+                let is_turn_end = event_method == Some("turn/completed");
                 let is_turn_start_error = event.get("id").and_then(Value::as_u64) == Some(2)
                     && event.get("error").is_some();
+                if is_turn_started {
+                    if let Some(turn_id) = event
+                        .pointer("/params/turn/id")
+                        .and_then(Value::as_str)
+                    {
+                        if let Ok(mut active_turn) = active_turn_id.lock() {
+                            *active_turn = Some(turn_id.to_string());
+                        }
+                    }
+                }
                 let correlated_task_id =
                     active_task_id.lock().ok().and_then(|active| active.clone());
                 if let Some(task_id) = correlated_task_id.as_ref() {
@@ -180,6 +226,9 @@ fn codex_connect(app: AppHandle, bridge: State<'_, CodexBridge>) -> Result<Strin
                 if is_turn_end || is_turn_start_error {
                     if let Ok(mut active) = active_task_id.lock() {
                         *active = None;
+                    }
+                    if let Ok(mut turn) = active_turn_id.lock() {
+                        *turn = None;
                     }
                 }
             }
@@ -261,12 +310,90 @@ fn desktop_tasks_prioritize(
     store.prioritize_task(&task_id)
 }
 
+fn interrupt_codex_turn(
+    task_id: &str,
+    bridge: &CodexBridge,
+) -> Result<(), String> {
+    let active_task = bridge
+        .active_task_id
+        .lock()
+        .map_err(|_| "Không đọc được task Codex đang hoạt động.")?
+        .clone();
+    if active_task.as_deref() != Some(task_id) {
+        return Err("Từ chối ngắt: task yêu cầu không khớp task Codex đang hoạt động.".into());
+    }
+    let turn_id = bridge
+        .active_turn_id
+        .lock()
+        .map_err(|_| "Không đọc được Codex turn đang hoạt động.")?
+        .clone()
+        .ok_or("Codex chưa xác nhận turn ID; task vẫn ở trạng thái cancel_requested. Hãy thử lại sau.")?;
+    let thread_id = bridge
+        .thread_id
+        .lock()
+        .map_err(|_| "Không đọc được Codex thread.")?
+        .clone()
+        .ok_or("Codex thread chưa sẵn sàng.")?;
+    let request_id = bridge.next_request_id.fetch_add(1, Ordering::Relaxed);
+    let (sender, receiver) = mpsc::channel();
+    bridge
+        .pending_responses
+        .lock()
+        .map_err(|_| "Không đăng ký được yêu cầu interrupt.")?
+        .insert(request_id, sender);
+    let send_result = {
+        let mut stdin = bridge
+            .stdin
+            .lock()
+            .map_err(|_| "Không truy cập được kênh Codex.")?;
+        let writer = stdin.as_mut().ok_or("Kênh Codex chưa sẵn sàng.")?;
+        send(
+            writer,
+            json!({
+                "method":"turn/interrupt",
+                "id":request_id,
+                "params":{"threadId":thread_id,"turnId":turn_id}
+            }),
+        )
+    };
+    if let Err(error) = send_result {
+        if let Ok(mut pending) = bridge.pending_responses.lock() {
+            pending.remove(&request_id);
+        }
+        return Err(error);
+    }
+    match receiver.recv_timeout(Duration::from_secs(10)) {
+        Ok(Ok(_)) => Ok(()),
+        Ok(Err(error)) => Err(format!("Codex từ chối interrupt: {error}")),
+        Err(mpsc::RecvTimeoutError::Timeout) => {
+            if let Ok(mut pending) = bridge.pending_responses.lock() {
+                pending.remove(&request_id);
+            }
+            Err("Hết thời gian chờ Codex xác nhận interrupt; task vẫn ở cancel_requested.".into())
+        }
+        Err(mpsc::RecvTimeoutError::Disconnected) => {
+            Err("Kênh xác nhận interrupt từ Codex đã đóng.".into())
+        }
+    }
+}
+
 #[tauri::command]
 fn desktop_tasks_cancel(
     task_id: String,
+    bridge: State<'_, CodexBridge>,
     store: State<'_, DesktopTaskStore>,
 ) -> Result<Vec<Value>, String> {
-    store.cancel_task(&task_id)
+    let tasks = store.cancel_task(&task_id)?;
+    let target = tasks
+        .iter()
+        .find(|task| task.get("id").and_then(Value::as_str) == Some(task_id.as_str()))
+        .ok_or("Task vừa hủy không còn trong Task Store.")?;
+    let is_codex_cancel_pending = target.get("mode").and_then(Value::as_str) == Some("codex")
+        && target.get("status").and_then(Value::as_str) == Some("cancel_requested");
+    if is_codex_cancel_pending {
+        interrupt_codex_turn(&task_id, &bridge)?;
+    }
+    Ok(tasks)
 }
 
 #[tauri::command]
