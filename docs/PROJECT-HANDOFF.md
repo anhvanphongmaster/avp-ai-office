@@ -127,3 +127,16 @@
 - No merge, deployment, Tailscale Serve, Supabase task replication, two-PC replication or failover.
 - New immutable checkpoint: `docs/checkpoints/2026-12-22-unified-task-intents-v1.md`.
 - Next: verify CI on latest HEAD; then complete native runtime lifecycle and integrate the existing phone control UI through the authenticated Desktop bridge so Web/iPhone/Desktop operate the same queue.
+
+
+## Latest update — Unified control surface + Codex task correlation (2026-12-22)
+- Implementation branch: `feature/unified-control-plane-v1`; base `9ad296b688de617e96f05f098f33b7186b69f863`.
+- Current implementation HEAD: `21e8011e9186e968e89aea9be4aabffe820cbb5f`.
+- Integrated the existing PhoneControl UI/client and styles into this implementation branch and added the Web app entry point; Web PC and iPhone now share the same client surface, pending the Desktop bridge.
+- Added native task priority/cancel intent APIs; running cancellation requires `cancel_requested` before terminal cancellation.
+- Codex events are now tagged with the active AVP task ID; frontend completion/failure updates only the correlated task rather than every running Codex task.
+- Windows validation run #83 (`51090106797`) is in progress for current HEAD. Prior CI failures were formatting/JSX syntax and were corrected; do not claim current HEAD green until run #83 passes.
+- Critical: Desktop bridge/pairing/auth/revocation/HTTP endpoints are still NOT implemented. Phone client is integrated but cannot pair/control end-to-end yet. Full-record renderer update and renderer-driven recovery also remain.
+- No Tailscale Serve/Funnel, Supabase task replication, PC-to-PC replication/failover, merge, or production deployment.
+- New checkpoint: `docs/checkpoints/2026-12-22-unified-control-surface-codex-correlation.md`.
+- Next: validate CI; finish native lifecycle; implement secure loopback bridge and pairing; then validate one shared queue from Web PC/iPhone to PC2.
