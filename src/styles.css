@@ -399,3 +399,32 @@
 .pc-alert{margin-top:13px;padding:11px;border-radius:9px;font-size:10px;line-height:1.5}.pc-alert.error{border:1px solid #bd737366;background:#4b2933;color:#ffc9c7}.pc-alert.notice{border:1px solid #65caa255;background:#123b37;color:#bdf9dc}.pc-last-sync{margin:14px 0 0;color:#6e9995;font-size:8px;letter-spacing:.5px}.pc-footer{display:flex;justify-content:space-between;gap:10px;padding:13px 17px;border-top:1px solid #64cbb522;color:#618b89;font-size:7px;letter-spacing:1px}.pc-footer span:last-child{text-align:right}
 @media(min-width:700px){.phone-control-shell{align-items:center;padding:24px}.phone-control-frame{min-height:min(850px,calc(100dvh - 48px));max-height:900px;border:1px solid #67cbb53b;border-radius:20px;overflow:hidden}.phone-control-content{min-height:0}}
 @media(max-width:560px){.remote-open-button{padding:8px 9px;font-size:7px;letter-spacing:.2px}.topbar{gap:8px}.brand{min-width:0}.brand strong{font-size:11px}.pc-content{padding:18px 15px 24px}}
+
+
+/* Runtime Connection Center */
+.runtime-center{display:grid;gap:14px}
+.runtime-lane-card,.runtime-machines{border:1px solid rgba(120,190,190,.2);border-radius:14px;padding:16px;background:rgba(8,24,31,.38);display:grid;gap:14px}
+.runtime-lane-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.runtime-lane-heading>div{display:grid;gap:5px}
+.runtime-lane-heading b,.runtime-machines>b{font-size:12px;letter-spacing:.08em;color:#d8efed}
+.runtime-lane-heading small,.runtime-machine-pair small,.runtime-machines small{font-size:11px;color:#8da5aa}
+.runtime-state{font-size:9px;letter-spacing:.08em;color:#e6c98b;border:1px solid rgba(230,201,139,.25);border-radius:20px;padding:5px 8px;white-space:nowrap}
+.runtime-machine-pair{display:grid;grid-template-columns:1fr 22px 1fr;align-items:center;gap:8px}
+.runtime-machine-pair>div{display:grid;gap:5px;padding:12px;border-radius:10px;background:rgba(120,190,190,.06)}
+.runtime-machine-pair b{font-size:12px;color:#d8efed}
+.runtime-machine-pair strong{font-size:9px;letter-spacing:.08em;color:#86d9c7}
+.runtime-machine-pair>span{text-align:center;color:#7abeb1}
+.runtime-connect-button{border:1px solid rgba(89,194,178,.45);border-radius:9px;background:rgba(25,115,105,.2);color:#b7eee3;padding:10px 14px;font-weight:800;letter-spacing:.04em;cursor:pointer}
+.runtime-machines>div{display:grid;gap:4px;padding-top:10px;border-top:1px solid rgba(130,170,175,.12)}
+.runtime-machines>div span{font-size:11px;color:#d8efed;font-weight:700}
+.runtime-action-message{margin:0;padding:12px;border-radius:9px;border:1px solid rgba(230,201,139,.22);color:#e6d6ad;font-size:12px;overflow-wrap:anywhere}
+.runtime-confirm-backdrop{position:fixed;inset:0;z-index:1000;background:rgba(1,8,12,.78);display:grid;place-items:center;padding:20px;backdrop-filter:blur(7px)}
+.runtime-confirm-dialog{width:min(460px,100%);padding:24px;border:1px solid rgba(120,205,190,.38);border-radius:16px;background:#0b1b22;box-shadow:0 24px 80px rgba(0,0,0,.48);display:grid;gap:14px}
+.runtime-dialog-kicker{font-size:10px;letter-spacing:.12em;color:#7fcfc1}
+.runtime-confirm-dialog h3{margin:0;color:#e0f0ed;font-size:19px}
+.runtime-confirm-dialog p{margin:0;color:#b2c4c5;font-size:13px;line-height:1.6}
+.runtime-confirm-dialog .runtime-dialog-warning{padding:10px;border-left:2px solid #c49a57;background:rgba(196,154,87,.08);color:#d7c39d;font-size:11px}
+.runtime-dialog-actions{display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap}
+.runtime-dialog-actions button{padding:10px 14px;border-radius:8px;border:1px solid rgba(140,180,180,.25);background:rgba(120,150,150,.08);color:#c7d8d7;font-weight:700;cursor:pointer}
+.runtime-dialog-actions button:disabled{opacity:.5;cursor:wait}
+@media(max-width:560px){.runtime-machine-pair{grid-template-columns:1fr 18px 1fr}.runtime-machine-pair>div{padding:9px}}
