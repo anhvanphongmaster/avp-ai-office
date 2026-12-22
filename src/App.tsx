@@ -153,7 +153,17 @@ export default function App() {
           if (!old) {
             await invoke<BossTask>("desktop_tasks_create", { task });
           } else if (JSON.stringify(old) !== JSON.stringify(task)) {
-            await invoke<number>("desktop_tasks_update", { task });
+            const patch: Record<string, unknown> = { taskId: task.id };
+            if (old.status !== task.status) patch.status = task.status;
+            if (old.progress !== task.progress) patch.progress = task.progress;
+            if (old.summary !== task.summary) patch.summary = task.summary;
+            if (old.bossAnalysis !== task.bossAnalysis) patch.bossAnalysis = task.bossAnalysis;
+            if (JSON.stringify(old.selectedAgents) !== JSON.stringify(task.selectedAgents)) patch.selectedAgents = task.selectedAgents;
+            if (old.workflowPlan !== task.workflowPlan) patch.workflowPlan = task.workflowPlan;
+            if (old.completedAt !== task.completedAt) patch.completedAt = task.completedAt;
+            if (Object.keys(patch).length > 1) {
+              await invoke<number>("desktop_tasks_patch", patch);
+            }
           }
         }
         const authoritative = await invoke<BossTask[]>("desktop_tasks_load");
