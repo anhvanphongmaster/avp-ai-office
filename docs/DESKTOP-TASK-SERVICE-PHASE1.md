@@ -36,6 +36,8 @@ Any task recorded as `running` when Desktop starts is changed to `interrupted` a
 
 - In Tauri Desktop, task state is loaded from the native store and saved through the native commands.
 - In the ordinary Web build, existing browser-local persistence is retained for the current demo.
+- The legacy `avp-boss-tasks-v1` key is intentionally retained after successful import for rollback compatibility. This means an unencrypted legacy copy may still exist in the WebView's local storage until a separate verified cleanup/migration step is designed.
+- `agentBrain` remains in browser localStorage and may contain task prompt text copied into agent signals. It is not protected by the DPAPI Task Store in this phase.
 - The simulation scheduler and UI still orchestrate state transitions in React in this phase. The native store validates and persists snapshots; this is not yet the final backend-owned scheduler.
 - The three-dimensional office scene, geometry, agent placements, camera, and movement code are not modified.
 
