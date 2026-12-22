@@ -236,26 +236,7 @@ impl DesktopTaskStore {
         Ok(state.tasks.clone())
     }
 
-    pub fn save_tasks(&self, tasks: Vec<Value>) -> Result<u64, String> {
-        validate_task_shape(&tasks)?;
-        let mut state = self.state.lock().map_err(|_| "Task Store lock bị lỗi")?;
-        validate_task_transition(&state.tasks, &tasks)?;
 
-        // Do not create a meaningless empty file on first launch. This also
-        // leaves the one-time legacy migration path available until real data exists.
-        if state.revision == 0 && state.tasks.is_empty() && tasks.is_empty() {
-            return Ok(0);
-        }
-
-        let revision = state.next_revision;
-        persist_snapshot(&self.directory, revision, &tasks)?;
-        state.tasks = tasks;
-        state.revision = revision;
-        state.next_revision = revision.saturating_add(1);
-        prune_snapshots(&self.directory);
-        Ok(revision)
-    }
-}
 
 fn snapshot_path(directory: &Path, revision: u64) -> PathBuf {
     directory.join(format!("{SNAPSHOT_PREFIX}{revision:020}{SNAPSHOT_SUFFIX}"))
@@ -897,7 +878,7 @@ mod tests {
         ));
         let store = DesktopTaskStore::open(directory.clone()).expect("store opens");
         store
-            .save_tasks(vec![task("round-trip", "queued", 0)])
+            .create_task(task("round-trip", "queued", 0))
             .expect("snapshot saves");
         drop(store);
 
