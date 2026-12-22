@@ -208,3 +208,11 @@
 - Task Store Phase 1 CI pass: `docs/checkpoints/2026-12-22-task-store-phase1-ci-pass.md`
 - Handoff protocol checkpoint: `docs/checkpoints/2026-12-22-handoff-protocol.md`
 - Checkpoint template: `docs/checkpoints/CHECKPOINT-TEMPLATE.md`
+
+
+## Windows Desktop installer pipeline — 2026-12-23
+- Added manual Windows installer release workflow: `.github/workflows/desktop-windows-installer.yml`.
+- Workflow commit: `fbbd0ec257cd2b8973bd1199f307748abfbce331`.
+- Builds NSIS EXE and MSI from main using Tauri Action; release defaults to draft and prerelease.
+- Immutable checkpoint: `docs/checkpoints/2026-12-23-desktop-installer-workflow.md` (checkpoint commit `a2056cf386ccdc8e11aaa681447513fa2188cc74`).
+- No Preview 3 built yet. Next: dispatch with tag `desktop-preview-3`, verify assets/checksums, then physical smoke test on both PCs. Do not treat build CI as two-PC validation.
