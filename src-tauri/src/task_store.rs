@@ -391,7 +391,10 @@ fn validate_task_shape(tasks: &[Value]) -> Result<(), String> {
         ) {
             return Err("Task status không được hỗ trợ.".into());
         }
-        let priority = object.get("priority").and_then(Value::as_bool).ok_or("Task priority phải là boolean.")?;
+        let priority = object
+    .get("priority")
+    .and_then(Value::as_bool)
+    .ok_or("Task priority phải là boolean.")?;
         if priority && matches!(status, "queued" | "running" | "waiting_capacity") {
             priority_count += 1;
         }
@@ -755,6 +758,15 @@ mod tests {
         let cancelled = vec![task_with_mode("wait", "cancelled", 0, "codex")];
         assert!(validate_task_transition(&current, &admitted).is_ok());
         assert!(validate_task_transition(&current, &cancelled).is_ok());
+    }
+
+    #[test]
+    fn rejects_more_than_one_priority_task() {
+        let mut first = task("priority-1", "queued", 0);
+        let mut second = task("priority-2", "waiting_capacity", 0);
+        first["priority"] = Value::Bool(true);
+        second["priority"] = Value::Bool(true);
+        assert!(validate_task_shape(&[first, second]).is_err());
     }
 
     #[test]
