@@ -64,6 +64,7 @@ export default function App() {
   const [cleaningJob,setCleaningJob]=useState<CleaningJob|null>(null);
   const [cleaningOrderIndex,setCleaningOrderIndex]=useState(0);
   const [cleaningHeld,setCleaningHeld]=useState(false);
+  const [cleaningHolder,setCleaningHolder]=useState<RoomId|null>(null);
   const [pendingCleaningStart,setPendingCleaningStart]=useState(false);
   const cleaningBootstrapped=useRef(false);
   const [workstationReadyTaskId, setWorkstationReadyTaskId] = useState<string | null>(null);
@@ -112,18 +113,19 @@ export default function App() {
   };
   // Shared FIFO/priority scheduler: at most one simulation stage may execute at once.
   useEffect(()=>{
-    if(!simulationEnabled || simulationJobs.length>0 || cleaningHeld)return;
+    if(!simulationEnabled || simulationJobs.length>0)return;
     const head=activeTasks[0];
     if(!head || head.mode!=="simulation" || (head.status!=="queued"&&head.status!=="running"))return;
     const workflow=(head.selectedAgents??[]) as RoomId[];
     const agent=workflow[head.progress];
+    if(cleaningHeld && cleaningHolder===agent)return;
     if(!agent){
       setTasks(current=>current.map(task=>task.id===head.id?{...task,status:"completed",completedAt:task.completedAt??new Date().toISOString()}:task));
       return;
     }
     setTasks(current=>current.map(task=>task.id===head.id?{...task,status:"running"}:task));
     setSimulationJobs([{agent,key:Date.now()+Math.floor(Math.random()*1000),taskId:head.id}]);
-  },[simulationEnabled,simulationJobs.length,cleaningHeld,activeTasks[0]?.id,activeTasks[0]?.status,activeTasks[0]?.progress]);
+  },[simulationEnabled,simulationJobs.length,cleaningHeld,cleaningHolder,activeTasks[0]?.id,activeTasks[0]?.status,activeTasks[0]?.progress]);
   useEffect(() => {
     const head=activeTasks[0];
     if(!head || head.mode!=="codex" || head.status!=="queued" || !codexThread || codexSendingTaskId || workstationReadyTaskId!==head.id) return;
@@ -312,6 +314,7 @@ export default function App() {
         onCleaningEvent={(event:CleaningEvent)=>{
           if(event.type==="picked"){
             setCleaningHeld(true);
+            setCleaningHolder(event.agent);
             setCleaningJob(current=>current&&current.cycleKey===event.cycleKey?{...current,phase:"sweeping",zoneIndex:0}:current);
             return;
           }
@@ -325,6 +328,7 @@ export default function App() {
           }
           if(event.type==="returned"){
             setCleaningHeld(false);
+            setCleaningHolder(null);
             const nextIndex=(cleaningOrderIndex+1)%CLEANING_ORDER.length;
             setCleaningOrderIndex(nextIndex);
             setCleaningJob(null);
@@ -333,6 +337,7 @@ export default function App() {
           }
           if(event.type==="interrupted-return"){
             setCleaningHeld(false);
+            setCleaningHolder(null);
             setCleaningJob(null);
             if(pendingCleaningStart && activeTasks.length===0) startCleaningTurn(cleaningOrderIndex);
           }
