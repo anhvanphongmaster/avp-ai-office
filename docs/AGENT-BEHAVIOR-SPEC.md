@@ -139,6 +139,24 @@ Random không được: xuyên vật cản, teleport, tự tạo nhiệm vụ, t
 - Mỗi tiêu chí audit phải có cách tái hiện và kết quả pass/fail.
 - Chỉ đánh dấu tiêu chí đạt sau khi kiểm thử trên scene thực tế; không đánh dấu đạt chỉ vì code đã viết.
 
+## 13. Phạm vi áp dụng theo chế độ thực thi
+
+Toàn bộ quy tắc trong tài liệu này áp dụng thống nhất cho cả ba chế độ:
+
+- **Simulation / Giả lập:** máy tính chạy tiến trình mô phỏng; được phép dùng thời lượng và kết quả mô phỏng nhưng phải ghi rõ là giả lập.
+- **Local:** máy tính chuyển lệnh tới Local runtime trên thiết bị. Chỉ hiển thị đang chạy khi runtime xác nhận đã nhận/chạy lệnh; nếu chưa kết nối phải giữ trạng thái chờ hoặc báo chưa kết nối.
+- **Codex:** máy tính chuyển lệnh tới phiên Codex. Trạng thái chạy/hoàn thành/lỗi lấy từ sự kiện hoặc phản hồi của Codex, không suy ra từ hoạt ảnh Agent.
+
+### Quy tắc dùng chung bắt buộc
+
+1. Cả ba chế độ sử dụng chung một lớp điều phối Agent: định tuyến, chống va chạm, tốc độ, Random/Idle, cleaning, checkpoint, ưu tiên, hủy nhiệm vụ và nhật ký.
+2. Chế độ chỉ thay đổi **bộ thực thi phía máy tính**, không thay đổi hành vi di chuyển hoặc các quy tắc an toàn của Agent.
+3. Mọi nhiệm vụ mới, ưu tiên, hủy và hoàn thành phải phát cùng loại sự kiện điều phối cho lớp Agent; không tạo ba bộ hành vi riêng.
+4. Agent không được coi là hoàn thành nhiệm vụ chỉ vì đã đến máy tính, rời máy tính, đi tới phòng ban hoặc kết thúc một đoạn animation.
+5. Trạng thái máy tính phải là nguồn sự thật về tiến trình: queued, starting, running, waiting, completed, failed hoặc cancelled. Agent có thể di chuyển độc lập khi máy tính vẫn đang chạy.
+6. Với Local/Codex chưa kết nối runtime, UI phải thể hiện đúng trạng thái chưa kết nối/chờ; tuyệt đối không dùng timer mô phỏng để giả làm runtime thật.
+7. Kiểm thử từng tiêu chí audit ở chế độ Simulation, Local và Codex. Kiểm thử chuyển chế độ khi đang có nhiệm vụ, khi ưu tiên, khi hủy và khi runtime mất kết nối.
+
 ## 12. Trạng thái triển khai
 
 Tài liệu là chuẩn yêu cầu đã duyệt. Các mục chưa có kiểm thử va chạm/pathfinding hoặc chưa có cơ chế state machine thực tế phải tiếp tục được ghi là **PENDING**, không được tuyên bố hoàn thành.
