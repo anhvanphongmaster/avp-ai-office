@@ -13,6 +13,7 @@ struct CodexBridge {
     stdin: Mutex<Option<ChildStdin>>,
     thread_id: Mutex<Option<String>>,
     latest_message: Arc<Mutex<Option<String>>>,
+    active_task_id: Arc<Mutex<Option<String>>>,
 }
 
 impl Default for CodexBridge {
@@ -22,6 +23,7 @@ impl Default for CodexBridge {
             stdin: Mutex::new(None),
             thread_id: Mutex::new(None),
             latest_message: Arc::new(Mutex::new(None)),
+            active_task_id: Arc::new(Mutex::new(None)),
         }
     }
 }
@@ -116,6 +118,7 @@ fn codex_connect(app: AppHandle, bridge: State<'_, CodexBridge>) -> Result<Strin
         .to_string();
     let app_for_events = app.clone();
     let latest_message = bridge.latest_message.clone();
+    let active_task_id = bridge.active_task_id.clone();
     std::thread::spawn(move || {
         for line in reader.lines().flatten() {
             if let Ok(value) = serde_json::from_str::<Value>(&line) {
@@ -130,7 +133,23 @@ fn codex_connect(app: AppHandle, bridge: State<'_, CodexBridge>) -> Result<Strin
                         }
                     }
                 }
-                let _ = app_for_events.emit("codex://event", value);
+                let mut event = value;
+                let is_turn_end = event.get("method").and_then(Value::as_str) == Some("turn/completed");
+                let is_turn_start_error = event.get("id").and_then(Value::as_u64) == Some(2)
+                    && event.get("error").is_some();
+                if let Ok(active) = active_task_id.lock() {
+                    if let Some(task_id) = active.as_ref() {
+                        if let Some(object) = event.as_object_mut() {
+                            object.insert("avpTaskId".into(), Value::String(task_id.clone()));
+                        }
+                    }
+                }
+                let _ = app_for_events.emit("codex://event", event);
+                if is_turn_end || is_turn_start_error {
+                    if let Ok(mut active) = active_task_id.lock() {
+                        *active = None;
+                    }
+                }
             }
         }
     });
@@ -152,7 +171,11 @@ fn codex_poll(bridge: State<'_, CodexBridge>) -> Option<String> {
 }
 
 #[tauri::command]
-fn codex_send_prompt(prompt: String, bridge: State<'_, CodexBridge>) -> Result<(), String> {
+fn codex_send_prompt(
+    prompt: String,
+    task_id: Option<String>,
+    bridge: State<'_, CodexBridge>,
+) -> Result<(), String> {
     let thread_id = bridge
         .thread_id
         .lock()
@@ -162,12 +185,21 @@ fn codex_send_prompt(prompt: String, bridge: State<'_, CodexBridge>) -> Result<(
     if prompt.trim().is_empty() {
         return Err("Prompt đang trống".into());
     }
+    let mut active_task = bridge.active_task_id.lock().map_err(|e| e.to_string())?;
+    if active_task.is_some() {
+        return Err("Codex đang có một lượt AVP chưa kết thúc.".into());
+    }
+    *active_task = task_id;
     let mut stdin = bridge.stdin.lock().map_err(|e| e.to_string())?;
     let stdin = stdin.as_mut().ok_or("Kênh gửi tới Codex chưa sẵn sàng")?;
-    send(
+    if let Err(error) = send(
         stdin,
         json!({"method":"turn/start","id":2,"params":{"threadId":thread_id,"input":[{"type":"text","text":prompt}]}}),
-    )
+    ) {
+        *active_task = None;
+        return Err(error);
+    }
+    Ok(())
 }
 
 #[tauri::command]
