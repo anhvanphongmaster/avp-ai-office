@@ -293,3 +293,15 @@
 - Workflow commit: `a1f9b2f02adac22a17d17eb3abff779d54962e4c`.
 - Checkpoint: `docs/checkpoints/2026-12-23-desktop-preview3-build-trigger.md` (commit `1698cacc1fd3c069ea3627adddd379c38a3a94b6`).
 - Awaiting Actions result and EXE/MSI asset verification; physical testing on both PCs remains outstanding.
+
+
+## Architecture and product documentation v0.2 review package — 2026-12-23
+- Review branch: docs/avp-architecture-v0.2-review (based on main d12a8ce2bb8d53661fb4d43a9c90346450ed2d1e).
+- Added eight reconstructed v0.2 documents under docs/architecture-v0.2/ plus an index and conflict/reconciliation table.
+- Status: OWNER REVIEW REQUIRED. Documentation only; no application code, database, runtime, 3D scene or deployment changed.
+- Approved logical architecture carried forward: Shared Platform — Isolated Logical Agents — Pluggable Runtimes.
+- Runtime baseline in this review package: Codex Desktop and OpenAI API, one runtime per Task, no automatic fallback. Availability, account, model, cost and data policy still require validation.
+- Existing statements about Supabase, Normal runtime, bridge, task capacity and department count are explicitly marked for reconciliation; legacy docs have not been deleted or silently rewritten.
+- CI/build: not run; documentation-only branch. Production: unchanged.
+- Immutable checkpoint: docs/checkpoints/2026-12-23-architecture-v0.2-review-package.md.
+- Next: Owner reviews the package and confirms/rejects open decisions. Do not start implementation until review is complete.
