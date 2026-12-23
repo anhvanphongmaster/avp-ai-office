@@ -28,7 +28,7 @@ Typed errors: authentication, authorization, validation, rate limit, timeout, un
 Keep process and credentials on Desktop. Select supported integration interface (App Server, SDK or CLI) by workload and security review. Do not expose raw process transport or arbitrary JSON-RPC to Web/mobile.
 
 ### OpenAI API
-Use secure adapter, managed key, explicit model, budget limits, timeout/retry policy and data-handling review. API model execution does not grant local computer access. Confirm account/project and billing authority before live calls.
+Use secure adapter, managed key, explicit model, budget limits, timeout/retry policy and data-handling review. API model execution does not grant local computer access. Confirm account/project and billing authority before live calls. A personal account may be used if its terms, access and intended use permit the workflow; do not require an enterprise account by default.
 
 ## 5. Product/workflow integrations
 - GitHub: repository read/write scoped by repo and branch; protect main; require PR/CI and rollback.
