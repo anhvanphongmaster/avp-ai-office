@@ -1,3 +1,11 @@
+## Agent Registry & Permission Policy v1 draft — 2026-12-23
+- Branch: `docs/agent-registry-permissions-v1`, based on governance branch commit `14583aac290007d44ceadec64f34021a6e54db99`.
+- Added `docs/AGENT-REGISTRY-PERMISSIONS.md`: exact six-Agent/RoomId mapping, separate CEO orchestrator identity, registry fields, scoped deny-by-default grants, delegation, approval gates, Desktop enforcement path and acceptance tests.
+- Immutable checkpoint: `docs/checkpoints/2026-12-23-agent-registry-permissions-v1-draft.md` (commit `21e16c0e113bbda80c619bb07d646a7767fb62d1`).
+- Repository inspection confirmed six RoomIds in `src/office/OfficeScene.tsx`: research, content, media, customer, technology and social. Current labels match the six specialist roles in Governance.
+- Documentation-only. No application code, task-store schema, UI, 3D scene, credentials, Supabase, main branch or production deployment changed. No CI/build run.
+- Next: Boss review. If approved, inspect existing Rust task-store and command/audit contracts in detail and propose a minimal implementation milestone. Do not merge or deploy before review and exact-head validation.
+
 ## Agent Governance v1 draft — 2026-12-23
 - Branch: `docs/agent-governance-v1`, based on live `main` HEAD `d12a8ce2bb8d53661fb4d43a9c90346450ed2d1e`.
 - Added `docs/AGENT-GOVERNANCE.md`: consolidated Boss-confirmed operating rules for CEO, six Agents, permissions, task orchestration, QC, memory, learning, monitoring, providers and PC2 tools.
