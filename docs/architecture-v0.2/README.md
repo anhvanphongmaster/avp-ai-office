@@ -17,6 +17,7 @@
 8. [Test Strategy & Acceptance](08-test-acceptance.md)
 
 ## Binding decisions already approved
+- [ADR-001 — Shared Platform, Isolated Logical Agents, Pluggable Runtimes](ADR-001-shared-platform-isolated-agents-pluggable-runtimes.md) — approved logical architecture decision.
 - ADR-001: Shared Platform — Isolated Logical Agents — Pluggable Runtimes.
 - Runtime choices: Codex on Desktop and OpenAI API. Each Task selects one runtime. Do not run both for the same Task. No automatic runtime fallback.
 - Desktop Execution is a capability/environment, not a third model runtime.
