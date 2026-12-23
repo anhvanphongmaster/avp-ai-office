@@ -1,3 +1,12 @@
+## Agent Governance v1 draft — 2026-12-23
+- Branch: `docs/agent-governance-v1`, based on live `main` HEAD `d12a8ce2bb8d53661fb4d43a9c90346450ed2d1e`.
+- Added `docs/AGENT-GOVERNANCE.md`: consolidated Boss-confirmed operating rules for CEO, six Agents, permissions, task orchestration, QC, memory, learning, monitoring, providers and PC2 tools.
+- Immutable checkpoint: `docs/checkpoints/2026-12-23-agent-governance-v1-draft.md` (checkpoint commit `69e8610e1a57a49799c0aeba91ec89f684bf55e1`).
+- Documentation-only draft. No application code, runtime, credentials, Supabase, 3D scene, main branch or production deployment changed. No CI/build run; not applicable to this documentation-only milestone.
+- Boss selected OpenAI, Gemini and Claude APIs as the intended provider set. This supersedes the earlier no-paid-API-fallback direction for the general Agent provider strategy; SIWC/ChatGPT-plan integration remains separate and subject to eligibility/licensing. Reconcile `docs/AI-RUNTIME-ARCHITECTURE.md` and related security contracts before implementation.
+- Current live `main` HEAD when inspected: `d12a8ce2bb8d53661fb4d43a9c90346450ed2d1e`.
+- Next: obtain Boss review of `docs/AGENT-GOVERNANCE.md`; after approval, reconcile architecture documents and implement a focused Agent registry/permission-policy milestone. Do not merge/deploy before review and required validation.
+
 ## Web NORMAL stale pairing poll fix — exact-head CI PASS — 2026-12-23
 - Active branch: `feature/web-normal-chatgpt-runtime`.
 - Validated code commit: `d39d25c53cfed237d91105ba5f117d3e315c5ee2`.
@@ -224,7 +233,7 @@
 - Web: normal web experience only; Codex execution is blocked on Web.
 - Desktop: normal mode plus Codex mode.
 - Detect Web/Desktop automatically; enforcement must exist in native/backend dispatch, not merely hide a UI option.
-- No paid API fallback.
+- Provider strategy: OpenAI, Gemini and Claude APIs are the intended general Agent provider set (Boss decision 2026-12-23); credentials stay on the trusted execution host. SIWC/ChatGPT-plan usage is a separate optional path subject to eligibility/licensing and must not be used as an assumed fallback.
 - Desktop is the authoritative AI runtime. The phone is a remote control surface; it does not run Codex itself.
 - Phone control is intended through the private tailnet using Tailscale Serve to a loopback-only Desktop bridge. No Funnel, public port forwarding, public RDP, arbitrary shell endpoint, or direct exposure of Codex app-server.
 - Desktop may remain at home on power and home Wi-Fi. The phone must show offline when Desktop/bridge/runtime is unavailable; never fake task execution.
