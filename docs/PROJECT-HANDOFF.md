@@ -305,3 +305,10 @@
 - CI/build: not run; documentation-only branch. Production: unchanged.
 - Immutable checkpoint: docs/checkpoints/2026-12-23-architecture-v0.2-review-package.md.
 - Next: Owner reviews the package and confirms/rejects open decisions. Do not start implementation until review is complete.
+
+
+## Finalized v0.2 review package — 2026-12-23
+- Added formal ADR-001 record at docs/architecture-v0.2/ADR-001-shared-platform-isolated-agents-pluggable-runtimes.md.
+- Added the ADR link to the package index and clarified that personal accounts may be used when terms/access permit; enterprise account is not a default prerequisite.
+- Latest immutable checkpoint: docs/checkpoints/2026-12-23-architecture-v0.2-review-final.md.
+- Review package remains documentation-only and OWNER REVIEW REQUIRED; no application code or deployment changes.
