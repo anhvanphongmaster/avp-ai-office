@@ -191,6 +191,15 @@ fn create_task(
 }
 
 #[tauri::command]
+fn assign_queued_task(
+    task_id: String,
+    agent_id: String,
+    service: State<'_, Arc<TaskService<SqliteTaskRepository>>>,
+) -> Result<Task, String> {
+    service.assign_agent(&task_id, agent_id).map_err(|error| error.to_string())
+}
+
+#[tauri::command]
 fn change_task_priority(
     task_id: String,
     priority: TaskPriority,
@@ -284,6 +293,7 @@ pub fn run() {
             list_tasks,
             list_task_events,
             create_task,
+            assign_queued_task,
             change_task_priority,
             cancel_queued_task,
             apply_task_owner_decision,
