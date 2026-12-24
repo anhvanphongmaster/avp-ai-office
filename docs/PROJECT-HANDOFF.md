@@ -349,3 +349,10 @@
 - Windows validation run `51479970633` on code commit `0ac574d2f74e74343421452de3d0a83646efcae8`: frontend build, Rust setup and Rust formatting passed; Windows Desktop Task Store tests were still running at checkpoint time.
 - Immutable deployment checkpoint: `docs/checkpoints/2026-12-24-agent-ui-pages-deployed.md` (commit `7cc49e4fa66860e5d05e2deb47a41034b3a6c308`).
 - Visual browser QA remains pending; verify the deployed scene in a hard refresh before considering the UI visually accepted.
+
+## Main — refine six Agent positions to former chair centres (2026-12-24)
+- Code commit: `7efd8d497297583a3d2e322dabc99c175b528855`.
+- Refined north/south workstation offsets to +0.31 / -0.41 so each Agent stands at the former chair footprint, only slightly closer to the desk.
+- Immutable checkpoint: `docs/checkpoints/2026-12-24-agent-chair-position-refinement.md` (commit `8f560b16eb41519251e46f1e2a0464519b8d58a9`).
+- The prior Pages run `51480002209` succeeded for the previous position revision; this small position refinement needs its own Pages deployment before the final live position can be claimed.
+- Windows validation for the earlier corrected facing commit remains in progress; check the latest exact-code run after this position change.
