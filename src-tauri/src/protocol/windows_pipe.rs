@@ -6,8 +6,7 @@ use super::{
 };
 use std::{
     fs::File,
-    io,
-    mem,
+    io, mem,
     os::windows::io::{AsRawHandle, FromRawHandle, IntoRawHandle, OwnedHandle, RawHandle},
     ptr::{null, null_mut},
     time::Duration,
@@ -15,13 +14,13 @@ use std::{
 
 use windows_sys::Win32::{
     Foundation::{GetLastError, LocalFree, ERROR_PIPE_CONNECTED, INVALID_HANDLE_VALUE},
-    Security::{GetTokenInformation, TokenUser, SECURITY_ATTRIBUTES, TOKEN_QUERY, TOKEN_USER},
     Security::{
         Authorization::{
             ConvertSidToStringSidW, ConvertStringSecurityDescriptorToSecurityDescriptorW,
             SDDL_REVISION_1,
         },
         Cryptography::{BCryptGenRandom, BCRYPT_USE_SYSTEM_PREFERRED_RNG},
+        GetTokenInformation, TokenUser, SECURITY_ATTRIBUTES, TOKEN_QUERY, TOKEN_USER,
     },
     Storage::FileSystem::{
         CreateFileW, CreateNamedPipeW, FILE_ATTRIBUTE_NORMAL, FILE_FLAG_FIRST_PIPE_INSTANCE,
@@ -62,17 +61,23 @@ impl std::fmt::Display for PipeError {
             Self::Frame(error) => write!(formatter, "Worker frame error: {error}"),
             Self::Message(error) => write!(formatter, "Worker message error: {error}"),
             Self::InvalidPipeName => formatter.write_str("Worker pipe name is invalid"),
-            Self::InvalidSecurityDescriptor => {
-                formatter.write_str("Could not create the restricted Worker pipe security descriptor")
+            Self::InvalidSecurityDescriptor => formatter
+                .write_str("Could not create the restricted Worker pipe security descriptor"),
+            Self::InvalidToken => {
+                formatter.write_str("Could not read the current Windows user token")
             }
-            Self::InvalidToken => formatter.write_str("Could not read the current Windows user token"),
-            Self::InvalidSid => formatter.write_str("Could not resolve the current Windows user SID"),
+            Self::InvalidSid => {
+                formatter.write_str("Could not resolve the current Windows user SID")
+            }
             Self::ProcessIdMismatch { expected, actual } => write!(
                 formatter,
                 "Named Pipe peer PID mismatch: expected {expected}, received {actual}"
             ),
             Self::RandomGenerationFailed(status) => {
-                write!(formatter, "Windows system RNG failed with NTSTATUS {status:#x}")
+                write!(
+                    formatter,
+                    "Windows system RNG failed with NTSTATUS {status:#x}"
+                )
             }
         }
     }
