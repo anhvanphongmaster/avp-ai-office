@@ -1,4 +1,6 @@
-import { memo, useCallback, useRef } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { invoke, isTauri } from "@tauri-apps/api/core";
+import { listBrowserTestTasks } from "../system/browserTestStore";
 import { Html, RoundedBox } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
@@ -12,11 +14,21 @@ type AgentSystemProps = {
   compact: boolean;
 };
 
+type AgentTask = {
+  agent_id: string;
+  status: string;
+  runtime_preference: string;
+};
+type RuntimeSnapshot = {
+  taskExecution: string;
+};
+
 const AgentActor = memo(function AgentActor({
   definition,
   index,
   selected,
   compact,
+  statusLabel,
   onSelect,
   onComputerSelect,
 }: {
@@ -24,6 +36,7 @@ const AgentActor = memo(function AgentActor({
   index: number;
   selected: boolean;
   compact: boolean;
+  statusLabel: string;
   onSelect: (id: AreaId) => void;
   onComputerSelect: (station: number) => void;
 }) {
@@ -155,7 +168,7 @@ const AgentActor = memo(function AgentActor({
         <Html position={[0, 1.12, 0]} center zIndexRange={[30, 0]}>
           <div className={`bot-label ${definition.ceo ? "bot-ceo" : ""}`} style={{ "--bot-color": definition.color } as React.CSSProperties}>
             <i />{definition.title}
-            <small className="agent-state-label">{definition.kind === "cockpit" ? "Tại Buồng Lái" : "Chưa Kết Nối"}</small>
+            <small className="agent-state-label">{statusLabel}</small>
           </div>
         </Html>
       )}
@@ -164,6 +177,77 @@ const AgentActor = memo(function AgentActor({
 });
 
 function AgentSystem({ selected, onSelect, onComputerSelect, compact }: AgentSystemProps) {
+  const desktop = isTauri();
+  const [tasks, setTasks] = useState<AgentTask[]>([]);
+  const [runtimeSnapshot, setRuntimeSnapshot] = useState<RuntimeSnapshot | null>(null);
+
+  const refresh = useCallback(async () => {
+    try {
+      if (desktop) {
+        const [rows, runtime] = await Promise.all([
+          invoke<AgentTask[]>("list_tasks"),
+          invoke<RuntimeSnapshot>("get_runtime_snapshot"),
+        ]);
+        setTasks(rows);
+        setRuntimeSnapshot(runtime);
+      } else {
+        setTasks(listBrowserTestTasks());
+        setRuntimeSnapshot(null);
+      }
+    } catch {
+      setTasks([]);
+      setRuntimeSnapshot(null);
+    }
+  }, [desktop]);
+
+  useEffect(() => {
+    void refresh();
+    const timer = window.setInterval(() => void refresh(), 2500);
+    return () => window.clearInterval(timer);
+  }, [refresh]);
+
+  const statusByAgent = useMemo(() => {
+    const labels = new Map<string, string>();
+    for (const definition of AGENT_DEFINITIONS) {
+      const assigned = tasks.filter((task) => task.agent_id === definition.id);
+      const running = assigned.find((task) => task.status === "running");
+      const review = assigned.find((task) => task.status === "awaiting_review");
+      const revision = assigned.find((task) => task.status === "revision_requested");
+      const queued = assigned.find((task) => task.status === "queued");
+
+      let label = desktop
+        ? runtimeSnapshot?.taskExecution === "openai_text_only_ready"
+          ? "SẴN SÀNG · CHỜ TASK"
+          : runtimeSnapshot?.taskExecution === "openai_key_not_configured"
+            ? "CHỜ OPENAI API KEY"
+            : runtimeSnapshot?.taskExecution === "worker_not_ready"
+              ? "CHỜ WORKER CORE"
+              : "ĐANG ĐỒNG BỘ"
+        : "BROWSER TEST · LOCAL";
+
+      if (running) {
+        label = running.runtime_preference === "open_ai_api"
+          ? "ĐANG XỬ LÝ VĂN BẢN"
+          : "ĐANG CHẠY TEST";
+      } else if (review) {
+        label = "CHỜ OWNER DUYỆT";
+      } else if (revision) {
+        label = "CHỜ CHẠY LẠI / SỬA";
+      } else if (queued) {
+        label = queued.runtime_preference === "open_ai_api"
+          ? "ĐANG CHỜ OPENAI WORKER"
+          : queued.runtime_preference === "simulation"
+            ? "CHỜ CHẠY SIMULATION"
+            : "CHỜ RUNTIME CHƯA CÓ";
+      } else if (assigned.some((task) => task.status === "failed")) {
+        label = "TASK LỖI · OWNER CẦN THỬ LẠI";
+      }
+
+      labels.set(definition.id, label);
+    }
+    return labels;
+  }, [desktop, runtimeSnapshot, tasks]);
+
   return (
     <>
       {AGENT_DEFINITIONS.map((definition, index) => (
@@ -173,6 +257,7 @@ function AgentSystem({ selected, onSelect, onComputerSelect, compact }: AgentSys
           index={index}
           selected={definition.roomId ? selected === definition.roomId : false}
           compact={compact}
+          statusLabel={statusByAgent.get(definition.id) ?? "ĐANG ĐỒNG BỘ"}
           onSelect={onSelect}
           onComputerSelect={onComputerSelect}
         />
