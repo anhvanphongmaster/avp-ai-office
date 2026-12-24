@@ -77,9 +77,7 @@ mod windows_runtime {
         SHUTDOWN_REQUESTED.store(true, Ordering::Release);
     }
 
-    pub fn start_core_worker_supervisor(
-        task_service: Arc<TaskService<SqliteTaskRepository>>,
-    ) {
+    pub fn start_core_worker_supervisor(task_service: Arc<TaskService<SqliteTaskRepository>>) {
         let _guard = supervisor_control_lock()
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner());
@@ -192,7 +190,9 @@ mod windows_runtime {
                 }
                 Err(error) => {
                     if let Err(recovery_error) = task_service.recover_interrupted_attempts() {
-                        eprintln!("AVP task recovery after Worker failure failed: {recovery_error}");
+                        eprintln!(
+                            "AVP task recovery after Worker failure failed: {recovery_error}"
+                        );
                     }
                     let _ = supervisor.record_failure(generation, error.clone());
                     set_health("partial");
@@ -477,10 +477,11 @@ mod windows_runtime {
             .checked_add(1)
             .ok_or_else(|| "Core protocol sequence exhausted".to_owned())?;
 
-        let response = match pipe.read_message_timeout_with_cancel(
-            EXECUTION_RESPONSE_TIMEOUT,
-            || SHUTDOWN_REQUESTED.load(Ordering::Acquire),
-        ) {
+        let response = match pipe
+            .read_message_timeout_with_cancel(EXECUTION_RESPONSE_TIMEOUT, || {
+                SHUTDOWN_REQUESTED.load(Ordering::Acquire)
+            })
+        {
             Ok(response) => response,
             Err(error) => {
                 let reason = if SHUTDOWN_REQUESTED.load(Ordering::Acquire) {
@@ -552,7 +553,9 @@ mod windows_runtime {
         if payload.get("task_id").and_then(Value::as_str) != Some(expected_task_id)
             || payload.get("attempt_id").and_then(Value::as_str) != Some(expected_attempt_id)
         {
-            return Err("Worker task result does not match the dispatched task and attempt".to_owned());
+            return Err(
+                "Worker task result does not match the dispatched task and attempt".to_owned(),
+            );
         }
 
         match message.kind.as_str() {
@@ -578,7 +581,9 @@ mod windows_runtime {
                     .ok_or_else(|| "Worker returned an invalid error detail".to_owned())?;
                 Ok(Err(error.to_owned()))
             }
-            other => Err(format!("Worker returned unsupported task result kind: {other}")),
+            other => Err(format!(
+                "Worker returned unsupported task result kind: {other}"
+            )),
         }
     }
 
@@ -823,7 +828,8 @@ pub fn start_core_worker_supervisor(
     _task_service: std::sync::Arc<
         crate::tasks::service::TaskService<crate::tasks::sqlite::SqliteTaskRepository>,
     >,
-) {}
+) {
+}
 
 #[cfg(windows)]
 pub fn request_shutdown() {
