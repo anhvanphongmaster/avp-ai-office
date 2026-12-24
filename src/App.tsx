@@ -250,8 +250,13 @@ export default function App() {
         setComputerStage("returning");
         return;
       }
+      if (selectedAdminAgentId) {
+        setSelectedAdminAgentId(null);
+        return;
+      }
       if (adminSection) {
         setAdminSection(null);
+        setSelectedAdminAgentId(null);
         return;
       }
       if (compact) {
@@ -331,10 +336,14 @@ export default function App() {
             ["knowledge","▣","Kho tri thức","KNOWLEDGE"],
             ["history","◷","Lịch sử","HISTORY"],
             ["performance","◴","Cài đặt FPS","PERF"]
-          ] as const).map(([id,icon,label,tag])=><button key={id} className={adminSection===id?"active":""} onClick={()=>setAdminSection((current)=>current===id?null:id)} aria-label={label} aria-pressed={adminSection===id}><span className="admin-nav-icon">{icon}</span><span className="admin-nav-label">{label}</span><small>{tag}</small></button>)}
+          ] as const).map(([id,icon,label,tag])=><button key={id} className={adminSection===id?"active":""} onClick={()=>{
+            const nextSection = adminSection === id ? null : id;
+            setAdminSection(nextSection);
+            if (nextSection !== "agents") setSelectedAdminAgentId(null);
+          }} aria-label={label} aria-pressed={adminSection===id}><span className="admin-nav-icon">{icon}</span><span className="admin-nav-label">{label}</span><small>{tag}</small></button>)}
         </nav>
         {adminSection && <div className="avp-dialog-backdrop admin-dialog-backdrop" onMouseDown={(event)=>{if(event.target===event.currentTarget)setAdminSection(null);}}><section className="avp-dialog admin-dialog admin-sidebar-content" role="dialog" aria-modal="true" aria-label="Quản trị AVP AI Office">
-          <header className="admin-content-header"><div><small>AVP · CONTROL CENTER</small><h2>{{system:"KẾT NỐI HỆ THỐNG",training:"ĐÀO TẠO AGENT",agents:"DANH SÁCH AGENT",workflow:"THIẾT KẾ QUY TRÌNH",tasks:"QUẢN LÝ NHIỆM VỤ",reports:"BÁO CÁO",knowledge:"KHO TRI THỨC",history:"LỊCH SỬ NHIỆM VỤ",performance:"CÀI ĐẶT HIỆU NĂNG"}[adminSection]}</h2></div><button type="button" className="admin-dialog-close" aria-label="Đóng cửa sổ quản trị" onClick={()=>setAdminSection(null)}>×</button></header>
+          <header className="admin-content-header"><div><small>AVP · CONTROL CENTER</small><h2>{{system:"KẾT NỐI HỆ THỐNG",training:"ĐÀO TẠO AGENT",agents:"DANH SÁCH AGENT",workflow:"THIẾT KẾ QUY TRÌNH",tasks:"QUẢN LÝ NHIỆM VỤ",reports:"BÁO CÁO",knowledge:"KHO TRI THỨC",history:"LỊCH SỬ NHIỆM VỤ",performance:"CÀI ĐẶT HIỆU NĂNG"}[adminSection]}</h2></div><button type="button" className="admin-dialog-close" aria-label="Đóng cửa sổ quản trị" onClick={()=>{setAdminSection(null);setSelectedAdminAgentId(null);}}>×</button></header>
           {adminSection==="system" && <DesktopHealthPanel />}
           {adminSection==="training" && <div className="admin-content-body"><p className="admin-section-intro">Quản lý năng lực và quy tắc làm việc của từng Agent.</p><article className="admin-feature-card"><b>THƯ VIỆN KỸ NĂNG</b><span>Kiến thức · SOP · Quy trình chuyên môn</span><small>KHUNG GIAO DIỆN · CHƯA KẾT NỐI</small></article><article className="admin-feature-card"><b>ĐÁNH GIÁ NĂNG LỰC</b><span>Bài kiểm tra · Kết quả · Lịch sử đào tạo</span><small>KHUNG GIAO DIỆN · CHƯA KẾT NỐI</small></article><article className="admin-feature-card"><b>QUY TẮC VÀ PHẠM VI</b><span>Vai trò · Quyền hạn · Tiêu chuẩn đầu ra</span><small>KHUNG GIAO DIỆN · CHƯA KẾT NỐI</small></article></div>}
           {adminSection==="agents" && <div className="admin-content-body">{selectedAdminAgent ? <div className="agent-detail-view"><button className="agent-detail-back" onClick={()=>setSelectedAdminAgentId(null)}>← DANH SÁCH AGENT</button><div className="agent-detail-grid"><section className="agent-preview-column"><div className="agent-detail-overline">AGENT MODEL · 3D PREVIEW</div><AgentPreview color={selectedAdminAgent.color}/><h3>{selectedAdminAgent.role}</h3><p>{selectedAdminAgent.summary}</p><span className="agent-detail-kind">{selectedAdminAgent.kind==="cockpit"?"COCKPIT AGENT":"DEPARTMENT AGENT"}</span></section><section className="agent-permissions-column"><div className="agent-detail-overline">ACCESS CONTROL · ROLE PROFILE</div><h3>PHÂN QUYỀN</h3><p className="agent-permission-intro">Phạm vi quyền được khai báo theo vai trò của Agent. Quyền nhạy cảm luôn phải có Owner phê duyệt.</p><div className="agent-permission-group allowed"><header><i/> ĐƯỢC PHÉP THEO VAI TRÒ</header><ul>{getAgentPermissionProfile(selectedAdminAgent).allowed.map(item=><li key={item}>{item}</li>)}</ul></div><div className="agent-permission-group approval"><header><i/> CẦN OWNER PHÊ DUYỆT</header><ul>{getAgentPermissionProfile(selectedAdminAgent).approval.map(item=><li key={item}>{item}</li>)}</ul></div><div className="agent-permission-group denied"><header><i/> BỊ CẤM</header><ul>{getAgentPermissionProfile(selectedAdminAgent).denied.map(item=><li key={item}>{item}</li>)}</ul></div><div className="agent-policy-note">CHÍNH SÁCH: quyền thường theo vai trò · quyền nhạy cảm cần Owner duyệt · Agent không thể tự nâng quyền hoặc sửa Root Policy. <b>Đây là hồ sơ quyền hiển thị; enforcement runtime chưa kết nối.</b></div></section></div></div> : <><p className="admin-section-intro">Chọn một Agent để xem mô hình 3D xoay 360° và hồ sơ phân quyền riêng.</p><div className="admin-agent-list">{AGENT_DEFINITIONS.map(agent=><button type="button" className="admin-agent-select" key={agent.id} onClick={()=>setSelectedAdminAgentId(agent.id)}><i/><div><b>{agent.role}</b><span>{agent.summary}</span></div><small>{agent.kind==="cockpit"?"COCKPIT":"DEPARTMENT"}</small><strong>›</strong></button>)}</div></>}</div>}
