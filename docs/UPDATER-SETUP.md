@@ -23,7 +23,8 @@ Thực hiện trên máy cá nhân đáng tin cậy, không gửi private key qu
 4. Trong GitHub → Settings → Secrets and variables → Actions, tạo:
    - `TAURI_SIGNING_PRIVATE_KEY`: toàn bộ nội dung private key file.
    - `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`: mật khẩu khóa; để trống nếu khóa không có mật khẩu.
-5. Commit public key (không commit private key) lên main. Workflow phát hành sẽ tự chạy khi code desktop thay đổi hoặc có thể chạy thủ công.
+5. Commit public key (không commit private key) lên main.
+6. Vì workflow ở commit hiện tại đã chạy và bỏ qua phát hành trước khi có khóa, sau khi thêm public key + secrets hãy mở GitHub → Actions → **AVP Signed Desktop Release** → **Run workflow** trên nhánh `main` để tạo bản signed đầu tiên. Các lần cập nhật code desktop trên `main` sau đó sẽ tự kích hoạt workflow.
 
 ## Cài đặt lần đầu
 
