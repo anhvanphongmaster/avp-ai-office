@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
-import OfficeScene, { CLEANING_ZONE_COUNT, departments, type AreaId, type CleaningEvent, type CleaningJob, type NavigationEvent, type RoomId } from "./office/OfficeScene";
+import OfficeScene, { departments, type AreaId, type RoomId } from "./office/OfficeScene";
 import ReportsWorkspace from "./ReportsWorkspace";
 
 type TaskMode = "simulation" | "codex" | "archived";
@@ -37,7 +37,6 @@ const extractSection = (text:string, heading:string) => {
   return (next<0?tail:tail.slice(0,next)).trim();
 };
 const agentNames = ["Content & Education","Media Production","Social & Communications","Web & Technology","Client & Projects","Quality Assurance"];
-const CLEANING_ORDER:RoomId[]=["research","content","media","customer","technology","social"];
 const agentsMentioned = (text:string) => agentNames.filter((name)=>text.toLocaleLowerCase().includes(name.toLocaleLowerCase()));
 
 
@@ -148,13 +147,8 @@ export default function App() {
     return () => document.removeEventListener("pointerdown", dismissOnOutside);
   }, [selected]);
 
-  const [dispatches, setDispatches] = useState<{ from: RoomId; to: RoomId; key: number }[]>([]);
-  const [simulationJobs, setSimulationJobs] = useState<{ agent: RoomId; key: number; taskId: string }[]>([]);
-  const [cleaningJob,setCleaningJob]=useState<CleaningJob|null>(null);
-  const [cleaningOrderIndex,setCleaningOrderIndex]=useState(0);
-  const [cleaningHeld,setCleaningHeld]=useState(false);
-  const [cleaningHolder,setCleaningHolder]=useState<RoomId|null>(null);
-  const [pendingCleaningStart,setPendingCleaningStart]=useState(false);
+  const [dispatches] = useState<{ from: RoomId; to: RoomId; key: number }[]>([]);
+  const [simulationJobs] = useState<{ agent: RoomId; key: number; taskId: string }[]>([]);
   const [workstationReadyTaskId, setWorkstationReadyTaskId] = useState<string | null>(null);
   const [broadcastKey, setBroadcastKey] = useState<number | null>(null);
   const [prioritySignalKey, setPrioritySignalKey] = useState<number | null>(null);
@@ -191,97 +185,16 @@ export default function App() {
   useEffect(() => { window.localStorage.setItem("avp-agent-brain-v1", JSON.stringify(agentBrain)); }, [agentBrain]);
   const activeTasks=tasks.filter((task)=>task.status==="queued"||task.status==="running").sort((x,y)=>Number(y.priority)-Number(x.priority)||x.createdAt.localeCompare(y.createdAt));
   const codexActiveCount=activeTasks.filter(task=>task.mode==="codex").length;
-  const startCleaningTurn=(orderIndex:number)=>{
-    const index=((orderIndex%CLEANING_ORDER.length)+CLEANING_ORDER.length)%CLEANING_ORDER.length;
-    setCleaningJob({cycleKey:Date.now(),agent:CLEANING_ORDER[index],phase:"pickup",zoneIndex:0});
-    setPendingCleaningStart(false);
-  };
-  // Automatically start a cleaning rotation whenever the office is idle.
-  // This covers the initial empty office and the transition after all tasks finish.
-  useEffect(()=>{
-    if(activeTasks.length!==0 || cleaningJob || cleaningHeld || pendingCleaningStart)return;
-    startCleaningTurn(cleaningOrderIndex);
-  },[activeTasks.length,cleaningJob,cleaningHeld,pendingCleaningStart,cleaningOrderIndex]);
-  // Shared FIFO/priority scheduler: at most one simulation stage may execute at once.
-  useEffect(()=>{
-    if(!simulationEnabled || simulationJobs.length>0)return;
-    const head=activeTasks[0];
-    if(!head || head.mode!=="simulation" || (head.status!=="queued"&&head.status!=="running"))return;
-    const workflow=(head.selectedAgents??[]) as RoomId[];
-    const agent=workflow[head.progress];
-    if(cleaningHeld && cleaningHolder===agent)return;
-    if(!agent){
-      setTasks(current=>current.map(task=>task.id===head.id?{...task,status:"completed",completedAt:task.completedAt??new Date().toISOString()}:task));
-      return;
-    }
-    setSimulationJobs([{agent,key:Date.now()+Math.floor(Math.random()*1000),taskId:head.id}]);
-  },[simulationEnabled,simulationJobs.length,cleaningHeld,cleaningHolder,activeTasks[0]?.id,activeTasks[0]?.status,activeTasks[0]?.progress]);
-  useEffect(() => {
-    const head=activeTasks[0];
-    if(!head || head.mode!=="codex" || head.status!=="queued" || !codexThread || codexSendingTaskId || codexTurnActive || workstationReadyTaskId!==head.id) return;
-    setWorkstationReadyTaskId((current)=>current===head.id?null:current);
-    setCodexSendingTaskId(head.id);
-    setCodexBusy(true);
-    setCodexTurnActive(true);
-    setCodexError("");
-    const codexPrompt = [
-      "BỐI CẢNH VẬN HÀNH AVP AI OFFICE",
-      "QUY TRÌNH BOSS / ĐIỀU PHỐI BẮT BUỘC:",
-      "1. Trước khi làm, phân tích mục tiêu, đầu vào, đầu ra, ràng buộc, tiêu chí nghiệm thu và các điểm còn thiếu. Nếu thiếu dữ liệu thiết yếu, hỏi lại; không tự bịa giả định.",
-      "2. Ba Agent điều hành trong buồng lái: Executive & Planning (lập kế hoạch, phân công, ưu tiên); CEO (chỉ huy, quyết định, giám sát); Research & Data (nghiên cứu, thu thập và phân tích dữ liệu). Sáu Agent chuyên môn: Content & Education (giáo trình, bài học và kiến thức Excel); Media Production (voice, quay màn hình, CapCut); Social & Communications (TikTok, Zalo, Email); Web & Technology (quản trị, kiểm tra, nâng cấp website); Client & Projects (đơn hàng, báo giá, dự án); Quality Assurance (kiểm tra và nghiệm thu). Chỉ chọn Agent cần thiết cho nhiệm vụ.",
-      "3. Lập danh sách công việc có thứ tự phụ thuộc, đầu ra cụ thể và tiêu chí bàn giao cho từng Agent. Công việc phụ thuộc phải tuần tự; không giả vờ chạy song song.",
-      "4. Boss là đầu mối duy nhất giao việc, nhận bàn giao, xử lý xung đột và tổng hợp. Agent không tự ý nhận lệnh mới khi đang có việc chưa hoàn tất.",
-      "5. Quality Assurance kiểm tra đầu ra so với yêu cầu và bằng chứng. Nếu không đạt, chỉ rõ lỗi và giao đúng Agent sửa; tối đa hai vòng sửa trước khi báo CEO quyết định.",
-      "6. Phân biệt rõ việc đã thực thi, việc mới lập kế hoạch và việc chỉ là đề xuất. Không tuyên bố Agent độc lập đã chạy nếu thực tế chỉ có một phiên Codex xử lý.",
-      "7. Trả kết quả theo cấu trúc: PHÂN TÍCH YÊU CẦU; AGENT ĐƯỢC CHỌN + LÝ DO; AGENT KHÔNG CẦN + LÝ DO; THỨ TỰ CÔNG VIỆC / PHỤ THUỘC; THỰC THI VÀ BẰNG CHỨNG; QUALITY ASSURANCE; KẾT QUẢ BÀN GIAO; VIỆC CÒN CHỜ CHỦ NHÂN.",
-      "Bạn đang nhận nhiệm vụ qua Boss. Codex và các Agent cài trên máy là runtime thực thi; chỉ báo cáo công việc đã thực hiện khi có bằng chứng từ runtime. Không tự nhận đã thực hiện thao tác bên ngoài nếu chưa thực hiện và xác minh.",
-      "NHIỆM VỤ DO BOSS GIAO:",
-      head.prompt
-    ].join("\n\n");
-    setTasks((current)=>current.map((task)=>task.id===head.id?{...task,status:"running"}:task));
-    void invoke("codex_send_prompt",{prompt:codexPrompt}).then(()=>{
-      setLastCodexEvent("Codex đã nhận nhiệm vụ: "+head.title);
-    }).catch((error)=>{
-      setCodexTurnActive(false);
-      setTasks((current)=>current.map((task)=>task.id===head.id?{...task,status:"failed"}:task));
-      setTaskError(String(error));
-    }).finally(()=>{setCodexSendingTaskId(null);setCodexBusy(false);});
-  },[activeTasks[0]?.id,activeTasks[0]?.status,codexThread,codexSendingTaskId,codexTurnActive,workstationReadyTaskId]);
-
+  // Agent execution, automatic cleaning and dispatch schedulers are intentionally removed.
   const todayTasks=tasks.filter((task)=>(task.status==="completed"||task.status==="cancelled")&&localDayKey(task.completedAt??task.createdAt)===localDayKey(new Date().toISOString())).sort((x,y)=>(y.completedAt||"").localeCompare(x.completedAt||""));
   const addBossTask = async () => {
-    if(taskMode==="codex" && !isTauri()) { setTaskError("Codex chỉ khả dụng trong ứng dụng Desktop."); return; }
     const prompt=taskDraft.trim();
-    if(!prompt){setTaskError("Hãy nhập yêu cầu trước khi bắt đầu.");return;}
-    if(activeTasks.length>=5){setTaskError("Hàng đợi đã đủ 5 nhiệm vụ.");return;}
-    if(taskMode==="codex" && codexActiveCount>=3){setTaskError("Pool Codex đã đủ 3 nhiệm vụ đang chờ/xử lý.");return;}
-    const task:BossTask={id:`task-${Date.now()}-${Math.random().toString(36).slice(2,7)}`,title:taskTitleFromPrompt(prompt),prompt,mode:taskMode,status:"queued",priority:false,createdAt:new Date().toISOString(),progress:0,summary:taskSummaryFromPrompt(prompt)};
-    if(taskMode!=="simulation") setTasks((current)=>[...current,task]);
-    if(taskMode==="simulation"){
-      const p=prompt.toLocaleLowerCase();
-      const relevant: RoomId[] = [];
-      const add=(id:RoomId)=>{if(!relevant.includes(id))relevant.push(id);};
-      if(/nghiên cứu|research|tìm hiểu|phân tích|so sánh|thông tin|dữ liệu|nguồn/.test(p)) add("research");
-      if(/kế hoạch|chiến lược|quy trình|ý tưởng|nội dung|viết|bài viết|kịch bản/.test(p)) add("content");
-      if(/thiết kế|ảnh|hình ảnh|video|dựng|edit|sản xuất|media|thumbnail/.test(p)) add("media");
-      if(/khách hàng|phản hồi|email|tin nhắn|chăm sóc|hỗ trợ|tư vấn/.test(p)) add("customer");
-      if(/kiểm tra|kiểm soát|chất lượng|lỗi|đối chiếu|đánh giá|rà soát|excel|bảng tính|công thức/.test(p)) add("technology");
-      if(/đăng bài|kênh|tiktok|youtube|facebook|phân phối|lịch đăng|truyền thông|marketing/.test(p)) add("social");
-      // The shared scheduler starts only one simulation task/stage at a time.
-      const allAgents:RoomId[]=["research","content","media","customer","technology","social"];
-      const workflow = relevant.length ? [...relevant] : [allAgents[Math.floor(Math.random()*allAgents.length)]];
-      if ((relevant.includes("content") || relevant.includes("media")) && !workflow.includes("technology")) workflow.push("technology");
-      setTasks(current=>[...current,{...task,status:"queued",selectedAgents:workflow,progress:0}]);
-    }
-    setWorkstationReadyTaskId(null);
-    setPendingCleaningStart(false);
-    setCleaningJob(null);
-    setBroadcastKey(Date.now());
-    const receivedAt = new Date().toISOString();
-    setAgentBrain((brain) => Object.fromEntries(departments.map((room) => [room.id, [...(brain[room.id] ?? []), { id:`signal-${task.id}-${room.id}`, taskId:task.id, taskTitle:task.title, content:`BOSS BROADCAST · THÔNG BÁO NHIỆM VỤ; CHỈ AGENT ĐƯỢC PHÂN CÔNG MỚI BẮT ĐẦU XỬ LÝ.\n${task.prompt}`, kind:"signal" as const, priority:false, createdAt:receivedAt }].slice(-100)])) as AgentBrain);
+    if(!prompt){setTaskError("Hãy nhập yêu cầu trước khi lưu.");return;}
+    if(activeTasks.length>=5){setTaskError("Danh sách đã đủ 5 mục.");return;}
+    const task:BossTask={id:`draft-${Date.now()}`,title:taskTitleFromPrompt(prompt),prompt,mode:"archived",status:"queued",priority:false,createdAt:new Date().toISOString(),progress:0,summary:taskSummaryFromPrompt(prompt)};
+    setTasks(current=>[...current,task]);
     setTaskDraft("");setTaskError("");setModePickerOpen(false);setSelected(null);
-    if(taskMode==="simulation") setSimulationEnabled(true);
-    if(taskMode==="codex" && (!isTauri()||!codexThread)) setTaskError("Đã lưu vào hàng đợi. Kết nối Codex trong ứng dụng desktop để Boss gửi lần lượt.");
+    setLastCodexEvent("Đã lưu yêu cầu dưới dạng bản nháp. Runtime Agent chưa được kích hoạt.");
   };
   const cancelTask = (id:string) => {
     const target=tasks.find(task=>task.id===id);
@@ -290,18 +203,7 @@ export default function App() {
   };
   const confirmCancelTask = () => {
     const id=cancelConfirmTaskId;
-    const target=tasks.find(task=>task.id===id);
-    if(!id || !target || ["completed","failed","cancelled"].includes(target.status)){setCancelConfirmTaskId(null);return;}
     setTasks(current=>current.map(task=>task.id===id?{...task,status:"cancelled"}:task));
-    setSimulationJobs(current=>current.filter(job=>job.taskId!==id));
-    setWorkstationReadyTaskId((current)=>current===id?null:current);
-    setBroadcastKey(Date.now());
-    const otherActive=tasks.some(task=>task.id!==id&&(task.status==="queued"||task.status==="running"));
-    if(!otherActive){
-      setPendingCleaningStart(true);
-      if(!cleaningHeld && !cleaningJob) startCleaningTurn(cleaningOrderIndex);
-    }
-    setSimulationLogs(current=>[...current,{time:new Date().toLocaleTimeString("vi-VN",{hour12:false}),agent:"BOSS",action:`Đã huỷ nhiệm vụ “${target.title}”`}].slice(-30));
     setCancelConfirmTaskId(null);
   };
   const prioritizeTask = (id:string) => {
@@ -311,27 +213,9 @@ export default function App() {
     const now = new Date().toISOString();
     if (running) {
       const checkpoint = { progress:running.progress, stage:["Tiếp nhận và phân tích","Nghiên cứu đầu vào","Lập kế hoạch","Thực hiện chuyên môn","Kiểm tra chất lượng","Tổng hợp kết quả"][Math.min(5,running.progress)] ?? "Đang xử lý", nextStep:"Tiếp tục từ tiến độ đã lưu sau khi nhiệm vụ ưu tiên hoàn tất.", filePaths:[] as string[], notes:"Chưa nhận được đường dẫn file từ runtime." };
-      setAgentBrain((brain) => Object.fromEntries(departments.map((room) => [room.id,[...(brain[room.id]??[]),{id:`checkpoint-${running.id}-${room.id}-${now}`,taskId:running.id,taskTitle:running.title,content:`Tạm dừng có checkpoint. Tiến độ ${running.progress}/6; ${checkpoint.stage}; tiếp theo: ${checkpoint.nextStep}`,kind:"checkpoint" as const,priority:true,createdAt:now,checkpoint}].slice(-100)])) as AgentBrain);
-    }
-    setTasks((current)=>current.map((task)=>task.id===id?{...task,priority:true,status:task.status==="running"?"running":"queued"}:task));
-    setWorkstationReadyTaskId(null);
-    setBroadcastKey(Date.now());
-    setPrioritySignalKey(Date.now());
-    setAgentBrain((brain) => Object.fromEntries(departments.map((room) => [room.id,[...(brain[room.id]??[]),{id:`priority-${id}-${room.id}-${now}`,taskId:id,taskTitle:target.title,content:target.prompt,kind:"signal" as const,priority:true,createdAt:now}].slice(-100)])) as AgentBrain);
+      setAgentBrain((brain) => Object.fromEntries(departments.map((room) => [room.id,[...(brain[room.id]??[]  const prioritizeTask = (id:string) => {
+    setTasks(current=>current.map(task=>({...task,priority:task.id===id})));
   };
-
-  useEffect(() => {
-    if (!simulationEnabled) return;
-    setSimulationLogs((logs) => logs.length ? logs : [{ time: new Date().toLocaleTimeString("vi-VN", { hour12: false }), agent: "SYSTEM", action: "Bắt đầu luồng giả lập cục bộ" }]);
-  }, [simulationEnabled]);
-  useEffect(() => {
-    if (!simulationEnabled || simulationJobs.length === 0) return;
-    const job = simulationJobs[simulationJobs.length - 1];
-    const task = tasks.find((item) => item.id === job.taskId);
-    const room = departments.find((item) => item.id === job.agent);
-    if (!task || !room) return;
-    setSimulationLogs((logs) => [...logs, { time: new Date().toLocaleTimeString("vi-VN", { hour12: false }), agent: room.title.toUpperCase(), action: `Nhận nhiệm vụ “${task.title}” · đang xử lý tại phòng ban` }].slice(-30));
-  }, [simulationJobs, simulationEnabled]);
 
   const [computer, setComputer] = useState<number | null>(null);
   const [computerStage, setComputerStage] = useState<"zooming" | "screen" | "returning" | null>(null);
@@ -409,21 +293,8 @@ export default function App() {
     }, 800);
     return () => window.clearInterval(timer);
   }, []);
-  const connectCodex = async () => {
-    setCodexBusy(true); setCodexError("");
-    try {
-      if (!isTauri()) throw new Error("Hãy mở bản desktop Tauri để kết nối Codex.");
-      setCodexThread(await invoke<string>("codex_connect"));
-    } catch (error) { setCodexError(String(error)); }
-    finally { setCodexBusy(false); }
-  };
-  const sendTestPrompt = async () => {
-    if(codexTurnActive||codexBusy){setCodexError("Codex đang xử lý lượt hiện tại. Không gửi thử đồng thời.");return;}
-    setCodexError(""); setLastCodexEvent("Đang chờ Codex xác nhận lượt làm việc…");
-    setCodexTurnActive(true);
-    try { await invoke("codex_send_prompt", { prompt: testPrompt }); }
-    catch (error) { setCodexTurnActive(false);setCodexError(String(error)); }
-  };
+  const connectCodex = async () => { setCodexError("Kết nối runtime đang tạm ngừng trong giai đoạn đào tạo lại Agent."); };
+  const sendTestPrompt = async () => { setCodexError("Runtime Agent đang tạm ngừng trong giai đoạn đào tạo lại."); };
   const selectedRoom = departments.find((room) => room.id === selected);
   const title = selectedRoom?.title ?? (selected === "ceo" ? "CEO · AI Director" : "Văn phòng AVP");
   const subtitle = selectedRoom?.locked
