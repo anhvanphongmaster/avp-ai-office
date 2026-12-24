@@ -1,7 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "AVP AI OFFICE",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "identifier": "vn.anhvanphong.ai-office",
   "build": {
     "beforeDevCommand": "pnpm dev",
@@ -28,14 +28,29 @@
   },
   "bundle": {
     "active": true,
-    "targets": ["nsis"],
-    "icon": ["icons/icon.ico"],
+    "targets": [
+      "nsis"
+    ],
+    "icon": [
+      "icons/icon.ico"
+    ],
     "shortDescription": "AVP AI OFFICE visual workspace",
     "category": "Productivity",
     "windows": {
       "nsis": {
         "installMode": "currentUser",
         "startMenuFolder": "AVP AI OFFICE"
+      }
+    }
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "REPLACE_WITH_TAURI_UPDATER_PUBLIC_KEY",
+      "endpoints": [
+        "https://github.com/anhvanphongmaster/avp-ai-office/releases/latest/download/latest.json"
+      ],
+      "windows": {
+        "installMode": "passive"
       }
     }
   }
