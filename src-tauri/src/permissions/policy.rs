@@ -137,17 +137,11 @@ fn is_allowed_for_role(role: AgentRole, operation: Operation) -> bool {
     match role {
         Executive => matches!(
             operation,
-            ReadAssignedResources
-                | ReadCrossAgentStatus
-                | PlanAndRouteTasks
-                | CoordinateAgentWork
+            ReadAssignedResources | ReadCrossAgentStatus | PlanAndRouteTasks | CoordinateAgentWork
         ),
         Ceo => matches!(
             operation,
-            ReadAssignedResources
-                | ReadCrossAgentStatus
-                | PlanAndRouteTasks
-                | CoordinateAgentWork
+            ReadAssignedResources | ReadCrossAgentStatus | PlanAndRouteTasks | CoordinateAgentWork
         ),
         ResearchData => matches!(
             operation,
