@@ -10,8 +10,7 @@ pub struct RouteDecision {
 const ROUTES: [(&str, &str, &[&str]); 8] = [
     ("research", "Quality Assurance", &[
         "ipqc", "quality", "quality assurance", "qc", "qa", "chất lượng", "chat luong",
-        "lỗi", "loi", "defect", "nonconform", "audit", "kiểm tra", "kiem tra",
-        "inspection", "tiêu chuẩn", "tieu chuan", "sop", "checklist",
+        "lỗi", "loi", "defect", "nonconform", "audit", "inspection", "tiêu chuẩn", "tieu chuan", "sop", "checklist",
     ]),
     ("research-data", "Research & Data", &[
         "nghiên cứu", "nghien cuu", "research", "dữ liệu", "du lieu", "data",
@@ -23,7 +22,7 @@ const ROUTES: [(&str, &str, &[&str]); 8] = [
         "website", "web", "code", "coding", "github", "app", "ứng dụng", "ung dung",
         "bug", "fix", "deploy", "api", "database", "sql", "lập trình", "lap trinh",
         "tự động hóa", "tu dong hoa", "automation", "windows", "pc2", "server",
-        "backend", "frontend", "runtime", "worker",
+        "backend", "frontend", "runtime", "worker", "task", "workstation", "router", "phân công agent", "phan cong agent",
     ]),
     ("content", "Content & Education", &[
         "excel", "power query", "đào tạo", "dao tao", "giáo trình", "giao trinh",
@@ -118,6 +117,19 @@ mod tests {
     fn routes_software_tasks_to_web_technology() {
         let route = route_owner_task("Fix bug API và deploy website");
         assert_eq!(route.agent_id, "technology");
+    }
+
+    #[test]
+    fn generic_task_workflow_is_not_misrouted_to_quality_assurance() {
+        let route = route_owner_task("Kiểm tra quy trình tạo và phân công task");
+        assert_eq!(route.agent_id, "technology");
+        assert!(route.reason.contains("Web & Technology"));
+    }
+
+    #[test]
+    fn generic_inspection_without_a_domain_signal_goes_to_executive() {
+        let route = route_owner_task("Kiểm tra quy trình mới");
+        assert_eq!(route.agent_id, "executive");
     }
 
     #[test]
