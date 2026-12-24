@@ -85,6 +85,8 @@ pub struct Task {
     pub agent_id: String,
     pub priority: TaskPriority,
     pub created_order: u64,
+    /// Monotonic optimistic-concurrency revision assigned by the repository.
+    pub revision: u64,
     pub requires_gui: bool,
     pub status: TaskStatus,
     pub attempts: Vec<ExecutionAttempt>,
@@ -178,6 +180,7 @@ impl Task {
             agent_id,
             priority,
             created_order,
+            revision: 0,
             requires_gui,
             status: TaskStatus::Queued,
             attempts: Vec::new(),
