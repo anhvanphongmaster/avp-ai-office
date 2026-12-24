@@ -30,8 +30,8 @@ use windows_sys::Win32::{
     System::{
         Pipes::{
             ConnectNamedPipe, CreateNamedPipeW, GetNamedPipeClientProcessId,
-            GetNamedPipeServerProcessId, PeekNamedPipe, SetNamedPipeHandleState, WaitNamedPipeW, PIPE_NOWAIT,
-            PIPE_READMODE_BYTE, PIPE_REJECT_REMOTE_CLIENTS, PIPE_TYPE_BYTE, PIPE_WAIT,
+            GetNamedPipeServerProcessId, PeekNamedPipe, SetNamedPipeHandleState, WaitNamedPipeW,
+            PIPE_NOWAIT, PIPE_READMODE_BYTE, PIPE_REJECT_REMOTE_CLIENTS, PIPE_TYPE_BYTE, PIPE_WAIT,
         },
         Threading::{GetCurrentProcess, GetCurrentProcessId, OpenProcessToken},
     },
@@ -148,14 +148,7 @@ impl PipeConnection {
         loop {
             let mut available = 0_u32;
             let peeked = unsafe {
-                PeekNamedPipe(
-                    raw,
-                    null_mut(),
-                    0,
-                    null_mut(),
-                    &mut available,
-                    null_mut(),
-                )
+                PeekNamedPipe(raw, null_mut(), 0, null_mut(), &mut available, null_mut())
             };
             if peeked == 0 {
                 return Err(PipeError::Io(io::Error::last_os_error()));
