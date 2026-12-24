@@ -573,3 +573,36 @@ mod response_text_tests {
         assert!(extract_response_text(&payload).is_err());
     }
 }
+
+
+#[cfg(test)]
+mod planner_schema_tests {
+    use crate::tasks::domain::{AgentPlan, RequiredCapability};
+
+    #[test]
+    fn structured_plan_uses_camel_case_agent_and_capability_fields() {
+        let raw = r#"{
+            "title": "Thiết kế module",
+            "summary": "Tạo kế hoạch code workspace.",
+            "tasks": [{
+                "title": "Sửa Rust Core",
+                "description": "Kiểm tra và sửa module task.",
+                "agentId": "technology",
+                "reason": "Cần thay đổi code repository.",
+                "requiredCapability": "code_workspace"
+            }]
+        }"#;
+        let plan: AgentPlan = serde_json::from_str(raw).unwrap();
+        assert_eq!(plan.tasks[0].agent_id, "technology");
+        assert_eq!(
+            plan.tasks[0].required_capability,
+            RequiredCapability::CodeWorkspace
+        );
+
+        let serialized = serde_json::to_value(&plan).unwrap();
+        let item = &serialized["tasks"][0];
+        assert_eq!(item["agentId"], "technology");
+        assert_eq!(item["requiredCapability"], "code_workspace");
+        assert!(item.get("agent_id").is_none());
+    }
+}
