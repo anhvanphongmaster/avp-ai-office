@@ -106,10 +106,6 @@ export default function TaskServicePanel() {
     }
   };
 
-  if (!desktop) {
-    return <section className="task-service-panel"><h3>TASK SERVICE · PC2</h3><p>Task trên Desktop đọc từ SQLite cục bộ PC2. Website dùng Browser Test Mode/localStorage riêng; dữ liệu này không đồng bộ với SQLite PC2 hoặc GitHub.</p></section>;
-  }
-
   const hasPendingExecution = tasks.some((task) => task.status === "queued" || task.status === "running");
   useEffect(() => {
     if (!desktop || !hasPendingExecution) return;
@@ -118,6 +114,10 @@ export default function TaskServicePanel() {
     }, 2500);
     return () => window.clearInterval(timer);
   }, [desktop, hasPendingExecution, refresh]);
+
+  if (!desktop) {
+    return <section className="task-service-panel"><h3>TASK SERVICE · PC2</h3><p>Task trên Desktop đọc từ SQLite cục bộ PC2. Website dùng Browser Test Mode/localStorage riêng; dữ liệu này không đồng bộ với SQLite PC2 hoặc GitHub.</p></section>;
+  }
 
   const current = tasks.find((task) => task.id === selected);
   return (
@@ -171,6 +171,9 @@ export default function TaskServicePanel() {
             {current.execution_output && <section className="task-execution-output"><b>KẾT QUẢ AGENT · OWNER REVIEW</b><pre>{current.execution_output}</pre></section>}
             {current.status === "failed" && <div className="task-actions">
               <button disabled={busy || current.runtime_preference !== "open_ai_api"} onClick={() => void run(() => invoke("retry_failed_task", { taskId: current.id }), "Đã đưa task trở lại hàng đợi. Kiểm tra API Key/Worker trước khi thử lại.")}>THỬ LẠI TASK</button>
+            </div>}
+            {current.status === "queued" && current.runtime_preference === "simulation" && <div className="task-actions">
+              <button disabled={busy} onClick={() => void run(() => invoke("simulate_task_execution", { taskId: current.id }), "Simulation đã hoàn tất. Đây là kết quả kiểm thử, không phải AI output.")}>CHẠY KIỂM THỬ SIMULATION</button>
             </div>}
             {current.status === "queued" && <div className="task-actions">
               <button disabled={busy} onClick={() => void run(() => invoke("change_task_priority", { taskId: current.id, priority: current.priority === "high" ? "normal" : "high" }), "Đã cập nhật ưu tiên.")}>ĐỔI ƯU TIÊN</button>
