@@ -367,10 +367,6 @@ mod tests {
 
     #[test]
     fn failed_transaction_rolls_back_task_and_event_together() {
-        use crate::tasks::service::{
-            TaskEvent, TaskEventKind, TaskRepository, TaskRepositoryError,
-            TaskRepositoryTransaction, TaskServiceError,
-        };
         let repository = SqliteTaskRepository::open_in_memory().unwrap();
         let service = TaskService::new(repository);
         service
@@ -381,8 +377,5 @@ mod tests {
         assert!(service.mark_execution_succeeded("task-rollback").is_err());
         assert_eq!(service.list_tasks().unwrap()[0].status, TaskStatus::Queued);
         assert_eq!(service.list_events("task-rollback").unwrap().len(), 1);
-
-        // Keep imports exercised by the repository contract test.
-        let _ = std::marker::PhantomData::<(TaskEvent, TaskEventKind, TaskRepositoryError, TaskRepositoryTransaction, TaskRepository, TaskServiceError)>;
     }
 }
