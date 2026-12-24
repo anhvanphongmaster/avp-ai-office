@@ -4,6 +4,8 @@ import { AGENT_DEFINITIONS, departments } from "./agents/agentCatalog";
 import AgentPreview from "./agents/AgentPreview";
 import { getAgentPermissionProfile } from "./agents/agentPermissions";
 import DesktopHealthPanel from "./system/DesktopHealthPanel";
+import BossCoreWorkspace from "./system/BossCoreWorkspace";
+import CockpitWorkstation from "./system/CockpitWorkstation";
 
 const COCKPIT_AGENTS = AGENT_DEFINITIONS
   .filter((agent) => agent.kind === "cockpit")
@@ -216,8 +218,6 @@ export default function App() {
   const [adminSection, setAdminSection] = useState<"system" | "training" | "agents" | "workflow" | "tasks" | "reports" | "knowledge" | "history" | "performance" | null>(null);
   const [selectedAdminAgentId, setSelectedAdminAgentId] = useState<string | null>(null);
   const selectedAdminAgent = AGENT_DEFINITIONS.find(agent => agent.id === selectedAdminAgentId) ?? null;
-  const [taskDraft, setTaskDraft] = useState("");
-  const [taskPriority, setTaskPriority] = useState<"normal" | "high">("normal");
 
   const [computer, setComputer] = useState<number | null>(null);
   const [computerStage, setComputerStage] = useState<"zooming" | "screen" | "returning" | null>(null);
@@ -295,14 +295,16 @@ export default function App() {
   }, []);
 
   const selectedRoom = departments.find((room) => room.id === selected);
-  const title = selectedRoom?.title ?? (selected === "ceo" ? "CEO · AI Director" : "Văn phòng AVP");
+  const title = selectedRoom?.title ?? (selected === "boss-core" ? "BOSS AI CORE" : selected === "ceo" ? "CEO / AI Director" : "Văn phòng AVP");
   const subtitle = selectedRoom?.locked
     ? "Phòng dự trữ · chưa nhận công việc"
     : selectedRoom
           ? `Phòng ${selectedRoom.title} · Hồ sơ Agent`
-        : selected === "ceo"
-          ? "Khu vực giao diện quản lý"
-          : "Toàn cảnh · giao diện văn phòng tĩnh";
+        : selected === "boss-core"
+          ? "Trung tâm tiếp nhận yêu cầu Owner và theo dõi kết quả điều hành."
+          : selected === "ceo"
+            ? "Agent chỉ huy khoang lái · điều phối và phân công 8 Agent còn lại."
+            : "Toàn cảnh · giao diện văn phòng tĩnh";
 
   return (
     <main className={`office-app ${compact ? "compact-mode" : "expanded-mode"}`}>
@@ -384,9 +386,10 @@ export default function App() {
       {selected && <div className="detail-backdrop" aria-hidden="true" />}
       <aside className={`detail-panel ${selected ? "detail-open" : ""}`} onWheel={e=>{if(e.ctrlKey)e.preventDefault()}}>
         <div className="panel-handle" /><button type="button" className="detail-panel-close" aria-label="Đóng bảng chi tiết" onClick={()=>setSelected(null)}>×</button>
-        <div className="detail-eyebrow">{selected === "ceo" ? "GIAO DIỆN CEO" : selectedRoom?.locked ? "PHÒNG DỰ TRỮ" : selectedRoom ? "PHÒNG BAN" : "CEO DESK"}</div>
+        <div className="detail-eyebrow">{selected === "boss-core" ? "OWNER COMMAND CENTER" : selected === "ceo" ? "COCKPIT AGENT · 02" : selectedRoom?.locked ? "PHÒNG DỰ TRỮ" : selectedRoom ? "PHÒNG BAN" : "AVP OFFICE"}</div>
         <h1>{title}</h1><p className="detail-subtitle">{subtitle}</p>
         
+        {selected === "ceo" && <div className="agent-control cockpit-ceo-profile"><div className="agent-live-status"><span className="agent-live-dot"/><b>CEO / AI DIRECTOR · COCKPIT AGENT</b><span className="agent-queue-count">ROLE PROFILE</span></div><p>CEO nhận task từ Boss AI Core, phân tích phạm vi, phân công Agent chuyên trách và giám sát tiến độ. Đây không phải giao diện Owner/Boss.</p><button type="button" className="open-ceo" onClick={() => handleComputerSelect(1)}>MỞ WORKSTATION 02 · CEO CONTROL <span>→</span></button></div>}
         {selectedRoom?.locked && <div className="locked-note"><span>🔒</span><div><b>Phòng đang khóa</b><small>Sẽ mở khi có nhu cầu mở rộng.</small></div></div>}
         {selectedRoom && !selectedRoom.locked && <div className="agent-control">
           <div className="agent-live-status"><span className="agent-live-dot"/><b>AGENT PROFILE · UI ONLY</b><span className="agent-queue-count">OFFLINE</span></div>
@@ -396,14 +399,7 @@ export default function App() {
           </div>
         </div>}
 
-        {selected === "ceo" && <div className="boss-console">
-          <div className="boss-identity"><span className="boss-core-icon">✦</span><div><b>AVP · OWNER WORKSPACE</b><small>CEO · GIAO DIỆN</small></div><i>UI ONLY · OFFLINE</i></div>
-          <div className="boss-command boss-task-composer"><label>SOẠN YÊU CẦU <span className="boss-capacity-total">BẢN NHÁP · CHƯA GỬI</span></label><textarea value={taskDraft} onChange={event=>setTaskDraft(event.target.value)} placeholder="Mô tả mục tiêu và yêu cầu cần giao trực tiếp cho CEO..."/><div className="task-routing-row"><div className="task-route-target"><span>NGƯỜI NHẬN</span><strong>CEO / AI DIRECTOR</strong><small>CEO tiếp nhận và điều phối 8 Agent còn lại.</small></div><label>MỨC ƯU TIÊN<select value={taskPriority} onChange={event=>setTaskPriority(event.target.value as "normal"|"high")}><option value="normal">Bình thường</option><option value="high">Ưu tiên cao</option></select></label></div><small className="task-runtime-note">Bản nháp chỉ nằm trong bộ nhớ giao diện. Khi Task Service được kết nối, yêu cầu sẽ được gửi tới CEO để phân tích và điều phối 8 Agent còn lại. Hiện chưa lưu bền vững hoặc thực thi.</small><button className="task-start-button" disabled>CEO INTAKE · CHƯA KẾT NỐI TASK SERVICE</button></div>
-          <div className="boss-queue-preview"><div className="boss-section-title"><b>HÀNG ĐỢI NHIỆM VỤ</b><span>TASK SERVICE · OFFLINE</span></div><div className="boss-empty">Chưa có Task Service kết nối nên chưa có hàng đợi để hiển thị.</div></div>
-          <div className="boss-summary"><div><small>AGENT</small><b>{AGENT_DEFINITIONS.length.toString().padStart(2, "0")}</b><span>Đơn vị được khai báo trong giao diện</span></div><div><small>ĐANG CHẠY</small><b>—</b><span>Chưa có runtime</span></div><div><small>CHỜ DUYỆT</small><b>—</b><span>Chưa có dữ liệu</span></div></div>
-          <div className="boss-report"><div className="boss-section-title"><b>BÁO CÁO ĐIỀU HÀNH</b><span>DAY / WEEK / MONTH</span></div><div className="boss-report-tabs" aria-label="Bộ lọc báo cáo chưa khả dụng"><button type="button" disabled>NGÀY</button><button type="button" disabled>TUẦN</button><button type="button" disabled>THÁNG</button></div><div className="boss-report-grid"><article><small>CÔNG VIỆC</small><b>—</b></article><article><small>HOÀN THÀNH</small><b>—</b></article><article><small>ĐÚNG HẠN</small><b>—</b></article><article><small>CẦN CAN THIỆP</small><b>—</b></article></div><div className="boss-report-note">Báo cáo chưa có dữ liệu vì hệ thống chưa kết nối.</div></div>
-          <div className="boss-inbox"><div className="boss-section-title"><b>KẾT QUẢ TRÌNH BOSS</b><span>INBOX</span></div><div className="boss-empty">Chưa có kết quả hoặc báo cáo từ Agent.</div><div className="boss-approval"><span>HÀNG ĐỢI DUYỆT</span><b>—</b><span>CHƯA KẾT NỐI</span></div></div>
-        </div>}
+        {selected === "boss-core" && <BossCoreWorkspace />}
         <div className="panel-divider" />
         <div className="panel-foot"><span className="foot-spark">✦</span> AVP AI OFFICE <small>· 3D OFFICE</small></div>
       </aside>
@@ -411,15 +407,10 @@ export default function App() {
       </>}
       {compact && <section className="compact-dashboard" aria-label="Dashboard quản trị"><div className="compact-dashboard-heading"><span>AVP · WORKSPACE</span><strong>Dashboard văn phòng</strong><small>Chế độ giao diện · chưa kết nối runtime</small></div><article><small>AGENT</small><b>{AGENT_DEFINITIONS.length.toString().padStart(2, "0")}</b><span>Đơn vị được khai báo</span></article><article><small>ĐẦU MỐI</small><b>01</b><span>CEO · giao diện</span></article><article><small>KHU VỰC</small><b>{departments.length.toString().padStart(2,"0")}</b><span>Phòng chuyên môn</span></article><article><small>KẾT NỐI</small><b>—</b><span>Chưa kết nối runtime</span></article></section>}
       {computerStage === "screen" && computer !== null && <div className="avp-dialog-backdrop terminal-dialog-backdrop" onMouseDown={(event)=>{if(event.target===event.currentTarget)setComputerStage("returning");}}><section className="terminal-screen" role="dialog" aria-modal="true" aria-label={`Màn hình máy tính ${computer+1}`}>
-        <header className="terminal-top"><div className="terminal-brand"><b>AVP</b><span>AI OFFICE <small>COMMAND CENTER</small></span></div><div className="terminal-head-title">{["GIÁM SÁT & ĐIỀU PHỐI","KINH DOANH & NỘI DUNG","KIỂM ĐỊNH ĐẦU VÀO / ĐẦU RA"][computer]}</div><div className="terminal-head-right"><i className={computer===0?"offline":""}/>{computer===0?"DIRECTORY LINKED · RUNTIME OFFLINE":"SYSTEM OFFLINE"} <button type="button" className="terminal-close" aria-label="Đóng màn hình workstation" onClick={()=>setComputerStage("returning")}>×</button></div></header>
-        <nav className="terminal-switch">{["01 · OPERATIONS","02 · BUSINESS","03 · QUALITY"].map((label,i)=><button key={label} className={computer===i?"selected":""} onClick={()=>{setComputer(i);setComputerStage("zooming");}}>{label}</button>)}</nav>
-        {computer===0 && <div className="terminal-content">
-          <div className="terminal-metrics"><article><small>TASK QUEUE</small><strong>—</strong></article><article><small>COCKPIT AGENTS</small><strong>{String(COCKPIT_AGENTS.length).padStart(2,"0")}</strong></article><article><small>RUNTIME</small><strong className="metric-offline">OFFLINE</strong></article><article><small>EVENTS</small><strong>—</strong></article></div>
-          <div className="terminal-columns"><section className="terminal-panel"><h2>HÀNG ĐỢI NHIỆM VỤ</h2><div className="terminal-list"><div className="terminal-task"><span>Task Service chưa kết nối; chưa có hàng đợi nhiệm vụ thực tế.</span><b className="pending">OFFLINE</b><time>—</time></div></div><h2 className="terminal-subhead">LỊCH SỬ HỆ THỐNG</h2><div className="terminal-list compact-list"><div className="terminal-task"><span>Chưa có event source. Nhật ký chỉ xuất hiện khi runtime phát sự kiện thật.</span><b className="review">NO DATA</b></div></div></section><section className="terminal-panel terminal-activity"><h2>HOẠT ĐỘNG HỆ THỐNG</h2><div className="terminal-log"><div><time>—</time><b>[DIRECTORY]</b><span> ▸ Đã nạp {COCKPIT_AGENTS.length} hồ sơ Agent Cockpit từ agentCatalog.</span></div><div><time>—</time><b>[RUNTIME]</b><span> ▸ Chưa kết nối runtime; không có Agent nào được đánh dấu đang chạy.</span></div></div><h2 className="terminal-subhead">3 AGENT TRONG KHOANG LÁI</h2><div className="terminal-cockpit-agents">{COCKPIT_AGENTS.map((agent,index)=><article className="terminal-cockpit-agent" key={agent.id} style={{"--agent-accent":agent.color} as React.CSSProperties}><div className="terminal-agent-station">STATION 0{(agent.computerStation ?? index)+1} · {index===0?"LEFT":index===1?"CENTER":"RIGHT"}</div><strong>{agent.role}</strong><span>{agent.summary}</span><small><i/> DECLARED · UI ONLY</small></article>)}</div></section></div>
-        </div>}
-        {computer===1 && <div className="terminal-content"><div className="terminal-metrics">{["INBOX","PROJECTS","CONTENT","APPROVAL"].map(label=><article key={label}><small>{label}</small><strong>—</strong></article>)}</div><div className="terminal-columns"><section className="terminal-panel"><h2>PHẢN HỒI & KHÁCH HÀNG</h2><div className="terminal-message"><b>INBOX</b><span>Chưa có dữ liệu hội thoại.<small>Chưa kết nối nguồn khách hàng.</small></span></div></section><section className="terminal-panel"><h2>KẾ HOẠCH NỘI DUNG</h2><article className="terminal-content-card"><small>CONTENT WORKSPACE</small><h3>Chưa có nội dung</h3><p>Khu vực để quản lý nội dung và dự án sau khi kết nối nguồn dữ liệu.</p><b>CHƯA KẾT NỐI</b></article></section></div></div>}
-        {computer===2 && <div className="terminal-content"><div className="terminal-metrics">{["INPUT","CHECKS","ISSUES","OUTPUT"].map(label=><article key={label}><small>{label}</small><strong>—</strong></article>)}</div><div className="terminal-columns"><section className="terminal-panel"><h2>KIỂM TRA ĐẦU VÀO</h2><div className="terminal-task"><span>Chưa có dữ liệu đầu vào.</span><b className="pending">NO DATA</b></div></section><section className="terminal-panel"><h2>KIỂM TRA ĐẦU RA</h2><div className="terminal-task"><span>Chưa có kết quả để đối chiếu.</span><b className="pending">NO DATA</b></div></section></div><section className="terminal-panel terminal-final-check"><h2>ĐỐI CHIẾU YÊU CẦU VÀ KẾT QUẢ</h2><div className="terminal-task"><span>Tiêu chí kiểm định sẽ được cấu hình sau.</span><b className="pending">NOT CONFIGURED</b></div></section></div>}
-        <footer className="terminal-footer">AVP AI OFFICE · WORKSTATION 0{computer+1} <span>{computer===0?"3 COCKPIT AGENTS · DIRECTORY LINKED · RUNTIME OFFLINE":"UI ONLY · NO DATA SOURCE CONNECTED"}</span></footer>
+        <header className="terminal-top"><div className="terminal-brand"><b>AVP</b><span>AI OFFICE <small>COMMAND CENTER</small></span></div><div className="terminal-head-title">{["EXECUTIVE & PLANNING","CEO / AI DIRECTOR","RESEARCH & DATA"][computer]}</div><div className="terminal-head-right"><i className={computer===0?"offline":""}/>{computer===0?"DIRECTORY LINKED · RUNTIME OFFLINE":"SYSTEM OFFLINE"} <button type="button" className="terminal-close" aria-label="Đóng màn hình workstation" onClick={()=>setComputerStage("returning")}>×</button></div></header>
+        <nav className="terminal-switch">{["01 · EXECUTIVE & PLANNING","02 · CEO / AI DIRECTOR","03 · RESEARCH & DATA"].map((label,i)=><button key={label} className={computer===i?"selected":""} onClick={()=>{setComputer(i);setComputerStage("zooming");}}>{label}</button>)}</nav>
+        <CockpitWorkstation station={computer as 0 | 1 | 2} />
+        <footer className="terminal-footer">AVP AI OFFICE · WORKSTATION 0{computer+1} <span>{["EXECUTIVE & PLANNING","CEO / AI DIRECTOR","RESEARCH & DATA"][computer]} · TASK SERVICE STATUS SHOWN IN WORKSPACE</span></footer>
       </section></div>}
       
 
