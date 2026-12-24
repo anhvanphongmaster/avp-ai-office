@@ -371,7 +371,7 @@ export default function App() {
       <div className="workflow-path"><small>AVP AI OFFICE</small><span className="signal-led" /><b>WORKSPACE · GIAO DIỆN</b></div>
       {selected && <div className="detail-backdrop" aria-hidden="true" />}
       <aside className={`detail-panel ${selected ? "detail-open" : ""}`} onWheel={e=>{if(e.ctrlKey)e.preventDefault()}}>
-        <div className="panel-handle" />
+        <div className="panel-handle" /><button type="button" className="detail-panel-close" aria-label="Đóng bảng chi tiết" onClick={()=>setSelected(null)}>×</button>
         <div className="detail-eyebrow">{selected === "ceo" ? "GIAO DIỆN CEO" : selectedRoom?.locked ? "PHÒNG DỰ TRỮ" : selectedRoom ? "PHÒNG BAN" : "CEO DESK"}</div>
         <h1>{title}</h1><p className="detail-subtitle">{subtitle}</p>
         {!selected && <button className="open-ceo" onClick={() => setSelected("ceo")}>Mở giao diện CEO <span>↗</span></button>}
