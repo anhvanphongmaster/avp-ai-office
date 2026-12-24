@@ -356,3 +356,11 @@
 - Immutable checkpoint: `docs/checkpoints/2026-12-24-agent-chair-position-refinement.md` (commit `8f560b16eb41519251e46f1e2a0464519b8d58a9`).
 - The prior Pages run `51480002209` succeeded for the previous position revision; this small position refinement needs its own Pages deployment before the final live position can be claimed.
 - Windows validation for the earlier corrected facing commit remains in progress; check the latest exact-code run after this position change.
+
+## Main — remove cockpit brand title (2026-12-24)
+- Code commit: `0f638fb27f4ca87b67a65c9dd6425afcf1d55011`.
+- Removed only the visible `AVP · DEEP SPACE OPERATIONS` text from the cockpit. Preserved the empty hidden Drei `Html` node to avoid regressing Robot HTML labels.
+- Agent names, labels, role names, Robot components, and click handlers were not edited.
+- Immutable checkpoint: `docs/checkpoints/2026-12-24-remove-cockpit-brand-title.md` (checkpoint commit `c063fbda038f9831faf32422ab00ae33770587ac`).
+- Exact-commit CI and Pages deployment are pending verification; do not claim live deployment until Pages succeeds. Visual QA remains pending.
+- Rollback: revert `0f638fb27f4ca87b67a65c9dd6425afcf1d55011`; previous main HEAD `fbf07e732df26c0264a1f42db0685bced6f11bdc`.
