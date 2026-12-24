@@ -1,13 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import { isTauri } from "@tauri-apps/api/core";
-import OfficeScene, { departments, type AreaId, type RoomId } from "./office/OfficeScene";
+import OfficeScene, { departments, type AreaId } from "./office/OfficeScene";
 import ReportsWorkspace from "./ReportsWorkspace";
 
 type TaskMode = "simulation" | "codex" | "archived";
 type AiViewStage = "off" | "revealing" | "settling" | "entering" | "active" | "despawning";
 type TaskStatus = "queued" | "running" | "completed" | "failed" | "cancelled";
-type BrainRecord = { id:string; taskId:string; taskTitle:string; content:string; kind:"signal"|"checkpoint"; priority:boolean; createdAt:string; checkpoint?:{progress:number;stage:string;nextStep:string;filePaths:string[];notes:string} };
-type AgentBrain = Record<RoomId, BrainRecord[]>;
 const normalizeStoredTasks = (value: unknown): BossTask[] => {
  if (!Array.isArray(value)) return [];
  return value.filter((item): item is Record<string, unknown> => Boolean(item) && typeof item === "object" && typeof (item as Record<string, unknown>).id === "string").map(item => {
@@ -28,9 +26,6 @@ const taskSummaryFromPrompt = (prompt:string) => {
   return clean.length>180 ? clean.slice(0,177).trimEnd()+"…" : clean;
 };
 const localDayKey = (date:string) => { const d=new Date(date); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`; };
-const CLEANING_ORDER:RoomId[]=["research","content","media","customer","technology","social"];
-const agentsMentioned = (text:string) => agentNames.filter((name)=>text.toLocaleLowerCase().includes(name.toLocaleLowerCase()));
-
 
 function AiMobileControls() {
   const movePointer = useRef<number | null>(null);
@@ -149,7 +144,6 @@ export default function App() {
 
 
 
-  const agentBrain = {} as AgentBrain;
   const codexThread: string | null = null;
   const codexBusy = false;
   const [codexError, setCodexError] = useState("");
@@ -169,8 +163,6 @@ export default function App() {
   const simulationLogs: {time:string;agent:string;action:string}[] = [];
   useEffect(() => { window.localStorage.setItem("avp-boss-tasks-v1", JSON.stringify(tasks)); }, [tasks]);
   const activeTasks=tasks.filter((task)=>task.status==="queued"||task.status==="running").sort((x,y)=>Number(y.priority)-Number(x.priority)||x.createdAt.localeCompare(y.createdAt));
-  const dispatches: {from:RoomId;to:RoomId;key:number}[]=[];
-  const simulationJobs: {agent:RoomId;key:number;taskId:string}[]=[];
   const codexActiveCount=activeTasks.filter(task=>task.mode==="codex").length;
   // Agent execution and automatic cleaning are disabled while the interface is being rebuilt.
   const todayTasks=tasks.filter((task)=>(task.status==="completed"||task.status==="cancelled")&&localDayKey(task.completedAt??task.createdAt)===localDayKey(new Date().toISOString())).sort((x,y)=>(y.completedAt||"").localeCompare(x.completedAt||""));
@@ -298,14 +290,14 @@ export default function App() {
             <div className="log-line system"><time>--:--:--</time><b>[SYSTEM]</b><span>▸ Runtime đang tạm ngừng · giao diện hiển thị tĩnh</span></div>
             {simulationEnabled && simulationLogs.map((item,index)=><div className="log-line" key={`sim-${index}`}><time>{item.time}</time><b>[{item.agent}]</b><span>▸ {item.action}</span></div>)}
             {lastCodexEvent && <div className="log-line"><time>{new Date().toLocaleTimeString("vi-VN",{hour12:false})}</time><b>[CODEX]</b><span>▸ {lastCodexEvent}</span></div>}
-            {dispatches.map((item)=><div className="log-line" key={item.key}><time>{new Date().toLocaleTimeString("vi-VN",{hour12:false})}</time><b>[{departments.find(x=>x.id===item.from)?.title ?? item.from}]</b><span>▸ Đang bàn giao tài liệu tới {departments.find(x=>x.id===item.to)?.title ?? item.to}</span></div>)}
+            
           </div>
         </section>
         <section className="live-agent-status">
           <div className="terminal-section-label"><i/> TRẠNG THÁI AGENT <span>{(departments.length+3).toString().padStart(2,"0")} UNITS</span></div>
           <div className="live-agent-list">{departments.map((agent)=> {
-            const active=dispatches.some(item=>item.from===agent.id);
-            return <div className="live-agent-row" key={agent.id}><i className={active?"busy":""}/><b>{agent.title}</b><span>{active?"ĐANG BÀN GIAO":"CHỜ NHIỆM VỤ"}</span></div>;
+            const active=false;
+            return <div className="live-agent-row" key={agent.id}><i className={active?"busy":""}/><b>{agent.title}</b><span>{"CHƯA KÍCH HOẠT"}</span></div>;
           })}</div>
         </section>
         <footer className="live-operations-footer"><span>● {simulationEnabled?"SIMULATION RUNNING":"SIMULATION READY"}</span><span>{simulationEnabled?"DEMO EVENTS":"EVENT STREAM"}</span></footer>
@@ -329,7 +321,7 @@ export default function App() {
 
         {selected === "ceo" && <div className="boss-console">
           <div className="boss-identity"><span className="boss-core-icon">✦</span><div><b>AVP · BOSS AI</b><small>CEO / AI DIRECTOR · TRUNG TÂM CHỈ HUY</small></div><i className={codexThread ? "connected" : ""}>{codexThread ? "CODEX CONNECTED" : (isTauri() ? "DESKTOP · CHƯA KẾT NỐI" : "WEB · CHẾ ĐỘ MÔ PHỎNG")}</i></div>
-          <div className="boss-command boss-task-composer"><label>TẠO NHIỆM VỤ MỚI <span className="boss-capacity-total">{activeTasks.length}/5 TASK · CODEX {codexActiveCount}/3</span></label><textarea value={taskDraft} onChange={e=>setTaskDraft(e.target.value)} placeholder="Mô tả mục tiêu, đầu ra mong muốn, dữ liệu đầu vào và yêu cầu cần Boss điều phối…"/><div className="boss-capacity-bars"><div><span>CODEX</span><b>{codexActiveCount}/3</b><i><em style={{width:`${Math.min(100,codexActiveCount/3*100)}%`}}/></i><small>{isTauri()?(codexThread?"Desktop · Codex đã kết nối":"Desktop · chưa kết nối Codex"):"Codex chỉ chạy trong ứng dụng Desktop"}</small></div></div><button className="task-start-button" onClick={()=>{if(!taskDraft.trim()){setTaskError("Hãy nhập yêu cầu trước khi bắt đầu.");return;}setTaskError("");setModePickerOpen(v=>!v);}}>{modePickerOpen?"THU GỌN LỰA CHỌN":"BẮT ĐẦU · CHỌN CHẾ ĐỘ ↗"}</button>{taskError&&<small className="boss-error">{taskError}</small>}</div><div className="boss-queue-preview"><div className="boss-section-title"><b>HÀNG ĐỢI NHIỆM VỤ</b><span>{activeTasks.length}/5 · CODEX {codexActiveCount}/3</span></div>{activeTasks.length===0?<div className="boss-empty">Chưa có nhiệm vụ. Hạn mức hàng đợi: tối đa 5 nhiệm vụ.</div>:activeTasks.map((task,index)=><article className={task.priority?"priority":""} key={task.id}><div><b>{index+1}. {task.title}</b><small>{task.mode.toUpperCase()} · {task.status==="running"?"ĐANG CHẠY":"ĐANG CHỜ"}</small></div><div style={{display:"flex",gap:8,marginTop:8}}>{!task.priority&&<button onClick={()=>prioritizeTask(task.id)}>↑ ƯU TIÊN</button>}<button onClick={()=>cancelTask(task.id)} style={{border:"1px solid rgba(255,105,105,.45)",color:"#ff9b9b",background:"rgba(130,35,42,.16)",borderRadius:8,padding:"6px 10px",fontWeight:800,cursor:"pointer"}}>✕ HUỶ</button></div></article>)}</div><div className="boss-history-link"><button onClick={()=>{setAdminSection("history");setCompact(true);setSelected(null);}}>XEM LỊCH SỬ HOÀN THÀNH HÔM NAY · {todayTasks.length} ↗</button></div>
+          <div className="boss-command boss-task-composer"><label>TẠO NHIỆM VỤ MỚI <span className="boss-capacity-total">{activeTasks.length}/5 TASK · CODEX {codexActiveCount}/3</span></label><textarea value={taskDraft} onChange={e=>setTaskDraft(e.target.value)} placeholder="Mô tả mục tiêu, đầu ra mong muốn, dữ liệu đầu vào và yêu cầu cần Giao diện quản lý…"/><div className="boss-capacity-bars"><div><span>CODEX</span><b>{codexActiveCount}/3</b><i><em style={{width:`${Math.min(100,codexActiveCount/3*100)}%`}}/></i><small>{isTauri()?(codexThread?"Desktop · Codex đã kết nối":"Desktop · chưa kết nối Codex"):"Codex chỉ chạy trong ứng dụng Desktop"}</small></div></div><button className="task-start-button" onClick={()=>{if(!taskDraft.trim()){setTaskError("Hãy nhập yêu cầu trước khi bắt đầu.");return;}setTaskError("");setModePickerOpen(v=>!v);}}>{modePickerOpen?"THU GỌN LỰA CHỌN":"BẮT ĐẦU · CHỌN CHẾ ĐỘ ↗"}</button>{taskError&&<small className="boss-error">{taskError}</small>}</div><div className="boss-queue-preview"><div className="boss-section-title"><b>HÀNG ĐỢI NHIỆM VỤ</b><span>{activeTasks.length}/5 · CODEX {codexActiveCount}/3</span></div>{activeTasks.length===0?<div className="boss-empty">Chưa có nhiệm vụ. Hạn mức hàng đợi: tối đa 5 nhiệm vụ.</div>:activeTasks.map((task,index)=><article className={task.priority?"priority":""} key={task.id}><div><b>{index+1}. {task.title}</b><small>{task.mode.toUpperCase()} · {task.status==="running"?"ĐANG CHẠY":"ĐANG CHỜ"}</small></div><div style={{display:"flex",gap:8,marginTop:8}}>{!task.priority&&<button onClick={()=>prioritizeTask(task.id)}>↑ ƯU TIÊN</button>}<button onClick={()=>cancelTask(task.id)} style={{border:"1px solid rgba(255,105,105,.45)",color:"#ff9b9b",background:"rgba(130,35,42,.16)",borderRadius:8,padding:"6px 10px",fontWeight:800,cursor:"pointer"}}>✕ HUỶ</button></div></article>)}</div><div className="boss-history-link"><button onClick={()=>{setAdminSection("history");setCompact(true);setSelected(null);}}>XEM LỊCH SỬ HOÀN THÀNH HÔM NAY · {todayTasks.length} ↗</button></div>
           <div className="boss-summary"><div><small>AGENT</small><b>{(departments.length+3).toString().padStart(2, "0")}</b><span>Được khai báo trong hệ thống</span></div><div><small>ĐANG CHẠY</small><b>—</b><span>Chờ dữ liệu</span></div><div><small>CHỜ DUYỆT</small><b>—</b><span>Chưa đồng bộ</span></div></div>
           <div className="boss-report"><div className="boss-section-title"><b>BÁO CÁO ĐIỀU HÀNH</b><span>DAY / WEEK / MONTH</span></div><div className="boss-report-tabs"><button className={bossReportPeriod==="day"?"active":""} onClick={()=>setBossReportPeriod("day")}>NGÀY</button><button className={bossReportPeriod==="week"?"active":""} onClick={()=>setBossReportPeriod("week")}>TUẦN</button><button className={bossReportPeriod==="month"?"active":""} onClick={()=>setBossReportPeriod("month")}>THÁNG</button></div><div className="boss-report-grid"><article><small>CÔNG VIỆC</small><b>—</b></article><article><small>HOÀN THÀNH</small><b>—</b></article><article><small>ĐÚNG HẠN</small><b>—</b></article><article><small>CẦN CAN THIỆP</small><b>—</b></article></div><div className="boss-report-note">Báo cáo sẽ hiển thị khi có dữ liệu nhiệm vụ và kết quả thực tế từ các agent.</div></div>
           <div className="boss-inbox"><div className="boss-section-title"><b>KẾT QUẢ TRÌNH BOSS</b><span>INBOX</span></div><div className="boss-empty">Chưa có báo cáo nào được agent gửi về.</div><div className="boss-approval"><span>HÀNG ĐỢI DUYỆT</span><b>0</b><span>YÊU CẦU CẦN QUYẾT ĐỊNH</span></div></div>
