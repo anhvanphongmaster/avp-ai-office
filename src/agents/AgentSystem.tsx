@@ -74,7 +74,7 @@ function AgentActor({
     if (!targetRoom) return;
     const lateral = (random.current() - 0.5) * 0.72;
     const depth = targetRoom.side === "north" ? 0.72 : -0.72;
-    startRoute(targetId, [targetRoom.position[0] + lateral, 0.48, targetRoom.position[2] + depth], false);
+    startRoute(targetRoom.id, [targetRoom.position[0] + lateral, 0.48, targetRoom.position[2] + depth], false);
   };
 
   const startReturnHome = () => {
