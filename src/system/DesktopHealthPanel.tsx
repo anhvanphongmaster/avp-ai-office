@@ -69,6 +69,8 @@ export default function DesktopHealthPanel() {
   const checkConnection = async () => {
     if (!desktopAvailable) return;
 
+    setRestartState("idle");
+    setRestartMessage("");
     setCheckState({ kind: "checking" });
     try {
       const codes = parseHealthResponse(await invoke<unknown>("get_desktop_health"));
