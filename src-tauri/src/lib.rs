@@ -110,7 +110,7 @@ fn desktop_health_snapshot() -> [&'static str; 5] {
     [
         "ready",
         worker::runtime::health_code(),
-        "partial",
+        "ready",
         "not_implemented",
         "not_implemented",
     ]
