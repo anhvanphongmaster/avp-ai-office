@@ -16,11 +16,7 @@ const SW_RESTORE: i32 = 9;
 #[cfg(windows)]
 #[link(name = "kernel32")]
 extern "system" {
-    fn CreateMutexW(
-        attributes: *mut c_void,
-        initial_owner: i32,
-        name: *const u16,
-    ) -> *mut c_void;
+    fn CreateMutexW(attributes: *mut c_void, initial_owner: i32, name: *const u16) -> *mut c_void;
     fn GetLastError() -> u32;
 }
 
