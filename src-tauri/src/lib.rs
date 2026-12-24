@@ -186,10 +186,16 @@ fn create_task(
     runtime_preference: Option<RuntimePreference>,
     service: State<'_, Arc<TaskService<SqliteTaskRepository>>>,
 ) -> Result<Task, String> {
-    service.create_task_with_runtime(
-        new_task_id(), description, "ceo", priority, requires_gui,
-        runtime_preference.unwrap_or_default(),
-    ).map_err(|error| error.to_string())
+    service
+        .create_task_with_runtime(
+            new_task_id(),
+            description,
+            "ceo",
+            priority,
+            requires_gui,
+            runtime_preference.unwrap_or_default(),
+        )
+        .map_err(|error| error.to_string())
 }
 
 static SIMULATION_ATTEMPT_COUNTER: std::sync::atomic::AtomicU64 =
@@ -209,7 +215,8 @@ fn simulate_task_execution(
     task_id: String,
     service: State<'_, Arc<TaskService<SqliteTaskRepository>>>,
 ) -> Result<Task, String> {
-    service.simulate_task(&task_id, new_simulation_attempt_id())
+    service
+        .simulate_task(&task_id, new_simulation_attempt_id())
         .map_err(|error| error.to_string())
 }
 
