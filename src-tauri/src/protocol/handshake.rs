@@ -539,9 +539,7 @@ mod tests {
             Err(HandshakeError::InvalidPayload)
         );
         assert_eq!(
-            client.accept_session_accepted(&accepted)
-                .unwrap()
-                .kind,
+            client.accept_session_accepted(&accepted).unwrap().kind,
             "WORKER_READY"
         );
     }
