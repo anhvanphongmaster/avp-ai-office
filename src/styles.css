@@ -781,3 +781,7 @@
 .openai-connection-limitation{border:1px solid #8c7549;background:#2b251a;color:#cfc09c}
 .openai-connection-limitation b{font-size:7px;letter-spacing:.6px;color:#edce8d}
 .openai-connection-limitation span{font-size:8px}
+
+.task-execution-output,.cockpit-agent-output{margin:10px 0;padding:10px;border:1px solid #3b8d85;background:#10292f;min-width:0}
+.task-execution-output>b,.cockpit-agent-output>b{display:block;color:#9ae6d8;font-size:10px;letter-spacing:.5px;margin-bottom:8px}
+.task-execution-output pre,.cockpit-agent-output pre{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;max-height:420px;overflow:auto;color:#d2e4e8;font:inherit;font-size:11px;line-height:1.55}

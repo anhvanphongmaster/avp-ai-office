@@ -3,7 +3,7 @@ import {invoke,isTauri} from "@tauri-apps/api/core";
 import {AGENT_DEFINITIONS} from "../agents/agentCatalog";
 import {cancelBrowserTestTask,changeBrowserTestPriority,listBrowserTestTasks,simulateBrowserTestTask,type RuntimePreference} from "./browserTestStore";
 type Station=0|1|2;type E={sequence:number;task_revision:number;kind:{type:string}};
-type T={id:string;description:string;agent_id:string;routing_reason?:string|null;priority:"normal"|"high";runtime_preference:RuntimePreference;created_order:number;revision:number;status:string;attempts:{id:string;runtime:string;status:string}[];events?:E[]};
+type T={id:string;description:string;agent_id:string;routing_reason?:string|null;execution_output?:string|null;priority:"normal"|"high";runtime_preference:RuntimePreference;created_order:number;revision:number;status:string;attempts:{id:string;runtime:string;status:string}[];events?:E[]};
 const titles=[["EXECUTIVE & PLANNING","CHIẾN LƯỢC · KẾ HOẠCH · PHÂN BỔ NGUỒN LỰC"],["CEO / AI DIRECTOR","TASK ROUTER · AGENT COORDINATION · OPERATIONS CONTROL"],["RESEARCH & DATA","RESEARCH BRIEF · SOURCE REVIEW · DATA ANALYSIS"]];
 const status:Record<string,string>={queued:"ĐANG CHỜ",running:"ĐANG CHẠY",awaiting_review:"CHỜ OWNER DUYỆT",accepted:"ĐÃ CHẤP NHẬN",rejected:"TỪ CHỐI",revision_requested:"YÊU CẦU SỬA",cancelled:"ĐÃ HỦY",failed:"THẤT BẠI"};
 const runtime:Record<RuntimePreference,string>={auto:"AUTO · ĐÃ PHÂN TUYẾN AGENT; RUNTIME AUTO CHƯA DISPATCH",open_ai_api:"OPENAI API · CHƯA KẾT NỐI",codex_local:"CODEX LOCAL · CHƯA KẾT NỐI",simulation:"SIMULATION / TEST"};
@@ -35,6 +35,7 @@ export default function CockpitWorkstation({station}:{station:Station}){
      {station===1&&(current.status==="queued"||current.status==="revision_requested")&&current.runtime_preference!=="simulation"&&<div className="cockpit-runtime-blocker"><b>CHƯA THỂ THỰC THI</b><span>{current.runtime_preference==="open_ai_api"?"OpenAI API Adapter chưa triển khai/cấu hình.":current.runtime_preference==="codex_local"?"Codex Local Adapter chưa triển khai trên PC2.":"Runtime Auto chưa có adapter dispatch."}</span><small>Task nằm chờ. Không tự chuyển sang runtime khác.</small></div>}
      {current.status==="queued"&&<div className="cockpit-actions"><button type="button" disabled={busy} onClick={change}>ĐỔI ƯU TIÊN</button>{station===1&&<button type="button" disabled={busy} onClick={cancel}>HỦY TASK</button>}</div>}
      {station===2&&<aside className="cockpit-limitation">SOURCE CONNECTOR / DATA ANALYSIS CHƯA TRIỂN KHAI. Không hiển thị dữ liệu nghiên cứu giả.</aside>}
+     {current.execution_output&&<section className="cockpit-agent-output"><b>AGENT RESULT · OWNER REVIEW</b><pre>{current.execution_output}</pre></section>}
      <div className="cockpit-events"><b>EVENT HISTORY · {events.length}</b>{events.map(e=><div key={e.sequence}>#{e.sequence} · {e.kind.type}<small>REV {e.task_revision}</small></div>)}</div>
     </>:<div className="cockpit-empty">Chọn một task để xem chi tiết.</div>}
    </section>

@@ -2,7 +2,7 @@ import {useCallback,useEffect,useMemo,useState} from "react";
 import {invoke,isTauri} from "@tauri-apps/api/core";
 import {AGENT_DEFINITIONS} from "../agents/agentCatalog";
 import {createBrowserTestTask,decideBrowserTestTask,listBrowserTestTasks,resetBrowserTestTasks,type RuntimePreference,type TestTask} from "./browserTestStore";
-type Task=Pick<TestTask,"id"|"description"|"agent_id"|"routing_reason"|"priority"|"revision"|"status"|"runtime_preference">;
+type Task=Pick<TestTask,"id"|"description"|"agent_id"|"routing_reason"|"priority"|"revision"|"status"|"runtime_preference"> & {execution_output?:string|null};
 type Decision="accept"|"reject"|"request_revision";
 const status:Record<string,string>={queued:"ĐANG CHỜ CEO",running:"ĐANG CHẠY",awaiting_review:"CHỜ OWNER DUYỆT",accepted:"ĐÃ CHẤP NHẬN",rejected:"ĐÃ TỪ CHỐI",revision_requested:"YÊU CẦU SỬA",cancelled:"ĐÃ HỦY",failed:"THẤT BẠI"};
 const runtime:Record<RuntimePreference,string>={auto:"AUTO · ĐÃ PHÂN TUYẾN AGENT; RUNTIME AUTO CHƯA DISPATCH",open_ai_api:"OPENAI API · CHƯA KẾT NỐI",codex_local:"CODEX LOCAL · CHƯA KẾT NỐI",simulation:"SIMULATION / TEST"};

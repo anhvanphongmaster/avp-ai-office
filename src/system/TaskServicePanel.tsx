@@ -9,6 +9,7 @@ type Task = {
   description: string;
   agent_id: string;
   routing_reason?: string | null;
+  execution_output?: string | null;
   priority: Priority;
   runtime_preference: "auto" | "open_ai_api" | "codex_local" | "simulation";
   created_order: number;
@@ -157,6 +158,7 @@ export default function TaskServicePanel() {
             <p>Trạng thái: <strong>{STATUS[current.status] ?? current.status}</strong></p>{current.routing_reason && <p>Lý do phân tuyến: {current.routing_reason}</p>}
             <p>Execution attempts: {current.attempts.length}</p>
             {current.attempts.map((attempt) => <div className="task-attempt" key={attempt.id}><b>{attempt.id}</b><small>{attempt.runtime} · {attempt.status}</small></div>)}
+            {current.execution_output && <section className="task-execution-output"><b>KẾT QUẢ AGENT · OWNER REVIEW</b><pre>{current.execution_output}</pre></section>}
             {current.status === "queued" && <div className="task-actions">
               <button disabled={busy} onClick={() => void run(() => invoke("change_task_priority", { taskId: current.id, priority: current.priority === "high" ? "normal" : "high" }), "Đã cập nhật ưu tiên.")}>ĐỔI ƯU TIÊN</button>
               <button disabled={busy} onClick={() => void run(() => invoke("cancel_queued_task", { taskId: current.id }), "Đã hủy task đang chờ.")}>HỦY TASK</button>
