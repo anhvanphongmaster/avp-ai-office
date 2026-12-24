@@ -29,7 +29,7 @@ pub fn health_code() -> &'static str {
 
 #[cfg(windows)]
 mod windows_runtime {
-    use super::set_health;
+    use super::{set_health, Mutex, OnceLock};
     use crate::protocol::{
         handshake::HandshakeServer,
         message::{MessageEnvelope, PROTOCOL_VERSION},
@@ -70,13 +70,43 @@ mod windows_runtime {
         SHUTDOWN_REQUESTED.store(false, Ordering::Release);
         set_health("partial");
 
-        if let Err(error) = thread::Builder::new()
+        match thread::Builder::new()
             .name("avp-worker-supervisor".to_owned())
             .spawn(core_supervisor_loop)
         {
-            eprintln!("AVP Worker supervisor could not start: {error}");
-            set_health("partial");
+            Ok(handle) => {
+                let mut slot = supervisor_thread_cell()
+                    .lock()
+                    .unwrap_or_else(|poisoned| poisoned.into_inner());
+                *slot = Some(handle);
+            }
+            Err(error) => {
+                eprintln!("AVP Worker supervisor could not start: {error}");
+                set_health("partial");
+            }
         }
+    }
+
+    fn supervisor_thread_cell() -> &'static Mutex<Option<thread::JoinHandle<()>>> {
+        static HANDLE: OnceLock<Mutex<Option<thread::JoinHandle<()>>>> = OnceLock::new();
+        HANDLE.get_or_init(|| Mutex::new(None))
+    }
+
+    /// Requests a graceful Worker shutdown and joins the supervisor before the
+    /// Core process exits, so ChildGuard can terminate any failed child.
+    pub fn stop_core_worker_supervisor() {
+        SHUTDOWN_REQUESTED.store(true, Ordering::Release);
+        let handle = supervisor_thread_cell()
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .take();
+
+        if let Some(handle) = handle {
+            if handle.join().is_err() {
+                eprintln!("AVP Worker supervisor thread panicked during shutdown");
+            }
+        }
+        set_health("partial");
     }
 
     pub fn run_worker_process(args: &[OsString]) -> i32 {
@@ -411,6 +441,14 @@ pub fn request_shutdown() {
 
 #[cfg(not(windows))]
 pub fn request_shutdown() {}
+
+#[cfg(windows)]
+pub fn stop_core_worker_supervisor() {
+    windows_runtime::stop_core_worker_supervisor()
+}
+
+#[cfg(not(windows))]
+pub fn stop_core_worker_supervisor() {}
 
 #[cfg(windows)]
 pub fn run_worker_process(args: &[std::ffi::OsString]) -> i32 {
