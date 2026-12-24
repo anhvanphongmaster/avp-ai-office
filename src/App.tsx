@@ -273,7 +273,7 @@ export default function App() {
     };
     document.addEventListener("keydown", handleEscape);
     return () => document.removeEventListener("keydown", handleEscape);
-  }, [computer, adminSection, compact, selected, aiViewStage]);
+  }, [computer, adminSection, selectedAdminAgentId, compact, selected, aiViewStage]);
 
 
   // Keep the expensive WebGL scene isolated from unrelated UI state updates
@@ -342,7 +342,12 @@ export default function App() {
             if (nextSection !== "agents") setSelectedAdminAgentId(null);
           }} aria-label={label} aria-pressed={adminSection===id}><span className="admin-nav-icon">{icon}</span><span className="admin-nav-label">{label}</span><small>{tag}</small></button>)}
         </nav>
-        {adminSection && <div className="avp-dialog-backdrop admin-dialog-backdrop" onMouseDown={(event)=>{if(event.target===event.currentTarget)setAdminSection(null);}}><section className="avp-dialog admin-dialog admin-sidebar-content" role="dialog" aria-modal="true" aria-label="Quản trị AVP AI Office">
+        {adminSection && <div className="avp-dialog-backdrop admin-dialog-backdrop" onMouseDown={(event)=>{
+          if(event.target===event.currentTarget){
+            setAdminSection(null);
+            setSelectedAdminAgentId(null);
+          }
+        }}><section className="avp-dialog admin-dialog admin-sidebar-content" role="dialog" aria-modal="true" aria-label="Quản trị AVP AI Office">
           <header className="admin-content-header"><div><small>AVP · CONTROL CENTER</small><h2>{{system:"KẾT NỐI HỆ THỐNG",training:"ĐÀO TẠO AGENT",agents:"DANH SÁCH AGENT",workflow:"THIẾT KẾ QUY TRÌNH",tasks:"QUẢN LÝ NHIỆM VỤ",reports:"BÁO CÁO",knowledge:"KHO TRI THỨC",history:"LỊCH SỬ NHIỆM VỤ",performance:"CÀI ĐẶT HIỆU NĂNG"}[adminSection]}</h2></div><button type="button" className="admin-dialog-close" aria-label="Đóng cửa sổ quản trị" onClick={()=>{setAdminSection(null);setSelectedAdminAgentId(null);}}>×</button></header>
           {adminSection==="system" && <DesktopHealthPanel />}
           {adminSection==="training" && <div className="admin-content-body"><p className="admin-section-intro">Quản lý năng lực và quy tắc làm việc của từng Agent.</p><article className="admin-feature-card"><b>THƯ VIỆN KỸ NĂNG</b><span>Kiến thức · SOP · Quy trình chuyên môn</span><small>KHUNG GIAO DIỆN · CHƯA KẾT NỐI</small></article><article className="admin-feature-card"><b>ĐÁNH GIÁ NĂNG LỰC</b><span>Bài kiểm tra · Kết quả · Lịch sử đào tạo</span><small>KHUNG GIAO DIỆN · CHƯA KẾT NỐI</small></article><article className="admin-feature-card"><b>QUY TẮC VÀ PHẠM VI</b><span>Vai trò · Quyền hạn · Tiêu chuẩn đầu ra</span><small>KHUNG GIAO DIỆN · CHƯA KẾT NỐI</small></article></div>}
