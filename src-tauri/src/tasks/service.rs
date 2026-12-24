@@ -2,8 +2,8 @@ use super::domain::{
     compare_queue_order, validate_admission, OwnerDecision, RuntimeKind, RuntimePreference, Task,
     TaskDomainError, TaskPriority, TaskStatus,
 };
-use serde::{Deserialize, Serialize};
 use super::routing::route_owner_task;
+use serde::{Deserialize, Serialize};
 use std::fmt;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -1125,5 +1125,46 @@ mod tests {
         assert!(result.is_err());
         assert_eq!(service.list_tasks().unwrap()[0].status, TaskStatus::Queued);
         assert_eq!(service.list_events("task-1").unwrap().len(), 1);
+    }
+}
+
+#[cfg(test)]
+mod owner_task_routing_tests {
+    use crate::tasks::{
+        domain::{RuntimePreference, TaskPriority},
+        service::{TaskEventKind, TaskService},
+        sqlite::SqliteTaskRepository,
+    };
+
+    #[test]
+    fn owner_task_is_auto_assigned_and_audited_in_sqlite() {
+        let service = TaskService::new(SqliteTaskRepository::open_in_memory().unwrap());
+        let task = service
+            .create_owner_task(
+                "owner-route-001",
+                "Kiểm tra quy trình IPQC và lỗi chất lượng",
+                TaskPriority::Normal,
+                false,
+                RuntimePreference::Simulation,
+            )
+            .unwrap();
+
+        assert_eq!(task.agent_id, "research");
+        assert_eq!(task.revision, 1);
+        assert!(task
+            .routing_reason
+            .as_deref()
+            .unwrap()
+            .contains("Quality Assurance"));
+
+        let events = service.list_events(&task.id).unwrap();
+        assert_eq!(events.len(), 2);
+        assert!(matches!(&events[0].kind, TaskEventKind::Created));
+        assert!(matches!(
+            &events[1].kind,
+            TaskEventKind::AgentAssigned { from_agent_id, to_agent_id }
+                if from_agent_id == "ceo" && to_agent_id == "research"
+        ));
+        assert_eq!(events[1].task_revision, 1);
     }
 }

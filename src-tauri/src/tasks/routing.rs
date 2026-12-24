@@ -68,8 +68,15 @@ pub fn route_owner_task(description: &str) -> RouteDecision {
         if matches.is_empty() {
             continue;
         }
-        let score = matches.iter().map(|keyword| if keyword.contains(' ') { 3 } else { 1 }).sum();
-        if best.as_ref().map(|candidate| score > candidate.2).unwrap_or(true) {
+        let score = matches
+            .iter()
+            .map(|keyword| if keyword.contains(' ') { 3 } else { 1 })
+            .sum();
+        if best
+            .as_ref()
+            .map(|candidate| score > candidate.2)
+            .unwrap_or(true)
+        {
             best = Some((agent_id, role, score, matches));
         }
     }
@@ -84,7 +91,8 @@ pub fn route_owner_task(description: &str) -> RouteDecision {
         }
         None => RouteDecision {
             agent_id: "executive",
-            reason: "Không có tín hiệu chuyên môn đủ rõ; chuyển Executive & Planning để phân loại.".to_owned(),
+            reason: "Không có tín hiệu chuyên môn đủ rõ; chuyển Executive & Planning để phân loại."
+                .to_owned(),
         },
     }
 }

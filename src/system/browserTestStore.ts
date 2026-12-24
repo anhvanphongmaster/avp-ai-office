@@ -18,7 +18,7 @@ export function createBrowserTestTask(input:{description:string;priority:"normal
  const s=read();if(s.tasks.filter(t=>active(t.status)).length>=5)throw new Error("Đã đạt giới hạn 5 task đang hoạt động.");
  const description=input.description.trim();if(!description||description.length>20000)throw new Error("Mô tả task không hợp lệ.");
  const order=s.next++;const route=routeOwnerTask(description);const t:TestTask={id:"web-test-"+Date.now()+"-"+order,description,agent_id:"ceo",routing_reason:null,priority:input.priority,runtime_preference:input.runtimePreference,created_order:order,revision:0,requires_gui:false,status:"queued",attempts:[],events:[]};
- event(t,"created",{runtime_preference:t.runtime_preference});t.agent_id=route.agentId;t.routing_reason=route.reason;touch(s,t,"agent_assigned",{from_agent_id:"ceo",to_agent_id:route.agentId,reason:route.reason});s.tasks.push(t);save(s);return t;
+ event(t,"created",{runtime_preference:t.runtime_preference});t.agent_id=route.agentId;t.routing_reason=route.reason;s.tasks.push(t);touch(s,t,"agent_assigned",{from_agent_id:"ceo",to_agent_id:route.agentId,reason:route.reason});return t;
 }
 export function assignBrowserTestTask(id:string,agent:string){const s=read(),t=find(s,id);if(t.status!=="queued")throw new Error("Chỉ phân công task đang chờ.");const from=t.agent_id;t.agent_id=agent;return touch(s,t,"agent_assigned",{from_agent_id:from,to_agent_id:agent});}
 export function changeBrowserTestPriority(id:string,p:"normal"|"high"){const s=read(),t=find(s,id);if(t.status!=="queued")throw new Error("Chỉ đổi ưu tiên task đang chờ.");t.priority=p;return touch(s,t,"priority_changed",{priority:p});}
