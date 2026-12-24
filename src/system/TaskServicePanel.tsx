@@ -16,7 +16,7 @@ type Task = {
   revision: number;
   requires_gui: boolean;
   status: string;
-  attempts: { id: string; runtime: string; status: string }[];
+  attempts: { id: string; runtime: string; status: string; error_message?: string | null }[];
 };
 type TaskEvent = {
   task_id: string;
@@ -42,7 +42,7 @@ export default function TaskServicePanel() {
   const [selected, setSelected] = useState("");
   const [description, setDescription] = useState("");
   const [priority, setPriority] = useState<Priority>("normal");
-  const [runtimePreference, setRuntimePreference] = useState<Task["runtime_preference"]>("auto");
+  const [runtimePreference, setRuntimePreference] = useState<Task["runtime_preference"]>("open_ai_api");
   const [requiresGui, setRequiresGui] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -110,6 +110,15 @@ export default function TaskServicePanel() {
     return <section className="task-service-panel"><h3>TASK SERVICE · PC2</h3><p>Task trên Desktop đọc từ SQLite cục bộ PC2. Website dùng Browser Test Mode/localStorage riêng; dữ liệu này không đồng bộ với SQLite PC2 hoặc GitHub.</p></section>;
   }
 
+  const hasPendingExecution = tasks.some((task) => task.status === "queued" || task.status === "running");
+  useEffect(() => {
+    if (!desktop || !hasPendingExecution) return;
+    const timer = window.setInterval(() => {
+      void refresh().catch((reason) => setError(String(reason)));
+    }, 2500);
+    return () => window.clearInterval(timer);
+  }, [desktop, hasPendingExecution, refresh]);
+
   const current = tasks.find((task) => task.id === selected);
   return (
     <section className="task-service-panel">
@@ -124,10 +133,10 @@ export default function TaskServicePanel() {
           <div className="task-routing-note"><b>OWNER → CEO / AI DIRECTOR</b><small>CEO tự phân tuyến đến Agent chuyên trách bằng bộ quy tắc chuyên môn. Người gửi không phải chọn Agent.</small></div>
           <label>RUNTIME
             <select value={runtimePreference} onChange={(event) => setRuntimePreference(event.target.value as Task["runtime_preference"])}>
-              <option value="auto">Auto · Rule-based routing; runtime chưa dispatch</option>
-              <option value="open_ai_api">OpenAI API · chưa kết nối</option>
-              <option value="codex_local">Codex Local · chưa kết nối</option>
-              <option value="simulation">Simulation / Test</option>
+              <option value="open_ai_api">OpenAI API · Worker text-only</option>
+              <option value="auto">Auto · chưa có chính sách chọn runtime</option>
+              <option value="codex_local" disabled>Codex Local · chưa triển khai</option>
+              <option value="simulation">Simulation / Test · không gọi AI</option>
             </select>
           </label>
           <label>ƯU TIÊN
@@ -136,7 +145,8 @@ export default function TaskServicePanel() {
             </select>
           </label>
         </div>
-        <label className="task-gui-option"><input type="checkbox" checked={requiresGui} onChange={(event) => setRequiresGui(event.target.checked)} /> Nhiệm vụ cần quyền điều khiển GUI độc quyền</label>
+        <label className="task-gui-option"><input type="checkbox" checked={requiresGui} disabled={runtimePreference === "open_ai_api"} onChange={(event) => setRequiresGui(event.target.checked)} /> Nhiệm vụ cần quyền điều khiển GUI độc quyền</label>
+          <p className="task-runtime-help">{runtimePreference === "open_ai_api" ? "OpenAI API thực thi nội dung dạng văn bản qua Worker. Cần API Key ở Kết nối hệ thống. Chưa có công cụ đọc/ghi file, trình duyệt hoặc điều khiển Windows." : runtimePreference === "auto" ? "Task được lưu và phân tuyến theo từ khóa nhưng sẽ ở hàng đợi cho tới khi chọn runtime cụ thể." : "Simulation chỉ kiểm tra trạng thái Task Service; không gọi AI provider."}</p>
         <button type="submit" disabled={busy || !description.trim()}>{busy ? "ĐANG LƯU…" : "TẠO TASK VÀ LƯU SQLITE"}</button>
       </form>
       {error && <p className="task-service-error" role="alert">{error}</p>}
@@ -157,7 +167,7 @@ export default function TaskServicePanel() {
             <p>Agent tự phân công: {AGENT_DEFINITIONS.find((agent) => agent.id === current.agent_id)?.role ?? current.agent_id} · Runtime: {current.runtime_preference} · Ưu tiên: {current.priority === "high" ? "Cao" : "Bình thường"}</p>
             <p>Trạng thái: <strong>{STATUS[current.status] ?? current.status}</strong></p>{current.routing_reason && <p>Lý do phân tuyến: {current.routing_reason}</p>}
             <p>Execution attempts: {current.attempts.length}</p>
-            {current.attempts.map((attempt) => <div className="task-attempt" key={attempt.id}><b>{attempt.id}</b><small>{attempt.runtime} · {attempt.status}</small></div>)}
+            {current.attempts.map((attempt) => <div className="task-attempt" key={attempt.id}><b>{attempt.id}</b><small>{attempt.runtime} · {attempt.status}</small>{attempt.error_message && <p>{attempt.error_message}</p>}</div>)}
             {current.execution_output && <section className="task-execution-output"><b>KẾT QUẢ AGENT · OWNER REVIEW</b><pre>{current.execution_output}</pre></section>}
             {current.status === "queued" && <div className="task-actions">
               <button disabled={busy} onClick={() => void run(() => invoke("change_task_priority", { taskId: current.id, priority: current.priority === "high" ? "normal" : "high" }), "Đã cập nhật ưu tiên.")}>ĐỔI ƯU TIÊN</button>
@@ -171,7 +181,7 @@ export default function TaskServicePanel() {
           </> : <p className="task-service-empty">Chọn một task để xem lịch sử.</p>}
         </div>
       </div>
-      <div className="task-dispatch-guard"><b>EXECUTION DISPATCH: DISABLED</b><span>Task đã được lưu bền vững. Worker hiện chỉ có control channel và heartbeat; chưa nhận lệnh thực thi, chưa gọi Codex hoặc OpenAI API.</span></div>
+      <div className="task-dispatch-guard"><b>OPENAI TEXT-ONLY DISPATCH: ENABLED</b><span>Task chọn OpenAI API được gửi qua Worker đã xác thực, gọi Responses API và lưu kết quả vào SQLite để Owner duyệt. Codex Local, điều khiển GUI, công cụ file/app và Auto runtime policy chưa được bật.</span></div>
     </section>
   );
 }
