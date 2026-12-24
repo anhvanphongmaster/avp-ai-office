@@ -1,0 +1,655 @@
+use super::domain::{
+    compare_queue_order, validate_admission, AttemptStatus, OwnerDecision, RuntimeKind, Task,
+    TaskDomainError, TaskPriority, TaskStatus,
+};
+use std::fmt;
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum TaskRepositoryError {
+    Conflict,
+    Storage(String),
+}
+
+impl fmt::Display for TaskRepositoryError {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Conflict => formatter.write_str("task repository reported a conflicting write"),
+            Self::Storage(message) => write!(formatter, "task repository failed: {message}"),
+        }
+    }
+}
+
+impl std::error::Error for TaskRepositoryError {}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum TaskEventKind {
+    Created,
+    AttemptStarted {
+        attempt_id: String,
+        runtime: RuntimeKind,
+    },
+    ExecutionSucceeded {
+        attempt_id: String,
+    },
+    ExecutionFailed {
+        attempt_id: String,
+    },
+    OwnerDecisionApplied {
+        decision: OwnerDecision,
+    },
+    Cancelled,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TaskEvent {
+    pub task_id: String,
+    pub sequence: u64,
+    pub kind: TaskEventKind,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum TaskServiceError {
+    Domain(TaskDomainError),
+    Repository(TaskRepositoryError),
+    TaskNotFound(String),
+    DuplicateAttemptId,
+    InvalidRepositorySequence,
+}
+
+impl fmt::Display for TaskServiceError {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Domain(error) => write!(formatter, "{error}"),
+            Self::Repository(error) => write!(formatter, "{error}"),
+            Self::TaskNotFound(task_id) => write!(formatter, "task {task_id} was not found"),
+            Self::DuplicateAttemptId => {
+                formatter.write_str("execution attempt ID is already used by another task")
+            }
+            Self::InvalidRepositorySequence => {
+                formatter.write_str("task repository returned an invalid event sequence")
+            }
+        }
+    }
+}
+
+impl std::error::Error for TaskServiceError {}
+
+impl From<TaskDomainError> for TaskServiceError {
+    fn from(error: TaskDomainError) -> Self {
+        Self::Domain(error)
+    }
+}
+
+/// Transaction-scoped operations required by the application service.
+///
+/// Implementations must keep all operations in one transaction. A successful
+/// transaction must commit all task mutations and events together; any error
+/// must roll the entire transaction back. The production adapter must also
+/// serialize capacity and GUI-lease admission across concurrent Core calls.
+pub trait TaskRepositoryTransaction {
+    fn list_tasks(&mut self) -> Result<Vec<Task>, TaskRepositoryError>;
+    fn find_task(&mut self, task_id: &str) -> Result<Option<Task>, TaskRepositoryError>;
+    fn insert_task(&mut self, task: Task) -> Result<(), TaskRepositoryError>;
+    fn update_task(&mut self, task: Task) -> Result<(), TaskRepositoryError>;
+    fn next_created_order(&mut self) -> Result<u64, TaskRepositoryError>;
+    fn next_event_sequence(&mut self, task_id: &str) -> Result<u64, TaskRepositoryError>;
+    fn append_event(&mut self, event: TaskEvent) -> Result<(), TaskRepositoryError>;
+    fn list_events(&mut self, task_id: &str) -> Result<Vec<TaskEvent>, TaskRepositoryError>;
+}
+
+/// Repository boundary. A concrete database adapter is intentionally not
+/// selected here: the Owner has not chosen SQLite or PostgreSQL yet.
+pub trait TaskRepository: Send + Sync {
+    fn transaction<T, F>(&self, operation: F) -> Result<T, TaskServiceError>
+    where
+        F: FnOnce(&mut dyn TaskRepositoryTransaction) -> Result<T, TaskServiceError>;
+}
+
+pub struct TaskService<R: TaskRepository> {
+    repository: R,
+}
+
+impl<R: TaskRepository> TaskService<R> {
+    pub fn new(repository: R) -> Self {
+        Self { repository }
+    }
+
+    pub fn create_task(
+        &self,
+        task_id: impl Into<String>,
+        description: impl Into<String>,
+        agent_id: impl Into<String>,
+        priority: TaskPriority,
+        requires_gui: bool,
+    ) -> Result<Task, TaskServiceError> {
+        let task_id = task_id.into();
+        let description = description.into();
+        let agent_id = agent_id.into();
+
+        self.repository.transaction(|transaction| {
+            let existing = transaction
+                .list_tasks()
+                .map_err(TaskServiceError::Repository)?;
+            let active_count = existing.iter().filter(|task| task.status.is_active()).count();
+            validate_admission(active_count)?;
+
+            let created_order = transaction
+                .next_created_order()
+                .map_err(TaskServiceError::Repository)?;
+            let task = Task::queue(
+                task_id,
+                description,
+                agent_id,
+                priority,
+                created_order,
+                requires_gui,
+            )?;
+
+            transaction
+                .insert_task(task.clone())
+                .map_err(TaskServiceError::Repository)?;
+            append_event(transaction, &task.id, TaskEventKind::Created)?;
+            Ok(task)
+        })
+    }
+
+    pub fn list_tasks(&self) -> Result<Vec<Task>, TaskServiceError> {
+        self.repository.transaction(|transaction| {
+            let mut tasks = transaction
+                .list_tasks()
+                .map_err(TaskServiceError::Repository)?;
+            tasks.sort_by(|left, right| {
+                left.created_order
+                    .cmp(&right.created_order)
+                    .then_with(|| left.id.cmp(&right.id))
+            });
+            Ok(tasks)
+        })
+    }
+
+    pub fn list_queue(&self) -> Result<Vec<Task>, TaskServiceError> {
+        self.repository.transaction(|transaction| {
+            let mut queue: Vec<Task> = transaction
+                .list_tasks()
+                .map_err(TaskServiceError::Repository)?
+                .into_iter()
+                .filter(|task| task.status == TaskStatus::Queued)
+                .collect();
+            queue.sort_by(compare_queue_order);
+            Ok(queue)
+        })
+    }
+
+    pub fn list_events(&self, task_id: &str) -> Result<Vec<TaskEvent>, TaskServiceError> {
+        self.repository.transaction(|transaction| {
+            if transaction
+                .find_task(task_id)
+                .map_err(TaskServiceError::Repository)?
+                .is_none()
+            {
+                return Err(TaskServiceError::TaskNotFound(task_id.to_owned()));
+            }
+            transaction
+                .list_events(task_id)
+                .map_err(TaskServiceError::Repository)
+        })
+    }
+
+    pub fn start_attempt(
+        &self,
+        task_id: &str,
+        attempt_id: impl Into<String>,
+        runtime: RuntimeKind,
+    ) -> Result<Task, TaskServiceError> {
+        self.start_attempt_inner(task_id, attempt_id.into(), runtime, false)
+    }
+
+    pub fn start_revision_attempt(
+        &self,
+        task_id: &str,
+        attempt_id: impl Into<String>,
+        runtime: RuntimeKind,
+    ) -> Result<Task, TaskServiceError> {
+        self.start_attempt_inner(task_id, attempt_id.into(), runtime, true)
+    }
+
+    fn start_attempt_inner(
+        &self,
+        task_id: &str,
+        attempt_id: String,
+        runtime: RuntimeKind,
+        revision: bool,
+    ) -> Result<Task, TaskServiceError> {
+        self.repository.transaction(|transaction| {
+            let tasks = transaction
+                .list_tasks()
+                .map_err(TaskServiceError::Repository)?;
+
+            if tasks
+                .iter()
+                .flat_map(|task| task.attempts())
+                .any(|attempt| attempt.id == attempt_id)
+            {
+                return Err(TaskServiceError::DuplicateAttemptId);
+            }
+
+            let active_gui_leases = tasks
+                .iter()
+                .filter(|task| task.requires_gui && task.status == TaskStatus::Running)
+                .count();
+
+            let mut task = tasks
+                .into_iter()
+                .find(|task| task.id == task_id)
+                .ok_or_else(|| TaskServiceError::TaskNotFound(task_id.to_owned()))?;
+
+            if revision {
+                task.start_revision_attempt(attempt_id.clone(), runtime, active_gui_leases)?;
+            } else {
+                task.start_attempt(attempt_id.clone(), runtime, active_gui_leases)?;
+            }
+
+            transaction
+                .update_task(task.clone())
+                .map_err(TaskServiceError::Repository)?;
+            append_event(
+                transaction,
+                task_id,
+                TaskEventKind::AttemptStarted {
+                    attempt_id,
+                    runtime,
+                },
+            )?;
+            Ok(task)
+        })
+    }
+
+    pub fn mark_execution_succeeded(&self, task_id: &str) -> Result<Task, TaskServiceError> {
+        self.finish_attempt(task_id, true)
+    }
+
+    pub fn mark_execution_failed(&self, task_id: &str) -> Result<Task, TaskServiceError> {
+        self.finish_attempt(task_id, false)
+    }
+
+    fn finish_attempt(&self, task_id: &str, succeeded: bool) -> Result<Task, TaskServiceError> {
+        self.repository.transaction(|transaction| {
+            let mut task = transaction
+                .find_task(task_id)
+                .map_err(TaskServiceError::Repository)?
+                .ok_or_else(|| TaskServiceError::TaskNotFound(task_id.to_owned()))?;
+            let attempt_id = task
+                .latest_attempt()
+                .map(|attempt| attempt.id.clone())
+                .ok_or(TaskServiceError::Domain(
+                    TaskDomainError::MissingExecutionAttempt,
+                ))?;
+
+            if succeeded {
+                task.mark_execution_succeeded()?;
+                append_event(
+                    transaction,
+                    task_id,
+                    TaskEventKind::ExecutionSucceeded { attempt_id },
+                )?;
+            } else {
+                task.mark_execution_failed()?;
+                append_event(
+                    transaction,
+                    task_id,
+                    TaskEventKind::ExecutionFailed { attempt_id },
+                )?;
+            }
+
+            transaction
+                .update_task(task.clone())
+                .map_err(TaskServiceError::Repository)?;
+            Ok(task)
+        })
+    }
+
+    pub fn apply_owner_decision(
+        &self,
+        task_id: &str,
+        decision: OwnerDecision,
+    ) -> Result<Task, TaskServiceError> {
+        self.repository.transaction(|transaction| {
+            let mut task = transaction
+                .find_task(task_id)
+                .map_err(TaskServiceError::Repository)?
+                .ok_or_else(|| TaskServiceError::TaskNotFound(task_id.to_owned()))?;
+            task.apply_owner_decision(decision)?;
+            transaction
+                .update_task(task.clone())
+                .map_err(TaskServiceError::Repository)?;
+            append_event(
+                transaction,
+                task_id,
+                TaskEventKind::OwnerDecisionApplied { decision },
+            )?;
+            Ok(task)
+        })
+    }
+
+    pub fn cancel_queued(&self, task_id: &str) -> Result<Task, TaskServiceError> {
+        self.repository.transaction(|transaction| {
+            let mut task = transaction
+                .find_task(task_id)
+                .map_err(TaskServiceError::Repository)?
+                .ok_or_else(|| TaskServiceError::TaskNotFound(task_id.to_owned()))?;
+            task.cancel_queued()?;
+            transaction
+                .update_task(task.clone())
+                .map_err(TaskServiceError::Repository)?;
+            append_event(transaction, task_id, TaskEventKind::Cancelled)?;
+            Ok(task)
+        })
+    }
+}
+
+fn append_event(
+    transaction: &mut dyn TaskRepositoryTransaction,
+    task_id: &str,
+    kind: TaskEventKind,
+) -> Result<(), TaskServiceError> {
+    let sequence = transaction
+        .next_event_sequence(task_id)
+        .map_err(TaskServiceError::Repository)?;
+    if sequence == 0 {
+        return Err(TaskServiceError::InvalidRepositorySequence);
+    }
+    transaction
+        .append_event(TaskEvent {
+            task_id: task_id.to_owned(),
+            sequence,
+            kind,
+        })
+        .map_err(TaskServiceError::Repository)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{
+        TaskEvent, TaskEventKind, TaskRepository, TaskRepositoryError,
+        TaskRepositoryTransaction, TaskService, TaskServiceError,
+    };
+    use crate::tasks::domain::{
+        OwnerDecision, RuntimeKind, Task, TaskDomainError, TaskPriority, TaskStatus,
+        MAX_ACTIVE_TASKS,
+    };
+    use std::collections::HashMap;
+    use std::sync::Mutex;
+
+    #[derive(Clone, Default)]
+    struct MemoryState {
+        tasks: HashMap<String, Task>,
+        events: HashMap<String, Vec<TaskEvent>>,
+        next_order: u64,
+    }
+
+    #[derive(Default)]
+    struct MemoryRepository {
+        state: Mutex<MemoryState>,
+    }
+
+    struct MemoryTransaction<'a> {
+        state: &'a mut MemoryState,
+    }
+
+    impl TaskRepository for MemoryRepository {
+        fn transaction<T, F>(&self, operation: F) -> Result<T, TaskServiceError>
+        where
+            F: FnOnce(&mut dyn TaskRepositoryTransaction) -> Result<T, TaskServiceError>,
+        {
+            let mut current = self
+                .state
+                .lock()
+                .unwrap_or_else(|poisoned| poisoned.into_inner());
+            let mut working_copy = current.clone();
+            let mut transaction = MemoryTransaction {
+                state: &mut working_copy,
+            };
+            let result = operation(&mut transaction)?;
+            *current = working_copy;
+            Ok(result)
+        }
+    }
+
+    impl TaskRepositoryTransaction for MemoryTransaction<'_> {
+        fn list_tasks(&mut self) -> Result<Vec<Task>, TaskRepositoryError> {
+            Ok(self.state.tasks.values().cloned().collect())
+        }
+
+        fn find_task(&mut self, task_id: &str) -> Result<Option<Task>, TaskRepositoryError> {
+            Ok(self.state.tasks.get(task_id).cloned())
+        }
+
+        fn insert_task(&mut self, task: Task) -> Result<(), TaskRepositoryError> {
+            if self.state.tasks.contains_key(&task.id) {
+                return Err(TaskRepositoryError::Conflict);
+            }
+            self.state.tasks.insert(task.id.clone(), task);
+            Ok(())
+        }
+
+        fn update_task(&mut self, task: Task) -> Result<(), TaskRepositoryError> {
+            if !self.state.tasks.contains_key(&task.id) {
+                return Err(TaskRepositoryError::Conflict);
+            }
+            self.state.tasks.insert(task.id.clone(), task);
+            Ok(())
+        }
+
+        fn next_created_order(&mut self) -> Result<u64, TaskRepositoryError> {
+            self.state.next_order = self
+                .state
+                .next_order
+                .checked_add(1)
+                .ok_or_else(|| TaskRepositoryError::Storage("task order exhausted".to_owned()))?;
+            Ok(self.state.next_order)
+        }
+
+        fn next_event_sequence(&mut self, task_id: &str) -> Result<u64, TaskRepositoryError> {
+            if !self.state.tasks.contains_key(task_id) {
+                return Err(TaskRepositoryError::Storage("unknown task".to_owned()));
+            }
+            Ok(self
+                .state
+                .events
+                .get(task_id)
+                .map_or(1, |events| events.len() as u64 + 1))
+        }
+
+        fn append_event(&mut self, event: TaskEvent) -> Result<(), TaskRepositoryError> {
+            let events = self.state.events.entry(event.task_id.clone()).or_default();
+            if event.sequence != events.len() as u64 + 1 {
+                return Err(TaskRepositoryError::Conflict);
+            }
+            events.push(event);
+            Ok(())
+        }
+
+        fn list_events(&mut self, task_id: &str) -> Result<Vec<TaskEvent>, TaskRepositoryError> {
+            Ok(self.state.events.get(task_id).cloned().unwrap_or_default())
+        }
+    }
+
+    fn service() -> TaskService<MemoryRepository> {
+        TaskService::new(MemoryRepository::default())
+    }
+
+    #[test]
+    fn creates_tasks_with_atomic_capacity_and_event_recording() {
+        let service = service();
+        for index in 0..MAX_ACTIVE_TASKS {
+            service
+                .create_task(
+                    format!("task-{index}"),
+                    "Prepare a report",
+                    "content",
+                    TaskPriority::Normal,
+                    false,
+                )
+                .unwrap();
+        }
+
+        assert_eq!(service.list_tasks().unwrap().len(), MAX_ACTIVE_TASKS);
+        assert_eq!(
+            service.create_task(
+                "task-overflow",
+                "Overflow",
+                "content",
+                TaskPriority::Normal,
+                false
+            ),
+            Err(TaskServiceError::Domain(
+                TaskDomainError::ActiveTaskCapacityReached {
+                    maximum: MAX_ACTIVE_TASKS
+                }
+            ))
+        );
+        assert_eq!(service.list_events("task-0").unwrap().len(), 1);
+    }
+
+    #[test]
+    fn exclusive_gui_lease_is_reserved_only_while_execution_is_running() {
+        let service = service();
+        service
+            .create_task("gui-1", "Use the desktop", "technology", TaskPriority::Normal, true)
+            .unwrap();
+        service
+            .create_task("gui-2", "Use the desktop too", "technology", TaskPriority::Normal, true)
+            .unwrap();
+
+        service
+            .start_attempt("gui-1", "attempt-1", RuntimeKind::CodexLocal)
+            .unwrap();
+        assert_eq!(
+            service.start_attempt("gui-2", "attempt-2", RuntimeKind::CodexLocal),
+            Err(TaskServiceError::Domain(TaskDomainError::GuiLeaseBusy))
+        );
+
+        service.mark_execution_succeeded("gui-1").unwrap();
+        service
+            .start_attempt("gui-2", "attempt-2", RuntimeKind::OpenAiApi)
+            .unwrap();
+    }
+
+    #[test]
+    fn high_priority_is_returned_before_normal_and_preserves_fifo() {
+        let service = service();
+        service
+            .create_task("normal", "Normal", "content", TaskPriority::Normal, false)
+            .unwrap();
+        service
+            .create_task("high-2", "High 2", "content", TaskPriority::High, false)
+            .unwrap();
+        service
+            .create_task("high-1", "High 1", "content", TaskPriority::High, false)
+            .unwrap();
+
+        let queue = service.list_queue().unwrap();
+        let ids: Vec<&str> = queue.iter().map(|task| task.id.as_str()).collect();
+        assert_eq!(ids, ["high-2", "high-1", "normal"]);
+    }
+
+    #[test]
+    fn execution_revision_appends_attempt_history_and_events() {
+        let service = service();
+        service
+            .create_task("task-1", "Prepare report", "content", TaskPriority::Normal, false)
+            .unwrap();
+        service
+            .start_attempt("task-1", "attempt-1", RuntimeKind::CodexLocal)
+            .unwrap();
+        service.mark_execution_succeeded("task-1").unwrap();
+        service
+            .apply_owner_decision("task-1", OwnerDecision::RequestRevision)
+            .unwrap();
+        service
+            .start_revision_attempt("task-1", "attempt-2", RuntimeKind::OpenAiApi)
+            .unwrap();
+
+        let task = service
+            .list_tasks()
+            .unwrap()
+            .into_iter()
+            .find(|task| task.id == "task-1")
+            .unwrap();
+        assert_eq!(task.attempts().len(), 2);
+        assert_eq!(task.attempts()[0].status, super::super::domain::AttemptStatus::Succeeded);
+        assert_eq!(task.attempts()[1].runtime, RuntimeKind::OpenAiApi);
+        assert_eq!(task.status, TaskStatus::Running);
+        assert_eq!(service.list_events("task-1").unwrap().len(), 5);
+    }
+
+    #[test]
+    fn duplicate_attempt_ids_are_rejected_across_the_task_store() {
+        let service = service();
+        service
+            .create_task("task-1", "One", "content", TaskPriority::Normal, false)
+            .unwrap();
+        service
+            .create_task("task-2", "Two", "content", TaskPriority::Normal, false)
+            .unwrap();
+        service
+            .start_attempt("task-1", "shared-attempt", RuntimeKind::CodexLocal)
+            .unwrap();
+
+        assert_eq!(
+            service.start_attempt("task-2", "shared-attempt", RuntimeKind::CodexLocal),
+            Err(TaskServiceError::DuplicateAttemptId)
+        );
+    }
+
+    #[test]
+    fn failures_are_not_retried_or_switched_automatically() {
+        let service = service();
+        service
+            .create_task("task-1", "One", "content", TaskPriority::Normal, false)
+            .unwrap();
+        service
+            .start_attempt("task-1", "attempt-1", RuntimeKind::OpenAiApi)
+            .unwrap();
+        service.mark_execution_failed("task-1").unwrap();
+
+        assert_eq!(
+            service.start_attempt("task-1", "attempt-2", RuntimeKind::CodexLocal),
+            Err(TaskServiceError::Domain(TaskDomainError::InvalidTransition {
+                current: TaskStatus::Failed,
+                action: "start an execution attempt"
+            }))
+        );
+    }
+
+    #[test]
+    fn repository_transaction_rolls_back_task_and_event_mutations_on_error() {
+        let service = service();
+        service
+            .create_task("task-1", "One", "content", TaskPriority::Normal, false)
+            .unwrap();
+
+        let result = service
+            .repository
+            .transaction(|transaction| {
+                let mut task = transaction
+                    .find_task("task-1")
+                    .map_err(TaskServiceError::Repository)?
+                    .unwrap();
+                task.cancel_queued().unwrap();
+                transaction
+                    .update_task(task)
+                    .map_err(TaskServiceError::Repository)?;
+                Err(TaskServiceError::Repository(TaskRepositoryError::Storage(
+                    "forced rollback".to_owned(),
+                )))
+            });
+
+        assert!(result.is_err());
+        assert_eq!(
+            service.list_tasks().unwrap()[0].status,
+            TaskStatus::Queued
+        );
+        assert_eq!(service.list_events("task-1").unwrap().len(), 1);
+    }
+}
