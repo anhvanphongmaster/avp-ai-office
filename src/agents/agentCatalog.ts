@@ -37,7 +37,7 @@ export type AgentDefinition = {
 const cockpitAgents: AgentDefinition[] = [
   {
     id: "executive",
-    title: "EXECUTIVE & PLANNING",
+    title: "Executive & Planning",
     role: "Executive & Planning",
     summary: "Lập kế hoạch và điều phối công việc.",
     color: "#00D6B2",
@@ -58,7 +58,7 @@ const cockpitAgents: AgentDefinition[] = [
   },
   {
     id: "research-data",
-    title: "RESEARCH & DATA",
+    title: "Research & Data",
     role: "Research & Data",
     summary: "Nghiên cứu, phân tích và kiểm chứng dữ liệu.",
     color: "#318BFF",
@@ -70,7 +70,7 @@ const cockpitAgents: AgentDefinition[] = [
 
 const departmentAgents: AgentDefinition[] = departments.map((room) => ({
   id: room.id,
-  title: room.title.toUpperCase(),
+  title: room.title,
   role: room.title,
   summary: `Agent chuyên trách bộ phận ${room.title}.`,
   color: room.color,
