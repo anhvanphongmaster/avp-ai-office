@@ -1,0 +1,449 @@
+#![cfg(windows)]
+
+use super::{
+    framing::{read_frame, write_frame, FrameError},
+    message::{MessageEnvelope, MessageError},
+};
+use std::{
+    fs::File,
+    io,
+    mem,
+    os::windows::io::{AsRawHandle, FromRawHandle, IntoRawHandle, OwnedHandle, RawHandle},
+    ptr::{null, null_mut},
+    time::Duration,
+};
+
+use windows_sys::Win32::{
+    Foundation::{GetLastError, LocalFree, ERROR_PIPE_CONNECTED, INVALID_HANDLE_VALUE},
+    Security::{GetTokenInformation, TokenUser, SECURITY_ATTRIBUTES, TOKEN_QUERY, TOKEN_USER},
+    Security::{
+        Authorization::{
+            ConvertSidToStringSidW, ConvertStringSecurityDescriptorToSecurityDescriptorW,
+            SDDL_REVISION_1,
+        },
+        Cryptography::{BCryptGenRandom, BCRYPT_USE_SYSTEM_PREFERRED_RNG},
+    },
+    Storage::FileSystem::{
+        CreateFileW, CreateNamedPipeW, FILE_ATTRIBUTE_NORMAL, FILE_FLAG_FIRST_PIPE_INSTANCE,
+        OPEN_EXISTING,
+    },
+    System::{
+        Pipes::{
+            ConnectNamedPipe, GetNamedPipeClientProcessId, GetNamedPipeServerProcessId,
+            WaitNamedPipeW, PIPE_READMODE_BYTE, PIPE_REJECT_REMOTE_CLIENTS, PIPE_TYPE_BYTE,
+            PIPE_WAIT,
+        },
+        Threading::{GetCurrentProcess, GetCurrentProcessId, OpenProcessToken},
+    },
+};
+
+const PIPE_ACCESS_DUPLEX: u32 = 0x0000_0003;
+const PIPE_BUFFER_SIZE: u32 = 64 * 1024;
+const PIPE_NAME_PREFIX: &str = r"\\.\pipe\AVP_AI_OFFICE_";
+const MAX_PIPE_NAME_TOKEN_LENGTH: usize = 64;
+
+#[derive(Debug)]
+pub enum PipeError {
+    Io(io::Error),
+    Frame(FrameError),
+    Message(MessageError),
+    InvalidPipeName,
+    InvalidSecurityDescriptor,
+    InvalidToken,
+    InvalidSid,
+    ProcessIdMismatch { expected: u32, actual: u32 },
+    RandomGenerationFailed(i32),
+}
+
+impl std::fmt::Display for PipeError {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Io(error) => write!(formatter, "Windows named pipe operation failed: {error}"),
+            Self::Frame(error) => write!(formatter, "Worker frame error: {error}"),
+            Self::Message(error) => write!(formatter, "Worker message error: {error}"),
+            Self::InvalidPipeName => formatter.write_str("Worker pipe name is invalid"),
+            Self::InvalidSecurityDescriptor => {
+                formatter.write_str("Could not create the restricted Worker pipe security descriptor")
+            }
+            Self::InvalidToken => formatter.write_str("Could not read the current Windows user token"),
+            Self::InvalidSid => formatter.write_str("Could not resolve the current Windows user SID"),
+            Self::ProcessIdMismatch { expected, actual } => write!(
+                formatter,
+                "Named Pipe peer PID mismatch: expected {expected}, received {actual}"
+            ),
+            Self::RandomGenerationFailed(status) => {
+                write!(formatter, "Windows system RNG failed with NTSTATUS {status:#x}")
+            }
+        }
+    }
+}
+
+impl std::error::Error for PipeError {}
+
+impl From<io::Error> for PipeError {
+    fn from(error: io::Error) -> Self {
+        Self::Io(error)
+    }
+}
+
+impl From<FrameError> for PipeError {
+    fn from(error: FrameError) -> Self {
+        Self::Frame(error)
+    }
+}
+
+impl From<MessageError> for PipeError {
+    fn from(error: MessageError) -> Self {
+        Self::Message(error)
+    }
+}
+
+/// One endpoint of the Core-to-Worker transport. The peer PID comes only from
+/// the corresponding GetNamedPipe*ProcessId Windows API.
+pub struct PipeConnection {
+    file: File,
+    peer_process_id: u32,
+}
+
+impl PipeConnection {
+    pub fn peer_process_id(&self) -> u32 {
+        self.peer_process_id
+    }
+
+    pub fn write_message(&mut self, message: &MessageEnvelope) -> Result<(), PipeError> {
+        let payload = message.to_json_bytes()?;
+        write_frame(&mut self.file, &payload)?;
+        Ok(())
+    }
+
+    pub fn read_message(&mut self) -> Result<MessageEnvelope, PipeError> {
+        let payload = read_frame(&mut self.file)?;
+        Ok(MessageEnvelope::parse(&payload)?)
+    }
+}
+
+/// Server endpoint. The security descriptor grants access only to SYSTEM and
+/// the current user's SID; no NULL/default pipe ACL is used.
+pub struct PipeServer {
+    handle: Option<OwnedHandle>,
+    pipe_name: String,
+}
+
+impl PipeServer {
+    pub fn pipe_name(&self) -> &str {
+        &self.pipe_name
+    }
+
+    /// Synchronous accept. The caller must run this on a dedicated Core
+    /// worker thread, never on the Tauri UI thread.
+    pub fn accept(mut self, expected_worker_pid: u32) -> Result<PipeConnection, PipeError> {
+        if expected_worker_pid == 0 {
+            return Err(PipeError::InvalidToken);
+        }
+
+        let handle = self.handle.as_ref().ok_or(PipeError::InvalidToken)?;
+        let raw = handle.as_raw_handle() as windows_sys::Win32::Foundation::HANDLE;
+
+        let connected = unsafe { ConnectNamedPipe(raw, null_mut()) };
+        if connected == 0 {
+            let error = unsafe { GetLastError() };
+            if error != ERROR_PIPE_CONNECTED {
+                return Err(PipeError::Io(io::Error::from_raw_os_error(error as i32)));
+            }
+        }
+
+        let mut actual_pid = 0_u32;
+        if unsafe { GetNamedPipeClientProcessId(raw, &mut actual_pid) } == 0 {
+            return Err(PipeError::Io(io::Error::last_os_error()));
+        }
+        if actual_pid != expected_worker_pid {
+            return Err(PipeError::ProcessIdMismatch {
+                expected: expected_worker_pid,
+                actual: actual_pid,
+            });
+        }
+
+        let owned = self.handle.take().ok_or(PipeError::InvalidToken)?;
+        let file = unsafe { File::from_raw_handle(owned.into_raw_handle()) };
+        Ok(PipeConnection {
+            file,
+            peer_process_id: actual_pid,
+        })
+    }
+}
+
+/// Creates a unique pipe name and a fresh 256-bit nonce using the Windows
+/// system-preferred cryptographic RNG.
+pub fn create_instance() -> Result<(PipeServer, String, [u8; 32]), PipeError> {
+    let session_id = random_hex(16)?;
+    let nonce = random_bytes_32()?;
+    let pipe_name = format!("{PIPE_NAME_PREFIX}{session_id}");
+    let server = create_server(&pipe_name)?;
+    Ok((server, session_id, nonce))
+}
+
+fn create_server(pipe_name: &str) -> Result<PipeServer, PipeError> {
+    validate_pipe_name(pipe_name)?;
+
+    let sid = current_user_sid()?;
+    let sddl = format!("D:P(A;;GA;;;SY)(A;;GRGW;;;{sid})");
+    let wide_sddl = to_wide(&sddl);
+
+    let mut security_descriptor = null_mut();
+    let mut descriptor_size = 0_u32;
+    if unsafe {
+        ConvertStringSecurityDescriptorToSecurityDescriptorW(
+            wide_sddl.as_ptr(),
+            SDDL_REVISION_1,
+            &mut security_descriptor,
+            &mut descriptor_size,
+        )
+    } == 0
+    {
+        return Err(PipeError::InvalidSecurityDescriptor);
+    }
+
+    let mut attributes = SECURITY_ATTRIBUTES {
+        nLength: mem::size_of::<SECURITY_ATTRIBUTES>() as u32,
+        lpSecurityDescriptor: security_descriptor,
+        bInheritHandle: 0,
+    };
+    let wide_name = to_wide(pipe_name);
+    let raw = unsafe {
+        CreateNamedPipeW(
+            wide_name.as_ptr(),
+            PIPE_ACCESS_DUPLEX | FILE_FLAG_FIRST_PIPE_INSTANCE,
+            PIPE_TYPE_BYTE | PIPE_READMODE_BYTE | PIPE_WAIT | PIPE_REJECT_REMOTE_CLIENTS,
+            1,
+            PIPE_BUFFER_SIZE,
+            PIPE_BUFFER_SIZE,
+            0,
+            &mut attributes,
+        )
+    };
+
+    // CreateNamedPipe copies the security descriptor into the pipe object.
+    unsafe {
+        LocalFree(security_descriptor as _);
+    }
+
+    if raw == INVALID_HANDLE_VALUE {
+        return Err(PipeError::Io(io::Error::last_os_error()));
+    }
+
+    let handle = unsafe { OwnedHandle::from_raw_handle(raw as RawHandle) };
+    Ok(PipeServer {
+        handle: Some(handle),
+        pipe_name: pipe_name.to_owned(),
+    })
+}
+
+/// Worker-side connector. It verifies the actual server PID before allowing
+/// message exchange.
+pub fn connect_worker(
+    pipe_name: &str,
+    expected_core_pid: u32,
+    timeout: Duration,
+) -> Result<PipeConnection, PipeError> {
+    validate_pipe_name(pipe_name)?;
+    if expected_core_pid == 0 {
+        return Err(PipeError::InvalidToken);
+    }
+
+    let wide_name = to_wide(pipe_name);
+    let timeout_ms = timeout.as_millis().min(u32::MAX as u128) as u32;
+    if unsafe { WaitNamedPipeW(wide_name.as_ptr(), timeout_ms) } == 0 {
+        let error = unsafe { GetLastError() };
+        return Err(PipeError::Io(io::Error::from_raw_os_error(error as i32)));
+    }
+
+    let raw = unsafe {
+        CreateFileW(
+            wide_name.as_ptr(),
+            0x8000_0000 | 0x4000_0000, // GENERIC_READ | GENERIC_WRITE
+            0,
+            null(),
+            OPEN_EXISTING,
+            FILE_ATTRIBUTE_NORMAL,
+            null_mut(),
+        )
+    };
+    if raw == INVALID_HANDLE_VALUE {
+        return Err(PipeError::Io(io::Error::last_os_error()));
+    }
+
+    let owned = unsafe { OwnedHandle::from_raw_handle(raw as RawHandle) };
+    let mut actual_pid = 0_u32;
+    if unsafe {
+        GetNamedPipeServerProcessId(
+            owned.as_raw_handle() as windows_sys::Win32::Foundation::HANDLE,
+            &mut actual_pid,
+        )
+    } == 0
+    {
+        return Err(PipeError::Io(io::Error::last_os_error()));
+    }
+    if actual_pid != expected_core_pid {
+        return Err(PipeError::ProcessIdMismatch {
+            expected: expected_core_pid,
+            actual: actual_pid,
+        });
+    }
+
+    let file = unsafe { File::from_raw_handle(owned.into_raw_handle()) };
+    Ok(PipeConnection {
+        file,
+        peer_process_id: actual_pid,
+    })
+}
+
+pub fn current_process_id() -> u32 {
+    unsafe { GetCurrentProcessId() }
+}
+
+fn current_user_sid() -> Result<String, PipeError> {
+    let mut token = null_mut();
+    if unsafe { OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &mut token) } == 0 {
+        return Err(PipeError::InvalidToken);
+    }
+
+    let token = unsafe { OwnedHandle::from_raw_handle(token as RawHandle) };
+    let mut required = 0_u32;
+    unsafe {
+        GetTokenInformation(
+            token.as_raw_handle() as _,
+            TokenUser,
+            null_mut(),
+            0,
+            &mut required,
+        );
+    }
+    if required == 0 {
+        return Err(PipeError::InvalidToken);
+    }
+
+    // usize storage preserves the alignment requirement of TOKEN_USER.
+    let words = (required as usize).div_ceil(mem::size_of::<usize>());
+    let mut storage = vec![0_usize; words];
+    if unsafe {
+        GetTokenInformation(
+            token.as_raw_handle() as _,
+            TokenUser,
+            storage.as_mut_ptr() as *mut _,
+            required,
+            &mut required,
+        )
+    } == 0
+    {
+        return Err(PipeError::InvalidToken);
+    }
+
+    let token_user = unsafe { &*(storage.as_ptr() as *const TOKEN_USER) };
+    let mut sid_string = null_mut();
+    if unsafe { ConvertSidToStringSidW(token_user.User.Sid, &mut sid_string) } == 0 {
+        return Err(PipeError::InvalidSid);
+    }
+
+    let mut length = 0_usize;
+    unsafe {
+        while *sid_string.add(length) != 0 {
+            length += 1;
+        }
+    }
+    let sid = String::from_utf16_lossy(unsafe { std::slice::from_raw_parts(sid_string, length) });
+    unsafe {
+        LocalFree(sid_string as _);
+    }
+    Ok(sid)
+}
+
+fn random_bytes_32() -> Result<[u8; 32], PipeError> {
+    let mut output = [0_u8; 32];
+    let status = unsafe {
+        BCryptGenRandom(
+            null_mut(),
+            output.as_mut_ptr(),
+            output.len() as u32,
+            BCRYPT_USE_SYSTEM_PREFERRED_RNG,
+        )
+    };
+    if status != 0 {
+        return Err(PipeError::RandomGenerationFailed(status));
+    }
+    Ok(output)
+}
+
+fn random_hex(byte_count: usize) -> Result<String, PipeError> {
+    if byte_count == 0 || byte_count > 32 {
+        return Err(PipeError::InvalidPipeName);
+    }
+    let mut bytes = vec![0_u8; byte_count];
+    let status = unsafe {
+        BCryptGenRandom(
+            null_mut(),
+            bytes.as_mut_ptr(),
+            bytes.len() as u32,
+            BCRYPT_USE_SYSTEM_PREFERRED_RNG,
+        )
+    };
+    if status != 0 {
+        return Err(PipeError::RandomGenerationFailed(status));
+    }
+
+    const HEX: &[u8; 16] = b"0123456789abcdef";
+    let mut output = String::with_capacity(byte_count * 2);
+    for byte in bytes {
+        output.push(HEX[(byte >> 4) as usize] as char);
+        output.push(HEX[(byte & 0x0f) as usize] as char);
+    }
+    Ok(output)
+}
+
+fn validate_pipe_name(pipe_name: &str) -> Result<(), PipeError> {
+    let Some(token) = pipe_name.strip_prefix(PIPE_NAME_PREFIX) else {
+        return Err(PipeError::InvalidPipeName);
+    };
+    if token.is_empty()
+        || token.len() > MAX_PIPE_NAME_TOKEN_LENGTH
+        || !token
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-' || byte == b'_')
+    {
+        return Err(PipeError::InvalidPipeName);
+    }
+    Ok(())
+}
+
+fn to_wide(value: &str) -> Vec<u16> {
+    value.encode_utf16().chain(std::iter::once(0)).collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{connect_worker, create_instance, current_process_id, validate_pipe_name};
+    use std::{thread, time::Duration};
+
+    #[test]
+    fn rejects_pipe_names_outside_the_avp_namespace() {
+        assert!(validate_pipe_name(r"\\.\pipe\AVP_AI_OFFICE_0123456789abcdef").is_ok());
+        assert!(validate_pipe_name(r"\\.\pipe\OTHER_0123456789abcdef").is_err());
+        assert!(validate_pipe_name(r"\\.\pipe\AVP_AI_OFFICE_../../bad").is_err());
+    }
+
+    #[test]
+    fn restricted_named_pipe_accepts_only_the_expected_local_process() {
+        let (server, pipe_name, _nonce) = create_instance().unwrap();
+        let worker_name = pipe_name.clone();
+        let expected_pid = current_process_id();
+
+        let worker = thread::spawn(move || {
+            connect_worker(&worker_name, expected_pid, Duration::from_secs(5)).unwrap()
+        });
+
+        let core = server.accept(expected_pid).unwrap();
+        let client = worker.join().unwrap();
+
+        assert_eq!(core.peer_process_id(), expected_pid);
+        assert_eq!(client.peer_process_id(), expected_pid);
+    }
+}
