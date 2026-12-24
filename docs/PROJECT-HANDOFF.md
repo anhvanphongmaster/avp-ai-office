@@ -36,7 +36,7 @@ Dữ liệu nhiệm vụ Simulation/Local cũ được chuyển thành mục l�
 
 - Các màn hình workstation mở từ ba avatar buồng lái vẫn có số liệu và hoạt động mẫu cố định; chân trang ghi DEMO DATA.
 - Một số mục Reports/Knowledge là giao diện chờ tích hợp nguồn dữ liệu.
-- Các nhãn Agent trong chế độ menu có thể bị ẩn để giảm nhiễu giao diện; đây là trạng thái trình bày, không phải runtime bị tắt.
+- Nhãn avatar trong chế độ menu có thể bị ẩn để giảm nhiễu; đây chỉ là trạng thái trình bày.
 
 ## Điểm vào mã nguồn
 

@@ -151,10 +151,9 @@ export default function App() {
   const [codexBusy, setCodexBusy] = useState(false);
   const [codexTurnActive,setCodexTurnActive]=useState(false);
   const [codexError, setCodexError] = useState("");
-  const [lastCodexEvent, setLastCodexEvent] = useState("");
   const [page, setPage] = useState<"office" | "reports" | "knowledge">("office");
   const [compact, setCompact] = useState(false);
-  const [adminSection, setAdminSection] = useState<"agents" | "tasks" | "reports" | "knowledge" | "history" | null>(null);
+  const [adminSection, setAdminSection] = useState<"positions" | "tasks" | "reports" | "knowledge" | "history" | null>(null);
   const [taskDraft, setTaskDraft] = useState("");
   const [taskError, setTaskError] = useState("");
   const [cancelConfirmTaskId, setCancelConfirmTaskId] = useState<string | null>(null);
@@ -162,7 +161,6 @@ export default function App() {
   const [tasks, setTasks] = useState<BossTask[]>(() => {
     try { return normalizeStoredTasks(JSON.parse(window.localStorage.getItem("avp-boss-tasks-v1") || "[]")); } catch { return []; }
   });
-  useEffect(() => { window.localStorage.removeItem("avp-agent-brain-v1"); }, []);
   useEffect(() => { window.localStorage.removeItem("avp-agent-brain-v1"); }, []);
   useEffect(() => { window.localStorage.setItem("avp-boss-tasks-v1", JSON.stringify(tasks)); }, [tasks]);
   const activeTasks=tasks.filter((task)=>task.status==="queued"||task.status==="running").sort((x,y)=>Number(y.priority)-Number(x.priority)||x.createdAt.localeCompare(y.createdAt));
@@ -177,7 +175,6 @@ export default function App() {
     setCodexError("");
     setTasks((current) => current.map((task) => task.id === head.id ? { ...task, status: "running" } : task));
     void invoke("codex_send_prompt", { prompt: head.prompt }).then(() => {
-      setLastCodexEvent("Codex đã nhận nhiệm vụ: " + head.title);
     }).catch((error) => {
       setCodexTurnActive(false);
       setTasks((current) => current.map((task) => task.id === head.id ? { ...task, status: "failed" } : task));
@@ -285,21 +282,18 @@ export default function App() {
           setCodexTurnActive(false);
           setCodexError(`Codex từ chối lượt: ${JSON.stringify(p.error)}`);
           setTasks(current=>current.map(task=>task.mode==="codex"&&task.status==="running"?{...task,status:"failed",bossAnalysis:JSON.stringify(p.error)}:task));
-        } else setLastCodexEvent("Codex đã xác nhận nhận lượt làm việc.");
+        }
       } else if (p.method === "item/agentMessage/delta") {
         const params = p.params as Record<string, unknown> | undefined;
-        setLastCodexEvent(String(params?.delta ?? "Codex đang trả lời…"));
       } else if (p.method === "item/completed") {
         const params = p.params as Record<string, unknown> | undefined;
         const item = params?.item as Record<string, unknown> | undefined;
-        if (item?.type === "agentMessage" && typeof item.text === "string") setLastCodexEvent(`Codex: ${item.text}`);
       } else if (p.method === "turn/completed") {
         const params = p.params as Record<string, unknown> | undefined;
         const turn = params?.turn as Record<string, unknown> | undefined;
         const items = Array.isArray(turn?.items) ? turn.items as Record<string, unknown>[] : [];
         const answer = items.find((item) => item.type === "agentMessage" && typeof item.text === "string");
         const turnStatus = String(turn?.status ?? "completed");
-        setLastCodexEvent(answer ? `Codex: ${answer.text}` : `Codex kết thúc lượt: ${turnStatus}`);
         setCodexTurnActive(false);
         setBroadcastKey(Date.now());
         const finalText=typeof answer?.text==="string"?answer.text:"";
@@ -316,7 +310,6 @@ export default function App() {
     if (!isTauri()) return;
     const timer = window.setInterval(() => {
       void invoke<string | null>("codex_poll").then((message) => {
-        if (message) setLastCodexEvent(`Codex: ${message}`);
       }).catch(() => undefined);
     }, 800);
     return () => window.clearInterval(timer);
@@ -364,7 +357,7 @@ export default function App() {
         <nav className="admin-sidebar-rail" aria-label="Danh mục quản trị">
           <div className="admin-sidebar-mark">AVP</div>
           {([
-            ["agents","◉","Danh sách vị trí","ROOMS"],
+            ["positions","◉","Danh sách vị trí","ROOMS"],
             ["tasks","▤","Nhiệm vụ","TASKS"],
             ["reports","▥","Báo cáo","REPORTS"],
             ["knowledge","▣","Kho tri thức","KNOWLEDGE"],
@@ -372,8 +365,8 @@ export default function App() {
           ] as const).map(([id,icon,label,tag])=><button key={id} className={adminSection===id?"active":""} onClick={()=>setAdminSection((current)=>current===id?null:id)} aria-label={label} aria-pressed={adminSection===id}><span className="admin-nav-icon">{icon}</span><span className="admin-nav-label">{label}</span><small>{tag}</small></button>)}
         </nav>
         {adminSection && <div className="avp-dialog-backdrop admin-dialog-backdrop" onMouseDown={(event)=>{if(event.target===event.currentTarget)setAdminSection(null);}}><section className="avp-dialog admin-dialog admin-sidebar-content">
-          <header className="admin-content-header"><div><small>AVP · CONTROL CENTER</small><h2>{{agents:"DANH SÁCH VỊ TRÍ",tasks:"NHIỆM VỤ CODEX",reports:"BÁO CÁO",knowledge:"KHO TRI THỨC",history:"LỊCH SỬ NHIỆM VỤ HÔM NAY"}[adminSection]}</h2></div></header>
-          {adminSection==="agents" && <div className="admin-content-body"><p className="admin-section-intro">Các vị trí và khu vực được khai báo trong mô hình 3D.</p><div className="admin-agent-list"><article><i/><div><b>Executive & Planning</b><span>Buồng lái · kế hoạch và điều phối</span></div><small>COCKPIT</small></article><article><i className={codexThread?"online":""}/><div><b>CEO / AI Director</b><span>Buồng lái · chỉ huy trung tâm</span></div><small>{codexThread?"CONNECTED":"LOCAL"}</small></article><article><i/><div><b>Research & Data</b><span>Buồng lái · nghiên cứu và phân tích</span></div><small>COCKPIT</small></article>{departments.map(agent=><article key={agent.id}><i/><div><b>{agent.title}</b><span>Vị trí trong mô hình</span></div><small>DECLARED</small></article>)}</div></div>}
+          <header className="admin-content-header"><div><small>AVP · CONTROL CENTER</small><h2>{{positions:"DANH SÁCH VỊ TRÍ",tasks:"NHIỆM VỤ CODEX",reports:"BÁO CÁO",knowledge:"KHO TRI THỨC",history:"LỊCH SỬ NHIỆM VỤ HÔM NAY"}[adminSection]}</h2></div></header>
+          {adminSection==="positions" && <div className="admin-content-body"><p className="admin-section-intro">Các vị trí và khu vực được khai báo trong mô hình 3D.</p><div className="department-position-list"><article><i/><div><b>Executive & Planning</b><span>Buồng lái · kế hoạch và điều phối</span></div><small>COCKPIT</small></article><article><i className={codexThread?"online":""}/><div><b>CEO / AI Director</b><span>Buồng lái · chỉ huy trung tâm</span></div><small>{codexThread?"CONNECTED":"LOCAL"}</small></article><article><i/><div><b>Research & Data</b><span>Buồng lái · nghiên cứu và phân tích</span></div><small>COCKPIT</small></article>{departments.map(room=><article key={room.id}><i/><div><b>{room.title}</b><span>Vị trí trong mô hình</span></div><small>DECLARED</small></article>)}</div></div>}
           {adminSection==="tasks" && <div className="admin-content-body"><p className="admin-section-intro">Tối đa 5 nhiệm vụ đang chờ hoặc xử lý. Nhiệm vụ ưu tiên được đưa lên đầu hàng đợi.</p>{activeTasks.length===0?<div className="admin-empty-state"><span>▤</span><b>Chưa có nhiệm vụ trong hàng đợi</b><small>Mở bàn Boss để tạo nhiệm vụ mới.</small></div>:<div className="boss-task-list">{activeTasks.map((task,index)=><article className={task.priority?"priority":""} key={task.id}><div className="boss-task-top"><b>{String(index+1).padStart(2,"0")} · {task.title}</b><span>{task.status==="running"?"ĐANG CHẠY":"ĐANG CHỜ"}</span></div><p>{task.summary}</p><small>{task.mode.toUpperCase()} · {new Date(task.createdAt).toLocaleTimeString("vi-VN",{hour12:false})}</small>{task.bossAnalysis&&<details className="boss-analysis-details"><summary>XEM PHÂN TÍCH VÀ BÀN GIAO CỦA BOSS</summary><pre>{task.bossAnalysis}</pre></details>}<div style={{display:"flex",gap:8,marginTop:8}}>{!task.priority&&<button onClick={()=>prioritizeTask(task.id)}>↑ ƯU TIÊN</button>}<button onClick={()=>cancelTask(task.id)} style={{border:"1px solid rgba(255,105,105,.45)",color:"#ff9b9b",background:"rgba(130,35,42,.16)",borderRadius:8,padding:"6px 10px",fontWeight:800,cursor:"pointer"}}>✕ HUỶ</button></div></article>)}</div>}</div>}
           {adminSection==="reports" && <div className="admin-content-body"><p className="admin-section-intro">Tổng hợp dữ liệu nhiệm vụ và kết quả runtime đã ghi nhận.</p><div className="admin-metric-grid"><article><small>TỔNG VỊ TRÍ</small><b>{departments.length+3}</b></article><article><small>CODEX</small><b>{codexThread?"ON":"OFF"}</b></article><article><small>NHIỆM VỤ</small><b>—</b></article><article><small>HOÀN THÀNH</small><b>—</b></article></div><small className="admin-not-live">CHƯA CÓ DỮ LIỆU HIỆU SUẤT THỰC TẾ</small></div>}
           {adminSection==="knowledge" && <div className="admin-content-body"><p className="admin-section-intro">Kho tri thức cục bộ chưa được kết nối với nguồn dữ liệu.</p><div className="admin-empty-state"><span>◇</span><b>CHƯA KẾT NỐI THƯ VIỆN LOCAL</b><small>Hiện chưa có nguồn dữ liệu thực được kết nối. Các mục được lưu tại trình duyệt trên thiết bị này.</small></div></div>}
@@ -388,7 +381,7 @@ export default function App() {
         <div className="detail-eyebrow">{selected === "ceo" ? "TRUNG TÂM ĐIỀU PHỐI" : selectedRoom ? "PHÒNG BAN" : "CEO DESK"}</div>
         <h1>{title}</h1><p className="detail-subtitle">{subtitle}</p>
         {!selected && <button className="open-ceo" onClick={() => setSelected("ceo")}>Mở bàn CEO <span>↗</span></button>}
-        {selectedRoom && <div className="agent-placeholder">
+        {selectedRoom && <div className="department-position-note">
           <small>VỊ TRÍ HIỂN THỊ</small>
           <p>{selectedRoom.title} là nhãn phòng ban và robot trong mô hình 3D. Hiện chưa có runtime Agent độc lập được xác minh cho vị trí này.</p>
         </div>}
@@ -423,7 +416,7 @@ export default function App() {
           </div>
         </div>}
         {computer===1 && <div className="terminal-content"><div className="terminal-metrics">{[["CÔNG VIỆC","18","var(--term-cyan)"],["EMAIL PHẢN HỒI","7","var(--term-green)"],["TIN NHẮN ZALO","12","var(--term-cyan)"],["VIDEO CHỜ ĐĂNG","2","var(--term-white)"]].map(x=><article key={x[0]}><small>{x[0]}</small><strong style={{color:x[2]}}>{x[1]}</strong></article>)}</div><div className="terminal-columns"><section className="terminal-panel"><h2>PHẢN HỒI KHÁCH HÀNG</h2>{[["EMAIL","Khách hỏi về khóa học Excel","Đã soạn phản hồi · chờ duyệt"],["ZALO","Tin nhắn hỏi lịch học","Đã phân loại · cần phản hồi"],["EMAIL","Hỗ trợ file thực hành","Đã phản hồi · chờ xác nhận"],["ZALO","Khách hỏi video Power Query","Đã chuyển nhóm nội dung"]].map(x=><div className="terminal-message" key={x[1]}><b>{x[0]}</b><span>{x[1]}<small>{x[2]}</small></span></div>)}</section><section className="terminal-panel"><h2>KẾ HOẠCH NỘI DUNG EXCEL</h2><article className="terminal-content-card"><small>VIDEO 09 · DỰ KIẾN</small><h3>Power Query: Tự động làm sạch dữ liệu lỗi</h3><p>Kênh: TikTok Anh Văn Phòng · YouTube</p><p>Nhận diện lỗi, chuẩn hóa kiểu dữ liệu, xử lý ô trống và kiểm tra kết quả.</p><b>CHỜ DUYỆT KỊCH BẢN</b></article><article className="terminal-content-card"><small>VIDEO 10 · BACKLOG</small><h3>Gộp nhiều file Excel tự động</h3><p>YouTube · TikTok bản rút gọn</p><b>ĐANG LÊN Ý TƯỞNG</b></article></section></div></div>}
-        {computer===2 && <div className="terminal-content"><div className="terminal-metrics">{[["NHIỆM VỤ HÔM NAY",String(todayTasks.length),"var(--term-cyan)"],["HOÀN THÀNH",String(todayTasks.filter(task=>task.status==="completed").length),"var(--term-green)"],["CẦN KIỂM TRA",String(todayTasks.filter(task=>task.status==="failed").length),"var(--term-red)"],["ĐANG CHẠY",String(activeTasks.filter(task=>task.status==="running").length),"var(--term-white)"]].map(x=><article key={x[0]}><small>{x[0]}</small><strong style={{color:x[2]}}>{x[1]}</strong></article>)}</div><div className="terminal-columns"><section className="terminal-panel"><h2>TRẠNG THÁI NHIỆM VỤ</h2>{todayTasks.length===0?<div className="terminal-empty">Chưa có kết quả nhiệm vụ được ghi nhận hôm nay.</div>:todayTasks.map(task=><div className="terminal-task" key={task.id}><span>{task.title}<small>{task.summary}</small></span><b>{task.status.toUpperCase()}</b></div>)}</section><section className="terminal-panel"><h2>RUNTIME ĐÃ KẾT NỐI</h2><div className="terminal-empty">{codexThread?"Codex Desktop đã kết nối trong phiên hiện tại.":"Chưa có Codex runtime được kết nối."}</div><div className="terminal-empty">Chưa có quy trình QA tự động hoặc Agent chuyên môn độc lập được xác minh.</div></section></div></div>}
+        {computer===2 && <div className="terminal-content"><div className="terminal-metrics">{[["NHIỆM VỤ HÔM NAY",String(todayTasks.length),"var(--term-cyan)"],["HOÀN THÀNH",String(todayTasks.filter(task=>task.status==="completed").length),"var(--term-green)"],["CẦN KIỂM TRA",String(todayTasks.filter(task=>task.status==="failed").length),"var(--term-red)"],["ĐANG CHẠY",String(activeTasks.filter(task=>task.status==="running").length),"var(--term-white)"]].map(x=><article key={x[0]}><small>{x[0]}</small><strong style={{color:x[2]}}>{x[1]}</strong></article>)}</div><div className="terminal-columns"><section className="terminal-panel"><h2>TRẠNG THÁI NHIỆM VỤ</h2>{todayTasks.length===0?<div className="terminal-empty">Chưa có kết quả nhiệm vụ được ghi nhận hôm nay.</div>:todayTasks.map(task=><div className="terminal-task" key={task.id}><span>{task.title}<small>{task.summary}</small></span><b>{task.status.toUpperCase()}</b></div>)}</section><section className="terminal-panel"><h2>RUNTIME ĐÃ KẾT NỐI</h2><div className="terminal-empty">{codexThread?"Codex Desktop đã kết nối trong phiên hiện tại.":"Chưa có Codex runtime được kết nối."}</div><div className="terminal-empty">Chưa có runtime chuyên môn độc lập nào được xác minh.</div></section></div></div>}
         <footer className="terminal-footer">AVP AI OFFICE · WORKSTATION 0{computer+1} <span>DEMO DATA · CHƯA KẾT NỐI NGUỒN THỰC</span></footer>
       </section></div>}
       {codexError && <div className="connection-error">{codexError}</div>}

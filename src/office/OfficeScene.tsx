@@ -133,7 +133,7 @@ function Robot({ position, color, label, ceo = false, selected = false, onClick,
       <mesh position={[-0.105, -0.11, 0]}><capsuleGeometry args={[0.09, 0.18, 5, 10]} /><meshStandardMaterial color="#b8c7c1" /></mesh>
       <mesh position={[0.105, -0.11, 0]}><capsuleGeometry args={[0.09, 0.18, 5, 10]} /><meshStandardMaterial color="#b8c7c1" /></mesh>
 
-      {/* Generous invisible head hit-area: selection follows the Agent, not its room or desk. */}
+      {/* Invisible head hit-area: selection follows the avatar, not its room or desk. */}
       <mesh position={[0, 0.57, 0.08]}>
         <sphereGeometry args={[0.43, 20, 16]} />
         <meshBasicMaterial transparent opacity={0} depthWrite={false} />
@@ -503,7 +503,7 @@ function PowerConduits() {
 }
 
 
-function DepartmentAgent({ room, selected, compact, onSelect }: { room: (typeof departments)[number]; selected: boolean; compact: boolean; onSelect: () => void }) {
+function DepartmentAvatar({ room, selected, compact, onSelect }: { room: (typeof departments)[number]; selected: boolean; compact: boolean; onSelect: () => void }) {
   const home: [number, number, number] = [
     room.position[0] - 0.45,
     0.16,
@@ -982,7 +982,7 @@ function ShipCabin({ onComputerSelect }: { onComputerSelect: (station: number) =
 }
 
 
-function CockpitAgents({ onComputerSelect, compact }: { onComputerSelect: (station: number) => void; compact: boolean }) {
+function CockpitRoles({ onComputerSelect, compact }: { onComputerSelect: (station: number) => void; compact: boolean }) {
   // Keep the three role avatars at the existing left, centre and right cockpit workstations.
   // Console geometry, room layout and camera remain unchanged.
   return <>
@@ -1041,10 +1041,10 @@ function Scene({ selected, onSelect, onBackground, compact, aiViewStage, onCompu
     <hemisphereLight args={["#d3f5ff", "#1b2930", 1.1]} />
     <directionalLight position={[10, 19, 10]} intensity={2.1} />
     <ShipCabin onComputerSelect={onComputerSelect} />
-    <CockpitAgents onComputerSelect={onComputerSelect} compact={compact} />
+    <CockpitRoles onComputerSelect={onComputerSelect} compact={compact} />
     <OfficeFloor />
     {departments.map((room) => <Room key={room.id} room={room} />)}
-    {departments.map((room) => <DepartmentAgent key={room.id} room={room} selected={selected === room.id} compact={compact} onSelect={() => onSelect(room.id)} />)}
+    {departments.map((room) => <DepartmentAvatar key={room.id} room={room} selected={selected === room.id} compact={compact} onSelect={() => onSelect(room.id)} />)}
     {broadcastKey !== null && <DepartmentSignalBurst key={broadcastKey} signalKey={broadcastKey} />}
     {prioritySignalKey !== null && <DepartmentSignalBurst key={`priority-${prioritySignalKey}`} signalKey={prioritySignalKey} priority />}
     {!compact && <Hub selected={selected === "ceo"} onSelect={() => onSelect("ceo")} menuMode={false} />}
