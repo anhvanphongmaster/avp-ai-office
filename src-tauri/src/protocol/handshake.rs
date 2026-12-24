@@ -54,7 +54,7 @@ enum HandshakeState {
 /// The caller must provide a cryptographically random, per-launch session ID
 /// and 32-byte nonce from the Windows system RNG. This type never generates a
 /// nonce and must not be initialized with a constant or reusable challenge.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct HandshakeServer {
     expected_process_id: u32,
     session_id: String,
