@@ -117,7 +117,7 @@ mod tests {
             desktop_health_snapshot(),
             [
                 "ready",
-                worker::runtime::health_code(),
+                crate::worker::runtime::health_code(),
                 "partial",
                 "not_implemented",
                 "not_implemented",
