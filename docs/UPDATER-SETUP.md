@@ -16,7 +16,7 @@ Thực hiện trên máy cá nhân đáng tin cậy, không gửi private key qu
 1. Mở PowerShell tại repo và tạo thư mục khóa:
    ```powershell
    New-Item -ItemType Directory -Force "$env:USERPROFILE\.tauri" | Out-Null
-   pnpm tauri signer generate -- -w "$env:USERPROFILE\.tauri\avp-ai-office.key"
+   pnpm tauri signer generate -w "$env:USERPROFILE\.tauri\avp-ai-office.key"
    ```
 2. Lưu riêng file private key vừa tạo và mật khẩu (nếu đặt). Sao lưu ngoại tuyến; mất private key đồng nghĩa không thể ký các bản cập nhật cho các bản app đã cài.
 3. Sao chép **public key** mà lệnh signer in ra vào trường `plugins.updater.pubkey` trong `src-tauri/tauri.conf.json`, thay giá trị `REPLACE_WITH_TAURI_UPDATER_PUBLIC_KEY`.
