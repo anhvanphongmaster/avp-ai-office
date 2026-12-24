@@ -17,7 +17,7 @@ const SERVICE_ROWS = [
   {
     index: 1,
     title: "Execution Worker",
-    description: "Supervisor state machine đã có; tiến trình riêng, Named Pipes và handshake chưa triển khai.",
+    description: "Core khởi chạy Worker con, kiểm tra PID Windows, handshake và heartbeat; task execution vẫn bị khóa.",
   },
   {
     index: 2,
