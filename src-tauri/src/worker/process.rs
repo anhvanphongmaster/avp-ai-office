@@ -219,8 +219,10 @@ fn run_control_loop(
                     .payload
                     .as_object()
                     .ok_or_else(|| "Core execution payload is not an object".to_owned())?;
-                if payload.len() != 5 {
-                    return Err("Core execution payload contains missing or unexpected fields".to_owned());
+                if payload.len() != 6 {
+                    return Err(
+                        "Core execution payload contains missing or unexpected fields".to_owned(),
+                    );
                 }
 
                 let task_id = payload
@@ -249,9 +251,14 @@ fn run_control_loop(
                     .and_then(Value::as_str)
                     .filter(|value| !value.trim().is_empty() && value.chars().count() <= 20_000)
                     .ok_or_else(|| "Core execution description is invalid".to_owned())?;
+                let previous_output = payload
+                    .get("previous_output")
+                    .and_then(Value::as_str)
+                    .filter(|value| value.chars().count() <= 100_000)
+                    .filter(|value| !value.trim().is_empty());
 
                 let (kind, result_payload) =
-                    match crate::openai::execute_task(agent_id, description) {
+                    match crate::openai::execute_task(agent_id, description, previous_output) {
                         Ok(output) => (
                             "ATTEMPT_RESULT",
                             json!({
