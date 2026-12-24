@@ -254,6 +254,10 @@ export default function App() {
         setAdminSection(null);
         return;
       }
+      if (compact) {
+        setCompact(false);
+        return;
+      }
       if (selected) {
         setSelected(null);
         return;
@@ -264,7 +268,7 @@ export default function App() {
     };
     document.addEventListener("keydown", handleEscape);
     return () => document.removeEventListener("keydown", handleEscape);
-  }, [computer, adminSection, selected, aiViewStage]);
+  }, [computer, adminSection, compact, selected, aiViewStage]);
 
 
   // Keep the expensive WebGL scene isolated from unrelated UI state updates
