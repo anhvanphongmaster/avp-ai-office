@@ -87,7 +87,7 @@ mod tests {
         let mut bytes = Vec::new();
         write_frame(&mut bytes, b"{\"kind\":\"PING\"}").unwrap();
 
-        assert_eq!(&bytes[..4], &(14_u32).to_le_bytes());
+        assert_eq!(&bytes[..4], &(15_u32).to_le_bytes());
         assert_eq!(&bytes[4..], b"{\"kind\":\"PING\"}");
     }
 
