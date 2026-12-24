@@ -607,7 +607,14 @@ mod tests {
         connect_worker, create_instance, current_process_id, validate_pipe_name, MessageEnvelope,
     };
     use serde_json::json;
-    use std::{thread, time::Duration};
+    use std::{
+        sync::{
+            atomic::{AtomicBool, Ordering},
+            Arc,
+        },
+        thread,
+        time::{Duration, Instant},
+    };
 
     #[test]
     fn rejects_pipe_names_outside_the_avp_namespace() {
@@ -617,21 +624,33 @@ mod tests {
     }
 
     #[test]
-    fn accept_wait_can_be_cancelled_before_worker_connects() {
+    fn accept_wait_can_be_cancelled_while_waiting_for_worker() {
         let (server, _pipe_name, _nonce) = create_instance().unwrap();
+        let cancelled = Arc::new(AtomicBool::new(false));
+        let cancel_signal = Arc::clone(&cancelled);
+        let canceller = thread::spawn(move || {
+            thread::sleep(Duration::from_millis(100));
+            cancel_signal.store(true, Ordering::Release);
+        });
+
+        let started = Instant::now();
         let error = server
-            .accept_with_cancel(current_process_id() + 1, Duration::from_secs(10), || true)
+            .accept_with_cancel(current_process_id() + 1, Duration::from_secs(10), || {
+                cancelled.load(Ordering::Acquire)
+            })
             .unwrap_err();
+        canceller.join().unwrap();
 
         assert!(matches!(
             error,
             super::PipeError::Io(ref source)
                 if source.kind() == std::io::ErrorKind::Interrupted
         ));
+        assert!(started.elapsed() < Duration::from_secs(2));
     }
 
     #[test]
-    fn frame_read_can_be_cancelled_when_peer_is_silent() {
+    fn frame_read_can_be_cancelled_while_peer_is_silent() {
         let (server, pipe_name, _nonce) = create_instance().unwrap();
         let worker_pipe_name = pipe_name.clone();
         let expected_pid = current_process_id();
@@ -641,16 +660,28 @@ mod tests {
         });
 
         let mut core = server.accept(expected_pid, Duration::from_secs(5)).unwrap();
+        let _worker_connection = worker.join().unwrap();
+        let cancelled = Arc::new(AtomicBool::new(false));
+        let cancel_signal = Arc::clone(&cancelled);
+        let canceller = thread::spawn(move || {
+            thread::sleep(Duration::from_millis(100));
+            cancel_signal.store(true, Ordering::Release);
+        });
+
+        let started = Instant::now();
         let error = core
-            .read_message_timeout_with_cancel(Duration::from_secs(10), || true)
+            .read_message_timeout_with_cancel(Duration::from_secs(10), || {
+                cancelled.load(Ordering::Acquire)
+            })
             .unwrap_err();
+        canceller.join().unwrap();
 
         assert!(matches!(
             error,
             super::PipeError::Io(ref source)
                 if source.kind() == std::io::ErrorKind::Interrupted
         ));
-        worker.join().unwrap();
+        assert!(started.elapsed() < Duration::from_secs(2));
     }
 
     #[test]
@@ -676,49 +707,6 @@ mod tests {
             super::PipeError::Io(ref source) if source.kind() == std::io::ErrorKind::TimedOut
         ));
         worker.join().unwrap();
-    }
-
-    #[test]
-    fn accept_can_be_cancelled_before_worker_connects() {
-        let (server, _pipe_name, _nonce) = create_instance().unwrap();
-        let error = match server.accept_with_cancel(
-            current_process_id(),
-            Duration::from_secs(5),
-            || true,
-        ) {
-            Ok(_) => panic!("cancelled accept unexpectedly returned a connection"),
-            Err(error) => error,
-        };
-
-        assert!(matches!(
-            error,
-            super::PipeError::Io(ref source)
-                if source.kind() == std::io::ErrorKind::Interrupted
-        ));
-    }
-
-    #[test]
-    fn pending_frame_read_can_be_cancelled_by_shutdown() {
-        let (server, pipe_name, _nonce) = create_instance().unwrap();
-        let worker_name = pipe_name.clone();
-        let expected_pid = current_process_id();
-
-        let worker = thread::spawn(move || {
-            connect_worker(&worker_name, expected_pid, Duration::from_secs(5)).unwrap()
-        });
-
-        let mut core = server.accept(expected_pid, Duration::from_secs(5)).unwrap();
-        let error = core
-            .read_message_timeout_with_cancel(Duration::from_secs(5), || true)
-            .unwrap_err();
-
-        assert!(matches!(
-            error,
-            super::PipeError::Io(ref source)
-                if source.kind() == std::io::ErrorKind::Interrupted
-        ));
-        drop(core);
-        drop(worker.join().unwrap());
     }
 
     #[test]
