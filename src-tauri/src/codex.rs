@@ -259,7 +259,7 @@ pub fn execute_task(
             "/D",
             "/S",
             "/C",
-            "codex exec --json --sandbox workspace-write --ask-for-approval never --ephemeral -",
+            "codex exec --json --ignore-user-config --sandbox workspace-write --ask-for-approval never --config sandbox_workspace_write.writable_roots=[] --config sandbox_workspace_write.network_access=false --ephemeral -",
         ]);
         command
     };
@@ -269,10 +269,15 @@ pub fn execute_task(
         command.args([
             "exec",
             "--json",
+            "--ignore-user-config",
             "--sandbox",
             "workspace-write",
             "--ask-for-approval",
             "never",
+            "--config",
+            "sandbox_workspace_write.writable_roots=[]",
+            "--config",
+            "sandbox_workspace_write.network_access=false",
             "--ephemeral",
             "-",
         ]);
