@@ -919,12 +919,12 @@ function ShipCabin({ onComputerSelect }: { onComputerSelect: (station: number) =
 
 
 function CockpitAgents({ onComputerSelect, compact }: { onComputerSelect: (station: number) => void; compact: boolean }) {
-  // Keep the three role avatars at the existing left, centre and right cockpit workstations.
-  // Console geometry, room layout and camera remain unchanged.
+  // Align each avatar to the centre of its pilot chair; lift the feet onto the seat cushion.
+  // The CEO is larger, so its root sits slightly higher. Cockpit geometry and camera remain unchanged.
   return <>
-    <Robot position={[-11.72, 0, -5.55]} color="#62d9bc" label="EXECUTIVE & PLANNING" facing={-Math.PI / 2} showLabel={!compact} onClick={() => onComputerSelect(0)} />
-    <Robot position={[-11.72, 0, 0]} color="#f0c778" label="CEO" ceo facing={-Math.PI / 2} showLabel={!compact} onClick={() => onComputerSelect(1)} />
-    <Robot position={[-11.72, 0, 5.55]} color="#82a8ff" label="RESEARCH & DATA" facing={-Math.PI / 2} showLabel={!compact} onClick={() => onComputerSelect(2)} />
+    <Robot position={[-10.89, 1.38, -5.55]} color="#62d9bc" label="EXECUTIVE & PLANNING" facing={-Math.PI / 2} showLabel={!compact} onClick={() => onComputerSelect(0)} />
+    <Robot position={[-10.89, 1.52, 0]} color="#f0c778" label="CEO" ceo facing={-Math.PI / 2} showLabel={!compact} onClick={() => onComputerSelect(1)} />
+    <Robot position={[-10.89, 1.38, 5.55]} color="#82a8ff" label="RESEARCH & DATA" facing={-Math.PI / 2} showLabel={!compact} onClick={() => onComputerSelect(2)} />
   </>;
 }
 
@@ -980,7 +980,7 @@ function Scene({ selected, onSelect, onBackground, compact, aiViewStage, onCompu
     <CockpitAgents onComputerSelect={onComputerSelect} compact={compact} />
     <OfficeFloor />
     {departments.map((room) => <Room key={room.id} room={room} />)}
-    {departments.map((room) => <Robot key={room.id} position={[room.position[0], 0, room.position[2]]} color={room.color} label={room.title} selected={selected===room.id} onClick={() => onSelect(room.id)} />)}
+    {departments.map((room) => <Robot key={room.id} position={[room.position[0] - 0.45, 0, room.position[2] + (room.side === "north" ? 0.4 : -0.5)]} color={room.color} label={room.title} facing={room.side === "north" ? Math.PI : 0} selected={selected===room.id} onClick={() => onSelect(room.id)} />)}
     {!compact && <Hub selected={selected === "ceo"} onSelect={() => onSelect("ceo")} menuMode={false} />}
     {aiViewStage !== "off" && <AIProjection key="avp-ai-projection" stage={aiViewStage} actorPosition={aiActorPosition} actorYaw={aiActorYaw} />}
     <Lounge />
