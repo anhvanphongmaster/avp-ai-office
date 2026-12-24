@@ -322,9 +322,14 @@ mod windows_runtime {
             // heartbeat against the process ID, session, and ping sequence.
             set_health("ready");
 
-            // The first functional slice deliberately keeps task execution
-            // disabled; this loop proves process ownership and liveness only.
-            thread::sleep(HEARTBEAT_INTERVAL);
+            // Keep heartbeat cadence without making application shutdown
+            // wait for an uninterruptible sleep.
+            let next_heartbeat = Instant::now() + HEARTBEAT_INTERVAL;
+            while !SHUTDOWN_REQUESTED.load(Ordering::Acquire)
+                && Instant::now() < next_heartbeat
+            {
+                thread::sleep(Duration::from_millis(100));
+            }
         }
     }
 
