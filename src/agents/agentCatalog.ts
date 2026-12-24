@@ -80,7 +80,7 @@ const departmentAgents: AgentDefinition[] = departments.map((room) => ({
     room.position[0] - 0.45,
     0.48,
     room.position[2] + (room.side === "north" ? 0.4 : -0.5),
-  ],
+  ] as [number, number, number],
 }));
 
 export const AGENT_DEFINITIONS: AgentDefinition[] = [...cockpitAgents, ...departmentAgents];
