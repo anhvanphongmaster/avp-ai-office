@@ -1503,4 +1503,3 @@ mod interrupted_attempt_recovery_tests {
         assert!(service.list_tasks().unwrap().is_empty());
     }
 }
-
