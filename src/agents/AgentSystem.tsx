@@ -141,7 +141,7 @@ function AgentActor({
         <Html position={[0, 1.12, 0]} center zIndexRange={[30, 0]}>
           <div className={`bot-label ${definition.ceo ? "bot-ceo" : ""}`} style={{ "--bot-color": definition.color } as React.CSSProperties}>
             <i />{definition.title}
-            <small className="agent-state-label">{definition.kind === "cockpit" ? "Trực Buồng Lái" : "Sẵn Sàng"}</small>
+            <small className="agent-state-label">{definition.kind === "cockpit" ? "Tại Buồng Lái" : "Chưa Kết Nối"}</small>
           </div>
         </Html>
       )}
