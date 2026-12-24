@@ -1,5 +1,5 @@
 import { Canvas } from "@react-three/fiber";
-import { OrbitControls, RoundedBox, ContactShadows, Environment } from "@react-three/drei";
+import { OrbitControls, RoundedBox, Environment } from "@react-three/drei";
 import { useRef } from "react";
 import * as THREE from "three";
 
@@ -29,14 +29,14 @@ function PreviewBot({ color }: { color: string }) {
 
 export default function AgentPreview({ color }: { color: string }) {
   return <div className="agent-preview-canvas">
-    <Canvas camera={{ position:[0,0.15,3.5], fov:38 }} dpr={[1,1.6]} shadows>
+    <Canvas camera={{ position:[0,0.15,3.5], fov:38 }} dpr={[0.8,1.05]} gl={{ antialias: false, powerPreference: "low-power" }}>
       <color attach="background" args={["#07141e"]}/>
       <ambientLight intensity={1.15}/>
-      <directionalLight position={[3,4,4]} intensity={2.2} castShadow/>
+      <directionalLight position={[3,4,4]} intensity={2.2}/>
       <pointLight position={[-3,1,1]} color={color} intensity={16}/>
       <PreviewBot color={color}/>
-      <ContactShadows position={[0,-0.9,0]} opacity={0.4} scale={3.5} blur={2.4}/>
-      <Environment preset="city"/>
+      
+      <Environment preset="city" resolution={128}/>
       <OrbitControls autoRotate autoRotateSpeed={1.25} enablePan={false} enableZoom={false} minPolarAngle={Math.PI/2.7} maxPolarAngle={Math.PI/1.8}/>
     </Canvas>
     <span className="agent-preview-hint">360° · KÉO ĐỂ XOAY</span>
