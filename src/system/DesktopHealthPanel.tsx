@@ -47,8 +47,23 @@ function isHealthCode(value: unknown): value is HealthCode {
   return value === "ready" || value === "partial" || value === "not_implemented" || value === "not_configured";
 }
 
+function parseHealthResponse(response: unknown): HealthCode[] {
+  if (
+    !Array.isArray(response) ||
+    response.length !== SERVICE_ROWS.length ||
+    !response.every(isHealthCode) ||
+    response[0] !== "ready"
+  ) {
+    throw new Error("Core trả về dữ liệu trạng thái không đúng định dạng.");
+  }
+  return response;
+}
+
+
 export default function DesktopHealthPanel() {
   const [checkState, setCheckState] = useState<CheckState>({ kind: "not_checked" });
+  const [restartState, setRestartState] = useState<"idle" | "restarting" | "timeout" | "error">("idle");
+  const [restartMessage, setRestartMessage] = useState("");
   const desktopAvailable = isTauri();
 
   const checkConnection = async () => {
@@ -56,20 +71,11 @@ export default function DesktopHealthPanel() {
 
     setCheckState({ kind: "checking" });
     try {
-      const response = await invoke<unknown>("get_desktop_health");
-      if (
-        !Array.isArray(response) ||
-        response.length !== SERVICE_ROWS.length ||
-        !response.every(isHealthCode) ||
-        response[0] !== "ready"
-      ) {
-        throw new Error("Core trả về dữ liệu trạng thái không đúng định dạng.");
-      }
-
+      const codes = parseHealthResponse(await invoke<unknown>("get_desktop_health"));
       setCheckState({
         kind: "checked",
         checkedAt: new Date().toLocaleString("vi-VN"),
-        codes: response,
+        codes,
       });
     } catch (error) {
       setCheckState({
@@ -79,10 +85,46 @@ export default function DesktopHealthPanel() {
     }
   };
 
+  const restartWorker = async () => {
+    if (!desktopAvailable || restartState === "restarting") return;
+
+    setRestartState("restarting");
+    setRestartMessage("Core đang dừng Worker cũ và khởi tạo tiến trình mới. Chưa có task nào được gửi.");
+    try {
+      await invoke<void>("restart_execution_worker");
+
+      // Poll the authoritative Core health command. A successful restart
+      // command only means the supervisor thread started, not that Worker is ready.
+      for (let attempt = 0; attempt < 40; attempt += 1) {
+        await new Promise<void>((resolve) => window.setTimeout(resolve, 500));
+        const codes = parseHealthResponse(await invoke<unknown>("get_desktop_health"));
+        setCheckState({
+          kind: "checked",
+          checkedAt: new Date().toLocaleString("vi-VN"),
+          codes,
+        });
+
+        if (codes[1] === "ready") {
+          setRestartState("idle");
+          setRestartMessage("Worker đã phản hồi PONG và Core xác nhận trạng thái SẴN SÀNG. Task execution vẫn đang khóa.");
+          return;
+        }
+      }
+
+      setRestartState("timeout");
+      setRestartMessage("Core đã nhận lệnh restart nhưng Worker chưa đạt SẴN SÀNG trong 20 giây. Không có task nào được gửi.");
+    } catch (error) {
+      setRestartState("error");
+      setRestartMessage(error instanceof Error ? error.message : String(error));
+    }
+  };
+
   const stateLabel =
-    checkState.kind === "checking"
-      ? "ĐANG KIỂM TRA"
-      : checkState.kind === "error"
+    restartState === "restarting"
+      ? "ĐANG KHỞI ĐỘNG WORKER"
+      : checkState.kind === "checking"
+        ? "ĐANG KIỂM TRA"
+        : checkState.kind === "error"
         ? "LỖI IPC"
         : checkState.kind === "checked"
           ? checkState.codes[0] === "ready" &&
@@ -110,10 +152,27 @@ export default function DesktopHealthPanel() {
           <small>TRẠNG THÁI KIỂM TRA</small>
           <strong>{stateLabel}</strong>
         </div>
-        <button type="button" onClick={checkConnection} disabled={!desktopAvailable || checkState.kind === "checking"}>
+        <button type="button" onClick={checkConnection} disabled={!desktopAvailable || checkState.kind === "checking" || restartState === "restarting"}>
           {checkState.kind === "checking" ? "ĐANG KIỂM TRA…" : checkState.kind === "checked" || checkState.kind === "error" ? "KIỂM TRA LẠI" : "KIỂM TRA KẾT NỐI"}
         </button>
       </div>
+
+      {desktopAvailable && checkState.kind === "checked" && checkState.codes[1] !== "ready" && (
+        <button
+          type="button"
+          className="desktop-health-restart-button"
+          onClick={restartWorker}
+          disabled={restartState === "restarting"}
+        >
+          {restartState === "restarting" ? "ĐANG KHỞI ĐỘNG LẠI WORKER…" : "KHỞI ĐỘNG LẠI WORKER"}
+        </button>
+      )}
+
+      {restartMessage && (
+        <div className={`desktop-health-footnote ${restartState === "error" || restartState === "timeout" ? "has-warning" : ""}`} role="status">
+          {restartMessage}
+        </div>
+      )}
 
       {SERVICE_ROWS.map((service) => {
         const code =
@@ -121,9 +180,11 @@ export default function DesktopHealthPanel() {
             ? checkState.codes[service.index]
             : null;
         const label =
-          checkState.kind === "checking"
-            ? "ĐANG KIỂM TRA"
-            : checkState.kind === "error" && service.index === 0
+          restartState === "restarting" && service.index === 1
+            ? "ĐANG KHỞI ĐỘNG"
+            : checkState.kind === "checking"
+              ? "ĐANG KIỂM TRA"
+              : checkState.kind === "error" && service.index === 0
               ? "LỖI"
               : code
                 ? STATUS_LABEL[code]
