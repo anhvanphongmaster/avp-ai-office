@@ -45,29 +45,32 @@ Giao diện phải phản ánh trạng thái có thẩm quyền từ Core. Khôn
 - UI văn phòng, Menu, màn hình CEO, workstation và các vùng admin.
 - Tài liệu thiết kế vòng đời desktop và giao thức Worker/Named Pipe.
 
-### Đã có mã trong nhánh feature/operational-core-first-slice-20261224 — chưa đồng nghĩa đã chạy thật trên PC2
-- Native Core health command qua Tauri IPC và màn hình Kết nối hệ thống; trạng thái phản ánh đúng phần đã triển khai, phần một phần và phần chưa cấu hình.
-- UI thao tác: sửa click CEO → Boss composer; khôi phục detail panel Agent phòng ban; nút đóng Agent/CEO, admin dialog và workstation; Escape đóng theo thứ tự lớp; loại bỏ một số route/nút không có hành vi thật và khóa các tab báo cáo chưa có dữ liệu.
-- WorkerSupervisor state machine: generation, trạng thái khởi động/chờ handshake/ready/degraded/stopping/stopped, kiểm tra PID/session được Core cung cấp, heartbeat timeout, giới hạn restart và dispatch gate.
-- Worker protocol framing: 4-byte little-endian length, giới hạn 1 MiB, kiểm tra frame rỗng/quá cỡ/truncated.
-- JSON envelope: protocol version, đúng sáu trường, message kind allowlist, identifier, payload object và sequence guard.
-- Handshake protocol state machine: HELLO → challenge → challenge echo → READY; các hàm xác thực bắt buộc nhận PID do hệ điều hành quan sát từ pipe, thay vì chỉ tin PID trong JSON.
-- Task domain: 9 Agent IDs hợp lệ, giới hạn 5 active tasks, priority/FIFO, GUI lease, runtime cố định cho mỗi attempt, state transitions, Owner review và lưu nhiều execution attempt khi Owner yêu cầu sửa.
-- Permission policy engine phía Rust Core: quyết định allow theo role, yêu cầu Owner approval cho nhóm hành động nhạy cảm và từ chối tự nâng quyền/sửa Root Policy/tự duyệt.
+### Đã có mã trong nhánh feature/operational-core-first-slice-20261224
 
-Các mục trên phân biệt rõ phần đã được nối và phần mới chỉ là domain logic. Worker runtime hiện có đường khởi chạy từ Core, Named Pipe ACL theo SID người dùng hiện tại + SYSTEM, xác minh PID bằng API Windows ở cả hai đầu, nonce/session mới cho mỗi lần chạy, handshake và PING/PONG heartbeat. Nonce challenge hiện được echo trong phiên đã kiểm tra PID; không coi riêng thao tác echo là bằng chứng mật mã về quyền sở hữu khóa. Các phần này vẫn cần CI Windows hoàn tất và kiểm thử trực tiếp trên PC2 trước khi xác nhận vận hành thực tế. Worker chỉ xử lý health/control và SHUTDOWN, chưa có handler thực thi task; dispatch vẫn phải khóa. Policy engine mới là quyết định chính sách, chưa được nối vào Tool Gateway nên chưa phải enforcement runtime.
+- Native Core health command qua Tauri IPC và màn hình Kết nối hệ thống; Worker status lấy từ trạng thái Core supervisor, không phải UI tự suy diễn.
+- UI thao tác: sửa click CEO → Boss composer; khôi phục detail panel Agent phòng ban; nút đóng Agent/CEO, admin dialog và workstation; Escape đóng theo thứ tự lớp; loại bỏ một số route/nút không có hành vi thật và khóa các tab báo cáo chưa có dữ liệu.
+- WorkerSupervisor state machine: generation, trạng thái khởi động/chờ handshake/ready/degraded/stopping/stopped, kiểm tra PID/session, heartbeat timeout, giới hạn restart và dispatch gate.
+- Windows Named Pipe transport: server/client, DACL giới hạn SYSTEM + SID người dùng hiện tại, từ chối remote clients, pipe name ngẫu nhiên theo instance, BCryptGenRandom cho session/nonce, kiểm tra PID phía server/client và timeout cho connect/accept/read.
+- Worker executable private mode dùng lại cùng desktop executable với switch --avp-execution-worker; Core khởi tạo pipe trước, spawn child, truyền pipe name/Core PID/session ID và giữ process handle để giám sát.
+- Core/Worker handshake đã nối qua transport: HELLO → challenge → proof echo → SESSION_ACCEPTED → READY. Core chỉ báo Worker ready sau khi nhận PONG hợp lệ, đối chiếu PID, session, sequence và ping sequence.
+- Heartbeat PING/PONG, giám sát process exit, bounded restart, SHUTDOWN, graceful wait 3 giây và kill fallback; khi đóng desktop, Core yêu cầu stop và join supervisor thread.
+- Worker chỉ xử lý heartbeat và shutdown. Các message loại EXECUTE_ATTEMPT/PAUSE/RESUME chưa được Worker triển khai; không có task nào được dispatch.
+- Worker protocol framing: 4-byte little-endian length, giới hạn 1 MiB, kiểm tra frame rỗng/quá cỡ/truncated; JSON envelope có đúng sáu trường, message kind allowlist, identifier, payload object và sequence guard.
+- Task domain: 9 Agent IDs hợp lệ, giới hạn 5 active tasks, priority/FIFO, GUI lease, runtime cố định cho mỗi attempt, state transitions, Owner review và lưu nhiều execution attempt khi Owner yêu cầu sửa.
+- Permission policy engine phía Rust Core: quyết định allow theo role, yêu cầu Owner approval cho nhóm hành động nhạy cảm và từ chối tự nâng quyền/sửa Root Policy/tự duyệt. Policy engine chưa được nối vào Tool Gateway nên chưa phải enforcement runtime.
+
+**Mức xác minh hiện tại:** đây là mã nguồn đã nối thành luồng Core↔Worker; frontend build và cargo fmt --check đã qua ở Windows CI của HEAD 287048fd. Windows cargo check và cargo test của đúng HEAD vẫn đang chạy, chưa có kết luận. Chưa mở ứng dụng trên PC2 để kiểm tra thực tế UI, spawn process, handshake, heartbeat và shutdown. Không được coi đây là bản phát hành hoặc hệ thống đã sẵn sàng nhận task.
 
 ### Chưa được triển khai / chưa được phép tuyên bố hoạt động
-- Kiểm thử thực tế trên Windows PC2: khởi chạy app, xác nhận tiến trình Worker, kiểm tra kết nối, đóng app, crash/disconnect, giả mạo PID và khôi phục sau restart. CI compile/test không thay thế được kiểm thử trên máy đích.
-- Kiểm thử tải frame lớn hơn pipe buffer. Pipe buffer hiện là 64 KiB trong khi giới hạn frame là 1 MiB; hàm đọc có timeout cần được xác nhận không chờ toàn frame trước khi drain dữ liệu, tránh deadlock với payload lớn.
-- Windows Job Object hoặc cơ chế tương đương để ràng buộc vòng đời child process khi Core bị kết thúc cưỡng bức; hiện có ChildGuard cho các đường thoát có kiểm soát, chưa chứng minh được mọi tình huống kill Core.
-- Task Repository/Task Service bền vững, cấp ID, queue transaction, event history, restart recovery và liên kết giao diện CEO.
-- Database, schema, migration và backup/restore implementation. Công nghệ database cụ thể (SQLite hay PostgreSQL) chưa được Owner chốt.
-- Owner approval workflow, approval ticket một lần, Tool Gateway, sandbox và enforcement thực tế của Permission Manager.
+
+- Worker task execution engine; nhận/dispatch EXECUTE_ATTEMPT, cancel, pause/resume, streaming progress, result/artifact delivery.
+- Task Repository/Task Service bền vững, cấp ID, queue transaction, event history, restart recovery và liên kết giao diện CEO. Chưa tạo database/schema/migration.
+- Database và backup/restore implementation. Công nghệ database cụ thể (SQLite hay PostgreSQL) chưa được Owner chốt.
+- Owner approval workflow có ticket một lần, Tool Gateway, sandbox và enforcement thực tế của Permission Manager.
 - Codex Local Adapter và OpenAI API Adapter; chưa có probe, xác thực hoặc gọi runtime.
 - Task Router dispatch, đào tạo Agent, memory, skills, workflow execution và báo cáo từ dữ liệu thực.
+- Fault-injection tests đầy đủ cho impersonation cùng user, pipe disconnect giữa từng pha, process crash, shutdown trong handshake, restart recovery và PC2 GUI-session behavior.
 - Kiểm thử thao tác trực quan trên Windows PC2 và kiểm thử end-to-end trên máy đích.
-
 Phiên bản web trên GitHub Pages không có quyền điều khiển PC2 và không được phép giả lập kết nối với desktop Core.
 
 ## 5. Thứ tự triển khai
