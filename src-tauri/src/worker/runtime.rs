@@ -593,8 +593,7 @@ mod windows_runtime {
             .map_err(|error| error.to_string())?
             .into_iter()
             .find(|task| {
-                task.runtime_preference == RuntimePreference::CodexLocal
-                    && !task.requires_gui
+                task.runtime_preference == RuntimePreference::CodexLocal && !task.requires_gui
             });
 
         let Some(task) = task else {
@@ -633,11 +632,7 @@ mod windows_runtime {
                 RuntimeKind::CodexLocal,
             )
         } else {
-            task_service.start_attempt(
-                &task.id,
-                attempt_id.clone(),
-                RuntimeKind::CodexLocal,
-            )
+            task_service.start_attempt(&task.id, attempt_id.clone(), RuntimeKind::CodexLocal)
         }
         .map_err(|error| error.to_string())?;
 
@@ -664,10 +659,10 @@ mod windows_runtime {
             .checked_add(1)
             .ok_or_else(|| "Core protocol sequence exhausted".to_owned())?;
 
-        let response = match pipe.read_message_timeout_with_cancel(
-            CODEX_EXECUTION_RESPONSE_TIMEOUT,
-            || SHUTDOWN_REQUESTED.load(Ordering::Acquire),
-        ) {
+        let response = match pipe
+            .read_message_timeout_with_cancel(CODEX_EXECUTION_RESPONSE_TIMEOUT, || {
+                SHUTDOWN_REQUESTED.load(Ordering::Acquire)
+            }) {
             Ok(response) => response,
             Err(error) => {
                 let reason = if SHUTDOWN_REQUESTED.load(Ordering::Acquire) {
