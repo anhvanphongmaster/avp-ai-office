@@ -139,7 +139,7 @@ const AgentActor = memo(function AgentActor({
           </RoundedBox>
         </group>
       ))}
-      <mesh position={[0, 0.57, 0.08]} onClick={(event) => { event.stopPropagation(); onClick(); }}>
+      <mesh position={[0, 0.57, 0.08]} onClick={(event) => { event.stopPropagation(); handleClick(); }}>
         <sphereGeometry args={[0.43, 20, 16]} />
         <meshBasicMaterial transparent opacity={0} depthWrite={false} />
       </mesh>
