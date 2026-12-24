@@ -519,6 +519,10 @@
 .task-routing-row{display:grid;grid-template-columns:1.5fr 1fr;gap:8px;margin-top:8px}
 .task-routing-row label{display:flex;flex-direction:column;gap:5px;color:#8eb6bc;font-size:8px;font-weight:800;letter-spacing:.7px}
 .task-routing-row select{width:100%;min-width:0;padding:9px;border:1px solid #34495a;border-radius:6px;background:#0a1a29;color:#e4f2ef;font:10px Inter,"Segoe UI",sans-serif}
+.task-route-target{display:flex;flex-direction:column;justify-content:center;gap:5px;min-width:0;padding:9px 11px;border:1px solid #4d9f9470;border-radius:6px;background:linear-gradient(120deg,#0e2e35,#0a1a29)}
+.task-route-target>span{color:#8eb6bc;font-size:8px;font-weight:800;letter-spacing:.7px}
+.task-route-target>strong{color:#d6f5ec;font-size:11px;letter-spacing:.25px}
+.task-route-target>small{color:#91a9b4;font-size:8px;line-height:1.45}
 .task-runtime-note{display:block;margin-top:8px;font-size:8px;line-height:1.5;color:#91a9b4}
 @media(max-width:600px){.task-routing-row{grid-template-columns:1fr}}
 
