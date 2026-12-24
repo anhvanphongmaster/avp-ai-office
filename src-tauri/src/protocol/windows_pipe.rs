@@ -23,12 +23,13 @@ use windows_sys::Win32::{
         GetTokenInformation, TokenUser, SECURITY_ATTRIBUTES, TOKEN_QUERY, TOKEN_USER,
     },
     Storage::FileSystem::{
-        CreateFileW, CreateNamedPipeW, FILE_ATTRIBUTE_NORMAL, FILE_FLAG_FIRST_PIPE_INSTANCE,
+        CreateFileW, FILE_ATTRIBUTE_NORMAL, FILE_FLAG_FIRST_PIPE_INSTANCE,
         OPEN_EXISTING,
     },
     System::{
         Pipes::{
-            ConnectNamedPipe, GetNamedPipeClientProcessId, GetNamedPipeServerProcessId,
+            ConnectNamedPipe, CreateNamedPipeW, GetNamedPipeClientProcessId,
+            GetNamedPipeServerProcessId,
             WaitNamedPipeW, PIPE_READMODE_BYTE, PIPE_REJECT_REMOTE_CLIENTS, PIPE_TYPE_BYTE,
             PIPE_WAIT,
         },
