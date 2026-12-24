@@ -58,13 +58,14 @@ Giao diện phải phản ánh trạng thái có thẩm quyền từ Core. Khôn
 - Worker protocol framing: 4-byte little-endian length, giới hạn 1 MiB, kiểm tra frame rỗng/quá cỡ/truncated; JSON envelope có đúng sáu trường, message kind allowlist, identifier, payload object và sequence guard.
 - Task domain: 9 Agent IDs hợp lệ, giới hạn 5 active tasks, priority/FIFO, GUI lease, runtime cố định cho mỗi attempt, state transitions, Owner review và lưu nhiều execution attempt khi Owner yêu cầu sửa.
 - Permission policy engine phía Rust Core: quyết định allow theo role, yêu cầu Owner approval cho nhóm hành động nhạy cảm và từ chối tự nâng quyền/sửa Root Policy/tự duyệt. Policy engine chưa được nối vào Tool Gateway nên chưa phải enforcement runtime.
+- Task application service trong Rust Core: repository transaction contract, create/list/queue/start/revision/complete/fail/Owner decision/cancel, giới hạn 5 active tasks, GUI-exclusive lease, globally unique attempt IDs, event sequence và optimistic revision (compare-and-swap). Repository phải rollback Task + event cùng transaction và serialize admission. Hiện chưa có concrete database adapter hoặc Tauri IPC/UI connection.
 
 **Mức xác minh hiện tại:** đây là mã nguồn đã nối thành luồng Core↔Worker; frontend build và cargo fmt --check đã qua ở Windows CI của HEAD 287048fd. Windows cargo check và cargo test của đúng HEAD vẫn đang chạy, chưa có kết luận. Chưa mở ứng dụng trên PC2 để kiểm tra thực tế UI, spawn process, handshake, heartbeat và shutdown. Không được coi đây là bản phát hành hoặc hệ thống đã sẵn sàng nhận task.
 
 ### Chưa được triển khai / chưa được phép tuyên bố hoạt động
 
 - Worker task execution engine; nhận/dispatch EXECUTE_ATTEMPT, cancel, pause/resume, streaming progress, result/artifact delivery.
-- Task Repository/Task Service bền vững, cấp ID, queue transaction, event history, restart recovery và liên kết giao diện CEO. Chưa tạo database/schema/migration.
+- Concrete Task Repository/Task Service adapter bền vững, cấp ID, queue transaction, event history, restart recovery và liên kết giao diện CEO. Application service/repository contract đã có, nhưng chưa có database adapter/schema/migration.
 - Database và backup/restore implementation. Công nghệ database cụ thể (SQLite hay PostgreSQL) chưa được Owner chốt.
 - Owner approval workflow có ticket một lần, Tool Gateway, sandbox và enforcement thực tế của Permission Manager.
 - Codex Local Adapter và OpenAI API Adapter; chưa có probe, xác thực hoặc gọi runtime.
