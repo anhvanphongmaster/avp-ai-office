@@ -1,8 +1,8 @@
-use tauri::Manager;
 use std::sync::{
     atomic::{AtomicBool, Ordering},
     OnceLock,
 };
+use tauri::Manager;
 
 static SHUTDOWN_IN_PROGRESS: AtomicBool = AtomicBool::new(false);
 
