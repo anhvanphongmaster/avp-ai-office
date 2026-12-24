@@ -115,6 +115,13 @@ fn get_desktop_health() -> Vec<&'static str> {
     desktop_health_snapshot().to_vec()
 }
 
+/// Restarts only the Core-owned Worker control process. This does not enable
+/// task dispatch or change runtime/permission policy.
+#[tauri::command]
+fn restart_execution_worker() -> Result<(), String> {
+    worker::runtime::restart_core_worker_supervisor()
+}
+
 #[cfg(test)]
 mod tests {
     use super::desktop_health_snapshot;
@@ -165,7 +172,7 @@ pub fn run() {
                 }
             }
         })
-        .invoke_handler(tauri::generate_handler![get_desktop_health])
+        .invoke_handler(tauri::generate_handler![get_desktop_health, restart_execution_worker])
         .run(tauri::generate_context!())
         .expect("error while running AVP AI OFFICE");
 }
