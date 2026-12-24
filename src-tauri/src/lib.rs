@@ -14,10 +14,8 @@ pub mod worker;
 mod permissions;
 mod tasks;
 
-use tauri::Manager;
-
 #[cfg(windows)]
-use std::{ffi::c_void, time::Duration};
+use std::{ffi::c_void, thread, time::Duration};
 
 /// Keeps the named mutex handle alive for the lifetime of the main process.
 /// The handle is intentionally not closed until process termination.
