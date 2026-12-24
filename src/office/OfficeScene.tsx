@@ -963,7 +963,7 @@ function HallCourier({ index, color, label, task, workTask, commandSignalKey, cl
     // Keep each Agent anchored at its workstation until movement rules are reintroduced.
     if(movementHold.current){
       root.current.position.set(home.x, home.y + Math.abs(Math.sin(clock.getElapsedTime()*1.7+index))*.018, home.z);
-      root.current.rotation.y = room.side === "north" ? Math.PI : 0;
+      root.current.rotation.y = 0; // Facing is applied once by the nested Robot component.
       return;
     }
     const now=clock.getElapsedTime();
