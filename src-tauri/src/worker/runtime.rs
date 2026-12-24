@@ -33,7 +33,7 @@ mod windows_runtime {
     use crate::protocol::{
         handshake::HandshakeServer,
         message::{MessageEnvelope, PROTOCOL_VERSION},
-        windows_pipe::{create_instance, current_process_id},
+        windows_pipe::{create_instance, current_process_id, PipeConnection},
     };
     use crate::worker::supervisor::{WorkerSupervisor, MAX_RESTARTS};
     use serde_json::{json, Value};
@@ -196,14 +196,18 @@ mod windows_runtime {
             .map_err(|error| error.to_string())?;
 
         let mut pipe = server
-            .accept(worker_pid, PIPE_ACCEPT_TIMEOUT)
+            .accept_with_cancel(worker_pid, PIPE_ACCEPT_TIMEOUT, || {
+                SHUTDOWN_REQUESTED.load(Ordering::Acquire)
+            })
             .map_err(|error| format!("accept Worker pipe: {error}"))?;
 
         let mut handshake = HandshakeServer::new(worker_pid, session_id.clone(), nonce)
             .map_err(|error| format!("initialize Core handshake: {error}"))?;
 
         let hello = pipe
-            .read_message_timeout(HANDSHAKE_TIMEOUT)
+            .read_message_timeout_with_cancel(HANDSHAKE_TIMEOUT, || {
+                SHUTDOWN_REQUESTED.load(Ordering::Acquire)
+            })
             .map_err(|error| format!("read Worker HELLO: {error}"))?;
         let hello_pid = pipe
             .verify_peer_process_id(worker_pid)
@@ -215,7 +219,9 @@ mod windows_runtime {
             .map_err(|error| format!("write Core challenge: {error}"))?;
 
         let proof = pipe
-            .read_message_timeout(HANDSHAKE_TIMEOUT)
+            .read_message_timeout_with_cancel(HANDSHAKE_TIMEOUT, || {
+                SHUTDOWN_REQUESTED.load(Ordering::Acquire)
+            })
             .map_err(|error| format!("read Worker proof: {error}"))?;
         let proof_pid = pipe
             .verify_peer_process_id(worker_pid)
@@ -227,7 +233,9 @@ mod windows_runtime {
             .map_err(|error| format!("write session acceptance: {error}"))?;
 
         let ready = pipe
-            .read_message_timeout(HANDSHAKE_TIMEOUT)
+            .read_message_timeout_with_cancel(HANDSHAKE_TIMEOUT, || {
+                SHUTDOWN_REQUESTED.load(Ordering::Acquire)
+            })
             .map_err(|error| format!("read Worker readiness: {error}"))?;
         let ready_pid = pipe
             .verify_peer_process_id(worker_pid)
@@ -247,32 +255,14 @@ mod windows_runtime {
         let mut worker_sequence = 4_u64;
         loop {
             if SHUTDOWN_REQUESTED.load(Ordering::Acquire) {
-                supervisor
-                    .begin_shutdown()
-                    .map_err(|error| error.to_string())?;
-                pipe.write_message(&envelope(&session_id, core_sequence, "SHUTDOWN", json!({})))
-                    .map_err(|error| format!("send Worker shutdown: {error}"))?;
-
-                match child.wait_until_exit(SHUTDOWN_GRACE) {
-                    Ok(Some(status)) if status.success() => {}
-                    Ok(Some(status)) => {
-                        return Err(format!("Worker shutdown returned {status}"));
-                    }
-                    Ok(None) => {
-                        child.terminate();
-                        return Err(
-                            "Worker did not exit within the graceful shutdown window".to_owned()
-                        );
-                    }
-                    Err(error) => {
-                        child.terminate();
-                        return Err(format!("wait for Worker shutdown: {error}"));
-                    }
-                }
-
-                supervisor
-                    .shutdown_complete()
-                    .map_err(|error| error.to_string())?;
+                shutdown_worker(
+                    supervisor,
+                    generation,
+                    &mut child,
+                    &mut pipe,
+                    &session_id,
+                    core_sequence,
+                )?;
                 return Ok(());
             }
 
@@ -295,9 +285,24 @@ mod windows_runtime {
                 .checked_add(1)
                 .ok_or_else(|| "Core protocol sequence exhausted".to_owned())?;
 
-            let pong = pipe
-                .read_message_timeout(HEARTBEAT_READ_TIMEOUT)
-                .map_err(|error| format!("read Worker heartbeat: {error}"))?;
+            let pong = match pipe.read_message_timeout_with_cancel(
+                HEARTBEAT_READ_TIMEOUT,
+                || SHUTDOWN_REQUESTED.load(Ordering::Acquire),
+            ) {
+                Ok(message) => message,
+                Err(error) if SHUTDOWN_REQUESTED.load(Ordering::Acquire) => {
+                    shutdown_worker(
+                        supervisor,
+                        generation,
+                        &mut child,
+                        &mut pipe,
+                        &session_id,
+                        core_sequence,
+                    )?;
+                    return Ok(());
+                }
+                Err(error) => return Err(format!("read Worker heartbeat: {error}")),
+            };
             pipe.verify_peer_process_id(worker_pid)
                 .map_err(|error| format!("revalidate Worker PID for heartbeat: {error}"))?;
             validate_pong(
@@ -331,6 +336,41 @@ mod windows_runtime {
                 thread::sleep(Duration::from_millis(100));
             }
         }
+    }
+
+    fn shutdown_worker(
+        supervisor: &mut WorkerSupervisor,
+        generation: u64,
+        child: &mut ChildGuard,
+        pipe: &mut PipeConnection,
+        session_id: &str,
+        sequence: u64,
+    ) -> Result<(), String> {
+        supervisor
+            .begin_shutdown()
+            .map_err(|error| error.to_string())?;
+        pipe.write_message(&envelope(session_id, sequence, "SHUTDOWN", json!({})))
+            .map_err(|error| format!("send Worker shutdown: {error}"))?;
+
+        match child.wait_until_exit(SHUTDOWN_GRACE) {
+            Ok(Some(status)) if status.success() => {}
+            Ok(Some(status)) => {
+                return Err(format!("Worker shutdown returned {status}"));
+            }
+            Ok(None) => {
+                child.terminate();
+                return Err("Worker did not exit within the graceful shutdown window".to_owned());
+            }
+            Err(error) => {
+                child.terminate();
+                return Err(format!("wait for Worker shutdown: {error}"));
+            }
+        }
+
+        supervisor
+            .shutdown_complete()
+            .map_err(|error| error.to_string())?;
+        Ok(())
     }
 
     fn envelope(session_id: &str, sequence: u64, kind: &str, payload: Value) -> MessageEnvelope {
