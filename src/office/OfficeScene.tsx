@@ -20,19 +20,19 @@ const ROOM_W = 6.05;
 const ROOM_D = 4.1;
 const WALL_H = 1.42;
 
-function Robot({ position, color, label, ceo = false, selected = false, onClick, walking = false, facing = 0, working = false, cleaning = false, interactive = true, showLabel = true, warningCount = 0, gesture = null }: { position: [number, number, number]; color: string; label: string; ceo?: boolean; selected?: boolean; onClick?: () => void; walking?: boolean; facing?: number; working?: boolean; cleaning?: boolean; interactive?: boolean; showLabel?: boolean; warningCount?: number; gesture?: "handoff" | "receive" | null }) {
-  const root = useRef<THREE.Group>(null);
+function Robot({ position, color, label, ceo = false, selected = false, onClick, facing = 0, interactive = true, showLabel = true }: { position: [number, number, number]; color: string; label: string; ceo?: boolean; selected?: boolean; onClick?: () => void; facing?: number; interactive?: boolean; showLabel?: boolean }) {
+  const root = useRef<THREE.Group>(null);  const root = useRef<THREE.Group>(null);
   const head = useRef<THREE.Group>(null);
   const leftArm = useRef<THREE.Group>(null);
   const rightArm = useRef<THREE.Group>(null);
   useFrame(({ clock }) => {
     const t = clock.getElapsedTime();
     if (root.current) {
-      root.current.position.y = position[1] + Math.sin(t * (walking ? 4.2 : 1.7) + position[0]) * (walking ? 0.025 : 0.035);
+      root.current.position.y = position[1] + Math.sin(t * 1.7 + position[0]) * 0.035;
     }
     if (head.current) head.current.rotation.y = Math.sin(t * 0.55 + position[2]) * 0.1;
-    if (leftArm.current) leftArm.current.rotation.z = gesture ? .95 + Math.sin(t*5.2)*.18 : .1 + Math.sin(t * (working ? 4.2 : 1.6) + position[0]) * (working ? .12 : .045);
-    if (rightArm.current) rightArm.current.rotation.z = gesture ? -.95 - Math.sin(t*5.2+.7)*.18 : -.1 - Math.sin(t * (working ? 4.2 : 1.6) + position[0] + 1) * (working ? .12 : .045);
+    if (leftArm.current) leftArm.current.rotation.z = .1 + Math.sin(t * 1.6 + position[0]) * .045;
+    if (rightArm.current) rightArm.current.rotation.z = -.1 - Math.sin(t * 1.6 + position[0] + 1) * .045;
   });
   const body = ceo ? "#f0eadc" : "#e8f1ed";
   return (
@@ -97,9 +97,8 @@ function Robot({ position, color, label, ceo = false, selected = false, onClick,
         <meshStandardMaterial color={body} roughness={0.32} metalness={0.16} />
       </mesh>
       <group position={[0, 1.015, 0]}>
-        <mesh><sphereGeometry args={[0.075, 20, 16]} /><meshBasicMaterial color={working ? new THREE.Color(color).multiplyScalar(1.65) : color} toneMapped={false} /></mesh>
-        <mesh><sphereGeometry args={[0.125, 20, 16]} /><meshBasicMaterial color={color} transparent opacity={working ? 0.42 : 0.08} toneMapped={false} depthWrite={false} /></mesh>
-        {working && <pointLight color={color} intensity={1.65} distance={2.35} />}
+        <mesh><sphereGeometry args={[0.075, 20, 16]} /><meshBasicMaterial color={color} toneMapped={false} /></mesh>
+        <mesh><sphereGeometry args={[0.125, 20, 16]} /><meshBasicMaterial color={color} transparent opacity={0.08} toneMapped={false} depthWrite={false} /></mesh>
       </group>
       <group ref={head} position={[0, 0.49, 0]}>
         {/* Wraparound black optical visor: visible from either camera-facing side. */}
@@ -132,16 +131,6 @@ function Robot({ position, color, label, ceo = false, selected = false, onClick,
       </group>
       <mesh position={[-0.105, -0.11, 0]}><capsuleGeometry args={[0.09, 0.18, 5, 10]} /><meshStandardMaterial color="#b8c7c1" /></mesh>
       <mesh position={[0.105, -0.11, 0]}><capsuleGeometry args={[0.09, 0.18, 5, 10]} /><meshStandardMaterial color="#b8c7c1" /></mesh>
-      {cleaning && <group position={[.42,.02,-.28]}>
-        <RoundedBox args={[.22,.15,.24]} radius={.045} smoothness={4} castShadow>
-          <meshStandardMaterial color="#263e49" metalness={.72} roughness={.28}/>
-        </RoundedBox>
-        <mesh position={[0,.085,0]}><cylinderGeometry args={[.055,.055,.025,20]}/><meshStandardMaterial color="#67e4db" emissive="#2aa89f" emissiveIntensity={.65}/></mesh>
-        {[-.085,.085].map(x=><mesh key={x} position={[x,-.075,.055]} rotation={[Math.PI/2,0,0]}><cylinderGeometry args={[.035,.035,.035,16]}/><meshStandardMaterial color="#111d25" metalness={.5}/></mesh>)}
-        <mesh><tubeGeometry args={[new THREE.CatmullRomCurve3([new THREE.Vector3(.08,.05,-.06),new THREE.Vector3(.2,.18,-.12),new THREE.Vector3(.22,.42,-.1),new THREE.Vector3(.13,.62,-.08)]),18,.018,7,false]}/><meshStandardMaterial color="#d7e4df" metalness={.5} roughness={.34}/></mesh>
-        <mesh position={[.13,.65,-.08]} rotation={[0,0,-.22]}><cylinderGeometry args={[.022,.022,.22,10]}/><meshStandardMaterial color="#738a8c" metalness={.7}/></mesh>
-        <mesh position={[.13,.76,-.08]} rotation={[0,0,Math.PI/2]}><boxGeometry args={[.28,.045,.065]}/><meshStandardMaterial color="#263e49" metalness={.68}/></mesh>
-      </group>}
       {/* Generous invisible head hit-area: selection follows the Agent, not its room or desk. */}
       <mesh position={[0, 0.57, 0.08]}>
         <sphereGeometry args={[0.43, 20, 16]} />
@@ -150,7 +139,7 @@ function Robot({ position, color, label, ceo = false, selected = false, onClick,
       {selected && <pointLight position={[0, 0.7, 0.5]} color={color} intensity={1.4} distance={2.8} />}
       {showLabel && <Html position={[0, 1.12, 0]} center zIndexRange={[30, 0]}>
         <div className={`bot-label ${ceo ? "bot-ceo" : ""}`} style={{ "--bot-color": color } as React.CSSProperties}>
-          <i />{label}{warningCount>3&&<strong className="bot-overload-mark">!</strong>}
+          <i />{label}
         </div>
       </Html>}
     </group>
@@ -991,7 +980,7 @@ function Scene({ selected, onSelect, onBackground, compact, aiViewStage, onCompu
     <CockpitAgents onComputerSelect={onComputerSelect} compact={compact} />
     <OfficeFloor />
     {departments.map((room) => <Room key={room.id} room={room} />)}
-    {departments.map((room) => <Robot key={room.id} position={[room.position[0], 0, room.position[2]]} color={room.color} label={room.title} selected={selected===room.id} onClick={() => onSelect(room.id)} working={false} cleaning={false} />)}
+    {departments.map((room) => <Robot key={room.id} position={[room.position[0], 0, room.position[2]]} color={room.color} label={room.title} selected={selected===room.id} onClick={() => onSelect(room.id)} />)}
     {!compact && <Hub selected={selected === "ceo"} onSelect={() => onSelect("ceo")} menuMode={false} />}
     {aiViewStage !== "off" && <AIProjection key="avp-ai-projection" stage={aiViewStage} actorPosition={aiActorPosition} actorYaw={aiActorYaw} />}
     <Lounge />
