@@ -642,6 +642,49 @@ mod tests {
     }
 
     #[test]
+    fn accept_can_be_cancelled_before_worker_connects() {
+        let (server, _pipe_name, _nonce) = create_instance().unwrap();
+        let error = match server.accept_with_cancel(
+            current_process_id(),
+            Duration::from_secs(5),
+            || true,
+        ) {
+            Ok(_) => panic!("cancelled accept unexpectedly returned a connection"),
+            Err(error) => error,
+        };
+
+        assert!(matches!(
+            error,
+            super::PipeError::Io(ref source)
+                if source.kind() == std::io::ErrorKind::Interrupted
+        ));
+    }
+
+    #[test]
+    fn pending_frame_read_can_be_cancelled_by_shutdown() {
+        let (server, pipe_name, _nonce) = create_instance().unwrap();
+        let worker_name = pipe_name.clone();
+        let expected_pid = current_process_id();
+
+        let worker = thread::spawn(move || {
+            connect_worker(&worker_name, expected_pid, Duration::from_secs(5)).unwrap()
+        });
+
+        let mut core = server.accept(expected_pid, Duration::from_secs(5)).unwrap();
+        let error = core
+            .read_message_timeout_with_cancel(Duration::from_secs(5), || true)
+            .unwrap_err();
+
+        assert!(matches!(
+            error,
+            super::PipeError::Io(ref source)
+                if source.kind() == std::io::ErrorKind::Interrupted
+        ));
+        drop(core);
+        drop(worker.join().unwrap());
+    }
+
+    #[test]
     fn restricted_named_pipe_accepts_only_the_expected_local_process() {
         let (server, pipe_name, _nonce) = create_instance().unwrap();
         let worker_name = pipe_name.clone();
