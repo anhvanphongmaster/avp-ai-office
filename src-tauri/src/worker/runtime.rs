@@ -1,0 +1,511 @@
+use std::sync::{Mutex, OnceLock};
+
+static WORKER_HEALTH: OnceLock<Mutex<&'static str>> = OnceLock::new();
+
+fn health_cell() -> &'static Mutex<&'static str> {
+    WORKER_HEALTH.get_or_init(|| Mutex::new("partial"))
+}
+
+fn set_health(value: &'static str) {
+    let mut health = health_cell()
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    *health = value;
+}
+
+/// The status is set to ready only after a real child process has completed
+/// the pipe handshake and answered a heartbeat.
+#[cfg(windows)]
+pub fn health_code() -> &'static str {
+    *health_cell()
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner())
+}
+
+#[cfg(not(windows))]
+pub fn health_code() -> &'static str {
+    "not_implemented"
+}
+
+#[cfg(windows)]
+mod windows_runtime {
+    use super::set_health;
+    use crate::protocol::{
+        handshake::{HandshakeClient, HandshakeServer},
+        message::{MessageEnvelope, PROTOCOL_VERSION},
+        windows_pipe::{connect_worker, create_instance, current_process_id, PipeConnection},
+    };
+    use crate::worker::supervisor::{WorkerSupervisor, MAX_RESTARTS};
+    use serde_json::{json, Value};
+    use std::{
+        io,
+        process::{Child, Command, ExitStatus, Stdio},
+        sync::atomic::{AtomicBool, Ordering},
+        thread,
+        time::{Duration, Instant},
+    };
+
+    const PIPE_ACCEPT_TIMEOUT: Duration = Duration::from_secs(10);
+    const HANDSHAKE_TIMEOUT: Duration = Duration::from_secs(8);
+    const HEARTBEAT_READ_TIMEOUT: Duration = Duration::from_secs(7);
+    const WORKER_READ_TIMEOUT: Duration = Duration::from_secs(15);
+    const SHUTDOWN_GRACE: Duration = Duration::from_secs(3);
+    const HEARTBEAT_INTERVAL: Duration = Duration::from_secs(5);
+
+    static SHUTDOWN_REQUESTED: AtomicBool = AtomicBool::new(false);
+    static SUPERVISOR_STARTED: AtomicBool = AtomicBool::new(false);
+
+    pub fn request_shutdown() {
+        SHUTDOWN_REQUESTED.store(true, Ordering::Release);
+    }
+
+    pub fn start_core_worker_supervisor() {
+        if SUPERVISOR_STARTED
+            .compare_exchange(false, true, Ordering::AcqRel, Ordering::Acquire)
+            .is_err()
+        {
+            return;
+        }
+
+        SHUTDOWN_REQUESTED.store(false, Ordering::Release);
+        set_health("partial");
+
+        if let Err(error) = thread::Builder::new()
+            .name("avp-worker-supervisor".to_owned())
+            .spawn(core_supervisor_loop)
+        {
+            eprintln!("AVP Worker supervisor could not start: {error}");
+            set_health("partial");
+        }
+    }
+
+    pub fn run_worker_process(pipe_name: &str, expected_core_pid: u32) -> i32 {
+        match worker_process_loop(pipe_name, expected_core_pid) {
+            Ok(()) => 0,
+            Err(error) => {
+                eprintln!("AVP Execution Worker stopped: {error}");
+                1
+            }
+        }
+    }
+
+    fn core_supervisor_loop() {
+        let mut supervisor = WorkerSupervisor::default();
+
+        loop {
+            if SHUTDOWN_REQUESTED.load(Ordering::Acquire) {
+                set_health("partial");
+                break;
+            }
+
+            let generation = match supervisor.begin_start() {
+                Ok(generation) => generation,
+                Err(error) => {
+                    eprintln!("AVP Worker restart policy stopped: {error}");
+                    set_health("partial");
+                    break;
+                }
+            };
+
+            match run_worker_attempt(&mut supervisor, generation) {
+                Ok(()) => {
+                    set_health("partial");
+                    break;
+                }
+                Err(error) => {
+                    let _ = supervisor.record_failure(generation, error.clone());
+                    set_health("partial");
+                    eprintln!("AVP Worker attempt failed: {error}");
+
+                    if SHUTDOWN_REQUESTED.load(Ordering::Acquire)
+                        || supervisor.restart_count() >= MAX_RESTARTS
+                    {
+                        break;
+                    }
+
+                    for _ in 0..20 {
+                        if SHUTDOWN_REQUESTED.load(Ordering::Acquire) {
+                            break;
+                        }
+                        thread::sleep(Duration::from_millis(100));
+                    }
+                }
+            }
+        }
+    }
+
+    fn run_worker_attempt(
+        supervisor: &mut WorkerSupervisor,
+        generation: u64,
+    ) -> Result<(), String> {
+        // Create the pipe and its security descriptor before launching the
+        // child, so an unrelated local process cannot win the connection race.
+        let (server, session_id, nonce) =
+            create_instance().map_err(|error| format!("create pipe: {error}"))?;
+        let pipe_name = server.pipe_name().to_owned();
+        let core_pid = current_process_id();
+        let executable =
+            std::env::current_exe().map_err(|error| format!("resolve desktop executable: {error}"))?;
+
+        // The pipe name is random and per-launch. The PID argument is only an
+        // expected value; the Worker independently verifies the actual server PID.
+        let child = Command::new(executable)
+            .arg("--avp-execution-worker")
+            .arg(pipe_name)
+            .arg(core_pid.to_string())
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .spawn()
+            .map_err(|error| format!("launch Worker child: {error}"))?;
+
+        let worker_pid = child.id();
+        let mut child = ChildGuard::new(child);
+        supervisor
+            .process_spawned(generation, worker_pid)
+            .map_err(|error| error.to_string())?;
+
+        let mut pipe = server
+            .accept(worker_pid, PIPE_ACCEPT_TIMEOUT)
+            .map_err(|error| format!("accept Worker pipe: {error}"))?;
+
+        let mut handshake = HandshakeServer::new(worker_pid, session_id.clone(), nonce)
+            .map_err(|error| format!("initialize Core handshake: {error}"))?;
+
+        let hello = pipe
+            .read_message_timeout(HANDSHAKE_TIMEOUT)
+            .map_err(|error| format!("read Worker HELLO: {error}"))?;
+        let challenge = handshake
+            .accept_hello(&hello, pipe.peer_process_id())
+            .map_err(|error| format!("validate Worker HELLO: {error}"))?;
+        pipe.write_message(&challenge)
+            .map_err(|error| format!("write Core challenge: {error}"))?;
+
+        let proof = pipe
+            .read_message_timeout(HANDSHAKE_TIMEOUT)
+            .map_err(|error| format!("read Worker proof: {error}"))?;
+        let accepted = handshake
+            .accept_proof(&proof, pipe.peer_process_id())
+            .map_err(|error| format!("validate Worker proof: {error}"))?;
+        pipe.write_message(&accepted)
+            .map_err(|error| format!("write session acceptance: {error}"))?;
+
+        let ready = pipe
+            .read_message_timeout(HANDSHAKE_TIMEOUT)
+            .map_err(|error| format!("read Worker readiness: {error}"))?;
+        handshake
+            .accept_ready(&ready, pipe.peer_process_id())
+            .map_err(|error| format!("validate Worker readiness: {error}"))?;
+        if !handshake.is_accepted() {
+            return Err("Core handshake did not reach accepted state".to_owned());
+        }
+
+        supervisor
+            .handshake_accepted(
+                generation,
+                worker_pid,
+                session_id.clone(),
+                Instant::now(),
+            )
+            .map_err(|error| error.to_string())?;
+        set_health("ready");
+
+        let mut core_sequence = 3_u64;
+        let mut worker_sequence = 4_u64;
+        loop {
+            if SHUTDOWN_REQUESTED.load(Ordering::Acquire) {
+                supervisor
+                    .begin_shutdown()
+                    .map_err(|error| error.to_string())?;
+                pipe.write_message(&envelope(
+                    &session_id,
+                    core_sequence,
+                    "SHUTDOWN",
+                    json!({}),
+                ))
+                .map_err(|error| format!("send Worker shutdown: {error}"))?;
+
+                match child.wait_until_exit(SHUTDOWN_GRACE) {
+                    Ok(Some(status)) if status.success() => {}
+                    Ok(Some(status)) => {
+                        return Err(format!("Worker shutdown returned {status}"));
+                    }
+                    Ok(None) => {
+                        child.terminate();
+                        return Err(
+                            "Worker did not exit within the graceful shutdown window".to_owned()
+                        );
+                    }
+                    Err(error) => {
+                        child.terminate();
+                        return Err(format!("wait for Worker shutdown: {error}"));
+                    }
+                }
+
+                supervisor
+                    .shutdown_complete()
+                    .map_err(|error| error.to_string())?;
+                return Ok(());
+            }
+
+            if let Some(status) = child
+                .try_wait()
+                .map_err(|error| format!("monitor Worker process: {error}"))?
+            {
+                return Err(format!("Worker process exited unexpectedly: {status}"));
+            }
+
+            let ping_sequence = core_sequence;
+            pipe.write_message(&envelope(
+                &session_id,
+                ping_sequence,
+                "PING",
+                json!({ "ping_sequence": ping_sequence }),
+            ))
+            .map_err(|error| format!("send Worker heartbeat: {error}"))?;
+            core_sequence = core_sequence
+                .checked_add(1)
+                .ok_or_else(|| "Core protocol sequence exhausted".to_owned())?;
+
+            let pong = pipe
+                .read_message_timeout(HEARTBEAT_READ_TIMEOUT)
+                .map_err(|error| format!("read Worker heartbeat: {error}"))?;
+            validate_pong(
+                &pong,
+                &session_id,
+                worker_sequence,
+                ping_sequence,
+                worker_pid,
+            )?;
+            worker_sequence = worker_sequence
+                .checked_add(1)
+                .ok_or_else(|| "Worker protocol sequence exhausted".to_owned())?;
+
+            supervisor
+                .record_heartbeat(
+                    generation,
+                    pipe.peer_process_id(),
+                    &session_id,
+                    Instant::now(),
+                )
+                .map_err(|error| error.to_string())?;
+
+            if !supervisor.can_dispatch_at(Instant::now()) {
+                return Err("Worker heartbeat expired; dispatch gate closed".to_owned());
+            }
+
+            // The first functional slice deliberately keeps task execution
+            // disabled; this loop proves process ownership and liveness only.
+            thread::sleep(HEARTBEAT_INTERVAL);
+        }
+    }
+
+    fn envelope(
+        session_id: &str,
+        sequence: u64,
+        kind: &str,
+        payload: Value,
+    ) -> MessageEnvelope {
+        MessageEnvelope {
+            protocol_version: PROTOCOL_VERSION,
+            message_id: format!("{}-{sequence}", kind.to_ascii_lowercase()),
+            session_id: session_id.to_owned(),
+            sequence,
+            kind: kind.to_owned(),
+            payload,
+        }
+    }
+
+    fn validate_pong(
+        message: &MessageEnvelope,
+        session_id: &str,
+        expected_sequence: u64,
+        ping_sequence: u64,
+        worker_pid: u32,
+    ) -> Result<(), String> {
+        if message.protocol_version != PROTOCOL_VERSION
+            || message.session_id != session_id
+            || message.sequence != expected_sequence
+            || message.kind != "PONG"
+        {
+            return Err("Worker heartbeat envelope did not match the active session".to_owned());
+        }
+
+        let payload = message
+            .payload
+            .as_object()
+            .ok_or_else(|| "Worker PONG payload is not an object".to_owned())?;
+        if payload.len() != 2
+            || payload.get("ping_sequence").and_then(Value::as_u64) != Some(ping_sequence)
+            || payload.get("process_id").and_then(Value::as_u64) != Some(worker_pid as u64)
+        {
+            return Err("Worker PONG did not acknowledge the expected ping and PID".to_owned());
+        }
+        Ok(())
+    }
+
+    fn worker_process_loop(pipe_name: &str, expected_core_pid: u32) -> Result<(), String> {
+        let worker_pid = std::process::id();
+        let mut pipe = connect_worker(pipe_name, expected_core_pid, PIPE_ACCEPT_TIMEOUT)
+            .map_err(|error| format!("connect Core pipe: {error}"))?;
+        let mut handshake =
+            HandshakeClient::new(worker_pid).map_err(|error| error.to_string())?;
+
+        let hello = handshake.hello().map_err(|error| error.to_string())?;
+        pipe.write_message(&hello)
+            .map_err(|error| format!("write Worker HELLO: {error}"))?;
+
+        let challenge = pipe
+            .read_message_timeout(HANDSHAKE_TIMEOUT)
+            .map_err(|error| format!("read Core challenge: {error}"))?;
+        let proof = handshake
+            .accept_challenge(&challenge)
+            .map_err(|error| format!("validate Core challenge: {error}"))?;
+        pipe.write_message(&proof)
+            .map_err(|error| format!("write Worker proof: {error}"))?;
+
+        let accepted = pipe
+            .read_message_timeout(HANDSHAKE_TIMEOUT)
+            .map_err(|error| format!("read session acceptance: {error}"))?;
+        let ready = handshake
+            .accept_session_accepted(&accepted)
+            .map_err(|error| format!("validate session acceptance: {error}"))?;
+        let session_id = handshake
+            .session_id()
+            .ok_or_else(|| "Worker handshake did not establish a session ID".to_owned())?
+            .to_owned();
+        pipe.write_message(&ready)
+            .map_err(|error| format!("write Worker readiness: {error}"))?;
+        handshake
+            .mark_ready_sent()
+            .map_err(|error| error.to_string())?;
+
+        let mut core_sequence = 3_u64;
+        let mut worker_sequence = 4_u64;
+        loop {
+            let message = pipe
+                .read_message_timeout(WORKER_READ_TIMEOUT)
+                .map_err(|error| format!("wait for Core control message: {error}"))?;
+            if message.protocol_version != PROTOCOL_VERSION
+                || message.session_id != session_id
+                || message.sequence != core_sequence
+            {
+                return Err("Core control message did not match Worker session sequence".to_owned());
+            }
+            core_sequence = core_sequence
+                .checked_add(1)
+                .ok_or_else(|| "Core protocol sequence exhausted".to_owned())?;
+
+            match message.kind.as_str() {
+                "PING" => {
+                    let payload = message
+                        .payload
+                        .as_object()
+                        .ok_or_else(|| "Core PING payload is not an object".to_owned())?;
+                    if payload.len() != 1
+                        || payload.get("ping_sequence").and_then(Value::as_u64)
+                            != Some(message.sequence)
+                    {
+                        return Err("Core PING payload did not match its sequence".to_owned());
+                    }
+
+                    pipe.write_message(&envelope(
+                        &session_id,
+                        worker_sequence,
+                        "PONG",
+                        json!({
+                            "ping_sequence": message.sequence,
+                            "process_id": worker_pid
+                        }),
+                    ))
+                    .map_err(|error| format!("write Worker heartbeat: {error}"))?;
+                    worker_sequence = worker_sequence
+                        .checked_add(1)
+                        .ok_or_else(|| "Worker protocol sequence exhausted".to_owned())?;
+                }
+                "SHUTDOWN" => {
+                    if message.payload.as_object().is_none_or(|payload| !payload.is_empty()) {
+                        return Err("Core SHUTDOWN payload is invalid".to_owned());
+                    }
+                    return Ok(());
+                }
+                other => return Err(format!("unsupported Core control message: {other}")),
+            }
+        }
+    }
+
+    struct ChildGuard {
+        child: Child,
+        exited: bool,
+    }
+
+    impl ChildGuard {
+        fn new(child: Child) -> Self {
+            Self {
+                child,
+                exited: false,
+            }
+        }
+
+        fn try_wait(&mut self) -> io::Result<Option<ExitStatus>> {
+            let status = self.child.try_wait()?;
+            if status.is_some() {
+                self.exited = true;
+            }
+            Ok(status)
+        }
+
+        fn wait_until_exit(&mut self, timeout: Duration) -> io::Result<Option<ExitStatus>> {
+            let started = Instant::now();
+            loop {
+                if let Some(status) = self.try_wait()? {
+                    return Ok(Some(status));
+                }
+                if started.elapsed() >= timeout {
+                    return Ok(None);
+                }
+                thread::sleep(Duration::from_millis(50));
+            }
+        }
+
+        fn terminate(&mut self) {
+            if !self.exited {
+                let _ = self.child.kill();
+                let _ = self.child.wait();
+                self.exited = true;
+            }
+        }
+    }
+
+    impl Drop for ChildGuard {
+        fn drop(&mut self) {
+            self.terminate();
+        }
+    }
+}
+
+#[cfg(windows)]
+pub fn start_core_worker_supervisor() {
+    windows_runtime::start_core_worker_supervisor()
+}
+
+#[cfg(not(windows))]
+pub fn start_core_worker_supervisor() {}
+
+#[cfg(windows)]
+pub fn request_shutdown() {
+    windows_runtime::request_shutdown()
+}
+
+#[cfg(not(windows))]
+pub fn request_shutdown() {}
+
+#[cfg(windows)]
+pub fn run_worker_process(pipe_name: &str, expected_core_pid: u32) -> i32 {
+    windows_runtime::run_worker_process(pipe_name, expected_core_pid)
+}
+
+#[cfg(not(windows))]
+pub fn run_worker_process(_pipe_name: &str, _expected_core_pid: u32) -> i32 {
+    1
+}
