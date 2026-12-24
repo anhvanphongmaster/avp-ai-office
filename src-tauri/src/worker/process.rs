@@ -275,8 +275,15 @@ fn format_pipe_error(error: PipeError) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::{valid_identifier, WorkerLaunchArgs, BOOTSTRAP_SESSION_ID};
-    use std::ffi::OsString;
+    use super::{
+        run_control_loop, valid_identifier, WorkerLaunchArgs, BOOTSTRAP_SESSION_ID,
+    };
+    use crate::protocol::{
+        message::{MessageEnvelope, PROTOCOL_VERSION},
+        windows_pipe::{connect_worker, create_instance, current_process_id},
+    };
+    use serde_json::json;
+    use std::{ffi::OsString, thread, time::Duration};
 
     #[test]
     fn parses_only_the_expected_worker_arguments() {
@@ -311,6 +318,58 @@ mod tests {
         assert!(!valid_identifier(""));
         assert!(valid_identifier("session-01"));
         assert!(!valid_identifier(BOOTSTRAP_SESSION_ID));
+    }
+
+    #[test]
+    fn control_loop_answers_ping_and_exits_on_shutdown() {
+        let (server, pipe_name, _nonce) = create_instance().unwrap();
+        let process_id = current_process_id();
+        let worker_pipe_name = pipe_name.clone();
+
+        let worker = thread::spawn(move || {
+            let connection = connect_worker(
+                &worker_pipe_name,
+                process_id,
+                Duration::from_secs(5),
+            )
+            .unwrap();
+            run_control_loop(connection, "session-control-test", process_id, process_id)
+        });
+
+        let mut core = server.accept(process_id, Duration::from_secs(5)).unwrap();
+        assert_eq!(
+            core.verify_peer_process_id(process_id).unwrap(),
+            process_id
+        );
+
+        let ping = MessageEnvelope {
+            protocol_version: PROTOCOL_VERSION,
+            message_id: "core-ping-3".to_owned(),
+            session_id: "session-control-test".to_owned(),
+            sequence: 3,
+            kind: "PING".to_owned(),
+            payload: json!({ "ping_sequence": 3 }),
+        };
+        core.write_message(&ping).unwrap();
+
+        let pong = core.read_message_timeout(Duration::from_secs(5)).unwrap();
+        assert_eq!(pong.kind, "PONG");
+        assert_eq!(pong.sequence, 4);
+        assert_eq!(pong.session_id, "session-control-test");
+        assert_eq!(pong.payload["ping_sequence"], 3);
+        assert_eq!(pong.payload["process_id"], process_id);
+
+        let shutdown = MessageEnvelope {
+            protocol_version: PROTOCOL_VERSION,
+            message_id: "core-shutdown-4".to_owned(),
+            session_id: "session-control-test".to_owned(),
+            sequence: 4,
+            kind: "SHUTDOWN".to_owned(),
+            payload: json!({}),
+        };
+        core.write_message(&shutdown).unwrap();
+
+        worker.join().unwrap().unwrap();
     }
 
     #[test]
