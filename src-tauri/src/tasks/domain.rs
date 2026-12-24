@@ -177,7 +177,7 @@ impl std::error::Error for TaskDomainError {}
 
 impl Task {
     /// Creates a validated queued task. Persistence and capacity reservation
-    /// must be performed by the future repository-backed Task Service.
+    /// are performed by the repository-backed Task Service.
     pub fn queue(
         id: impl Into<String>,
         description: impl Into<String>,

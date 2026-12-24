@@ -121,8 +121,7 @@ pub trait TaskRepositoryTransaction {
     fn list_events(&mut self, task_id: &str) -> Result<Vec<TaskEvent>, TaskRepositoryError>;
 }
 
-/// Repository boundary. A concrete database adapter is intentionally not
-/// selected here: the Owner has not chosen SQLite or PostgreSQL yet.
+/// Repository boundary. The production desktop adapter is SQLite, owned by Core.
 pub trait TaskRepository: Send + Sync {
     fn transaction<T, F>(&self, operation: F) -> Result<T, TaskServiceError>
     where

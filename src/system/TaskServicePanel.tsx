@@ -65,8 +65,11 @@ export default function TaskServicePanel() {
     setError("");
     setNotice("");
     try {
-      await operation();
-      await refresh(taskId);
+      const result = await operation();
+      const resultTaskId = typeof result === "object" && result !== null && "id" in result
+        ? String((result as { id: unknown }).id)
+        : taskId;
+      await refresh(resultTaskId);
       setNotice(success);
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : String(reason));
@@ -85,7 +88,7 @@ export default function TaskServicePanel() {
         requiresGui,
         runtimePreference,
       }),
-      "Task đã được lưu vào SQLite và đưa vào luồng CEO tiếp nhận.",
+      "Task đã được lưu vào SQLite; CEO đã tự phân tuyến Agent và ghi event.",
       "",
     );
     setDescription("");
