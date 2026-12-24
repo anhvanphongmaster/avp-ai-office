@@ -1,3 +1,8 @@
+/**
+ * Presentation-only role permission profiles for the Agent detail UI.
+ * These strings are not authorization checks. A future trusted runtime must
+ * enforce permissions independently and treat this browser data as untrusted.
+ */
 import type { AgentDefinition } from "./agentCatalog";
 
 export type AgentPermissionProfile = {
