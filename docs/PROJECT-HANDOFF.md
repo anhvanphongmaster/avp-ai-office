@@ -45,16 +45,27 @@ Giao diện phải phản ánh trạng thái có thẩm quyền từ Core. Khôn
 - UI văn phòng, Menu, màn hình CEO, workstation và các vùng admin.
 - Tài liệu thiết kế vòng đời desktop và giao thức Worker/Named Pipe.
 
-### Đang được triển khai trên nhánh feature/operational-core-first-slice-20261224
-- Native Core health command qua Tauri IPC.
-- Mục Kết nối hệ thống trong Menu quản trị, hiển thị trạng thái theo kết quả Core trả về.
-- Windows validation bổ sung kiểm thử hợp đồng trạng thái Core.
+### Đã có mã trong nhánh feature/operational-core-first-slice-20261224 — chưa đồng nghĩa đã chạy thật trên PC2
+- Native Core health command qua Tauri IPC. Kiểm tra xác nhận đường gọi UI → Tauri Core có phản hồi.
+- Mục Kết nối hệ thống trong Menu quản trị; hiển thị rõ mức sẵn sàng / triển khai một phần / chưa triển khai.
+- UI thao tác: sửa click CEO → Boss composer; mở lại detail panel Agent phòng ban; thêm nút đóng rõ ràng cho Agent/CEO, admin dialog và workstation; Escape đóng theo thứ tự lớp; bỏ route ReportsWorkspace không có đường điều hướng; bỏ nút kết nối bị ẩn và disabled; khóa các tab báo cáo chỉ đổi màu nhưng không có dữ liệu.
+- WorkerSupervisor state machine: generation, trạng thái khởi động/chờ handshake/ready/degraded/stopping/stopped, đối chiếu PID và session ID ở lớp state machine, heartbeat timeout, restart cap và dispatch gate.
+- Worker protocol framing: 4-byte little-endian length, giới hạn 1 MiB, kiểm tra frame rỗng/quá cỡ/truncated.
+- JSON envelope: protocol version, đúng sáu trường, message kind allowlist, identifier, payload object và sequence guard.
+- Task domain: 9 Agent IDs hợp lệ, giới hạn 5 active tasks, priority/FIFO, GUI lease, runtime cố định cho mỗi attempt, state transitions và Owner review.
 
-Chỉ đánh dấu phần này hoàn tất sau khi frontend build, Rust tests và Windows validation thành công.
+Các mục trên là source-code implementation. Chỉ đánh dấu đạt khi đúng HEAD có frontend build, Rust format, Tauri cargo check và toàn bộ unit tests thành công. Chưa có kiểm tra thao tác trực quan trên PC2.
 
 ### Chưa được triển khai / chưa được phép tuyên bố hoạt động
-- Execution Worker binary, Named Pipe transport, ACL, PID validation, handshake, heartbeat và supervision.
-- Task Service có ID bền vững, vòng đời task, hàng đợi, ưu tiên, hủy, retry và event history.
+- Worker executable riêng; Core spawn/kill/wait process thực tế.
+- Windows Named Pipe server/client; ACL giới hạn Current User + SYSTEM; xác thực client/server PID hai chiều; challenge/nonce handshake thực; transport nối framing/envelope vào pipe.
+- Heartbeat truyền qua pipe và process supervision thực tế; Worker chưa thể nhận task.
+- Task repository / Task Service bền vững, ID được cấp và lưu, queue transaction, event history, restart recovery.
+- Database, schema, migration và backup/restore implementation. Công nghệ database cụ thể (SQLite hay PostgreSQL) chưa được Owner chốt.
+- Permission Manager enforcement, Tool Gateway, sandbox và Owner approval flow.
+- Codex Local Adapter và OpenAI API Adapter; chưa có probe, auth hoặc gọi runtime.
+- Task Router dispatch, đào tạo Agent, memory, skills, workflow execution và báo cáo từ dữ liệu thực.
+- End-to-end UI connection với các dịch vụ vận hành nêu trên.
 - Database, schema, migration và backup/restore implementation.
 - Permission Manager enforcement, Tool Gateway, sandbox và Owner approval flow.
 - Codex Local Adapter và OpenAI API Adapter.
