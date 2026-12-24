@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { invoke, isTauri } from "@tauri-apps/api/core";
 
 type AvailableUpdate = {
@@ -14,10 +14,13 @@ export default function DesktopUpdateControl() {
   const [checking, setChecking] = useState(false);
   const [installing, setInstalling] = useState(false);
   const [error, setError] = useState("");
+  const checkingRef = useRef(false);
+  const installingRef = useRef(false);
 
   const check = useCallback(async () => {
-    if (!desktop || checking || installing) return;
+    if (!desktop || checkingRef.current || installingRef.current) return;
 
+    checkingRef.current = true;
     setChecking(true);
     setError("");
     try {
@@ -27,9 +30,10 @@ export default function DesktopUpdateControl() {
       setAvailable(null);
       setError(reason instanceof Error ? reason.message : String(reason));
     } finally {
+      checkingRef.current = false;
       setChecking(false);
     }
-  }, [desktop, checking, installing]);
+  }, [desktop]);
 
   useEffect(() => {
     if (!desktop) return;
@@ -49,6 +53,7 @@ export default function DesktopUpdateControl() {
   const install = async () => {
     if (!available || installing) return;
 
+    installingRef.current = true;
     setInstalling(true);
     setError("");
     try {
@@ -56,6 +61,7 @@ export default function DesktopUpdateControl() {
       // On Windows, the signed NSIS installer closes this process as it starts.
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : String(reason));
+      installingRef.current = false;
       setInstalling(false);
     }
   };
