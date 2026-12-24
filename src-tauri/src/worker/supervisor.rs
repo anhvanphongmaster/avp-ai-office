@@ -13,6 +13,11 @@ pub enum WorkerState {
         generation: u64,
         process_id: u32,
     },
+    AwaitingHeartbeat {
+        generation: u64,
+        process_id: u32,
+        session_id: String,
+    },
     Ready {
         generation: u64,
         process_id: u32,
@@ -34,6 +39,7 @@ impl WorkerState {
             Self::Dormant => "dormant",
             Self::Starting { .. } => "starting",
             Self::AwaitingHandshake { .. } => "awaiting_handshake",
+            Self::AwaitingHeartbeat { .. } => "awaiting_heartbeat",
             Self::Ready { .. } => "ready",
             Self::Degraded { .. } => "degraded",
             Self::Stopping { .. } => "stopping",
@@ -187,14 +193,13 @@ impl WorkerSupervisor {
         Ok(())
     }
 
-    /// Marks the Worker Ready only after the caller has independently
-    /// validated the connected client PID and completed the one-time session handshake.
+    /// Completes the PID-bound session handshake but keeps dispatch closed
+    /// until the first PING/PONG round-trip has been validated.
     pub fn handshake_accepted(
         &mut self,
         generation: u64,
         process_id: u32,
         session_id: String,
-        now: Instant,
     ) -> Result<(), SupervisorError> {
         self.check_generation(generation)?;
         let expected_process_id = match &self.state {
@@ -212,8 +217,8 @@ impl WorkerSupervisor {
             return Err(SupervisorError::InvalidSessionId);
         }
 
-        self.last_heartbeat = Some(now);
-        self.state = WorkerState::Ready {
+        self.last_heartbeat = None;
+        self.state = WorkerState::AwaitingHeartbeat {
             generation,
             process_id,
             session_id,
@@ -221,6 +226,8 @@ impl WorkerSupervisor {
         Ok(())
     }
 
+    /// The first validated heartbeat moves AwaitingHeartbeat to Ready. Later
+    /// heartbeats refresh the same dispatch lease.
     pub fn record_heartbeat(
         &mut self,
         generation: u64,
@@ -229,26 +236,37 @@ impl WorkerSupervisor {
         now: Instant,
     ) -> Result<(), SupervisorError> {
         self.check_generation(generation)?;
-        match &self.state {
-            WorkerState::Ready {
-                process_id: expected_process_id,
-                session_id: expected_session_id,
+        let (expected_process_id, expected_session_id) = match &self.state {
+            WorkerState::AwaitingHeartbeat {
+                process_id,
+                session_id,
                 ..
-            } => {
-                if process_id != *expected_process_id {
-                    return Err(SupervisorError::ProcessIdMismatch {
-                        expected: *expected_process_id,
-                        actual: process_id,
-                    });
-                }
-                if session_id != expected_session_id {
-                    return Err(SupervisorError::SessionIdMismatch);
-                }
-                self.last_heartbeat = Some(now);
-                Ok(())
             }
-            _ => Err(self.invalid_transition("record heartbeat")),
+            | WorkerState::Ready {
+                process_id,
+                session_id,
+                ..
+            } => (*process_id, session_id.clone()),
+            _ => return Err(self.invalid_transition("record heartbeat")),
+        };
+
+        if process_id != expected_process_id {
+            return Err(SupervisorError::ProcessIdMismatch {
+                expected: expected_process_id,
+                actual: process_id,
+            });
         }
+        if session_id != expected_session_id {
+            return Err(SupervisorError::SessionIdMismatch);
+        }
+
+        self.last_heartbeat = Some(now);
+        self.state = WorkerState::Ready {
+            generation,
+            process_id,
+            session_id: expected_session_id,
+        };
+        Ok(())
     }
 
     /// Moves a stale or failed Worker out of Ready. This is a hard dispatch
@@ -283,6 +301,7 @@ impl WorkerSupervisor {
             &self.state,
             WorkerState::Starting { .. }
                 | WorkerState::AwaitingHandshake { .. }
+                | WorkerState::AwaitingHeartbeat { .. }
                 | WorkerState::Ready { .. }
         ) {
             return Err(self.invalid_transition("record failure"));
@@ -368,7 +387,7 @@ mod tests {
     }
 
     #[test]
-    fn dispatch_is_blocked_until_pid_and_handshake_are_accepted() {
+    fn dispatch_is_blocked_until_first_heartbeat_is_validated() {
         let now = Instant::now();
         let mut supervisor = WorkerSupervisor::default();
 
@@ -376,7 +395,12 @@ mod tests {
         assert!(!supervisor.can_dispatch_at(now));
 
         supervisor
-            .handshake_accepted(generation, process_id, "session-01".to_owned(), now)
+            .handshake_accepted(generation, process_id, "session-01".to_owned())
+            .unwrap();
+        assert!(!supervisor.can_dispatch_at(now));
+
+        supervisor
+            .record_heartbeat(generation, process_id, "session-01", now)
             .unwrap();
         assert!(supervisor.can_dispatch_at(now));
     }
@@ -388,7 +412,7 @@ mod tests {
         let (generation, _) = start_waiting_for_handshake(&mut supervisor);
 
         assert_eq!(
-            supervisor.handshake_accepted(generation, 9999, "session-01".to_owned(), now),
+            supervisor.handshake_accepted(generation, 9999, "session-01".to_owned()),
             Err(SupervisorError::ProcessIdMismatch {
                 expected: 4200,
                 actual: 9999,
@@ -404,7 +428,7 @@ mod tests {
         let (generation, process_id) = start_waiting_for_handshake(&mut supervisor);
 
         assert_eq!(
-            supervisor.handshake_accepted(generation, process_id, "bad session".to_owned(), now),
+            supervisor.handshake_accepted(generation, process_id, "bad session".to_owned()),
             Err(SupervisorError::InvalidSessionId)
         );
     }
@@ -429,7 +453,11 @@ mod tests {
         let mut supervisor = WorkerSupervisor::new(Duration::from_secs(5));
         let (generation, process_id) = start_waiting_for_handshake(&mut supervisor);
         supervisor
-            .handshake_accepted(generation, process_id, "session-01".to_owned(), started)
+            .handshake_accepted(generation, process_id, "session-01".to_owned())
+            .unwrap();
+        assert!(!supervisor.can_dispatch_at(started));
+        supervisor
+            .record_heartbeat(generation, process_id, "session-01", started)
             .unwrap();
 
         let stale = started + Duration::from_secs(6);
@@ -447,7 +475,7 @@ mod tests {
         let mut supervisor = WorkerSupervisor::default();
         let (generation, process_id) = start_waiting_for_handshake(&mut supervisor);
         supervisor
-            .handshake_accepted(generation, process_id, "session-01".to_owned(), now)
+            .handshake_accepted(generation, process_id, "session-01".to_owned())
             .unwrap();
 
         assert_eq!(
@@ -475,7 +503,7 @@ mod tests {
         let new_generation = supervisor.begin_start().unwrap();
         assert_ne!(old_generation, new_generation);
         assert_eq!(
-            supervisor.handshake_accepted(old_generation, 4200, "old-session".to_owned(), now),
+            supervisor.handshake_accepted(old_generation, 4200, "old-session".to_owned()),
             Err(SupervisorError::StaleGeneration {
                 expected: new_generation,
                 actual: old_generation,
@@ -508,7 +536,11 @@ mod tests {
         let mut supervisor = WorkerSupervisor::default();
         let (generation, process_id) = start_waiting_for_handshake(&mut supervisor);
         supervisor
-            .handshake_accepted(generation, process_id, "session-01".to_owned(), now)
+            .handshake_accepted(generation, process_id, "session-01".to_owned())
+            .unwrap();
+        assert!(!supervisor.can_dispatch_at(now));
+        supervisor
+            .record_heartbeat(generation, process_id, "session-01", now)
             .unwrap();
         assert!(supervisor.can_dispatch_at(now));
 
