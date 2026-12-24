@@ -64,6 +64,8 @@ function parseHealthResponse(response: unknown): HealthCode[] {
 
 type CodexConnectionStatus = {
   installed: boolean;
+  authenticated: boolean;
+  workspaceReady: boolean;
   version: string | null;
   workspacePath: string;
   authenticatedHint: string;
@@ -100,7 +102,7 @@ function CodexConnectionPanel() {
       <header>
         <div><small>LOCAL RUNTIME · WINDOWS PC2</small><h3>CODEX CLI</h3></div>
         <span className={status?.installed ? "is-installed" : ""}>
-          {!desktop ? "CHỈ DÀNH CHO EXE" : checking ? "ĐANG KIỂM TRA" : status?.installed ? "ĐÃ TÌM THẤY CLI" : "CHƯA CÀI / CHƯA CÓ PATH"}
+          {!desktop ? "CHỈ DÀNH CHO EXE" : checking ? "ĐANG KIỂM TRA" : status?.workspaceReady ? "SẴN SÀNG" : status?.installed && !status.authenticated ? "CHƯA ĐĂNG NHẬP" : status?.installed ? "WORKSPACE LỖI" : "CHƯA CÀI / CHƯA CÓ PATH"}
         </span>
       </header>
       {!desktop ? (
@@ -108,8 +110,10 @@ function CodexConnectionPanel() {
       ) : (
         <>
           {status?.version && <p><b>Phiên bản:</b> {status.version}</p>}
+          <p><b>Đăng nhập:</b> {status?.authenticated ? "Đã xác thực" : status?.installed ? "Chưa xác thực" : "Chưa phát hiện CLI"}</p>
+          <p><b>Workspace:</b> {status?.workspaceReady ? "Đã chuẩn bị Git workspace" : "Chưa sẵn sàng"}</p>
           <p><b>Workspace:</b> <code>{status?.workspacePath ?? "Đang kiểm tra…"}</code></p>
-          <p className="codex-auth-note">Trạng thái phiên đăng nhập chưa được xác minh tự động. Trên PC2, chạy <code>codex login</code> trong PowerShell trước khi giao task Code Workspace.</p>
+          <p className="codex-auth-note">{status?.authenticated ? "Codex CLI đã đăng nhập. Task Code Workspace chỉ được thực thi trong thư mục workspace bên dưới, bằng sandbox workspace-write." : "Trên PC2, chạy codex login trong PowerShell rồi bấm kiểm tra lại. AVP không đọc, sao chép hoặc lưu auth.json của Codex."}</p>
           {error && <p className="codex-connection-error" role="status">{error}</p>}
           <button type="button" onClick={() => void refresh()} disabled={checking}>
             {checking ? "ĐANG KIỂM TRA…" : "KIỂM TRA CODEX CLI"}
