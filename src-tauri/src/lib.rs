@@ -172,7 +172,10 @@ pub fn run() {
                 }
             }
         })
-        .invoke_handler(tauri::generate_handler![get_desktop_health, restart_execution_worker])
+        .invoke_handler(tauri::generate_handler![
+            get_desktop_health,
+            restart_execution_worker
+        ])
         .run(tauri::generate_context!())
         .expect("error while running AVP AI OFFICE");
 }
