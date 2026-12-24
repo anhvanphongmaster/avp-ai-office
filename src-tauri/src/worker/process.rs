@@ -254,7 +254,6 @@ fn valid_identifier(value: &str) -> bool {
             .bytes()
             .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-' || byte == b'_')
 }
-
 fn format_pipe_error(error: PipeError) -> String {
     error.to_string()
 }
