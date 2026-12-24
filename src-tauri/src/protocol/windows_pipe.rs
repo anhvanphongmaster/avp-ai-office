@@ -1,7 +1,7 @@
 #![cfg(windows)]
 
 use super::{
-    framing::{read_frame, write_frame, FrameError},
+    framing::{read_frame, write_frame, FrameError, MAX_FRAME_SIZE},
     message::{MessageEnvelope, MessageError},
 };
 use std::{
@@ -30,7 +30,7 @@ use windows_sys::Win32::{
     System::{
         Pipes::{
             ConnectNamedPipe, CreateNamedPipeW, GetNamedPipeClientProcessId,
-            GetNamedPipeServerProcessId, SetNamedPipeHandleState, WaitNamedPipeW, PIPE_NOWAIT,
+            GetNamedPipeServerProcessId, PeekNamedPipe, SetNamedPipeHandleState, WaitNamedPipeW, PIPE_NOWAIT,
             PIPE_READMODE_BYTE, PIPE_REJECT_REMOTE_CLIENTS, PIPE_TYPE_BYTE, PIPE_WAIT,
         },
         Threading::{GetCurrentProcess, GetCurrentProcessId, OpenProcessToken},
@@ -125,6 +125,76 @@ impl PipeConnection {
     pub fn read_message(&mut self) -> Result<MessageEnvelope, PipeError> {
         let payload = read_frame(&mut self.file)?;
         Ok(MessageEnvelope::parse(&payload)?)
+    }
+
+    /// Waits for one complete frame without allowing a silent peer to block
+    /// the Core/Worker control thread indefinitely.
+    pub fn read_message_timeout(
+        &mut self,
+        timeout: Duration,
+    ) -> Result<MessageEnvelope, PipeError> {
+        let started = std::time::Instant::now();
+        let raw = self.file.as_raw_handle() as windows_sys::Win32::Foundation::HANDLE;
+
+        loop {
+            let mut available = 0_u32;
+            let peeked = unsafe {
+                PeekNamedPipe(
+                    raw,
+                    null_mut(),
+                    0,
+                    null_mut(),
+                    &mut available,
+                    null_mut(),
+                )
+            };
+            if peeked == 0 {
+                return Err(PipeError::Io(io::Error::last_os_error()));
+            }
+
+            if available >= 4 {
+                let mut header = [0_u8; 4];
+                let mut header_read = 0_u32;
+                if unsafe {
+                    PeekNamedPipe(
+                        raw,
+                        header.as_mut_ptr(),
+                        header.len() as u32,
+                        &mut header_read,
+                        &mut available,
+                        null_mut(),
+                    )
+                } == 0
+                {
+                    return Err(PipeError::Io(io::Error::last_os_error()));
+                }
+
+                if header_read == 4 {
+                    let length = u32::from_le_bytes(header) as usize;
+                    if length == 0 {
+                        return Err(PipeError::Frame(FrameError::EmptyPayload));
+                    }
+                    if length > MAX_FRAME_SIZE {
+                        return Err(PipeError::Frame(FrameError::PayloadTooLarge {
+                            length,
+                            maximum: MAX_FRAME_SIZE,
+                        }));
+                    }
+
+                    if available as usize >= 4 + length {
+                        return self.read_message();
+                    }
+                }
+            }
+
+            if started.elapsed() >= timeout {
+                return Err(PipeError::Io(io::Error::new(
+                    io::ErrorKind::TimedOut,
+                    "timed out waiting for a complete Worker protocol frame",
+                )));
+            }
+            std::thread::sleep(Duration::from_millis(10));
+        }
     }
 }
 
@@ -458,6 +528,31 @@ mod tests {
         assert!(validate_pipe_name(r"\\.\pipe\AVP_AI_OFFICE_0123456789abcdef").is_ok());
         assert!(validate_pipe_name(r"\\.\pipe\OTHER_0123456789abcdef").is_err());
         assert!(validate_pipe_name(r"\\.\pipe\AVP_AI_OFFICE_../../bad").is_err());
+    }
+
+    #[test]
+    fn read_message_timeout_returns_when_peer_stays_silent() {
+        let (server, pipe_name, _nonce) = create_instance().unwrap();
+        let worker_name = pipe_name.clone();
+        let expected_pid = current_process_id();
+
+        let worker = thread::spawn(move || {
+            let connection =
+                connect_worker(&worker_name, expected_pid, Duration::from_secs(5)).unwrap();
+            thread::sleep(Duration::from_millis(300));
+            drop(connection);
+        });
+
+        let mut core = server.accept(expected_pid, Duration::from_secs(5)).unwrap();
+        let error = core
+            .read_message_timeout(Duration::from_millis(40))
+            .unwrap_err();
+
+        assert!(matches!(
+            error,
+            super::PipeError::Io(ref source) if source.kind() == std::io::ErrorKind::TimedOut
+        ));
+        worker.join().unwrap();
     }
 
     #[test]
