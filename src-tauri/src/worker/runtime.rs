@@ -38,8 +38,9 @@ mod windows_runtime {
     use crate::worker::supervisor::{WorkerSupervisor, MAX_RESTARTS};
     use serde_json::{json, Value};
     use std::{
-        ffi::OsString,
+        ffi::{c_void, OsString},
         io,
+        os::windows::io::{AsRawHandle, FromRawHandle, OwnedHandle, RawHandle},
         process::{Child, Command, ExitStatus, Stdio},
         sync::atomic::{AtomicBool, Ordering},
         thread,
@@ -188,7 +189,8 @@ mod windows_runtime {
             .map_err(|error| format!("launch Worker child: {error}"))?;
 
         let worker_pid = child.id();
-        let mut child = ChildGuard::new(child);
+        let mut child = ChildGuard::new(child)
+            .map_err(|error| format!("contain Worker process in Job Object: {error}"))?;
         supervisor
             .process_spawned(generation, worker_pid)
             .map_err(|error| error.to_string())?;
@@ -359,17 +361,77 @@ mod windows_runtime {
         Ok(())
     }
 
+    fn create_kill_on_close_job(child: &Child) -> io::Result<OwnedHandle> {
+        use windows_sys::Win32::System::JobObjects::{
+            AssignProcessToJobObject, CreateJobObjectW, JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE,
+            JOBOBJECT_EXTENDED_LIMIT_INFORMATION, JobObjectExtendedLimitInformation,
+            SetInformationJobObject,
+        };
+
+        // SAFETY: null attributes and name request a private unnamed Job Object.
+        let raw_job = unsafe { CreateJobObjectW(std::ptr::null(), std::ptr::null()) };
+        if raw_job.is_null() {
+            return Err(io::Error::last_os_error());
+        }
+
+        // SAFETY: raw_job is a newly created, uniquely owned Windows handle.
+        let job = unsafe { OwnedHandle::from_raw_handle(raw_job as RawHandle) };
+        let mut limits = JOBOBJECT_EXTENDED_LIMIT_INFORMATION::default();
+        limits.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
+
+        // SAFETY: limits is initialized and remains alive for the duration of
+        // the call; the structure size matches JobObjectExtendedLimitInformation.
+        let configured = unsafe {
+            SetInformationJobObject(
+                job.as_raw_handle() as windows_sys::Win32::Foundation::HANDLE,
+                JobObjectExtendedLimitInformation,
+                (&limits as *const JOBOBJECT_EXTENDED_LIMIT_INFORMATION).cast::<c_void>(),
+                std::mem::size_of::<JOBOBJECT_EXTENDED_LIMIT_INFORMATION>() as u32,
+            )
+        };
+        if configured == 0 {
+            return Err(io::Error::last_os_error());
+        }
+
+        // SAFETY: Child owns a live process handle with assignment rights;
+        // the Job Object handle is live and configured above.
+        let assigned = unsafe {
+            AssignProcessToJobObject(
+                job.as_raw_handle() as windows_sys::Win32::Foundation::HANDLE,
+                child.as_raw_handle() as windows_sys::Win32::Foundation::HANDLE,
+            )
+        };
+        if assigned == 0 {
+            return Err(io::Error::last_os_error());
+        }
+
+        Ok(job)
+    }
+
     struct ChildGuard {
         child: Child,
+        // Closing the Core's final Job Object handle terminates a Worker that
+        // would otherwise survive an abrupt Core crash or forced exit.
+        _job: OwnedHandle,
         exited: bool,
     }
 
     impl ChildGuard {
-        fn new(child: Child) -> Self {
-            Self {
+        fn new(mut child: Child) -> io::Result<Self> {
+            let job = match create_kill_on_close_job(&child) {
+                Ok(job) => job,
+                Err(error) => {
+                    let _ = child.kill();
+                    let _ = child.wait();
+                    return Err(error);
+                }
+            };
+
+            Ok(Self {
                 child,
+                _job: job,
                 exited: false,
-            }
+            })
         }
 
         fn try_wait(&mut self) -> io::Result<Option<ExitStatus>> {
