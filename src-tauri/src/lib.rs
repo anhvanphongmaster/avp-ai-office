@@ -144,7 +144,7 @@ pub fn run() {
         })
         .on_window_event(|_window, event| {
             if let tauri::WindowEvent::CloseRequested { .. } = event {
-                worker::runtime::request_shutdown();
+                worker::runtime::stop_core_worker_supervisor();
             }
         })
         .invoke_handler(tauri::generate_handler![get_desktop_health])
