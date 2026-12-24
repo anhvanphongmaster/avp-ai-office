@@ -617,6 +617,52 @@ mod tests {
     }
 
     #[test]
+    fn accept_wait_can_be_cancelled_before_worker_connects() {
+        let (server, _pipe_name, _nonce) = create_instance().unwrap();
+        let error = server
+            .accept_with_cancel(
+                current_process_id() + 1,
+                Duration::from_secs(10),
+                || true,
+            )
+            .unwrap_err();
+
+        assert!(matches!(
+            error,
+            super::PipeError::Io(ref source)
+                if source.kind() == std::io::ErrorKind::Interrupted
+        ));
+    }
+
+    #[test]
+    fn frame_read_can_be_cancelled_when_peer_is_silent() {
+        let (server, pipe_name, _nonce) = create_instance().unwrap();
+        let worker_pipe_name = pipe_name.clone();
+        let expected_pid = current_process_id();
+
+        let worker = thread::spawn(move || {
+            connect_worker(
+                &worker_pipe_name,
+                expected_pid,
+                Duration::from_secs(5),
+            )
+            .unwrap()
+        });
+
+        let mut core = server.accept(expected_pid, Duration::from_secs(5)).unwrap();
+        let error = core
+            .read_message_timeout_with_cancel(Duration::from_secs(10), || true)
+            .unwrap_err();
+
+        assert!(matches!(
+            error,
+            super::PipeError::Io(ref source)
+                if source.kind() == std::io::ErrorKind::Interrupted
+        ));
+        worker.join().unwrap();
+    }
+
+    #[test]
     fn read_message_timeout_returns_when_peer_stays_silent() {
         let (server, pipe_name, _nonce) = create_instance().unwrap();
         let worker_name = pipe_name.clone();
