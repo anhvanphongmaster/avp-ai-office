@@ -231,7 +231,7 @@ export default function TaskServicePanel() {
             </section>}
             {current.execution_output && !currentPlan && <section className="task-execution-output"><b>KẾT QUẢ AGENT · OWNER REVIEW</b><pre>{current.execution_output}</pre></section>}
             {current.status === "failed" && <div className="task-actions">
-              <button disabled={busy || current.runtime_preference !== "open_ai_api"} onClick={() => void run(() => invoke("retry_failed_task", { taskId: current.id }), "Đã đưa task trở lại hàng đợi. Kiểm tra API Key/Worker trước khi thử lại.")}>THỬ LẠI TASK</button>
+              <button disabled={busy} onClick={() => void run(() => invoke("retry_failed_task", { taskId: current.id }), "Đã đưa task trở lại hàng đợi. Core sẽ chỉ dispatch khi runtime đã chọn sẵn sàng.")}>THỬ LẠI TASK</button>
             </div>}
             {current.status === "queued" && current.runtime_preference === "simulation" && <div className="task-actions">
               <button disabled={busy} onClick={() => void run(() => invoke("simulate_task_execution", { taskId: current.id }), "Simulation đã hoàn tất. Đây là kết quả kiểm thử, không phải AI output.")}>CHẠY KIỂM THỬ SIMULATION</button>
