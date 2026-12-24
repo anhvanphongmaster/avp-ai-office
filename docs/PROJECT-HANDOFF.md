@@ -1,3 +1,12 @@
+## Specialist room order aligned to approved roster — 2026-12-24
+- Active branch: `feature/cockpit-leadership-six-specialists`.
+- Latest implementation commit: `066c297cb8f971c6dc930dddfe60cc5abb620436`.
+- Six specialist rooms, agent identities, task auto-selection and cleaning rotation follow the approved order: Content & Education; Media Production; Social & Communications; Web & Technology; Client & Projects; Quality Assurance. Stable RoomId values and existing room coordinates are preserved.
+- Three cockpit agents remain left Executive & Planning, centre CEO, right Research & Data.
+- Immutable checkpoint: `docs/checkpoints/2026-12-24-specialist-room-order.md`.
+- Exact-code-head CI is pending. No merge to main or Pages deployment; production remains unchanged.
+- Rollback: revert `066c297cb8f971c6dc930dddfe60cc5abb620436` for ordering only; prior cockpit implementation rollback is in the preceding checkpoint.
+
 ## Cockpit leadership agents + six specialist role alignment — 2026-12-24
 - Active branch: `feature/cockpit-leadership-six-specialists`.
 - Latest implementation commit: `fbf75239809674bd19344d8bc07c27c5f1002086`.
