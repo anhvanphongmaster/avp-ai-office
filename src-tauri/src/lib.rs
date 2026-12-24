@@ -160,12 +160,21 @@ fn get_codex_local_status() -> codex::ConnectionStatus {
 #[tauri::command]
 fn open_codex_workspace() -> Result<(), String> {
     let path = codex::ensure_workspace()?;
-    let executable = if cfg!(windows) { "explorer.exe" } else { "xdg-open" };
+    let executable = if cfg!(windows) {
+        "explorer.exe"
+    } else {
+        "xdg-open"
+    };
     std::process::Command::new(executable)
         .arg(&path)
         .spawn()
         .map(|_| ())
-        .map_err(|error| format!("Không mở được Codex workspace '{}': {error}", path.display()))
+        .map_err(|error| {
+            format!(
+                "Không mở được Codex workspace '{}': {error}",
+                path.display()
+            )
+        })
 }
 
 /// Restarts the Core-owned Worker and reconnects it to the persistent task service.
