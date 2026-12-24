@@ -1,3 +1,14 @@
+## Main — cockpit leadership agents and six specialist roles (2026-12-24)
+- Target branch: `main`.
+- Implementation commits: `31f1489bd54ed672434042415a4d4d85692c122d` (App workflow and roles), `fac3a4721187edc95fb42574af87d9e6b899a2f2` (cockpit avatars and room labels).
+- Added three interactive cockpit role avatars mapped to left, centre and right workstation selection: Executive & Planning, CEO, Research & Data.
+- Renamed six specialist rooms while preserving stable room IDs, room coordinates and movement/navigation contracts: Content & Education, Media Production, Social & Communications, Web & Technology, Client & Projects, Quality Assurance.
+- Updated role selection, workflow labels, specialist briefs, admin roster and Agent counts.
+- Checkpoint: `docs/checkpoints/2026-12-24-main-cockpit-leadership-six-specialists.md`.
+- CI for the App commit was in progress when recorded; verify a successful run for the final main HEAD before claiming validation.
+- No cockpit geometry, room positions or camera values changed. Cockpit avatars are UI role representations, not separate verified AI runtimes.
+- Do not merge PR #22: its feature branch diverged from main and includes unrelated commits. Close that draft PR. Rollback: revert implementation commits above; prior main HEAD `25b5e80b7681ecc047a6c8afdd54e543adc01f00`.
+
 ## Web NORMAL stale pairing poll fix — exact-head CI PASS — 2026-12-23
 - Active branch: `feature/web-normal-chatgpt-runtime`.
 - Validated code commit: `d39d25c53cfed237d91105ba5f117d3e315c5ee2`.
