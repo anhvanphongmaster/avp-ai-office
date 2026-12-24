@@ -56,7 +56,6 @@ pub enum TaskServiceError {
     DuplicateAttemptId,
     InvalidRepositorySequence,
     RevisionExhausted,
-    RevisionExhausted,
 }
 
 impl fmt::Display for TaskServiceError {
@@ -70,9 +69,6 @@ impl fmt::Display for TaskServiceError {
             }
             Self::InvalidRepositorySequence => {
                 formatter.write_str("task repository returned an invalid event sequence")
-            }
-            Self::RevisionExhausted => {
-                formatter.write_str("task revision counter is exhausted")
             }
             Self::RevisionExhausted => {
                 formatter.write_str("task revision counter is exhausted")
