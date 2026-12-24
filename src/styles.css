@@ -724,3 +724,21 @@
 .cockpit-research-steps{display:grid;grid-template-columns:1fr 1fr;gap:7px;padding:0;margin:0;list-style:none}.cockpit-research-steps li{display:flex;flex-direction:column;gap:4px;padding:8px;border:1px solid #35455f;background:#111e30}.cockpit-research-steps b{color:#8ce2ed;font-size:8px}.cockpit-research-steps span{color:#a8b6ca;font-size:8px;line-height:1.5}
 .cockpit-execution-guard{padding:7px 9px;border:1px solid #755f3e;background:#2c2519;color:#d2bf99;font-size:8px}
 @media(max-width:760px){.cockpit-workspace{padding:7px;gap:7px}.cockpit-workspace-hero{padding:7px;gap:6px}.cockpit-workspace-hero h1{font-size:14px}.cockpit-workspace-hero b{font-size:7px}.cockpit-workspace-hero p{font-size:8px}.cockpit-metrics{gap:4px}.cockpit-metrics article{padding:6px}.cockpit-metrics small{font-size:6px;letter-spacing:.1px}.cockpit-metrics b{font-size:16px}.cockpit-grid{grid-template-columns:1fr}.cockpit-card{padding:7px}.cockpit-card>button>b{font-size:8px}.cockpit-card>button i{font-size:6px}.cockpit-research-steps{grid-template-columns:1fr 1fr}}
+
+/* Runtime selection and explicit Browser/Desktop test controls */
+.boss-runtime-picker{display:grid;gap:6px;padding:10px;border:1px solid #448c8a88;border-radius:7px;background:linear-gradient(120deg,#102b34,#0c1b2a)}
+.boss-runtime-picker>label{color:#8ce4d7;font-size:9px;font-weight:900;letter-spacing:.8px}
+.boss-runtime-picker>select{width:100%;padding:10px;border:1px solid #49647a;border-radius:5px;background:#0b1928;color:#e6f4f6;font-size:11px}
+.boss-runtime-picker>p{margin:0;color:#b4c4cd;font-size:9px;line-height:1.5}
+.browser-test-reset{margin-top:12px;padding:8px 10px;border:1px solid #8f535b;background:#302029;color:#ffc6cb;font-size:8px;font-weight:900;cursor:pointer}
+.cockpit-simulation-action{display:flex;flex-direction:column;gap:6px;margin-top:10px;padding:9px;border:1px solid #398f78;background:#112f2a}
+.cockpit-simulation-action>b{color:#9aebca;font-size:9px;letter-spacing:.6px}
+.cockpit-simulation-action>span{color:#bfd6d0;font-size:8px;line-height:1.5}
+.cockpit-simulation-action>button{align-self:flex-start;padding:8px 10px;border:1px solid #49b994;background:#16503f;color:#ddfff1;font-size:8px;font-weight:900;cursor:pointer}
+.cockpit-simulation-action>button:disabled{opacity:.45;cursor:not-allowed}
+.cockpit-runtime-blocker{display:flex;flex-direction:column;gap:5px;margin-top:10px;padding:9px;border:1px solid #9a7544;background:#302719}
+.cockpit-runtime-blocker>b{color:#f0d28f;font-size:9px;letter-spacing:.6px}
+.cockpit-runtime-blocker>span,.cockpit-runtime-blocker>small{color:#d2c29f;font-size:8px;line-height:1.5}
+.cockpit-runtime-blocker>small{color:#e5b96c}
+.cockpit-web-notice{padding:8px 10px;border:1px solid #80643e;background:#2b2418;color:#d7c39b;font-size:8px;line-height:1.5}
+@media(max-width:760px){.boss-runtime-picker{padding:8px}.boss-runtime-picker>select{font-size:10px}.cockpit-simulation-action>button{width:100%;align-self:stretch}}

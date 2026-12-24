@@ -8,6 +8,7 @@ type Task = {
   description: string;
   agent_id: string;
   priority: Priority;
+  runtime_preference: "auto" | "open_ai_api" | "codex_local" | "simulation";
   created_order: number;
   revision: number;
   requires_gui: boolean;
@@ -38,6 +39,7 @@ export default function TaskServicePanel() {
   const [selected, setSelected] = useState("");
   const [description, setDescription] = useState("");
   const [priority, setPriority] = useState<Priority>("normal");
+  const [runtimePreference, setRuntimePreference] = useState<Task["runtime_preference"]>("auto");
   const [requiresGui, setRequiresGui] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -80,6 +82,7 @@ export default function TaskServicePanel() {
         description,
         priority,
         requiresGui,
+        runtimePreference,
       }),
       "Task đã được lưu vào SQLite và đưa vào luồng CEO tiếp nhận.",
       "",
@@ -113,6 +116,14 @@ export default function TaskServicePanel() {
         <textarea value={description} onChange={(event) => setDescription(event.target.value)} maxLength={20000} placeholder="Nhập yêu cầu giao cho CEO..." required />
         <div className="task-create-controls">
           <div className="task-routing-note"><b>OWNER → CEO / AI DIRECTOR</b><small>CEO tiếp nhận trước, phân tích yêu cầu và điều phối đến Agent chuyên trách. Người gửi không chọn Agent thực thi.</small></div>
+          <label>RUNTIME
+            <select value={runtimePreference} onChange={(event) => setRuntimePreference(event.target.value as Task["runtime_preference"])}>
+              <option value="auto">Auto · Router chưa triển khai</option>
+              <option value="open_ai_api">OpenAI API · chưa kết nối</option>
+              <option value="codex_local">Codex Local · chưa kết nối</option>
+              <option value="simulation">Simulation / Test</option>
+            </select>
+          </label>
           <label>ƯU TIÊN
             <select value={priority} onChange={(event) => setPriority(event.target.value as Priority)}>
               <option value="normal">Bình thường</option><option value="high">Cao</option>
@@ -137,7 +148,7 @@ export default function TaskServicePanel() {
           {current ? <>
             <b className="task-detail-title">{current.description}</b>
             <p>{current.id} · revision {current.revision}</p>
-            <p>Agent: {current.agent_id} · Ưu tiên: {current.priority === "high" ? "Cao" : "Bình thường"}</p>
+            <p>Agent: {current.agent_id} · Runtime: {current.runtime_preference} · Ưu tiên: {current.priority === "high" ? "Cao" : "Bình thường"}</p>
             <p>Trạng thái: <strong>{STATUS[current.status] ?? current.status}</strong></p>
             <p>Execution attempts: {current.attempts.length}</p>
             {current.attempts.map((attempt) => <div className="task-attempt" key={attempt.id}><b>{attempt.id}</b><small>{attempt.runtime} · {attempt.status}</small></div>)}
