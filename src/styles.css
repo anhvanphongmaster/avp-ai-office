@@ -514,3 +514,27 @@
   font-weight:550;
   letter-spacing:.65px;
 }
+
+/* Local Agent task intake and priority queue (runtime execution remains disconnected). */
+.task-routing-row{display:grid;grid-template-columns:1.5fr 1fr;gap:8px;margin-top:8px}
+.task-routing-row label{display:flex;flex-direction:column;gap:5px;color:#8eb6bc;font-size:8px;font-weight:800;letter-spacing:.7px}
+.task-routing-row select{width:100%;min-width:0;padding:9px;border:1px solid #34495a;border-radius:6px;background:#0a1a29;color:#e4f2ef;font:10px Inter,"Segoe UI",sans-serif}
+.task-runtime-note,.task-notice{display:block;margin-top:8px;font-size:8px;line-height:1.5;color:#91a9b4}
+.task-notice{color:#a2edcf}
+.boss-task-list{display:flex;flex-direction:column;gap:6px}
+.boss-task-list article{display:grid;grid-template-columns:minmax(0,1fr) 28px 28px;gap:6px;align-items:center;padding:8px;border:1px solid #34465a;border-radius:7px;background:#0b1a28}
+.boss-task-copy{min-width:0}
+.boss-task-copy b,.boss-task-copy small{display:block}
+.boss-task-copy b{font-size:9px;line-height:1.4;color:#dbe9f1;overflow-wrap:anywhere}
+.boss-task-copy small{margin-top:4px;font-size:7px;color:#86a6b0}
+.boss-task-list button,.task-queue-row button{width:26px;height:26px;border:1px solid #456176;border-radius:6px;background:#12283a;color:#c5e9e2;font-size:14px;cursor:pointer}
+.boss-task-list button:disabled,.task-queue-row button:disabled{opacity:.35;cursor:not-allowed}
+.task-queue-admin{display:flex;flex-direction:column;gap:7px}
+.task-queue-admin-head{display:flex;justify-content:space-between;padding:8px 10px;border:1px solid #6ecdc02a;border-radius:8px;background:#102b38a8;color:#d9f5ee;font-size:8px}
+.task-queue-admin-head span{color:#76d8c2;letter-spacing:.8px}
+.task-queue-row{display:grid;grid-template-columns:minmax(0,1fr) 28px 28px;gap:6px;align-items:center;padding:8px;border:1px solid #7bc9bd20;border-radius:8px;background:#0d2633a8}
+.task-queue-row>div{min-width:0}
+.task-queue-row b,.task-queue-row small{display:block;overflow-wrap:anywhere}
+.task-queue-row b{font-size:9px;line-height:1.4;color:#d8eee8}
+.task-queue-row small{font-size:7px;color:#86a4a8;margin-top:4px}
+@media(max-width:600px){.task-routing-row{grid-template-columns:1fr}.boss-task-list article{grid-template-columns:minmax(0,1fr) 26px 26px}}
