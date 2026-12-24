@@ -115,6 +115,9 @@ pub struct Task {
     /// Owner-selected runtime preference. Old SQLite task payloads default to Auto.
     #[serde(default)]
     pub runtime_preference: RuntimePreference,
+    /// Latest Worker output awaiting Owner review.
+    #[serde(default)]
+    pub execution_output: Option<String>,
     pub created_order: u64,
     /// Monotonic optimistic-concurrency revision assigned by the repository.
     pub revision: u64,
@@ -212,6 +215,7 @@ impl Task {
             routing_reason: None,
             priority,
             runtime_preference: RuntimePreference::Auto,
+            execution_output: None,
             created_order,
             revision: 0,
             requires_gui,

@@ -116,6 +116,99 @@ pub fn test_connection() -> Result<ConnectionTest, String> {
     })
 }
 
+/// Executes one text-only Agent turn through the Responses API.
+/// No tools are enabled here: this adapter cannot publish, send messages, or change files.
+pub fn execute_task(agent_id: &str, task_description: &str) -> Result<String, String> {
+    const RESPONSES_ENDPOINT: &str = "https://api.openai.com/v1/responses";
+    const MODEL: &str = "gpt-6.3-astra";
+    const EXECUTION_TIMEOUT: Duration = Duration::from_secs(120);
+
+    if task_description.trim().is_empty() || task_description.chars().count() > 20_000 {
+        return Err("Nội dung Task không hợp lệ hoặc vượt quá 20000 ký tự.".to_owned());
+    }
+    let role = match agent_id {
+        "executive" => "Executive & Planning",
+        "research-data" => "Research & Data",
+        "research" => "Quality Assurance",
+        "content" => "Content & Education",
+        "media" => "Media Production",
+        "customer" => "Client & Projects",
+        "technology" => "Web & Technology",
+        "social" => "Social & Communications",
+        _ => return Err("Agent ID không được phép sử dụng OpenAI Runtime.".to_owned()),
+    };
+    let api_key = credential_store::read_api_key()?
+        .ok_or_else(|| "Chưa cấu hình OpenAI API Key trên PC2.".to_owned())?;
+
+    let instructions = format!(
+        "You are the {role} Agent in AVP AI OFFICE. Work only within this Agent's role.          Produce a useful, structured result for the Owner. Be precise, state assumptions,          distinguish verified facts from proposals, and list any missing inputs.          You do not have tools in this execution mode. Do not claim to have edited files,          accessed external systems, sent messages, or completed actions outside this response.          Sensitive actions must be proposed for Owner approval, never claimed as executed."
+    );
+    let input = format!("Task ID: AVP Agent Work\nTask: {task_description}");
+    let body = serde_json::json!({
+        "model": MODEL,
+        "instructions": instructions,
+        "input": input,
+        "store": false
+    });
+    let body = serde_json::to_string(&body)
+        .map_err(|error| format!("Không tạo được request OpenAI: {error}"))?;
+
+    let config = ureq::Agent::config_builder()
+        .timeout_global(Some(EXECUTION_TIMEOUT))
+        .build();
+    let agent: ureq::Agent = config.into();
+    let mut response = agent
+        .post(RESPONSES_ENDPOINT)
+        .header("Authorization", format!("Bearer {api_key}"))
+        .header("Content-Type", "application/json")
+        .send(body)
+        .map_err(map_http_error)?;
+    let response_body = response
+        .body_mut()
+        .read_to_string()
+        .map_err(|error| format!("Không đọc được kết quả Responses API: {error}"))?;
+    let payload: Value = serde_json::from_str(&response_body)
+        .map_err(|_| "OpenAI trả về kết quả không đúng JSON.".to_owned())?;
+    extract_response_text(&payload)
+}
+
+fn extract_response_text(payload: &Value) -> Result<String, String> {
+    if let Some(text) = payload.get("output_text").and_then(Value::as_str) {
+        let trimmed = text.trim();
+        if !trimmed.is_empty() {
+            return Ok(trimmed.chars().take(100_000).collect());
+        }
+    }
+
+    let output = payload
+        .get("output")
+        .and_then(Value::as_array)
+        .ok_or_else(|| "Responses API không trả về output.".to_owned())?;
+    let mut chunks = Vec::new();
+    for item in output {
+        if item.get("type").and_then(Value::as_str) != Some("message") {
+            continue;
+        }
+        let Some(content) = item.get("content").and_then(Value::as_array) else {
+            continue;
+        };
+        for part in content {
+            if part.get("type").and_then(Value::as_str) == Some("output_text") {
+                if let Some(text) = part.get("text").and_then(Value::as_str) {
+                    if !text.trim().is_empty() {
+                        chunks.push(text.trim());
+                    }
+                }
+            }
+        }
+    }
+    let joined = chunks.join("\n\n");
+    if joined.is_empty() {
+        return Err("Responses API hoàn tất nhưng không có nội dung văn bản cho Owner.".to_owned());
+    }
+    Ok(joined.chars().take(100_000).collect())
+}
+
 fn mask_key(api_key: &str) -> String {
     let suffix = api_key
         .chars()

@@ -494,11 +494,26 @@ impl<R: TaskRepository> TaskService<R> {
     }
 
     pub fn mark_execution_succeeded(&self, task_id: &str) -> Result<Task, TaskServiceError> {
-        self.finish_attempt(task_id, true, None)
+        self.finish_attempt(task_id, true, None, None)
+    }
+
+    /// Marks the attempt successful and persists its bounded textual result for Owner review.
+    pub fn mark_execution_succeeded_with_output(
+        &self,
+        task_id: &str,
+        output: impl Into<String>,
+    ) -> Result<Task, TaskServiceError> {
+        let output = output.into();
+        if output.trim().is_empty() || output.chars().count() > 100_000 {
+            return Err(TaskServiceError::Repository(TaskRepositoryError::Storage(
+                "execution output must contain 1 to 100000 characters".to_owned(),
+            )));
+        }
+        self.finish_attempt(task_id, true, None, Some(output))
     }
 
     pub fn mark_execution_failed(&self, task_id: &str) -> Result<Task, TaskServiceError> {
-        self.finish_attempt(task_id, false, None)
+        self.finish_attempt(task_id, false, None, None)
     }
 
     pub fn mark_execution_failed_with_error(
@@ -512,7 +527,7 @@ impl<R: TaskRepository> TaskService<R> {
                 "execution error detail must contain 1 to 8000 characters".to_owned(),
             )));
         }
-        self.finish_attempt(task_id, false, Some(error_message))
+        self.finish_attempt(task_id, false, Some(error_message), None)
     }
 
     fn finish_attempt(
@@ -520,6 +535,7 @@ impl<R: TaskRepository> TaskService<R> {
         task_id: &str,
         succeeded: bool,
         error_message: Option<String>,
+        execution_output: Option<String>,
     ) -> Result<Task, TaskServiceError> {
         self.repository.transaction(|transaction| {
             let mut task = transaction
@@ -535,6 +551,9 @@ impl<R: TaskRepository> TaskService<R> {
 
             let event_kind = if succeeded {
                 task.mark_execution_succeeded()?;
+                if let Some(output) = execution_output {
+                    task.execution_output = Some(output);
+                }
                 TaskEventKind::ExecutionSucceeded { attempt_id }
             } else {
                 task.mark_execution_failed()?;
