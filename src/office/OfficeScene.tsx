@@ -80,7 +80,7 @@ function Robot({ position, color, label, ceo = false, selected = false, onClick,
       </mesh>
       <mesh position={[.11,-.285,.035]}>
         <RoundedBox args={[.19,.09,.29]} radius={.035} smoothness={4}/>
-        <meshStandardMaterial color="#263d48" metalness={.58} roughness={.28}/>
+        <meshStandardMaterial color={body} metalness={.58} roughness={.28}/>
       </mesh>
       <mesh position={[0, 0.18, 0]} castShadow>
         <cylinderGeometry args={[0.24, 0.29, 0.46, 20]} />
@@ -101,23 +101,19 @@ function Robot({ position, color, label, ceo = false, selected = false, onClick,
         <mesh><sphereGeometry args={[0.125, 20, 16]} /><meshBasicMaterial color={color} transparent opacity={0.08} toneMapped={false} depthWrite={false} /></mesh>
       </group>
       <group ref={head} position={[0, 0.49, 0]}>
-        {/* Wraparound black optical visor: visible from either camera-facing side. */}
-        {[0, Math.PI].map((side) => (
-          <group key={side} rotation={[0, side, 0]}>
-            <mesh position={[0, -0.025, 0.326]}>
-              <RoundedBox args={[0.43, 0.205, 0.055]} radius={0.082} smoothness={6} />
-              <meshPhysicalMaterial color="#000000" metalness={0.72} roughness={0.16} clearcoat={1} clearcoatRoughness={0.08} />
-            </mesh>
-            <mesh position={[-0.082, -0.02, 0.359]}>
-              <sphereGeometry args={[0.032, 20, 16]} />
-              <meshBasicMaterial color={color} toneMapped={false} />
-            </mesh>
-            <mesh position={[0.082, -0.02, 0.359]}>
-              <sphereGeometry args={[0.032, 20, 16]} />
-              <meshBasicMaterial color={color} toneMapped={false} />
-            </mesh>
-          </group>
-        ))}
+        {/* Single front-facing black optical visor. Never mirror it onto the back of the head. */}
+        <mesh position={[0, -0.025, 0.326]}>
+          <RoundedBox args={[0.43, 0.205, 0.055]} radius={0.082} smoothness={6} />
+          <meshPhysicalMaterial color="#000000" metalness={0.72} roughness={0.16} clearcoat={1} clearcoatRoughness={0.08} />
+        </mesh>
+        <mesh position={[-0.082, -0.02, 0.359]}>
+          <sphereGeometry args={[0.032, 20, 16]} />
+          <meshBasicMaterial color={color} toneMapped={false} />
+        </mesh>
+        <mesh position={[0.082, -0.02, 0.359]}>
+          <sphereGeometry args={[0.032, 20, 16]} />
+          <meshBasicMaterial color={color} toneMapped={false} />
+        </mesh>
         <mesh position={[0, 0.29, 0]}><cylinderGeometry args={[0.025, 0.035, 0.18, 12]} /><meshStandardMaterial color="#ccd8d2" metalness={0.32} /></mesh>
         <mesh position={[0, 0.39, 0]}><sphereGeometry args={[0.055, 20, 14]} /><meshBasicMaterial color={color} /></mesh>
       </group>
