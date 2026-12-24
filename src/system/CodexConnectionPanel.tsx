@@ -14,6 +14,7 @@ export default function CodexConnectionPanel() {
   const [status, setStatus] = useState<CodexStatus | null>(null);
   const [checking, setChecking] = useState(false);
   const [error, setError] = useState("");
+  const [opening, setOpening] = useState(false);
 
   const refresh = useCallback(async () => {
     if (!desktop) return;
@@ -27,6 +28,19 @@ export default function CodexConnectionPanel() {
       setChecking(false);
     }
   }, [desktop]);
+
+  const openWorkspace = async () => {
+    if (!desktop || opening) return;
+    setOpening(true);
+    setError("");
+    try {
+      await invoke("open_codex_workspace");
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : String(reason));
+    } finally {
+      setOpening(false);
+    }
+  };
 
   useEffect(() => {
     void refresh();
@@ -50,6 +64,10 @@ export default function CodexConnectionPanel() {
             <span><b>Phiên bản</b><strong>{status.version ?? "—"}</strong></span>
           </div>
           <p><b>Workspace giới hạn:</b> {status.workspacePath}</p>
+          <div className="codex-connection-actions">
+            <button type="button" disabled={!desktop || opening} onClick={() => void openWorkspace()}>{opening ? "ĐANG MỞ…" : "MỞ WORKSPACE"}</button>
+          </div>
+          <p>Đặt hoặc clone repository vào thư mục này để Agent Technology làm việc. Bản đầu chưa được cấp quyền tự truy cập thư mục tuỳ ý của Windows.</p>
           {status.error && <p className="codex-connection-warning">{status.error}</p>}
           <p className="codex-connection-note">Codex chỉ được gọi cho Agent Web & Technology; chạy bằng codex exec trong sandbox workspace-write. Các task không được phép truy cập thư mục khác hoặc chạy GUI qua adapter này.</p>
         </>
