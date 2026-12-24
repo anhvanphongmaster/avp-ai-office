@@ -46,6 +46,9 @@ pub enum TaskEventKind {
         #[serde(default)]
         error_message: Option<String>,
     },
+    ExecutionRetryRequested {
+        previous_attempt_id: String,
+    },
     OwnerDecisionApplied {
         decision: OwnerDecision,
     },
@@ -658,6 +661,30 @@ impl<R: TaskRepository> TaskService<R> {
                 transaction,
                 &task,
                 TaskEventKind::OwnerDecisionApplied { decision },
+            )?;
+            Ok(task)
+        })
+    }
+
+    /// Records an Owner-approved retry of a failed task. Prior attempts are retained.
+    pub fn retry_failed_task(&self, task_id: &str) -> Result<Task, TaskServiceError> {
+        self.repository.transaction(|transaction| {
+            let mut task = transaction
+                .find_task(task_id)
+                .map_err(TaskServiceError::Repository)?
+                .ok_or_else(|| TaskServiceError::TaskNotFound(task_id.to_owned()))?;
+            let previous_attempt_id = task
+                .latest_attempt()
+                .map(|attempt| attempt.id.clone())
+                .ok_or(TaskServiceError::Domain(TaskDomainError::MissingExecutionAttempt))?;
+            task.retry_failed()?;
+            let task = persist_updated_task(transaction, task)?;
+            append_event(
+                transaction,
+                &task,
+                TaskEventKind::ExecutionRetryRequested {
+                    previous_attempt_id,
+                },
             )?;
             Ok(task)
         })
@@ -1503,3 +1530,62 @@ mod interrupted_attempt_recovery_tests {
         assert!(service.list_tasks().unwrap().is_empty());
     }
 }
+
+#[cfg(test)]
+mod failed_task_retry_tests {
+    use crate::tasks::{
+        domain::{RuntimeKind, RuntimePreference, TaskPriority, TaskStatus},
+        service::{TaskEventKind, TaskService},
+        sqlite::SqliteTaskRepository,
+    };
+
+    #[test]
+    fn owner_can_explicitly_retry_failed_openai_attempt_without_losing_history() {
+        let service = TaskService::new(SqliteTaskRepository::open_in_memory().unwrap());
+        service
+            .create_task_with_runtime(
+                "retry-task",
+                "Prepare an inspection report",
+                "research",
+                TaskPriority::Normal,
+                false,
+                RuntimePreference::OpenAiApi,
+            )
+            .unwrap();
+        service
+            .start_attempt("retry-task", "retry-attempt-1", RuntimeKind::OpenAiApi)
+            .unwrap();
+        service
+            .mark_execution_failed_with_error("retry-task", "API key is not configured.")
+            .unwrap();
+
+        let queued = service.retry_failed_task("retry-task").unwrap();
+        assert_eq!(queued.status, TaskStatus::Queued);
+        assert_eq!(queued.attempts.len(), 1);
+        assert_eq!(service.list_execution_candidates().unwrap().len(), 1);
+
+        let events = service.list_events("retry-task").unwrap();
+        assert!(matches!(
+            &events.last().unwrap().kind,
+            TaskEventKind::ExecutionRetryRequested { previous_attempt_id }
+                if previous_attempt_id == "retry-attempt-1"
+        ));
+    }
+
+    #[test]
+    fn owner_cannot_retry_a_task_that_is_not_failed() {
+        let service = TaskService::new(SqliteTaskRepository::open_in_memory().unwrap());
+        service
+            .create_task_with_runtime(
+                "retry-not-failed",
+                "Prepare an inspection report",
+                "research",
+                TaskPriority::Normal,
+                false,
+                RuntimePreference::OpenAiApi,
+            )
+            .unwrap();
+        assert!(service.retry_failed_task("retry-not-failed").is_err());
+    }
+}
+
