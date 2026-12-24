@@ -19,7 +19,7 @@ mod permissions;
 mod tasks;
 
 use tasks::{
-    domain::{OwnerDecision, RuntimePreference, Task, TaskPriority},
+    domain::{AgentPlan, OwnerDecision, RuntimePreference, Task, TaskPriority},
     service::{TaskEvent, TaskService},
     sqlite::SqliteTaskRepository,
 };
@@ -269,6 +269,68 @@ fn list_task_events(
 }
 
 #[tauri::command]
+async fn create_ceo_plan(
+    description: String,
+    priority: TaskPriority,
+    runtime_preference: Option<RuntimePreference>,
+    service: State<'_, Arc<TaskService<SqliteTaskRepository>>>,
+) -> Result<Task, String> {
+    let planner_input = description.clone();
+    let plan = tauri::async_runtime::spawn_blocking(move || {
+        openai::plan_owner_request(&planner_input)
+    })
+    .await
+    .map_err(|error| format!("Không khởi chạy được CEO AI Planner: {error}"))??;
+
+    service
+        .create_ceo_plan_task(
+            new_task_id(),
+            description,
+            plan,
+            priority,
+            runtime_preference.unwrap_or(RuntimePreference::OpenAiApi),
+            new_plan_attempt_id(),
+        )
+        .map_err(|error| error.to_string())
+}
+
+#[tauri::command]
+fn approve_ceo_plan(
+    task_id: String,
+    service: State<'_, Arc<TaskService<SqliteTaskRepository>>>,
+) -> Result<Vec<Task>, String> {
+    let plan_task = service
+        .list_tasks()
+        .map_err(|error| error.to_string())?
+        .into_iter()
+        .find(|task| task.id == task_id)
+        .ok_or_else(|| format!("Không tìm thấy kế hoạch {task_id}"))?;
+    let plan_json = plan_task
+        .execution_output
+        .as_deref()
+        .ok_or_else(|| "Bản ghi CEO không có nội dung kế hoạch.".to_owned())?;
+    let plan: AgentPlan = serde_json::from_str(plan_json)
+        .map_err(|error| format!("Không đọc được kế hoạch CEO: {error}"))?;
+    let task_ids = (0..plan.tasks.len()).map(|_| new_task_id()).collect();
+
+    service
+        .approve_ceo_plan(&task_id, task_ids)
+        .map_err(|error| error.to_string())
+}
+
+static PLAN_ATTEMPT_ID_COUNTER: std::sync::atomic::AtomicU64 =
+    std::sync::atomic::AtomicU64::new(1);
+
+fn new_plan_attempt_id() -> String {
+    let timestamp = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_micros();
+    let counter = PLAN_ATTEMPT_ID_COUNTER.fetch_add(1, Ordering::Relaxed);
+    format!("plan-{timestamp}-{counter}")
+}
+
+#[tauri::command]
 fn create_task(
     description: String,
     priority: TaskPriority,
@@ -437,6 +499,8 @@ pub fn run() {
             get_runtime_snapshot,
             list_tasks,
             list_task_events,
+            create_ceo_plan,
+            approve_ceo_plan,
             create_task,
             simulate_task_execution,
             assign_queued_task,
