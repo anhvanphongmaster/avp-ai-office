@@ -46,31 +46,27 @@ Giao diện phải phản ánh trạng thái có thẩm quyền từ Core. Khôn
 - Tài liệu thiết kế vòng đời desktop và giao thức Worker/Named Pipe.
 
 ### Đã có mã trong nhánh feature/operational-core-first-slice-20261224 — chưa đồng nghĩa đã chạy thật trên PC2
-- Native Core health command qua Tauri IPC. Kiểm tra xác nhận đường gọi UI → Tauri Core có phản hồi.
-- Mục Kết nối hệ thống trong Menu quản trị; hiển thị rõ mức sẵn sàng / triển khai một phần / chưa triển khai.
-- UI thao tác: sửa click CEO → Boss composer; mở lại detail panel Agent phòng ban; thêm nút đóng rõ ràng cho Agent/CEO, admin dialog và workstation; Escape đóng theo thứ tự lớp; bỏ route ReportsWorkspace không có đường điều hướng; bỏ nút kết nối bị ẩn và disabled; khóa các tab báo cáo chỉ đổi màu nhưng không có dữ liệu.
-- WorkerSupervisor state machine: generation, trạng thái khởi động/chờ handshake/ready/degraded/stopping/stopped, đối chiếu PID và session ID ở lớp state machine, heartbeat timeout, restart cap và dispatch gate.
+- Native Core health command qua Tauri IPC và màn hình Kết nối hệ thống; trạng thái phản ánh đúng phần đã triển khai, phần một phần và phần chưa cấu hình.
+- UI thao tác: sửa click CEO → Boss composer; khôi phục detail panel Agent phòng ban; nút đóng Agent/CEO, admin dialog và workstation; Escape đóng theo thứ tự lớp; loại bỏ một số route/nút không có hành vi thật và khóa các tab báo cáo chưa có dữ liệu.
+- WorkerSupervisor state machine: generation, trạng thái khởi động/chờ handshake/ready/degraded/stopping/stopped, kiểm tra PID/session được Core cung cấp, heartbeat timeout, giới hạn restart và dispatch gate.
 - Worker protocol framing: 4-byte little-endian length, giới hạn 1 MiB, kiểm tra frame rỗng/quá cỡ/truncated.
 - JSON envelope: protocol version, đúng sáu trường, message kind allowlist, identifier, payload object và sequence guard.
-- Task domain: 9 Agent IDs hợp lệ, giới hạn 5 active tasks, priority/FIFO, GUI lease, runtime cố định cho mỗi attempt, state transitions và Owner review.
+- Handshake protocol state machine: HELLO → challenge → challenge echo → READY; các hàm xác thực bắt buộc nhận PID do hệ điều hành quan sát từ pipe, thay vì chỉ tin PID trong JSON.
+- Task domain: 9 Agent IDs hợp lệ, giới hạn 5 active tasks, priority/FIFO, GUI lease, runtime cố định cho mỗi attempt, state transitions, Owner review và lưu nhiều execution attempt khi Owner yêu cầu sửa.
+- Permission policy engine phía Rust Core: quyết định allow theo role, yêu cầu Owner approval cho nhóm hành động nhạy cảm và từ chối tự nâng quyền/sửa Root Policy/tự duyệt.
 
-Các mục trên là source-code implementation. Chỉ đánh dấu đạt khi đúng HEAD có frontend build, Rust format, Tauri cargo check và toàn bộ unit tests thành công. Chưa có kiểm tra thao tác trực quan trên PC2.
+Các mục trên là source-code implementation, chưa phải luồng end-to-end. Handshake state machine chưa được nối với Windows Named Pipe; challenge echo không phải bằng chứng sở hữu khóa mật mã. Xác thực tiến trình thực tế vẫn cần ACL, PID hai chiều, nguồn nonce/session an toàn và transport đã kiểm thử. Policy engine chưa được nối vào Tool Gateway/Worker nên chưa phải enforcement runtime.
 
 ### Chưa được triển khai / chưa được phép tuyên bố hoạt động
 - Worker executable riêng; Core spawn/kill/wait process thực tế.
-- Windows Named Pipe server/client; ACL giới hạn Current User + SYSTEM; xác thực client/server PID hai chiều; challenge/nonce handshake thực; transport nối framing/envelope vào pipe.
-- Heartbeat truyền qua pipe và process supervision thực tế; Worker chưa thể nhận task.
-- Task repository / Task Service bền vững, ID được cấp và lưu, queue transaction, event history, restart recovery.
+- Windows Named Pipe server/client, ACL giới hạn Current User + SYSTEM, xác thực PID qua API Win32 và kết nối framing/envelope/handshake vào transport.
+- Sinh session ID/nonce bằng Windows CSPRNG, heartbeat hai chiều qua pipe, Worker supervision thực tế và kiểm thử giả mạo/crash/disconnect.
+- Task Repository/Task Service bền vững, cấp ID, queue transaction, event history, restart recovery và liên kết giao diện CEO.
 - Database, schema, migration và backup/restore implementation. Công nghệ database cụ thể (SQLite hay PostgreSQL) chưa được Owner chốt.
-- Permission Manager enforcement, Tool Gateway, sandbox và Owner approval flow.
-- Codex Local Adapter và OpenAI API Adapter; chưa có probe, auth hoặc gọi runtime.
+- Owner approval workflow, approval ticket một lần, Tool Gateway, sandbox và enforcement thực tế của Permission Manager.
+- Codex Local Adapter và OpenAI API Adapter; chưa có probe, xác thực hoặc gọi runtime.
 - Task Router dispatch, đào tạo Agent, memory, skills, workflow execution và báo cáo từ dữ liệu thực.
-- End-to-end UI connection với các dịch vụ vận hành nêu trên.
-- Database, schema, migration và backup/restore implementation.
-- Permission Manager enforcement, Tool Gateway, sandbox và Owner approval flow.
-- Codex Local Adapter và OpenAI API Adapter.
-- Đào tạo Agent, memory, skills, workflow execution và báo cáo từ dữ liệu thực.
-- Kết nối giao diện với các dịch vụ vận hành nêu trên.
+- Kiểm thử thao tác trực quan trên Windows PC2 và kiểm thử end-to-end trên máy đích.
 
 Phiên bản web trên GitHub Pages không có quyền điều khiển PC2 và không được phép giả lập kết nối với desktop Core.
 
