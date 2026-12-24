@@ -788,6 +788,56 @@
 
 /* Signed desktop update control */
 .desktop-update-control{pointer-events:auto;display:flex;align-items:center;margin-left:auto}
+
+/* Updater is pinned at the bottom of the administration rail so it remains discoverable. */
+.admin-sidebar-rail > .desktop-update-control--sidebar{
+  position:sticky;
+  bottom:0;
+  z-index:2;
+  display:block;
+  width:100%;
+  margin-top:auto;
+  padding-top:7px;
+  background:linear-gradient(180deg,transparent,#081923 18%);
+}
+.admin-sidebar-rail .desktop-update-button{
+  position:relative;
+  width:100%;
+  min-height:58px;
+  padding:6px 2px;
+  display:flex;
+  flex-direction:column;
+  justify-content:center;
+  align-items:center;
+  gap:2px;
+  border-radius:9px;
+  white-space:normal;
+  font-size:7px;
+  letter-spacing:.35px;
+}
+.admin-sidebar-rail .desktop-update-icon{
+  display:block;
+  font-size:19px;
+  line-height:1;
+  color:#8debd2;
+}
+.admin-sidebar-rail .desktop-update-button .desktop-update-dot{
+  width:6px;
+  height:6px;
+  position:absolute;
+  top:7px;
+  right:9px;
+}
+.admin-sidebar-rail .desktop-update-label{
+  display:block;
+  max-width:100%;
+  text-align:center;
+  line-height:1.25;
+  overflow-wrap:anywhere;
+}
+.admin-sidebar-rail .desktop-update-button.has-update .desktop-update-icon{color:#ff6377}
+.admin-sidebar-rail .desktop-update-button.has-error .desktop-update-icon{color:#e8bc76}
+
 .desktop-update-button{display:inline-flex;align-items:center;gap:8px;min-height:34px;padding:0 12px;border:1px solid #6d948a55;border-radius:20px;background:#07191dd9;color:#b8d1c9;font-size:9px;font-weight:800;letter-spacing:.65px;cursor:pointer;transition:border-color .18s,background .18s,color .18s}
 .desktop-update-button:disabled{opacity:.65;cursor:wait}
 .desktop-update-button .desktop-update-dot{width:7px;height:7px;flex:0 0 7px;border-radius:50%;background:#7f9d92;box-shadow:none}
