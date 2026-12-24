@@ -47,12 +47,6 @@ export function buildAgentRoute(
   return points;
 }
 
-export function chooseWorkRoom(homeRoomId: RoomId, tripNumber: number): RoomId {
-  const homeIndex = departments.findIndex((room) => room.id === homeRoomId);
-  const offset = 1 + (tripNumber % (departments.length - 1));
-  return departments[(homeIndex + offset) % departments.length].id;
-}
-
 export function getAgentModeLabel(mode: AgentMode): string {
   switch (mode) {
     case "STATIONED": return "TRỰC BUỒNG LÁI";
