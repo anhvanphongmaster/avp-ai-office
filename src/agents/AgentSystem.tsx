@@ -3,7 +3,7 @@ import { Html, RoundedBox } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { AGENT_DEFINITIONS, departments, type AgentDefinition, type AreaId } from "./agentCatalog";
-import { buildAgentRoute, chooseWorkRoom, getAgentModeLabel, type AgentLocation, type AgentMode, type Point3 } from "./agentSimulation";
+import { buildAgentRoute, getAgentModeLabel, type AgentLocation, type AgentMode, type Point3 } from "./agentSimulation";
 
 type AgentSystemProps = {
   selected: AreaId;
@@ -44,7 +44,6 @@ function AgentActor({
   const destinationRoom = useRef<AgentLocation>(definition.roomId ?? "research");
   const route = useRef<THREE.Vector3[]>([]);
   const routeIndex = useRef(0);
-  const tripNumber = useRef(0);
   const returningHome = useRef(false);
   const breakAtLounge = useRef(false);
   const timer = useRef(definition.kind === "department" ? 1.5 + index * 0.55 : 0);
@@ -70,10 +69,9 @@ function AgentActor({
 
   const startWorkTrip = () => {
     if (!definition.roomId) return;
-    const targetId = chooseWorkRoom(definition.roomId, tripNumber.current);
-    const targetRoom = departments.find((room) => room.id === targetId);
+    const candidates = departments.filter((room) => room.id !== definition.roomId);
+    const targetRoom = candidates[Math.floor(random.current() * candidates.length)];
     if (!targetRoom) return;
-    tripNumber.current += 1;
     const lateral = (random.current() - 0.5) * 0.72;
     const depth = targetRoom.side === "north" ? 0.72 : -0.72;
     startRoute(targetId, [targetRoom.position[0] + lateral, 0.48, targetRoom.position[2] + depth], false);
