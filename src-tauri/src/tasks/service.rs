@@ -619,10 +619,22 @@ mod tests {
     fn changing_queued_task_priority_updates_queue_order_and_event_history() {
         let service = service();
         service
-            .create_task("normal-1", "Normal 1", "content", TaskPriority::Normal, false)
+            .create_task(
+                "normal-1",
+                "Normal 1",
+                "content",
+                TaskPriority::Normal,
+                false,
+            )
             .unwrap();
         service
-            .create_task("normal-2", "Normal 2", "content", TaskPriority::Normal, false)
+            .create_task(
+                "normal-2",
+                "Normal 2",
+                "content",
+                TaskPriority::Normal,
+                false,
+            )
             .unwrap();
 
         let reprioritized = service
@@ -664,10 +676,12 @@ mod tests {
 
         assert_eq!(
             service.change_priority("task-1", TaskPriority::High),
-            Err(TaskServiceError::Domain(TaskDomainError::InvalidTransition {
-                current: TaskStatus::Running,
-                action: "change task priority"
-            }))
+            Err(TaskServiceError::Domain(
+                TaskDomainError::InvalidTransition {
+                    current: TaskStatus::Running,
+                    action: "change task priority"
+                }
+            ))
         );
 
         let task = service.list_tasks().unwrap().remove(0);
