@@ -1,3 +1,14 @@
+## Cockpit leadership agents + six specialist role alignment — 2026-12-24
+- Active branch: `feature/cockpit-leadership-six-specialists`.
+- Latest implementation commit: `fbf75239809674bd19344d8bc07c27c5f1002086`.
+- Added three interactive cockpit Robot agents at the existing pilot stations: left Executive & Planning, centre CEO, right Research & Data. Their clicks open the corresponding workstation views.
+- Renamed the six existing specialist identities without changing their stable room IDs, physical room positions or movement contracts: Content & Education; Media Production; Social & Communications; Web & Technology; Client & Projects; Quality Assurance.
+- Updated the Boss role-selection prompt, role briefs, admin roster/counts, workflow labels and cockpit workstation headings.
+- Immutable checkpoint: `docs/checkpoints/2026-12-24-cockpit-leadership-six-specialists.md`.
+- Exact final-head CI is pending. Do not claim build success until a run for the checkpoint HEAD succeeds.
+- No merge to main, no Pages deployment, and no production changes. Cockpit agents are UI/role representations, not independently verified AI runtimes. Existing demo workstation data remains demo data.
+- Rollback: revert the implementation commits listed in the immutable checkpoint. Previous validated base: `ce286d7945d4f868d4ca3856eef5c8ed24eec78b`.
+
 ## Web NORMAL stale pairing poll fix — exact-head CI PASS — 2026-12-23
 - Active branch: `feature/web-normal-chatgpt-runtime`.
 - Validated code commit: `d39d25c53cfed237d91105ba5f117d3e315c5ee2`.
