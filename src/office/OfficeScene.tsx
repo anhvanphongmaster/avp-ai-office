@@ -10,18 +10,18 @@ export type CleaningEvent = { cycleKey:number; agent:RoomId; type:"picked"|"zone
 export type NavigationEvent = { agent:RoomId; reason:string; from:[number,number,number]; to:[number,number,number] };
 
 export const departments = [
-  { id: "research" as const, title: "Quality Assurance", color: "#85aeb9", locked: false, position: [-6.6, 0, -5.15] as [number, number, number], side: "north" as const },
   { id: "content" as const, title: "Content & Education", color: "#62d9bc", locked: false, position: [0, 0, -5.15] as [number, number, number], side: "north" as const },
   { id: "media" as const, title: "Media Production", color: "#82a8ff", locked: false, position: [6.6, 0, -5.15] as [number, number, number], side: "north" as const },
-  { id: "customer" as const, title: "Client & Projects", color: "#c4a0f0", locked: false, position: [-6.6, 0, 5.15] as [number, number, number], side: "south" as const },
-  { id: "technology" as const, title: "Web & Technology", color: "#9a9db6", locked: false, position: [0, 0, 5.15] as [number, number, number], side: "south" as const },
   { id: "social" as const, title: "Social & Communications", color: "#f0b76f", locked: false, position: [6.6, 0, 5.15] as [number, number, number], side: "south" as const },
+  { id: "technology" as const, title: "Web & Technology", color: "#9a9db6", locked: false, position: [0, 0, 5.15] as [number, number, number], side: "south" as const },
+  { id: "customer" as const, title: "Client & Projects", color: "#c4a0f0", locked: false, position: [-6.6, 0, 5.15] as [number, number, number], side: "south" as const },
+  { id: "research" as const, title: "Quality Assurance", color: "#85aeb9", locked: false, position: [-6.6, 0, -5.15] as [number, number, number], side: "north" as const },
 ];
 
 const ROOM_W = 6.05;
 const ROOM_D = 4.1;
 const WALL_H = 1.42;
-const activeRobots: RoomId[] = ["research", "content", "media", "customer", "technology", "social"];
+const activeRobots: RoomId[] = ["content", "media", "social", "technology", "customer", "research"];
 
 function Robot({ position, color, label, ceo = false, selected = false, onClick, walking = false, facing = 0, working = false, cleaning = false, interactive = true, showLabel = true, warningCount = 0, gesture = null }: { position: [number, number, number]; color: string; label: string; ceo?: boolean; selected?: boolean; onClick?: () => void; walking?: boolean; facing?: number; working?: boolean; cleaning?: boolean; interactive?: boolean; showLabel?: boolean; warningCount?: number; gesture?: "handoff" | "receive" | null }) {
   const root = useRef<THREE.Group>(null);
