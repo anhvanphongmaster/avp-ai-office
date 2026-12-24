@@ -35,14 +35,24 @@ mod windows_runtime {
         message::{MessageEnvelope, PROTOCOL_VERSION},
         windows_pipe::{create_instance, current_process_id, PipeConnection},
     };
-    use crate::worker::supervisor::{WorkerSupervisor, MAX_RESTARTS};
+    use crate::{
+        tasks::{
+            domain::{RuntimeKind, RuntimePreference},
+            service::TaskService,
+            sqlite::SqliteTaskRepository,
+        },
+        worker::supervisor::{WorkerSupervisor, MAX_RESTARTS},
+    };
     use serde_json::{json, Value};
     use std::{
         ffi::{c_void, OsString},
         io,
         os::windows::io::{AsRawHandle, FromRawHandle, OwnedHandle, RawHandle},
         process::{Child, Command, ExitStatus, Stdio},
-        sync::atomic::{AtomicBool, Ordering},
+        sync::{
+            atomic::{AtomicBool, AtomicU64, Ordering},
+            Arc,
+        },
         thread,
         time::{Duration, Instant},
     };
@@ -52,7 +62,9 @@ mod windows_runtime {
     const HEARTBEAT_READ_TIMEOUT: Duration = Duration::from_secs(7);
     const SHUTDOWN_GRACE: Duration = Duration::from_secs(3);
     const HEARTBEAT_INTERVAL: Duration = Duration::from_secs(5);
+    const EXECUTION_RESPONSE_TIMEOUT: Duration = Duration::from_secs(130);
 
+    static ATTEMPT_ID_COUNTER: AtomicU64 = AtomicU64::new(1);
     static SHUTDOWN_REQUESTED: AtomicBool = AtomicBool::new(false);
     static SUPERVISOR_STARTED: AtomicBool = AtomicBool::new(false);
 
@@ -65,16 +77,20 @@ mod windows_runtime {
         SHUTDOWN_REQUESTED.store(true, Ordering::Release);
     }
 
-    pub fn start_core_worker_supervisor() {
+    pub fn start_core_worker_supervisor(
+        task_service: Arc<TaskService<SqliteTaskRepository>>,
+    ) {
         let _guard = supervisor_control_lock()
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner());
-        if let Err(error) = start_core_worker_supervisor_locked() {
+        if let Err(error) = start_core_worker_supervisor_locked(task_service) {
             eprintln!("AVP Worker supervisor could not start: {error}");
         }
     }
 
-    fn start_core_worker_supervisor_locked() -> Result<(), String> {
+    fn start_core_worker_supervisor_locked(
+        task_service: Arc<TaskService<SqliteTaskRepository>>,
+    ) -> Result<(), String> {
         if SUPERVISOR_STARTED
             .compare_exchange(false, true, Ordering::AcqRel, Ordering::Acquire)
             .is_err()
@@ -87,7 +103,7 @@ mod windows_runtime {
 
         match thread::Builder::new()
             .name("avp-worker-supervisor".to_owned())
-            .spawn(core_supervisor_loop)
+            .spawn(move || core_supervisor_loop(task_service))
         {
             Ok(handle) => {
                 let mut slot = supervisor_thread_cell()
@@ -137,19 +153,21 @@ mod windows_runtime {
     /// Restarts only the Worker control process. Task dispatch remains closed.
     /// Returns when a new supervisor thread has started, not when its heartbeat
     /// becomes Ready; the UI must continue reading the native health command.
-    pub fn restart_core_worker_supervisor() -> Result<(), String> {
+    pub fn restart_core_worker_supervisor(
+        task_service: Arc<TaskService<SqliteTaskRepository>>,
+    ) -> Result<(), String> {
         let _guard = supervisor_control_lock()
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner());
         stop_core_worker_supervisor_locked();
-        start_core_worker_supervisor_locked()
+        start_core_worker_supervisor_locked(task_service)
     }
 
     pub fn run_worker_process(args: &[OsString]) -> i32 {
         crate::worker::process::run_worker_process(args)
     }
 
-    fn core_supervisor_loop() {
+    fn core_supervisor_loop(task_service: Arc<TaskService<SqliteTaskRepository>>) {
         let mut supervisor = WorkerSupervisor::default();
 
         loop {
@@ -167,12 +185,15 @@ mod windows_runtime {
                 }
             };
 
-            match run_worker_attempt(&mut supervisor, generation) {
+            match run_worker_attempt(&mut supervisor, generation, &task_service) {
                 Ok(()) => {
                     set_health("partial");
                     break;
                 }
                 Err(error) => {
+                    if let Err(recovery_error) = task_service.recover_interrupted_attempts() {
+                        eprintln!("AVP task recovery after Worker failure failed: {recovery_error}");
+                    }
                     let _ = supervisor.record_failure(generation, error.clone());
                     set_health("partial");
                     eprintln!("AVP Worker attempt failed: {error}");
@@ -197,6 +218,7 @@ mod windows_runtime {
     fn run_worker_attempt(
         supervisor: &mut WorkerSupervisor,
         generation: u64,
+        task_service: &TaskService<SqliteTaskRepository>,
     ) -> Result<(), String> {
         // Create the pipe and its security descriptor before launching the
         // child, so an unrelated local process cannot win the connection race.
@@ -359,12 +381,199 @@ mod windows_runtime {
             // heartbeat against the process ID, session, and ping sequence.
             set_health("ready");
 
+            // OpenAI is dispatched only when explicitly selected on the Task.
+            // Auto and Codex Local are never silently substituted.
+            if dispatch_next_openai_task(
+                task_service,
+                supervisor,
+                generation,
+                worker_pid,
+                &session_id,
+                &mut pipe,
+                &mut core_sequence,
+                &mut worker_sequence,
+            )? {
+                continue;
+            }
+
             // Keep heartbeat cadence without making application shutdown
             // wait for an uninterruptible sleep.
             let next_heartbeat = Instant::now() + HEARTBEAT_INTERVAL;
             while !SHUTDOWN_REQUESTED.load(Ordering::Acquire) && Instant::now() < next_heartbeat {
                 thread::sleep(Duration::from_millis(100));
             }
+        }
+    }
+
+    fn new_attempt_id() -> String {
+        let timestamp = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap_or_default()
+            .as_micros();
+        let counter = ATTEMPT_ID_COUNTER.fetch_add(1, Ordering::Relaxed);
+        format!("attempt-{timestamp}-{counter}")
+    }
+
+    /// Starts one explicitly selected OpenAI text-only attempt and waits for a
+    /// bounded, PID/session/sequence-validated Worker result.
+    fn dispatch_next_openai_task(
+        task_service: &TaskService<SqliteTaskRepository>,
+        supervisor: &mut WorkerSupervisor,
+        generation: u64,
+        worker_pid: u32,
+        session_id: &str,
+        pipe: &mut PipeConnection,
+        core_sequence: &mut u64,
+        worker_sequence: &mut u64,
+    ) -> Result<bool, String> {
+        let task = task_service
+            .list_execution_candidates()
+            .map_err(|error| error.to_string())?
+            .into_iter()
+            .find(|task| {
+                task.runtime_preference == RuntimePreference::OpenAiApi && !task.requires_gui
+            });
+
+        let Some(task) = task else {
+            return Ok(false);
+        };
+
+        let attempt_id = new_attempt_id();
+        let started = if task.status == crate::tasks::domain::TaskStatus::RevisionRequested {
+            task_service.start_revision_attempt(
+                &task.id,
+                attempt_id.clone(),
+                RuntimeKind::OpenAiApi,
+            )
+        } else {
+            task_service.start_attempt(&task.id, attempt_id.clone(), RuntimeKind::OpenAiApi)
+        }
+        .map_err(|error| error.to_string())?;
+
+        let request_sequence = *core_sequence;
+        let request = envelope(
+            session_id,
+            request_sequence,
+            "EXECUTE_ATTEMPT",
+            json!({
+                "task_id": started.id,
+                "attempt_id": attempt_id,
+                "runtime": "open_ai_api",
+                "agent_id": started.agent_id,
+                "description": started.description
+            }),
+        );
+        if let Err(error) = pipe.write_message(&request) {
+            let reason = format!("Could not send task to Worker: {error}");
+            let _ = task_service.mark_execution_failed_with_error(&started.id, &reason);
+            return Err(reason);
+        }
+        *core_sequence = core_sequence
+            .checked_add(1)
+            .ok_or_else(|| "Core protocol sequence exhausted".to_owned())?;
+
+        let response = match pipe.read_message_timeout_with_cancel(
+            EXECUTION_RESPONSE_TIMEOUT,
+            || SHUTDOWN_REQUESTED.load(Ordering::Acquire),
+        ) {
+            Ok(response) => response,
+            Err(error) => {
+                let reason = if SHUTDOWN_REQUESTED.load(Ordering::Acquire) {
+                    "Desktop shutdown interrupted the OpenAI task.".to_owned()
+                } else {
+                    format!("Worker did not return an execution result: {error}")
+                };
+                let _ = task_service.mark_execution_failed_with_error(&started.id, &reason);
+                return Err(reason);
+            }
+        };
+        pipe.verify_peer_process_id(worker_pid)
+            .map_err(|error| format!("revalidate Worker PID after task execution: {error}"))?;
+
+        let outcome = validate_attempt_result(
+            &response,
+            session_id,
+            *worker_sequence,
+            &started.id,
+            &attempt_id,
+        )?;
+        *worker_sequence = worker_sequence
+            .checked_add(1)
+            .ok_or_else(|| "Worker protocol sequence exhausted".to_owned())?;
+
+        match outcome {
+            Ok(output) => {
+                task_service
+                    .mark_execution_succeeded_with_output(&started.id, output)
+                    .map_err(|error| error.to_string())?;
+            }
+            Err(error_message) => {
+                task_service
+                    .mark_execution_failed_with_error(&started.id, error_message)
+                    .map_err(|error| error.to_string())?;
+            }
+        }
+
+        // A bounded model request can outlast the idle heartbeat lease. The
+        // authenticated result refreshes the lease before another dispatch.
+        supervisor
+            .record_heartbeat(generation, worker_pid, session_id, Instant::now())
+            .map_err(|error| error.to_string())?;
+        if !supervisor.can_dispatch_at(Instant::now()) {
+            return Err("Worker dispatch lease was not restored after task execution".to_owned());
+        }
+
+        Ok(true)
+    }
+
+    fn validate_attempt_result(
+        message: &MessageEnvelope,
+        session_id: &str,
+        expected_sequence: u64,
+        expected_task_id: &str,
+        expected_attempt_id: &str,
+    ) -> Result<Result<String, String>, String> {
+        if message.protocol_version != PROTOCOL_VERSION
+            || message.session_id != session_id
+            || message.sequence != expected_sequence
+        {
+            return Err("Worker task result did not match the active protocol session".to_owned());
+        }
+
+        let payload = message
+            .payload
+            .as_object()
+            .ok_or_else(|| "Worker task result payload is not an object".to_owned())?;
+        if payload.get("task_id").and_then(Value::as_str) != Some(expected_task_id)
+            || payload.get("attempt_id").and_then(Value::as_str) != Some(expected_attempt_id)
+        {
+            return Err("Worker task result does not match the dispatched task and attempt".to_owned());
+        }
+
+        match message.kind.as_str() {
+            "ATTEMPT_RESULT" => {
+                if payload.len() != 3 {
+                    return Err("Worker success result contains unexpected fields".to_owned());
+                }
+                let output = payload
+                    .get("output")
+                    .and_then(Value::as_str)
+                    .filter(|value| !value.trim().is_empty() && value.chars().count() <= 100_000)
+                    .ok_or_else(|| "Worker returned empty or oversized output".to_owned())?;
+                Ok(Ok(output.to_owned()))
+            }
+            "ATTEMPT_FAILED" => {
+                if payload.len() != 3 {
+                    return Err("Worker failure result contains unexpected fields".to_owned());
+                }
+                let error = payload
+                    .get("error_message")
+                    .and_then(Value::as_str)
+                    .filter(|value| !value.trim().is_empty() && value.chars().count() <= 8_000)
+                    .ok_or_else(|| "Worker returned an invalid error detail".to_owned())?;
+                Ok(Err(error.to_owned()))
+            }
+            other => Err(format!("Worker returned unsupported task result kind: {other}")),
         }
     }
 
@@ -596,16 +805,12 @@ mod windows_runtime {
 }
 
 #[cfg(windows)]
-pub fn start_core_worker_supervisor(
-    task_service: std::sync::Arc<crate::tasks::service::TaskService<crate::tasks::sqlite::SqliteTaskRepository>>,
-) {
-    windows_runtime::start_core_worker_supervisor(task_service)
+pub fn start_core_worker_supervisor() {
+    windows_runtime::start_core_worker_supervisor()
 }
 
 #[cfg(not(windows))]
-pub fn start_core_worker_supervisor(
-    _task_service: std::sync::Arc<crate::tasks::service::TaskService<crate::tasks::sqlite::SqliteTaskRepository>>,
-) {}
+pub fn start_core_worker_supervisor() {}
 
 #[cfg(windows)]
 pub fn request_shutdown() {
@@ -624,16 +829,12 @@ pub fn stop_core_worker_supervisor() {
 pub fn stop_core_worker_supervisor() {}
 
 #[cfg(windows)]
-pub fn restart_core_worker_supervisor(
-    task_service: std::sync::Arc<crate::tasks::service::TaskService<crate::tasks::sqlite::SqliteTaskRepository>>,
-) -> Result<(), String> {
-    windows_runtime::restart_core_worker_supervisor(task_service)
+pub fn restart_core_worker_supervisor() -> Result<(), String> {
+    windows_runtime::restart_core_worker_supervisor()
 }
 
 #[cfg(not(windows))]
-pub fn restart_core_worker_supervisor(
-    _task_service: std::sync::Arc<crate::tasks::service::TaskService<crate::tasks::sqlite::SqliteTaskRepository>>,
-) -> Result<(), String> {
+pub fn restart_core_worker_supervisor() -> Result<(), String> {
     Err("Execution Worker restart is available only in the Windows desktop app".to_owned())
 }
 
