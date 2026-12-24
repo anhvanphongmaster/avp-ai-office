@@ -58,6 +58,13 @@
 
 The updater signing key must remain outside the repository and release build artifacts. Signed-update configuration and key custody are separate release prerequisites.
 
+## Current implementation notes
+
+- Windows single-instance guard is implemented in `src-tauri/src/lib.rs` using a process-lifetime named mutex (`Local\\AVP_AI_OFFICE_SINGLE_INSTANCE_V1`).
+- A second launch attempts to restore and foreground the existing `AVP AI OFFICE` window, then exits without creating another Tauri Host.
+- If the mutex cannot be created, startup fails closed rather than risking two Core/Worker owners.
+- The native Windows path has not yet been compiled or exercised on Windows. Verify double-launch, activation when minimized, mutex cleanup after crash/normal exit, and behavior when Windows denies foreground activation before treating this as release-ready.
+
 ## Implementation sequence
 
 1. Installer target and Current User install mode — initial configuration change.
