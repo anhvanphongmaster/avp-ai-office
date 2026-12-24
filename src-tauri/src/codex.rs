@@ -43,8 +43,12 @@ pub fn workspace_path() -> Result<PathBuf, String> {
 
 pub fn ensure_workspace() -> Result<PathBuf, String> {
     let path = workspace_path()?;
-    std::fs::create_dir_all(&path)
-        .map_err(|error| format!("Không tạo được Codex workspace '{}': {error}", path.display()))?;
+    std::fs::create_dir_all(&path).map_err(|error| {
+        format!(
+            "Không tạo được Codex workspace '{}': {error}",
+            path.display()
+        )
+    })?;
 
     let git_check = Command::new("git")
         .arg("-C")
@@ -112,7 +116,9 @@ pub fn connection_status() -> ConnectionStatus {
 
 pub fn is_available() -> bool {
     let cache = AVAILABILITY_CACHE.get_or_init(|| Mutex::new(None));
-    let mut cached = cache.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+    let mut cached = cache
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
     if let Some((checked_at, available)) = *cached {
         if checked_at.elapsed() < AVAILABILITY_CACHE_TTL {
             return available;
@@ -170,9 +176,7 @@ pub fn execute_task(
     previous_output: Option<&str>,
 ) -> Result<String, String> {
     if agent_id != "technology" {
-        return Err(
-            "Codex Local hiện chỉ được cấp cho Agent Web & Technology.".to_owned(),
-        );
+        return Err("Codex Local hiện chỉ được cấp cho Agent Web & Technology.".to_owned());
     }
     if description.trim().is_empty() || description.chars().count() > MAX_PROMPT_CHARS {
         return Err("Nội dung Codex task trống hoặc vượt quá 20000 ký tự.".to_owned());
@@ -292,7 +296,9 @@ fn read_bounded<R: Read>(mut reader: R, limit: usize) -> Result<Vec<u8>, String>
     let mut output = Vec::new();
     let mut buffer = [0_u8; 8192];
     loop {
-        let count = reader.read(&mut buffer).map_err(|error| error.to_string())?;
+        let count = reader
+            .read(&mut buffer)
+            .map_err(|error| error.to_string())?;
         if count == 0 {
             break;
         }
