@@ -475,6 +475,50 @@ mod windows_runtime {
             self.terminate();
         }
     }
+
+    #[cfg(test)]
+    mod tests {
+        use super::create_kill_on_close_job;
+        use std::{
+            process::{Command, Stdio},
+            thread,
+            time::{Duration, Instant},
+        };
+
+        #[test]
+        fn closing_the_core_job_handle_terminates_the_worker_child() {
+            let mut child = Command::new("cmd.exe")
+                .args(["/C", "ping -n 30 127.0.0.1 > NUL"])
+                .stdin(Stdio::null())
+                .stdout(Stdio::null())
+                .stderr(Stdio::null())
+                .spawn()
+                .expect("start long-running test child");
+
+            let job = create_kill_on_close_job(&child)
+                .expect("assign test child to a kill-on-close Job Object");
+
+            // Simulates the Core process losing its final Job Object handle.
+            drop(job);
+
+            let deadline = Instant::now() + Duration::from_secs(5);
+            loop {
+                if child
+                    .try_wait()
+                    .expect("query test child exit state")
+                    .is_some()
+                {
+                    break;
+                }
+
+                assert!(
+                    Instant::now() < deadline,
+                    "Worker child remained alive after the Core Job Object handle closed"
+                );
+                thread::sleep(Duration::from_millis(50));
+            }
+        }
+    }
 }
 
 #[cfg(windows)]
