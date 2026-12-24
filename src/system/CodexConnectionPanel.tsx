@@ -69,6 +69,16 @@ export default function CodexConnectionPanel() {
           </div>
           <p>Đặt hoặc clone repository vào thư mục này để Agent Technology làm việc. Bản đầu chưa được cấp quyền tự truy cập thư mục tuỳ ý của Windows.</p>
           {status.error && <p className="codex-connection-warning">{status.error}</p>}
+          {!status.installed && <div className="codex-connection-help">
+            <b>Cài Codex CLI trên PC2</b>
+            <code>powershell -ExecutionPolicy ByPass -c "irm https://chatgpt.com/codex/install.ps1 | iex"</code>
+            <small>Mở PowerShell, chạy lệnh trên, sau đó đóng/mở lại AVP AI OFFICE.</small>
+          </div>}
+          {status.installed && !status.authenticated && <div className="codex-connection-help">
+            <b>Đăng nhập Codex</b>
+            <code>codex login</code>
+            <small>Đăng nhập bằng tài khoản ChatGPT có quyền sử dụng Codex; sau đó bấm KIỂM TRA CODEX.</small>
+          </div>}
           <p className="codex-connection-note">Codex chỉ được gọi cho Agent Web & Technology; chạy bằng codex exec trong sandbox workspace-write. Các task không được phép truy cập thư mục khác hoặc chạy GUI qua adapter này.</p>
         </>
       )}
