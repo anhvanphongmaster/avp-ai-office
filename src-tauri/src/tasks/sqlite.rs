@@ -107,7 +107,7 @@ impl TaskRepository for SqliteTaskRepository {
             .unwrap_or_else(|poisoned| poisoned.into_inner());
         let transaction = connection
             .transaction_with_behavior(TransactionBehavior::Immediate)
-            .map_err(storage_error)?;
+            .map_err(|error| TaskServiceError::Repository(storage_error(error)))?;
         let mut adapter = SqliteTransaction {
             transaction: &transaction,
         };
@@ -116,7 +116,9 @@ impl TaskRepository for SqliteTaskRepository {
 
         match result {
             Ok(value) => {
-                transaction.commit().map_err(storage_error)?;
+                transaction
+                    .commit()
+                    .map_err(|error| TaskServiceError::Repository(storage_error(error)))?;
                 Ok(value)
             }
             Err(error) => {
