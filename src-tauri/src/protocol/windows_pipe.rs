@@ -136,67 +136,78 @@ impl PipeConnection {
         })
     }
 
-    /// Waits for one complete frame without allowing a silent peer to block
-    /// the Core/Worker control thread indefinitely.
+    /// Reads a complete frame incrementally, sharing one deadline between
+    /// the header and payload. This also supports frames larger than the
+    /// Named Pipe's 64-KiB buffer without waiting for the full frame in-buffer.
     pub fn read_message_timeout(
         &mut self,
         timeout: Duration,
     ) -> Result<MessageEnvelope, PipeError> {
         let started = std::time::Instant::now();
-        let raw = self.file.as_raw_handle() as windows_sys::Win32::Foundation::HANDLE;
+        let mut header = [0_u8; 4];
+        self.read_exact_timeout(&mut header, started, timeout)?;
 
-        loop {
+        let length = u32::from_le_bytes(header) as usize;
+        if length == 0 {
+            return Err(PipeError::Frame(FrameError::EmptyPayload));
+        }
+        if length > MAX_FRAME_SIZE {
+            return Err(PipeError::Frame(FrameError::PayloadTooLarge {
+                length,
+                maximum: MAX_FRAME_SIZE,
+            }));
+        }
+
+        let mut payload = vec![0_u8; length];
+        self.read_exact_timeout(&mut payload, started, timeout)?;
+        Ok(MessageEnvelope::parse(&payload)?)
+    }
+
+    fn read_exact_timeout(
+        &mut self,
+        output: &mut [u8],
+        started: std::time::Instant,
+        timeout: Duration,
+    ) -> Result<(), PipeError> {
+        let raw = self.file.as_raw_handle() as windows_sys::Win32::Foundation::HANDLE;
+        let mut offset = 0_usize;
+
+        while offset < output.len() {
             let mut available = 0_u32;
-            let peeked = unsafe {
+            if unsafe {
                 PeekNamedPipe(raw, null_mut(), 0, null_mut(), &mut available, null_mut())
-            };
-            if peeked == 0 {
+            } == 0
+            {
                 return Err(PipeError::Io(io::Error::last_os_error()));
             }
 
-            if available >= 4 {
-                let mut header = [0_u8; 4];
-                let mut header_read = 0_u32;
-                if unsafe {
-                    PeekNamedPipe(
-                        raw,
-                        header.as_mut_ptr().cast(),
-                        header.len() as u32,
-                        &mut header_read,
-                        &mut available,
-                        null_mut(),
-                    )
-                } == 0
-                {
-                    return Err(PipeError::Io(io::Error::last_os_error()));
+            if available > 0 {
+                let remaining = output.len() - offset;
+                let chunk_length = remaining.min(available as usize);
+                let read = std::io::Read::read(
+                    &mut self.file,
+                    &mut output[offset..offset + chunk_length],
+                )?;
+                if read == 0 {
+                    return Err(PipeError::Io(io::Error::new(
+                        io::ErrorKind::UnexpectedEof,
+                        "Worker pipe closed before the complete frame was received",
+                    )));
                 }
-
-                if header_read == 4 {
-                    let length = u32::from_le_bytes(header) as usize;
-                    if length == 0 {
-                        return Err(PipeError::Frame(FrameError::EmptyPayload));
-                    }
-                    if length > MAX_FRAME_SIZE {
-                        return Err(PipeError::Frame(FrameError::PayloadTooLarge {
-                            length,
-                            maximum: MAX_FRAME_SIZE,
-                        }));
-                    }
-
-                    if available as usize >= 4 + length {
-                        return self.read_message();
-                    }
-                }
+                offset += read;
+                continue;
             }
 
             if started.elapsed() >= timeout {
                 return Err(PipeError::Io(io::Error::new(
                     io::ErrorKind::TimedOut,
-                    "timed out waiting for a complete Worker protocol frame",
+                    "timed out while reading a Worker protocol frame",
                 )));
             }
             std::thread::sleep(Duration::from_millis(10));
         }
+
+        Ok(())
     }
 }
 
@@ -522,7 +533,10 @@ fn to_wide(value: &str) -> Vec<u16> {
 
 #[cfg(test)]
 mod tests {
-    use super::{connect_worker, create_instance, current_process_id, validate_pipe_name};
+    use super::{
+        connect_worker, create_instance, current_process_id, validate_pipe_name, MessageEnvelope,
+    };
+    use serde_json::json;
     use std::{thread, time::Duration};
 
     #[test]
@@ -572,5 +586,40 @@ mod tests {
 
         assert_eq!(core.peer_process_id(), expected_pid);
         assert_eq!(client.peer_process_id(), expected_pid);
+    }
+
+    #[test]
+    fn timeout_reader_drains_frames_larger_than_the_pipe_buffer() {
+        const PAYLOAD_LENGTH: usize = 128 * 1024;
+
+        let (server, pipe_name, _nonce) = create_instance().unwrap();
+        let worker_name = pipe_name.clone();
+        let expected_pid = current_process_id();
+
+        let worker = thread::spawn(move || {
+            let mut client =
+                connect_worker(&worker_name, expected_pid, Duration::from_secs(5)).unwrap();
+            let message = MessageEnvelope {
+                protocol_version: crate::protocol::message::PROTOCOL_VERSION,
+                message_id: "large-frame-test".to_owned(),
+                session_id: "session-01".to_owned(),
+                sequence: 1,
+                kind: "PING".to_owned(),
+                payload: json!({
+                    "ping_sequence": 1,
+                    "padding": "x".repeat(PAYLOAD_LENGTH)
+                }),
+            };
+            client.write_message(&message).unwrap();
+        });
+
+        let mut core = server.accept(expected_pid, Duration::from_secs(5)).unwrap();
+        let received = core.read_message_timeout(Duration::from_secs(10)).unwrap();
+        worker.join().unwrap();
+
+        assert_eq!(
+            received.payload["padding"].as_str().unwrap().len(),
+            PAYLOAD_LENGTH
+        );
     }
 }
