@@ -1,0 +1,38 @@
+import {useCallback,useEffect,useMemo,useState} from "react";
+import {invoke,isTauri} from "@tauri-apps/api/core";
+import {AGENT_DEFINITIONS} from "../agents/agentCatalog";
+type Station=0|1|2;type T={id:string;description:string;agent_id:string;priority:"normal"|"high";created_order:number;revision:number;status:string;attempts:{id:string;runtime:string;status:string}[]};type E={sequence:number;task_revision:number;kind:{type:string}};
+const names=[["EXECUTIVE & PLANNING","CHIẾN LƯỢC · KẾ HOẠCH · PHÂN BỔ NGUỒN LỰC"],["CEO / AI DIRECTOR","TASK ROUTER · AGENT COORDINATION · OPERATIONS CONTROL"],["RESEARCH & DATA","RESEARCH BRIEF · SOURCE REVIEW · DATA ANALYSIS"]];
+const labels:Record<string,string>={queued:"ĐANG CHỜ",running:"ĐANG CHẠY",awaiting_review:"CHỜ OWNER DUYỆT",accepted:"ĐÃ CHẤP NHẬN",rejected:"TỪ CHỐI",revision_requested:"YÊU CẦU SỬA",cancelled:"ĐÃ HỦY",failed:"THẤT BẠI"};
+export default function CockpitWorkstation({station}:{station:Station}){
+ const desktop=isTauri();const [tasks,setTasks]=useState<T[]>([]);const [events,setEvents]=useState<E[]>([]);const [chosen,setChosen]=useState("");const [agent,setAgent]=useState("executive");const [busy,setBusy]=useState(false);const [error,setError]=useState("");const [notice,setNotice]=useState("");
+ const refresh=useCallback(async()=>{if(!desktop)return;try{setTasks(await invoke<T[]>("list_tasks"));setError("");}catch(e){setError(String(e));}},[desktop]);useEffect(()=>{void refresh();},[refresh]);
+ const visible=useMemo(()=>{const x=station===0?tasks.filter(t=>t.agent_id==="executive"):station===2?tasks.filter(t=>t.agent_id==="research-data"):tasks;return [...x].sort((a,b)=>b.created_order-a.created_order);},[station,tasks]);
+ const current=visible.find(t=>t.id===chosen)??visible[0]??null;
+ useEffect(()=>{setAgent(current?.agent_id??"executive");if(!desktop||!current){setEvents([]);return;}let alive=true;void invoke<E[]>("list_task_events",{taskId:current.id}).then(x=>{if(alive)setEvents(x);}).catch(e=>{if(alive)setError(String(e));});return()=>{alive=false;};},[desktop,current?.id]);
+ const run=async(fn:()=>Promise<unknown>,msg:string)=>{setBusy(true);setError("");setNotice("");try{await fn();await refresh();setNotice(msg);}catch(e){setError(String(e));}finally{setBusy(false);}};
+ const assign=()=>{if(current?.status==="queued"&&station===1)void run(()=>invoke("assign_queued_task",{taskId:current.id,agentId:agent}),"Đã ghi phân công, revision và event vào SQLite; task chưa thực thi.");};
+ const changePriority=()=>{if(current?.status==="queued")void run(()=>invoke("change_task_priority",{taskId:current.id,priority:current.priority==="high"?"normal":"high"}),"Đã cập nhật ưu tiên.");};
+ const cancel=()=>{if(current?.status==="queued"&&station===1)void run(()=>invoke("cancel_queued_task",{taskId:current.id}),"Đã hủy task và ghi event.");};
+ const active=tasks.filter(t=>["queued","running","awaiting_review","revision_requested"].includes(t.status)).length;
+ const metrics=station===0?[["TASK ĐƯỢC GIAO",visible.length],["ACTIVE PORTFOLIO",active],["ƯU TIÊN CAO",tasks.filter(t=>t.priority==="high"&&t.status==="queued").length],["HÀNG ĐỢI CHUNG",tasks.filter(t=>t.status==="queued").length]]:station===1?[["TỔNG TASK",tasks.length],["ĐANG CHỜ",tasks.filter(t=>t.status==="queued").length],["CHỜ OWNER DUYỆT",tasks.filter(t=>t.status==="awaiting_review").length],["ACTIVE / 05",active]]:[["RESEARCH QUEUE",visible.length],["ĐANG CHỜ",visible.filter(t=>t.status==="queued").length],["ĐANG CHẠY",visible.filter(t=>t.status==="running").length],["THẤT BẠI",visible.filter(t=>t.status==="failed").length]];
+ return <div className={"cockpit-workspace station-"+station}>
+  <header className="cockpit-workspace-hero"><div><small>COCKPIT WORKSTATION 0{station+1}</small><h1>{names[station][0]}</h1><b>{names[station][1]}</b><p>{station===0?"Danh mục kế hoạch và công việc được giao cho Executive & Planning.":station===1?"CEO tiếp nhận task từ Boss AI Core, phân công Agent và giám sát hàng đợi toàn văn phòng.":"Theo dõi brief đã giao cho Research & Data; kiểm tra trạng thái và lịch sử bằng chứng."}</p></div><button onClick={()=>void refresh()} disabled={!desktop||busy}>LÀM MỚI</button></header>
+  {!desktop&&<div className="cockpit-web-notice">WEB PREVIEW · SQLite trên PC2 không kết nối trực tiếp từ trình duyệt.</div>}
+  {error&&<p className="cockpit-error">{error}</p>}{notice&&<p className="cockpit-notice">{notice}</p>}
+  <div className="cockpit-metrics">{metrics.map(([n,v])=><article key={String(n)}><small>{n}</small><b>{v}</b></article>)}</div>
+  <div className="cockpit-grid"><section className="cockpit-card"><header><b>{station===0?"KẾ HOẠCH ĐƯỢC GIAO":station===1?"HÀNG ĐỢI ĐIỀU PHỐI":"RESEARCH QUEUE"}</b><span>{visible.length} TASK</span></header>
+   {visible.length?visible.map(t=><button className={current?.id===t.id?"selected":""} key={t.id} onClick={()=>setChosen(t.id)}><b>{t.description}</b><small>{t.agent_id} · {t.id}</small><i>{labels[t.status]??t.status}</i></button>):<div className="cockpit-empty">Chưa có task được phân công cho {names[station][0]}.</div>}
+  </section><section className="cockpit-card"><header><b>{station===0?"PLAN REVIEW":station===1?"CEO TASK ROUTER":"RESEARCH BRIEF"}</b><span>{current?"REV "+current.revision:"NO TASK"}</span></header>
+   {current?<><p>{current.description}</p><dl><dt>Agent</dt><dd>{current.agent_id}</dd><dt>Trạng thái</dt><dd>{labels[current.status]??current.status}</dd><dt>Ưu tiên</dt><dd>{current.priority}</dd><dt>Attempts</dt><dd>{current.attempts.length}</dd></dl>
+    {station===1&&current.status==="queued"&&<div className="cockpit-assign"><label>CEO PHÂN CÔNG ĐẾN</label><select value={agent} onChange={e=>setAgent(e.target.value)}>{AGENT_DEFINITIONS.map(a=><option key={a.id} value={a.id}>{a.role}</option>)}</select><button disabled={!desktop||busy||agent===current.agent_id} onClick={assign}>GHI NHẬN PHÂN CÔNG</button></div>}
+    {current.status==="queued"&&<div className="cockpit-actions"><button disabled={!desktop||busy} onClick={changePriority}>ĐỔI ƯU TIÊN</button>{station===1&&<button disabled={!desktop||busy} onClick={cancel}>HỦY TASK</button>}</div>}
+    {station===2&&<aside className="cockpit-limitation">SOURCE CONNECTOR / DATA ANALYSIS CHƯA TRIỂN KHAI. Màn hình hiện chỉ có brief, trạng thái và event thật; không có dữ liệu nghiên cứu giả.</aside>}
+    <div className="cockpit-events"><b>EVENT HISTORY · {events.length}</b>{events.map(e=><div key={e.sequence}>#{e.sequence} · {e.kind.type} <small>REV {e.task_revision}</small></div>)}</div>
+   </>:<div className="cockpit-empty">Chọn một task trong hàng đợi để xem chi tiết.</div>}
+  </section></div>
+  {station===0&&<section className="cockpit-card"><header><b>PHÂN BỔ 9 AGENT · ACTIVE TASKS</b></header>{AGENT_DEFINITIONS.map(a=><div className="cockpit-agent-load" key={a.id}><span>{a.role}</span><b>{tasks.filter(t=>t.agent_id===a.id&&["queued","running","awaiting_review","revision_requested"].includes(t.status)).length}</b></div>)}</section>}
+  {station===2&&<section className="cockpit-card"><header><b>RESEARCH PIPELINE</b><span>CONNECTORS NOT READY</span></header><p>01 · Brief → 02 · Sources → 03 · Analysis → 04 · Findings. Các bước connector và phân tích chưa hoạt động; chỉ bật sau khi có nguồn thật.</p></section>}
+  <footer className="cockpit-execution-guard">EXECUTION DISPATCH: DISABLED · Worker chưa gọi Codex Local hoặc OpenAI API.</footer>
+ </div>;
+}
