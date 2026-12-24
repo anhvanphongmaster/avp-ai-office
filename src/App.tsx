@@ -186,7 +186,7 @@ export default function App() {
       <header className="topbar">
         <div className="brand"><span className="brand-icon">AVP</span><div><small>ANH VĂN PHÒNG</small><strong>AI OFFICE</strong></div></div>
         
-        {isTauri() && <div className="top-actions"><div className="live-state"><i /> AGENT RUNTIME · CHƯA KẾT NỐI</div><button className="connect-button" disabled>CHƯA KẾT NỐI</button></div>}
+        {isTauri() && <div className="top-actions"><div className="live-state"><i /> AGENT SIMULATION · ACTIVE</div><button className="connect-button" disabled>CHƯA KẾT NỐI</button></div>}
       </header>
       {page === "office" && compact && <aside className="admin-sidebar" aria-label="Quản trị AVP AI Office">
         <nav className="admin-sidebar-rail" aria-label="Danh mục quản trị">
@@ -237,7 +237,7 @@ export default function App() {
         </div>}
 
         {selected === "ceo" && <div className="boss-console">
-          <div className="boss-identity"><span className="boss-core-icon">✦</span><div><b>AVP · OWNER WORKSPACE</b><small>CEO · GIAO DIỆN</small></div><i>RUNTIME · CHƯA KẾT NỐI</i></div>
+          <div className="boss-identity"><span className="boss-core-icon">✦</span><div><b>AVP · OWNER WORKSPACE</b><small>CEO · GIAO DIỆN</small></div><i>SIMULATION · ACTIVE</i></div>
           <div className="boss-command boss-task-composer"><label>SOẠN YÊU CẦU <span className="boss-capacity-total">GIAO DIỆN · CHƯA KẾT NỐI</span></label><textarea value={taskDraft} onChange={event=>setTaskDraft(event.target.value)} placeholder="Nhập yêu cầu tại đây. Nội dung chưa được lưu hoặc gửi tới Agent."/><div className="boss-capacity-bars"><div><span>TRẠNG THÁI</span><b>CHƯA KẾT NỐI</b><small>Không có xử lý phía sau hoặc thực thi tự động.</small></div></div><button className="task-start-button" disabled>CHƯA KẾT NỐI RUNTIME</button></div>
           <div className="boss-queue-preview"><div className="boss-section-title"><b>HÀNG ĐỢI NHIỆM VỤ</b><span>CHƯA KẾT NỐI</span></div><div className="boss-empty">Khu vực hiển thị hàng đợi sau khi hoàn tất thiết kế quy tắc Agent và task service.</div></div>
           <div className="boss-summary"><div><small>AGENT</small><b>{AGENT_DEFINITIONS.length.toString().padStart(2, "0")}</b><span>Đơn vị được khai báo trong giao diện</span></div><div><small>ĐANG CHẠY</small><b>—</b><span>Chưa có runtime</span></div><div><small>CHỜ DUYỆT</small><b>—</b><span>Chưa có dữ liệu</span></div></div>
@@ -247,7 +247,7 @@ export default function App() {
         <div className="panel-divider" />
         <div className="panel-foot"><span className="foot-spark">✦</span> AVP AI OFFICE <small>· 3D OFFICE</small></div>
       </aside>
-      <footer className="statusbar"><span><i /> {AGENT_DEFINITIONS.length} AGENT ĐƯỢC KHAI BÁO</span><b /> <span>AGENT RUNTIME · CHƯA KẾT NỐI</span><b /> <span>KHÔNG CÓ RUNTIME ĐƯỢC KÍCH HOẠT</span><small>AVP · WORKSPACE</small></footer>
+      <footer className="statusbar"><span><i /> {AGENT_DEFINITIONS.length} AGENT ĐƯỢC KHAI BÁO</span><b /> <span>AGENT RUNTIME · CHƯA KẾT NỐI</span><b /> <span>EXTERNAL LLM/CODEX RUNTIME · OFFLINE</span><small>AVP · WORKSPACE</small></footer>
       </>}
       {compact && page === "office" && <section className="compact-dashboard" aria-label="Dashboard quản trị"><div className="compact-dashboard-heading"><span>AVP · WORKSPACE</span><strong>Dashboard văn phòng</strong><small>Chế độ giao diện · chưa kết nối runtime</small></div><article><small>AGENT</small><b>{AGENT_DEFINITIONS.length.toString().padStart(2, "0")}</b><span>Đơn vị được khai báo</span></article><article><small>ĐẦU MỐI</small><b>01</b><span>CEO · giao diện</span></article><article><small>KHU VỰC</small><b>{departments.length.toString().padStart(2,"0")}</b><span>Phòng chuyên môn</span></article><article><small>KẾT NỐI</small><b>—</b><span>Chưa kết nối runtime</span></article></section>}
       {page !== "office" && <div className="avp-dialog-backdrop workspace-dialog-backdrop" onMouseDown={(event)=>{if(event.target===event.currentTarget)setPage("office");}}><div className="avp-dialog workspace-dialog"><ReportsWorkspace page={page} /></div></div>}
