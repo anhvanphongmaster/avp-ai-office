@@ -24,6 +24,9 @@ impl std::error::Error for TaskRepositoryError {}
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum TaskEventKind {
     Created,
+    PriorityChanged {
+        priority: TaskPriority,
+    },
     AttemptStarted {
         attempt_id: String,
         runtime: RuntimeKind,
@@ -268,6 +271,34 @@ impl<R: TaskRepository> TaskService<R> {
                     attempt_id,
                     runtime,
                 },
+            )?;
+            Ok(task)
+        })
+    }
+
+    /// Changes queue priority atomically and records the resulting task revision.
+    /// A no-op priority assignment does not create a new revision or event.
+    pub fn change_priority(
+        &self,
+        task_id: &str,
+        priority: TaskPriority,
+    ) -> Result<Task, TaskServiceError> {
+        self.repository.transaction(|transaction| {
+            let mut task = transaction
+                .find_task(task_id)
+                .map_err(TaskServiceError::Repository)?
+                .ok_or_else(|| TaskServiceError::TaskNotFound(task_id.to_owned()))?;
+
+            if task.priority == priority {
+                return Ok(task);
+            }
+            task.change_priority(priority)?;
+
+            let task = persist_updated_task(transaction, task)?;
+            append_event(
+                transaction,
+                &task,
+                TaskEventKind::PriorityChanged { priority },
             )?;
             Ok(task)
         })
