@@ -1044,7 +1044,7 @@ function CameraRig({ selected, compact, aiViewStage, aiActorPosition, aiActorYaw
       onComputerReturnComplete();
     }
   });
-  return <OrbitControls ref={orbit} makeDefault enableDamping dampingFactor={0.08} minDistance={computerFocus !== null ? 1.1 : 9.5} maxDistance={90} minPolarAngle={0.25} maxPolarAngle={Math.PI / 2.08} enabled={aiViewStage === "off" || aiViewStage === "revealing" || aiViewStage === "settling"} autoRotate={selected === null && !compact && computerFocus === null && aiViewStage === "off"} autoRotateSpeed={0.12} />;
+  return <OrbitControls ref={orbit} makeDefault enableDamping dampingFactor={0.08} minDistance={computerFocus !== null ? 1.1 : 9.5} maxDistance={90} minPolarAngle={0.25} maxPolarAngle={Math.PI / 2.08} enabled={aiViewStage === "off" || aiViewStage === "revealing" || aiViewStage === "settling"} autoRotate={compact || (selected === null && computerFocus === null && aiViewStage === "off")} autoRotateSpeed={0.18} />;
 }
 
 
