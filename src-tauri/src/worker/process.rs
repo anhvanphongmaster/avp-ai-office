@@ -264,6 +264,7 @@ fn validate_message(
 
 fn valid_identifier(value: &str) -> bool {
     !value.is_empty()
+        && value != BOOTSTRAP_SESSION_ID
         && value.len() <= 128
         && value
             .bytes()
@@ -320,7 +321,8 @@ mod tests {
 
     #[test]
     fn control_loop_answers_ping_and_exits_on_shutdown() {
-        let (server, pipe_name, _nonce) = create_instance().unwrap();
+        let (server, _session_id, _nonce) = create_instance().unwrap();
+        let pipe_name = server.pipe_name().to_owned();
         let process_id = current_process_id();
         let worker_pipe_name = pipe_name.clone();
 
