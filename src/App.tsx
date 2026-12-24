@@ -247,6 +247,33 @@ export default function App() {
     return () => window.clearTimeout(fallback);
   }, [computer, computerStage]);
 
+  useEffect(() => {
+    const handleEscape = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      if (computer !== null) {
+        setComputerStage("returning");
+        return;
+      }
+      if (page !== "office") {
+        setPage("office");
+        return;
+      }
+      if (adminSection) {
+        setAdminSection(null);
+        return;
+      }
+      if (selected) {
+        setSelected(null);
+        return;
+      }
+      if (aiViewStage !== "off" && aiViewStage !== "despawning") {
+        setAiViewStage("despawning");
+      }
+    };
+    document.addEventListener("keydown", handleEscape);
+    return () => document.removeEventListener("keydown", handleEscape);
+  }, [computer, page, adminSection, selected, aiViewStage]);
+
 
   // Keep the expensive WebGL scene isolated from unrelated UI state updates
   // such as typing into the CEO draft or switching report periods.
@@ -311,8 +338,8 @@ export default function App() {
             ["performance","◴","Cài đặt FPS","PERF"]
           ] as const).map(([id,icon,label,tag])=><button key={id} className={adminSection===id?"active":""} onClick={()=>setAdminSection((current)=>current===id?null:id)} aria-label={label} aria-pressed={adminSection===id}><span className="admin-nav-icon">{icon}</span><span className="admin-nav-label">{label}</span><small>{tag}</small></button>)}
         </nav>
-        {adminSection && <div className="avp-dialog-backdrop admin-dialog-backdrop" onMouseDown={(event)=>{if(event.target===event.currentTarget)setAdminSection(null);}}><section className="avp-dialog admin-dialog admin-sidebar-content">
-          <header className="admin-content-header"><div><small>AVP · CONTROL CENTER</small><h2>{{system:"KẾT NỐI HỆ THỐNG",training:"ĐÀO TẠO AGENT",agents:"DANH SÁCH AGENT",workflow:"THIẾT KẾ QUY TRÌNH",tasks:"QUẢN LÝ NHIỆM VỤ",reports:"BÁO CÁO",knowledge:"KHO TRI THỨC",history:"LỊCH SỬ NHIỆM VỤ",performance:"CÀI ĐẶT HIỆU NĂNG"}[adminSection]}</h2></div></header>
+        {adminSection && <div className="avp-dialog-backdrop admin-dialog-backdrop" onMouseDown={(event)=>{if(event.target===event.currentTarget)setAdminSection(null);}}><section className="avp-dialog admin-dialog admin-sidebar-content" role="dialog" aria-modal="true" aria-label="Quản trị AVP AI Office">
+          <header className="admin-content-header"><div><small>AVP · CONTROL CENTER</small><h2>{{system:"KẾT NỐI HỆ THỐNG",training:"ĐÀO TẠO AGENT",agents:"DANH SÁCH AGENT",workflow:"THIẾT KẾ QUY TRÌNH",tasks:"QUẢN LÝ NHIỆM VỤ",reports:"BÁO CÁO",knowledge:"KHO TRI THỨC",history:"LỊCH SỬ NHIỆM VỤ",performance:"CÀI ĐẶT HIỆU NĂNG"}[adminSection]}</h2></div><button type="button" className="admin-dialog-close" aria-label="Đóng cửa sổ quản trị" onClick={()=>setAdminSection(null)}>×</button></header>
           {adminSection==="system" && <DesktopHealthPanel />}
           {adminSection==="training" && <div className="admin-content-body"><p className="admin-section-intro">Quản lý năng lực và quy tắc làm việc của từng Agent.</p><article className="admin-feature-card"><b>THƯ VIỆN KỸ NĂNG</b><span>Kiến thức · SOP · Quy trình chuyên môn</span><small>KHUNG GIAO DIỆN · CHƯA KẾT NỐI</small></article><article className="admin-feature-card"><b>ĐÁNH GIÁ NĂNG LỰC</b><span>Bài kiểm tra · Kết quả · Lịch sử đào tạo</span><small>KHUNG GIAO DIỆN · CHƯA KẾT NỐI</small></article><article className="admin-feature-card"><b>QUY TẮC VÀ PHẠM VI</b><span>Vai trò · Quyền hạn · Tiêu chuẩn đầu ra</span><small>KHUNG GIAO DIỆN · CHƯA KẾT NỐI</small></article></div>}
           {adminSection==="agents" && <div className="admin-content-body">{selectedAdminAgent ? <div className="agent-detail-view"><button className="agent-detail-back" onClick={()=>setSelectedAdminAgentId(null)}>← DANH SÁCH AGENT</button><div className="agent-detail-grid"><section className="agent-preview-column"><div className="agent-detail-overline">AGENT MODEL · LIVE PREVIEW</div><AgentPreview color={selectedAdminAgent.color}/><h3>{selectedAdminAgent.role}</h3><p>{selectedAdminAgent.summary}</p><span className="agent-detail-kind">{selectedAdminAgent.kind==="cockpit"?"COCKPIT AGENT":"DEPARTMENT AGENT"}</span></section><section className="agent-permissions-column"><div className="agent-detail-overline">ACCESS CONTROL · ROLE PROFILE</div><h3>PHÂN QUYỀN</h3><p className="agent-permission-intro">Phạm vi quyền được khai báo theo vai trò của Agent. Quyền nhạy cảm luôn phải có Owner phê duyệt.</p><div className="agent-permission-group allowed"><header><i/> ĐƯỢC PHÉP THEO VAI TRÒ</header><ul>{getAgentPermissionProfile(selectedAdminAgent).allowed.map(item=><li key={item}>{item}</li>)}</ul></div><div className="agent-permission-group approval"><header><i/> CẦN OWNER PHÊ DUYỆT</header><ul>{getAgentPermissionProfile(selectedAdminAgent).approval.map(item=><li key={item}>{item}</li>)}</ul></div><div className="agent-permission-group denied"><header><i/> BỊ CẤM</header><ul>{getAgentPermissionProfile(selectedAdminAgent).denied.map(item=><li key={item}>{item}</li>)}</ul></div><div className="agent-policy-note">CHÍNH SÁCH: quyền thường theo vai trò · quyền nhạy cảm cần Owner duyệt · Agent không thể tự nâng quyền hoặc sửa Root Policy. <b>Đây là hồ sơ quyền hiển thị; enforcement runtime chưa kết nối.</b></div></section></div></div> : <><p className="admin-section-intro">Chọn một Agent để xem mô hình 3D xoay 360° và hồ sơ phân quyền riêng.</p><div className="admin-agent-list">{AGENT_DEFINITIONS.map(agent=><button type="button" className="admin-agent-select" key={agent.id} onClick={()=>setSelectedAdminAgentId(agent.id)}><i/><div><b>{agent.role}</b><span>{agent.summary}</span></div><small>{agent.kind==="cockpit"?"COCKPIT":"DEPARTMENT"}</small><strong>›</strong></button>)}</div></>}</div>}
@@ -373,7 +400,7 @@ export default function App() {
       {compact && page === "office" && <section className="compact-dashboard" aria-label="Dashboard quản trị"><div className="compact-dashboard-heading"><span>AVP · WORKSPACE</span><strong>Dashboard văn phòng</strong><small>Chế độ giao diện · chưa kết nối runtime</small></div><article><small>AGENT</small><b>{AGENT_DEFINITIONS.length.toString().padStart(2, "0")}</b><span>Đơn vị được khai báo</span></article><article><small>ĐẦU MỐI</small><b>01</b><span>CEO · giao diện</span></article><article><small>KHU VỰC</small><b>{departments.length.toString().padStart(2,"0")}</b><span>Phòng chuyên môn</span></article><article><small>KẾT NỐI</small><b>—</b><span>Chưa kết nối runtime</span></article></section>}
       {page !== "office" && <div className="avp-dialog-backdrop workspace-dialog-backdrop" onMouseDown={(event)=>{if(event.target===event.currentTarget)setPage("office");}}><div className="avp-dialog workspace-dialog"><ReportsWorkspace page={page} /></div></div>}
       {computerStage === "screen" && computer !== null && <div className="avp-dialog-backdrop terminal-dialog-backdrop" onMouseDown={(event)=>{if(event.target===event.currentTarget)setComputerStage("returning");}}><section className="terminal-screen" role="dialog" aria-modal="true" aria-label={`Màn hình máy tính ${computer+1}`}>
-        <header className="terminal-top"><div className="terminal-brand"><b>AVP</b><span>AI OFFICE <small>COMMAND CENTER</small></span></div><div className="terminal-head-title">{["GIÁM SÁT & ĐIỀU PHỐI","KINH DOANH & NỘI DUNG","KIỂM ĐỊNH ĐẦU VÀO / ĐẦU RA"][computer]}</div><div className="terminal-head-right"><i/> SYSTEM OFFLINE </div></header>
+        <header className="terminal-top"><div className="terminal-brand"><b>AVP</b><span>AI OFFICE <small>COMMAND CENTER</small></span></div><div className="terminal-head-title">{["GIÁM SÁT & ĐIỀU PHỐI","KINH DOANH & NỘI DUNG","KIỂM ĐỊNH ĐẦU VÀO / ĐẦU RA"][computer]}</div><div className="terminal-head-right"><i/> SYSTEM OFFLINE <button type="button" className="terminal-close" aria-label="Đóng màn hình workstation" onClick={()=>setComputerStage("returning")}>×</button></div></header>
         <nav className="terminal-switch">{["01 · OPERATIONS","02 · BUSINESS","03 · QUALITY"].map((label,i)=><button key={label} className={computer===i?"selected":""} onClick={()=>{setComputer(i);setComputerStage("zooming");}}>{label}</button>)}</nav>
         {computer===0 && <div className="terminal-content">
           <div className="terminal-metrics">{["TASK QUEUE","AGENTS","RUNTIME","EVENTS"].map(label=><article key={label}><small>{label}</small><strong>—</strong></article>)}</div>
