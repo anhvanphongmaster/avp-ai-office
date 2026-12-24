@@ -21,7 +21,9 @@ AVP AI OFFICE là ứng dụng Web/Desktop với không gian văn phòng 3D, cá
 - Owner có các quyết định accept, reject và request revision.
 - Task do Owner tạo được tự động phân tuyến bước đầu đến một trong 8 Agent chuyên trách bằng bộ quy tắc từ khóa; lý do phân tuyến được lưu trên Task và sự kiện AgentAssigned được ghi vào event history.
 - Browser Test Mode dùng localStorage riêng trên trình duyệt để thử giao diện và state transitions. Dữ liệu này không phải SQLite PC2 và không đồng bộ giữa thiết bị.
-- Windows Core khởi chạy và giám sát Worker child qua Named Pipe; Worker hiện hỗ trợ handshake, heartbeat và shutdown.
+- Windows Core khởi chạy Worker child, xác thực PID/session qua Named Pipe, duy trì heartbeat và gửi task thực thi theo hàng đợi.
+- Worker xử lý tuần tự các task đã chọn rõ `OpenAI API`, đọc API Key từ Windows Credential Manager, gọi Responses API rồi trả văn bản về Core; Core lưu kết quả và event vào SQLite để Owner duyệt.
+- Khi ứng dụng/Worker dừng đột ngột, các attempt còn ở trạng thái Running được đánh dấu Failed kèm lý do khôi phục; không tự retry hoặc đổi runtime.
 
 ## OpenAI API Key connection
 
@@ -29,7 +31,7 @@ AVP AI OFFICE là ứng dụng Web/Desktop với không gian văn phòng 3D, cá
 - Saves the secret in the current Windows user's Credential Manager under `AVP_AI_OFFICE\\OpenAI_API_KEY`; the webview receives only a masked suffix and configured/not-configured status.
 - The Core verifies the saved key with an authenticated HTTPS `GET https://api.openai.com/v1/models` request, with a 20-second timeout. This does not create a billable model response.
 - The returned model IDs are shown as evidence that the key can access the Project's model list.
-- API key connection is separate from Codex CLI sign-in and separate from Task execution. The text-only Responses API request function exists, but it is not connected to the Task Worker or dispatcher; real task execution remains disabled.
+- API key connection is separate from Codex CLI sign-in. Task execution is connected for explicitly selected OpenAI API tasks through the isolated Worker. The current adapter is text-only and cannot operate files, browsers, Windows apps, GUI, or external services.
 - Never paste API keys into Browser Test Mode, GitHub issues, source files, or chat messages.
 
 ## Cập nhật ứng dụng Desktop
@@ -42,16 +44,16 @@ AVP AI OFFICE là ứng dụng Web/Desktop với không gian văn phòng 3D, cá
 ## Ranh giới chưa triển khai
 
 - Bộ phân tuyến hiện tại là deterministic keyword rules, **không phải CEO LLM reasoning**; các yêu cầu mơ hồ được chuyển tới Executive & Planning để phân loại.
-- Worker chưa nhận và thực thi EXECUTE_ATTEMPT.
+- Worker nhận `EXECUTE_ATTEMPT` cho runtime OpenAI API, chỉ trả kết quả văn bản và không bật provider tools.
 - Chưa có Codex Local runtime adapter.
-- Hàm gọi OpenAI Responses API dạng text-only đã có, nhưng chưa được nối vào Worker/Task Dispatcher; chưa có streaming, tools hoặc giao kết quả thực thi.
+- OpenAI Worker chưa có streaming, công cụ gọi tool, truy cập file, trình duyệt, Windows UI hoặc tạo deliverables. Các tác vụ dài có thể timeout và phải được Owner kiểm tra trước khi retry.
 - Chưa có công cụ/Tool Gateway, sandbox thực thi, tạo deliverables hoặc connector nguồn dữ liệu nghiệp vụ.
-- Các permission policy hiện là hợp đồng kiểm tra ở Core; chưa được nối đầy đủ vào đường thực thi vì execution dispatch chưa bật.
+- Permission policy chưa được áp dụng đầy đủ cho một Tool Gateway vì Gateway chưa tồn tại. OpenAI text-only không có công cụ ngoài, không được dùng để thực hiện thao tác hệ thống.
 - Website không thể truy cập SQLite PC2. Muốn dùng dữ liệu bền vững trên PC2 phải chạy bản Windows Desktop. Task test tạo trên website không được ghi vào GitHub repository.
 
 ## Kiểm chứng
 
-CI kiểm tra frontend build, Rust formatting, Windows Tauri shell, Rust tests và đóng gói NSIS. CI xanh không thay thế acceptance test thực tế trên PC2. Trước khi bật thực thi AI cần kiểm thử process isolation, quyền, queue concurrency, GUI lease, lỗi Worker, restart, credential handling và Owner approval.
+CI kiểm tra frontend build, Rust formatting, Windows Tauri shell, Rust tests và đóng gói NSIS. CI xanh không thay thế acceptance test thực tế trên PC2. OpenAI text-only đã được nối ở mức mã nguồn; trước khi phát hành production vẫn phải kiểm thử trên PC2: API Key, Responses API billing/error, pipe timeout, Worker restart, SQLite recovery, nhiều task, Owner review và updater. Codex Local, Tool Gateway, sandbox, file/app/GUI automation và connectors vẫn chưa triển khai.
 
 ## Nguyên tắc phát triển
 
