@@ -1,3 +1,9 @@
+## Review tracking — cockpit/specialist organization
+- Draft PR #21: https://github.com/anhvanphongmaster/avp-ai-office/pull/21 (base: `feature/web-normal-chatgpt-runtime`; open, unmerged).
+- Latest branch HEAD: `9bd240a4673e675650c7a22c2248fe3a0111d6c1`; latest implementation code commit: `066c297cb8f971c6dc930dddfe60cc5abb620436`.
+- Exact-code-head Windows validation run #327: https://github.com/anhvanphongmaster/avp-ai-office/actions/runs/51478868723 — in progress at last check; do not claim CI pass.
+- Production main and GitHub Pages remain untouched.
+
 ## Specialist room order aligned to approved roster — 2026-12-24
 - Active branch: `feature/cockpit-leadership-six-specialists`.
 - Latest implementation commit: `066c297cb8f971c6dc930dddfe60cc5abb620436`.
