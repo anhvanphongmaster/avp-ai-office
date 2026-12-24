@@ -27,7 +27,7 @@ const extractSection = (text:string, heading:string) => {
   return (next<0?tail:tail.slice(0,next)).trim();
 };
 const agentNames = ["Content & Education","Media Production","Social & Communications","Web & Technology","Client & Projects","Quality Assurance"];
-const CLEANING_ORDER:RoomId[]=["research","content","media","customer","technology","social"];
+const CLEANING_ORDER:RoomId[]=["content","media","social","technology","customer","research"];
 const agentsMentioned = (text:string) => agentNames.filter((name)=>text.toLocaleLowerCase().includes(name.toLocaleLowerCase()));
 
 
@@ -193,7 +193,7 @@ export default function App() {
       if(/kiểm tra|kiểm soát|chất lượng|lỗi|đối chiếu|đánh giá|rà soát|excel|bảng tính|công thức/.test(p)) add("technology");
       if(/đăng bài|kênh|tiktok|youtube|facebook|phân phối|lịch đăng|truyền thông|marketing/.test(p)) add("social");
       // The shared scheduler starts only one simulation task/stage at a time.
-      const allAgents:RoomId[]=["research","content","media","customer","technology","social"];
+      const allAgents:RoomId[]=["content","media","social","technology","customer","research"];
       const workflow = relevant.length ? [...relevant] : [allAgents[Math.floor(Math.random()*allAgents.length)]];
       if ((relevant.includes("content") || relevant.includes("media")) && !workflow.includes("technology")) workflow.push("technology");
       setTasks(current=>[...current,{...task,status:"queued",selectedAgents:workflow,progress:0}]);
