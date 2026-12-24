@@ -56,16 +56,30 @@ mod windows_runtime {
     static SHUTDOWN_REQUESTED: AtomicBool = AtomicBool::new(false);
     static SUPERVISOR_STARTED: AtomicBool = AtomicBool::new(false);
 
+    fn supervisor_control_lock() -> &'static Mutex<()> {
+        static CONTROL: OnceLock<Mutex<()>> = OnceLock::new();
+        CONTROL.get_or_init(|| Mutex::new(()))
+    }
+
     pub fn request_shutdown() {
         SHUTDOWN_REQUESTED.store(true, Ordering::Release);
     }
 
     pub fn start_core_worker_supervisor() {
+        let _guard = supervisor_control_lock()
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        if let Err(error) = start_core_worker_supervisor_locked() {
+            eprintln!("AVP Worker supervisor could not start: {error}");
+        }
+    }
+
+    fn start_core_worker_supervisor_locked() -> Result<(), String> {
         if SUPERVISOR_STARTED
             .compare_exchange(false, true, Ordering::AcqRel, Ordering::Acquire)
             .is_err()
         {
-            return;
+            return Ok(());
         }
 
         SHUTDOWN_REQUESTED.store(false, Ordering::Release);
@@ -80,10 +94,12 @@ mod windows_runtime {
                     .lock()
                     .unwrap_or_else(|poisoned| poisoned.into_inner());
                 *slot = Some(handle);
+                Ok(())
             }
             Err(error) => {
-                eprintln!("AVP Worker supervisor could not start: {error}");
+                SUPERVISOR_STARTED.store(false, Ordering::Release);
                 set_health("partial");
+                Err(format!("could not create supervisor thread: {error}"))
             }
         }
     }
@@ -93,9 +109,9 @@ mod windows_runtime {
         HANDLE.get_or_init(|| Mutex::new(None))
     }
 
-    /// Requests a graceful Worker shutdown and joins the supervisor before the
-    /// Core process exits, so ChildGuard can terminate any failed child.
-    pub fn stop_core_worker_supervisor() {
+    /// Signals shutdown, joins the Core-owned supervisor and reaps its child.
+    /// The caller should invoke this from a background thread, not the UI thread.
+    fn stop_core_worker_supervisor_locked() {
         SHUTDOWN_REQUESTED.store(true, Ordering::Release);
         let handle = supervisor_thread_cell()
             .lock()
@@ -107,7 +123,26 @@ mod windows_runtime {
                 eprintln!("AVP Worker supervisor thread panicked during shutdown");
             }
         }
+        SUPERVISOR_STARTED.store(false, Ordering::Release);
         set_health("partial");
+    }
+
+    pub fn stop_core_worker_supervisor() {
+        let _guard = supervisor_control_lock()
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        stop_core_worker_supervisor_locked();
+    }
+
+    /// Restarts only the Worker control process. Task dispatch remains closed.
+    /// Returns when a new supervisor thread has started, not when its heartbeat
+    /// becomes Ready; the UI must continue reading the native health command.
+    pub fn restart_core_worker_supervisor() -> Result<(), String> {
+        let _guard = supervisor_control_lock()
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        stop_core_worker_supervisor_locked();
+        start_core_worker_supervisor_locked()
     }
 
     pub fn run_worker_process(args: &[OsString]) -> i32 {
