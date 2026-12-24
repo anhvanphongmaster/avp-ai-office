@@ -18,8 +18,8 @@ const SERVICE_ROWS = [
   },
   {
     index: 1,
-    title: "Execution Worker",
-    description: "Core khởi chạy Worker con, kiểm tra PID Windows, handshake và heartbeat; task execution vẫn bị khóa.",
+    title: "Execution Worker · OpenAI text-only",
+    description: "Core khởi chạy Worker con, xác thực PID/pipe và heartbeat. Worker nhận task OpenAI API dạng văn bản, xử lý tuần tự và trả kết quả cho Core.",
   },
   {
     index: 2,
@@ -34,7 +34,7 @@ const SERVICE_ROWS = [
   {
     index: 4,
     title: "OpenAI API Adapter",
-    description: "API Key có thể lưu trong Windows Credential Manager và kiểm tra quyền truy cập /v1/models. Gọi model từ Task Worker chưa triển khai.",
+    description: "API Key được lưu trong Windows Credential Manager. Task Worker có thể gọi GPT-6.3 Astra qua Responses API khi task chọn runtime OpenAI; hiện chỉ tạo văn bản, chưa có tools/file/GUI.",
   },
 ] as const;
 
@@ -110,7 +110,7 @@ export default function DesktopHealthPanel() {
 
         if (codes[1] === "ready") {
           setRestartState("idle");
-          setRestartMessage("Worker đã phản hồi PONG và Core xác nhận trạng thái SẴN SÀNG. Task execution vẫn đang khóa.");
+          setRestartMessage("Worker đã phản hồi PONG và Core xác nhận trạng thái SẴN SÀNG. OpenAI text-only là runtime duy nhất đã nối; Codex và GUI vẫn chưa triển khai.");
           return;
         }
       }
@@ -226,8 +226,8 @@ export default function DesktopHealthPanel() {
       <TaskServicePanel />
 
       <div className="desktop-health-blocker">
-        <b>THỰC THI NHIỆM VỤ: ĐANG KHÓA</b>
-        <span>Worker hiện chỉ cung cấp kênh điều khiển và heartbeat. Task Repository, Permission Manager enforcement, Tool Gateway và AI Runtime chưa hoàn thiện; Core chưa gửi bất kỳ nhiệm vụ nào đến Worker.</span>
+        <b>THỰC THI NHIỆM VỤ: OPENAI TEXT-ONLY</b>
+        <span>Core có thể gửi task đã chọn OpenAI API qua pipe đã xác thực tới Worker riêng; Worker gọi Responses API, Core lưu kết quả vào SQLite để Owner duyệt. Phần Codex Local, Tool Gateway, sandbox file/app/GUI và permission enforcement chưa hoàn thiện.</span>
       </div>
     </div>
   );
