@@ -12,7 +12,7 @@ static SHUTDOWN_IN_PROGRESS: AtomicBool = AtomicBool::new(false);
 pub(crate) mod protocol;
 pub mod worker;
 
-// Task lifecycle and admission rules; persistence is supplied by the future Task Service.
+// Core-owned task lifecycle, SQLite persistence, and append-only event history.
 mod permissions;
 mod tasks;
 
