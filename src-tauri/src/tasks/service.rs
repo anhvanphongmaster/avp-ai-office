@@ -2,6 +2,7 @@ use super::domain::{
     compare_queue_order, validate_admission, OwnerDecision, RuntimeKind, Task, TaskDomainError,
     TaskPriority, TaskStatus,
 };
+use serde::{Deserialize, Serialize};
 use std::fmt;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -21,7 +22,8 @@ impl fmt::Display for TaskRepositoryError {
 
 impl std::error::Error for TaskRepositoryError {}
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "type", rename_all = "snake_case")]
 pub enum TaskEventKind {
     Created,
     PriorityChanged {
@@ -36,6 +38,8 @@ pub enum TaskEventKind {
     },
     ExecutionFailed {
         attempt_id: String,
+        #[serde(default)]
+        error_message: Option<String>,
     },
     OwnerDecisionApplied {
         decision: OwnerDecision,
@@ -43,7 +47,7 @@ pub enum TaskEventKind {
     Cancelled,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct TaskEvent {
     pub task_id: String,
     pub task_revision: u64,
@@ -305,14 +309,33 @@ impl<R: TaskRepository> TaskService<R> {
     }
 
     pub fn mark_execution_succeeded(&self, task_id: &str) -> Result<Task, TaskServiceError> {
-        self.finish_attempt(task_id, true)
+        self.finish_attempt(task_id, true, None)
     }
 
     pub fn mark_execution_failed(&self, task_id: &str) -> Result<Task, TaskServiceError> {
-        self.finish_attempt(task_id, false)
+        self.finish_attempt(task_id, false, None)
     }
 
-    fn finish_attempt(&self, task_id: &str, succeeded: bool) -> Result<Task, TaskServiceError> {
+    pub fn mark_execution_failed_with_error(
+        &self,
+        task_id: &str,
+        error_message: impl Into<String>,
+    ) -> Result<Task, TaskServiceError> {
+        let error_message = error_message.into();
+        if error_message.trim().is_empty() || error_message.chars().count() > 8_000 {
+            return Err(TaskServiceError::Repository(TaskRepositoryError::Storage(
+                "execution error detail must contain 1 to 8000 characters".to_owned(),
+            )));
+        }
+        self.finish_attempt(task_id, false, Some(error_message))
+    }
+
+    fn finish_attempt(
+        &self,
+        task_id: &str,
+        succeeded: bool,
+        error_message: Option<String>,
+    ) -> Result<Task, TaskServiceError> {
         self.repository.transaction(|transaction| {
             let mut task = transaction
                 .find_task(task_id)
@@ -330,7 +353,13 @@ impl<R: TaskRepository> TaskService<R> {
                 TaskEventKind::ExecutionSucceeded { attempt_id }
             } else {
                 task.mark_execution_failed()?;
-                TaskEventKind::ExecutionFailed { attempt_id }
+                if let Some(attempt) = task.attempts.last_mut() {
+                    attempt.error_message = error_message.clone();
+                }
+                TaskEventKind::ExecutionFailed {
+                    attempt_id,
+                    error_message,
+                }
             };
 
             let task = persist_updated_task(transaction, task)?;

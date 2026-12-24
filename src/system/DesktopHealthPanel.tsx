@@ -1,4 +1,5 @@
 import { useState } from "react";
+import TaskServicePanel from "./TaskServicePanel";
 import { invoke, isTauri } from "@tauri-apps/api/core";
 
 type HealthCode = "ready" | "partial" | "not_implemented" | "not_configured";
@@ -22,17 +23,17 @@ const SERVICE_ROWS = [
   {
     index: 2,
     title: "Task Service",
-    description: "Quy tắc miền đã có; repository, lưu bền vững và IPC chưa được nối.",
+    description: "Task Service được nối với SQLite local trên PC2; task và event log được ghi trong transaction bền vững.",
   },
   {
     index: 3,
     title: "Codex Local Adapter",
-    description: "Adapter chưa triển khai; chưa dò bản cài, xác thực hoặc khởi chạy Codex.",
+    description: "Adapter chưa triển khai; chưa dò bản cài, xác thực hoặc khởi chạy Codex. Task dispatch vẫn khóa.",
   },
   {
     index: 4,
     title: "OpenAI API Adapter",
-    description: "Adapter chưa triển khai; chưa có cấu hình endpoint hoặc quản lý API key an toàn.",
+    description: "Adapter chưa triển khai; chưa có cấu hình endpoint hoặc quản lý API key an toàn. Task dispatch vẫn khóa.",
   },
 ] as const;
 
@@ -218,6 +219,8 @@ export default function DesktopHealthPanel() {
           Lần kiểm tra gần nhất: {checkState.checkedAt}. Core IPC phản hồi thành công không đồng nghĩa với việc Agent đã có thể nhận hoặc thực thi nhiệm vụ.
         </div>
       )}
+
+      <TaskServicePanel />
 
       <div className="desktop-health-blocker">
         <b>THỰC THI NHIỆM VỤ: ĐANG KHÓA</b>

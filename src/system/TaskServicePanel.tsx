@@ -1,0 +1,159 @@
+import { useCallback, useEffect, useState } from "react";
+import { invoke, isTauri } from "@tauri-apps/api/core";
+
+type Priority = "normal" | "high";
+type Decision = "accept" | "reject" | "request_revision";
+type Task = {
+  id: string;
+  description: string;
+  agent_id: string;
+  priority: Priority;
+  created_order: number;
+  revision: number;
+  requires_gui: boolean;
+  status: string;
+  attempts: { id: string; runtime: string; status: string }[];
+};
+type TaskEvent = {
+  task_id: string;
+  task_revision: number;
+  sequence: number;
+  kind: { type: string; [key: string]: unknown };
+};
+const STATUS: Record<string, string> = {
+  queued: "ĐANG CHỜ",
+  running: "ĐANG CHẠY",
+  awaiting_review: "CHỜ OWNER DUYỆT",
+  accepted: "ĐÃ CHẤP NHẬN",
+  rejected: "BỊ TỪ CHỐI",
+  revision_requested: "YÊU CẦU LÀM LẠI",
+  cancelled: "ĐÃ HỦY",
+  failed: "THẤT BẠI",
+};
+
+export default function TaskServicePanel() {
+  const desktop = isTauri();
+  const [tasks, setTasks] = useState<Task[]>([]);
+  const [events, setEvents] = useState<TaskEvent[]>([]);
+  const [selected, setSelected] = useState("");
+  const [description, setDescription] = useState("");
+  const [priority, setPriority] = useState<Priority>("normal");
+  const [requiresGui, setRequiresGui] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+
+  const refresh = useCallback(async (taskId = selected) => {
+    if (!desktop) return;
+    const rows = await invoke<Task[]>("list_tasks");
+    setTasks(rows);
+    const nextId = taskId && rows.some((task) => task.id === taskId) ? taskId : rows[0]?.id ?? "";
+    setSelected(nextId);
+    setEvents(nextId ? await invoke<TaskEvent[]>("list_task_events", { taskId: nextId }) : []);
+  }, [desktop, selected]);
+
+  useEffect(() => {
+    if (!desktop) return;
+    void refresh().catch((reason) => setError(String(reason)));
+  }, [desktop, refresh]);
+
+  const run = async (operation: () => Promise<unknown>, success: string, taskId = selected) => {
+    setBusy(true);
+    setError("");
+    setNotice("");
+    try {
+      await operation();
+      await refresh(taskId);
+      setNotice(success);
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : String(reason));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const create = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!description.trim()) return;
+    await run(
+      () => invoke<Task>("create_task", {
+        description,
+        priority,
+        requiresGui,
+      }),
+      "Task đã được lưu vào SQLite và đưa vào luồng CEO tiếp nhận.",
+      "",
+    );
+    setDescription("");
+  };
+
+  const choose = async (taskId: string) => {
+    setSelected(taskId);
+    setError("");
+    try {
+      setEvents(await invoke<TaskEvent[]>("list_task_events", { taskId }));
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : String(reason));
+    }
+  };
+
+  if (!desktop) {
+    return <section className="task-service-panel"><h3>TASK SERVICE · PC2</h3><p>SQLite chỉ hoạt động trong ứng dụng Windows desktop trên PC2. Phiên bản web không giả lập hoặc lưu task vào bộ nhớ trình duyệt.</p></section>;
+  }
+
+  const current = tasks.find((task) => task.id === selected);
+  return (
+    <section className="task-service-panel">
+      <header className="task-service-heading">
+        <div><small>CORE-OWNED DATABASE · SQLITE</small><h3>QUẢN LÝ NHIỆM VỤ</h3></div>
+        <button type="button" onClick={() => void refresh().catch((reason) => setError(String(reason)))} disabled={busy}>LÀM MỚI</button>
+      </header>
+      <form className="task-create-form" onSubmit={(event) => void create(event)}>
+        <label>MÔ TẢ NHIỆM VỤ</label>
+        <textarea value={description} onChange={(event) => setDescription(event.target.value)} maxLength={20000} placeholder="Nhập yêu cầu giao cho CEO..." required />
+        <div className="task-create-controls">
+          <div className="task-routing-note"><b>OWNER → CEO / AI DIRECTOR</b><small>CEO tiếp nhận trước, phân tích yêu cầu và điều phối đến Agent chuyên trách. Người gửi không chọn Agent thực thi.</small></div>
+          <label>ƯU TIÊN
+            <select value={priority} onChange={(event) => setPriority(event.target.value as Priority)}>
+              <option value="normal">Bình thường</option><option value="high">Cao</option>
+            </select>
+          </label>
+        </div>
+        <label className="task-gui-option"><input type="checkbox" checked={requiresGui} onChange={(event) => setRequiresGui(event.target.checked)} /> Nhiệm vụ cần quyền điều khiển GUI độc quyền</label>
+        <button type="submit" disabled={busy || !description.trim()}>{busy ? "ĐANG LƯU…" : "TẠO TASK VÀ LƯU SQLITE"}</button>
+      </form>
+      {error && <p className="task-service-error" role="alert">{error}</p>}
+      {notice && <p className="task-service-notice" role="status">{notice}</p>}
+      <div className="task-service-columns">
+        <div className="task-service-list">
+          <div className="task-service-subhead">DANH SÁCH TASK <span>{tasks.length}</span></div>
+          {tasks.length === 0 && <p className="task-service-empty">Chưa có nhiệm vụ được lưu.</p>}
+          {tasks.map((task) => <button type="button" key={task.id} onClick={() => void choose(task.id)} className={selected === task.id ? "selected" : ""}>
+            <b>{task.description}</b><small>{task.agent_id} · {STATUS[task.status] ?? task.status}</small>
+          </button>)}
+        </div>
+        <div className="task-service-detail">
+          <div className="task-service-subhead">CHI TIẾT / LỊCH SỬ</div>
+          {current ? <>
+            <b className="task-detail-title">{current.description}</b>
+            <p>{current.id} · revision {current.revision}</p>
+            <p>Agent: {current.agent_id} · Ưu tiên: {current.priority === "high" ? "Cao" : "Bình thường"}</p>
+            <p>Trạng thái: <strong>{STATUS[current.status] ?? current.status}</strong></p>
+            <p>Execution attempts: {current.attempts.length}</p>
+            {current.attempts.map((attempt) => <div className="task-attempt" key={attempt.id}><b>{attempt.id}</b><small>{attempt.runtime} · {attempt.status}</small></div>)}
+            {current.status === "queued" && <div className="task-actions">
+              <button disabled={busy} onClick={() => void run(() => invoke("change_task_priority", { taskId: current.id, priority: current.priority === "high" ? "normal" : "high" }), "Đã cập nhật ưu tiên.")}>ĐỔI ƯU TIÊN</button>
+              <button disabled={busy} onClick={() => void run(() => invoke("cancel_queued_task", { taskId: current.id }), "Đã hủy task đang chờ.")}>HỦY TASK</button>
+            </div>}
+            {current.status === "awaiting_review" && <div className="task-actions">
+              {(["accept", "request_revision", "reject"] as Decision[]).map((decision) => <button key={decision} disabled={busy} onClick={() => void run(() => invoke("apply_task_owner_decision", { taskId: current.id, decision }), "Đã lưu quyết định Owner.")}>{decision === "accept" ? "CHẤP NHẬN" : decision === "request_revision" ? "YÊU CẦU SỬA" : "TỪ CHỐI"}</button>)}
+            </div>}
+            <div className="task-service-subhead">EVENT LOG · {events.length}</div>
+            {events.map((item) => <div className="task-event" key={item.sequence}><b>#{item.sequence} · {item.kind.type}</b><small>revision {item.task_revision}</small></div>)}
+          </> : <p className="task-service-empty">Chọn một task để xem lịch sử.</p>}
+        </div>
+      </div>
+      <div className="task-dispatch-guard"><b>EXECUTION DISPATCH: DISABLED</b><span>Task đã được lưu bền vững. Worker hiện chỉ có control channel và heartbeat; chưa nhận lệnh thực thi, chưa gọi Codex hoặc OpenAI API.</span></div>
+    </section>
+  );
+}
