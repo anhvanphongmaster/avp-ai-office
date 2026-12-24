@@ -1,6 +1,6 @@
 # Execution Worker — Process & Named Pipe Protocol v1
 
-- Status: Partial implementation — framing, JSON envelope validation, handshake and lifecycle state machines, and a restricted Windows Named Pipe server/client transport are present in source; Core-owned Worker launch, handshake orchestration, heartbeat supervision and runtime integration are not connected
+- Status: Partial implementation — Windows Core-owned child launch, restricted Named Pipe transport, handshake, PING/PONG heartbeat and bounded shutdown are wired in source; task execution, Task Service, authorization enforcement and runtime adapters are not implemented
 - Scope: Core-owned Worker process on Windows PC2
 - Related decisions: ADR-001, ADR-005, ADR-006, ADR-007
 - Non-goal: task execution, runtime adapters, database access, or UI changes
@@ -21,8 +21,8 @@
 - Core must launch the child and record its OS process ID before calling the server accept method.
 - **Implemented in the transport API:** the server reads the connected client PID with GetNamedPipeClientProcessId and checks it against the expected PID supplied by the future process supervisor.
 - **Implemented in the transport API:** the Worker-side connector reads GetNamedPipeServerProcessId and checks it against the expected Core PID supplied at launch.
-- These APIs exist as code and Windows tests; the current Tauri Core does not yet call them or launch a Worker.
-- The transport can generate a unique session ID and 256-bit nonce with the Windows system-preferred RNG. The handshake state machine consumes that material, but the Core has not yet wired the transport to the handshake or enforced a handshake deadline.
+- **Wired in the current Core runtime:** Core creates the pipe before child launch, stores the Child handle/PID, accepts only that PID and the Worker validates the actual server PID on connect. The Tauri setup starts the supervisor automatically.
+- **Wired in the current Core runtime:** the pipe factory generates the per-launch session ID and 256-bit nonce through BCryptGenRandom; Core and Worker run bounded handshake reads.
 - Core must query GetNamedPipeClientProcessId before accepting each Worker handshake message and require an exact match with the spawned child PID. Worker must query GetNamedPipeServerProcessId and verify the actual Core PID.
 - Pipe ACL plus OS-observed process-ID checks establish the local process identity boundary. The nonce echo binds the exchange to the fresh session and helps reject stale exchanges; it is not cryptographic proof of secret possession.
 - If a cryptographic proof is required in a later revision, it must use a reviewed primitive and a secret established through a protected OS mechanism or inherited private handle. A nonce sent in clear on the same pipe is not a secret. Never treat a secret passed only in command-line arguments as authentication.
@@ -38,16 +38,17 @@
 
 ## 4. Initial handshake
 
-1. Core creates the pipe endpoint and launches exactly one Worker child.
-2. Worker connects and sends WORKER_HELLO with its process metadata and the bootstrap session marker.
-3. Core obtains the connected client PID from Windows, requires an exact match with the spawned Worker PID, validates the envelope and sends CORE_CHALLENGE with a fresh per-launch session ID and nonce.
-4. Worker returns WORKER_PROOF with the same OS-observed PID, session ID and nonce echo.
-5. Core re-queries the OS client PID, validates the PID and challenge echo, then sends SESSION_ACCEPTED.
-6. Worker sends WORKER_READY. Core re-queries the OS client PID again and validates the final acknowledgement before the Worker can be marked Ready.
+1. Core creates the pipe endpoint and security descriptor before it launches the Worker child.
+2. Core launches the same desktop executable in private --avp-execution-worker mode, passing only pipe name, expected Core PID and per-launch session ID.
+3. Worker connects, validates the actual Named Pipe server PID through GetNamedPipeServerProcessId and sends WORKER_HELLO with its process metadata and the bootstrap session marker.
+4. Core accepts the connection only if GetNamedPipeClientProcessId matches the PID of its spawned child, then validates HELLO and sends CORE_CHALLENGE with the per-launch session ID and nonce.
+5. Worker returns WORKER_PROOF with its PID, session ID and nonce echo. Core validates the message on the accepted PID-bound connection and sends SESSION_ACCEPTED.
+6. Worker sends WORKER_READY; Core validates the final message and its connection PID before moving the Worker supervisor to the handshake-complete state.
+7. Core sends PING and marks Worker health ready only after it receives a matching PONG with the expected session, sequence, ping sequence and Worker PID.
 
-**Security distinction:** the current handshake state machine checks the OS-observed PID supplied by its caller and validates a fresh challenge echo. The nonce is sent to the Worker over the pipe, so echoing it is not proof of possession of a cryptographic secret. The actual local process identity check must be the Windows PID returned by the Named Pipe API together with the explicit pipe ACL. The state machine is not a substitute for the missing OS transport.
+**Security distinction:** the current handshake state machine checks the OS-observed PID supplied by its caller and validates a fresh challenge echo. The nonce is sent to the Worker over the pipe, so echoing it is not proof of possession of a cryptographic secret. The actual local process identity check is the Windows PID returned by the Named Pipe API at connection time together with the explicit pipe ACL. The handshake methods receive that connection-observed PID and also verify the PID claimed in the JSON payload. The state machine is not a substitute for the OS transport.
 
-Until Core launches the Worker, calls the transport, completes all handshake phases, supervises heartbeat and passes Windows fault-injection tests, the Worker must not receive executable tasks.
+Core now launches and supervises a Worker control process in source, but task execution remains disabled until Windows fault-injection tests, Task Service, permission enforcement, Tool Gateway and a reviewed execution boundary are complete.
 
 ## 5. Runtime messages
 
@@ -81,15 +82,15 @@ Every execution request includes an immutable attempt ID, selected runtime, Agen
 
 ## 8. Implementation order and code status
 
-1. **Framing codec — implemented, not yet connected to a pipe.** `src-tauri/src/protocol/framing.rs` reads/writes a 4-byte little-endian length followed by the payload, rejects empty payloads, and caps allocation at 1 MiB. Unit tests cover round-trip, boundaries, truncation, and consecutive frames.
-2. **Message envelope validation — implemented, not yet connected to a transport.** `src-tauri/src/protocol/message.rs` validates protocol version 1, exact envelope fields, identifier shape, allowlisted message kinds, object payloads, and strict per-direction sequence order. Unit tests cover valid/invalid messages and replay/gap rejection.
-3. **Handshake state machine — implemented, not connected to a pipe.** `src-tauri/src/protocol/handshake.rs` validates handshake phases, session ID, PID, challenge echo and exact payload fields. The caller must supply an OS-observed client PID from GetNamedPipeClientProcessId; no transport currently provides it.
-4. **Worker lifecycle state machine — implemented, not connected to an OS child process.** `src-tauri/src/worker/supervisor.rs` models generations, startup, readiness, heartbeat timeout, bounded restarts, shutdown and the dispatch gate.
-5. **Windows Named Pipe transport — source implementation present.** `src-tauri/src/protocol/windows_pipe.rs` creates a unique local-only server endpoint, applies a DACL for the current user and SYSTEM, rejects remote clients, generates session/nonce material with BCryptGenRandom, bounds the server accept wait, and checks client/server PIDs through Windows APIs. It provides length-framed JSON message I/O. It is not yet called by Tauri Core or a Worker process.
-6. Implement the Worker process entrypoint and Core-owned child launcher; pass only the random pipe name and expected Core PID, then wire PipeServer/PipeConnection into the handshake state machines.
-7. Connect WorkerSupervisor to the child process and pipe. Add read/heartbeat deadlines, PING/PONG, crash detection, graceful shutdown, bounded recovery and status reporting to Core.
-8. **Task domain and permission policy — implemented as pure Core contracts, not yet connected to storage or Tool Gateway.** Task transitions enforce five active tasks, one GUI lease, explicit runtime selection, Owner review and revision attempt history. The policy engine returns role-based allow / Owner-approval / deny decisions but does not yet enforce execution.
-9. Add Windows integration and fault-injection tests for ACL, wrong PID in both directions, challenge replay, malformed/oversized frames, disconnect, crash, heartbeat timeout and shutdown.
-10. Only then connect Tool Gateway, runtime execution and Task Router.
+1. **Framing codec — implemented and used by the pipe transport.** `src-tauri/src/protocol/framing.rs` reads/writes a 4-byte little-endian length followed by the payload, rejects empty payloads, caps allocation at 1 MiB and has boundary/truncation tests.
+2. **Message envelope validation — implemented and used by the pipe transport.** `src-tauri/src/protocol/message.rs` validates protocol version 1, exact envelope fields, identifier shape, allowlisted message kinds, object payloads and strict per-direction sequence order.
+3. **Windows Named Pipe transport — implemented in source.** `src-tauri/src/protocol/windows_pipe.rs` creates a unique local-only server endpoint, applies a DACL for the current user and SYSTEM, rejects remote clients, generates session/nonce material with BCryptGenRandom, bounds accept/connect/read waits, checks client/server PIDs through Windows APIs and frames JSON messages.
+4. **Worker private process entrypoint — implemented in source.** `src-tauri/src/main.rs` routes the private --avp-execution-worker switch to `src-tauri/src/worker/process.rs`; that process connects to Core, completes the Worker-side handshake and handles only PING/PONG and SHUTDOWN.
+5. **Core-owned process supervisor — implemented in source.** `src-tauri/src/worker/runtime.rs` starts from Tauri setup, creates the pipe before spawning the child, captures the child handle/PID, completes the Core-side handshake, checks heartbeat and process exit, limits restarts, and gracefully shuts down/joins on window close.
+6. **Worker lifecycle state machine — implemented and used by the supervisor.** `src-tauri/src/worker/supervisor.rs` models generations, startup, handshake readiness, heartbeat timeout, bounded restarts, shutdown and the dispatch gate.
+7. **Task domain and permission policy — implemented as pure Core contracts, not yet connected to storage or Tool Gateway.** Task transitions enforce five active tasks, one GUI lease, explicit runtime selection, Owner review and revision attempt history. The policy engine returns role-based allow / Owner-approval / deny decisions but does not yet enforce execution.
+8. **Current functional boundary — Worker control channel only.** No EXECUTE_ATTEMPT handler exists; no task is dispatched. Worker is considered healthy only after a matching PONG heartbeat. Core health panel explicitly keeps task execution locked.
+9. **Not implemented:** persistent Task Repository/Task Service, database schema/migrations, Tool Gateway, Owner approval tickets/workflow, sandbox, runtime adapters (Codex Local/OpenAI API), Task Router and end-to-end UI event/history/artifact connection.
+10. Add Windows fault-injection tests for same-user impersonation, stale/replayed challenges, malformed/oversized frames, disconnect during each handshake phase, Worker crash, restart cap, shutdown timeout and GUI-session behavior. Perform interactive PC2 verification after CI succeeds.
 
-**Current security boundary:** The Windows pipe server/client transport now exists as code, but Core does not create it or launch the Worker. Handshake and Worker lifecycle state machines are not yet connected to that transport. No task may be dispatched. No Worker execution capability or runtime permission enforcement is claimed operational.
+**Current security and verification boundary:** The Core↔Worker control channel and process lifecycle are wired in source; no task execution or AI runtime is enabled. The nonce echo is not cryptographic proof of secret possession; local identity relies on the protected pipe ACL and OS-observed client/server PID checks. Latest branch HEAD still needs successful Windows cargo check and unit tests, and no interactive test on PC2 has been performed.
