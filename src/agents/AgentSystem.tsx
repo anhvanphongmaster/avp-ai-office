@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { Html } from "@react-three/drei";
+import { Html, RoundedBox } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { AGENT_DEFINITIONS, departments, type AgentDefinition, type AreaId, type RoomId } from "./agentCatalog";
@@ -169,12 +169,12 @@ function AgentActor({
         <cylinderGeometry args={[0.24, 0.29, 0.46, 20]} />
         <meshStandardMaterial color={definition.color} roughness={0.38} metalness={0.2} />
       </mesh>
-      <mesh position={[0, 0.205, 0.205]} castShadow>
-        <RoundedBoxForAgent />
-      </mesh>
-      <mesh position={[0, -0.025, 0.205]} castShadow>
-        <RoundedAbdomenForAgent />
-      </mesh>
+      <RoundedBox args={[0.43, 0.285, 0.055]} radius={0.07} smoothness={6} position={[0, 0.205, 0.205]} castShadow>
+        <meshStandardMaterial color="#05070b" metalness={0.58} roughness={0.27} />
+      </RoundedBox>
+      <RoundedBox args={[0.34, 0.105, 0.05]} radius={0.03} smoothness={6} position={[0, -0.025, 0.205]} castShadow>
+        <meshStandardMaterial color="#05070b" metalness={0.58} roughness={0.27} />
+      </RoundedBox>
       <mesh position={[0, 0.49, 0]} castShadow>
         <sphereGeometry args={[0.29, 24, 16]} />
         <meshStandardMaterial color={definition.color} roughness={0.34} metalness={0.18} />
@@ -190,9 +190,9 @@ function AgentActor({
         </mesh>
       ))}
       <group ref={head} position={[0, 0.49, 0]}>
-        <mesh position={[0, -0.025, 0.326]}>
-          <RoundedBoxForVisor />
-        </mesh>
+        <RoundedBox args={[0.43, 0.205, 0.055]} radius={0.075} smoothness={6} position={[0, -0.025, 0.326]}>
+          <meshBasicMaterial color="#05070b" toneMapped={false} />
+        </RoundedBox>
         <mesh position={[-0.082, -0.02, 0.359]}>
           <sphereGeometry args={[0.032, 20, 16]} />
           <meshBasicMaterial color={definition.color} toneMapped={false} />
@@ -236,9 +236,9 @@ function AgentActor({
             <capsuleGeometry args={[0.09, 0.18, 5, 10]} />
             <meshStandardMaterial color={definition.color} roughness={0.42} metalness={0.14} />
           </mesh>
-          <mesh position={[0, -0.13, 0.055]}>
-            <RoundedBoxForFoot />
-          </mesh>
+          <RoundedBox args={[0.18, 0.07, 0.29]} radius={0.025} smoothness={4} position={[0, -0.13, 0.055]}>
+            <meshStandardMaterial color="#526b77" metalness={0.46} roughness={0.34} />
+          </RoundedBox>
         </group>
       ))}
       <mesh position={[0, 0.57, 0.08]} onClick={(event) => { event.stopPropagation(); onClick(); }}>
@@ -256,36 +256,6 @@ function AgentActor({
       )}
     </group>
   );
-}
-
-function RoundedBoxForAgent() {
-  return (
-    <>
-      <RoundedBoxForBlackChest />
-    </>
-  );
-}
-
-function RoundedBoxForBlackChest() {
-  return <RoundedBoxForVisor args={[0.43, 0.285, 0.055]} radius={0.07} />;
-}
-
-function RoundedAbdomenForAgent() {
-  return <RoundedBoxForVisor args={[0.34, 0.105, 0.05]} radius={0.03} />;
-}
-
-function RoundedBoxForVisor({ args = [0.43, 0.205, 0.055], radius = 0.075 }: { args?: [number, number, number]; radius?: number }) {
-  return (
-    <>
-      <meshStandardMaterial color="#05070b" metalness={0.58} roughness={0.27} />
-      <RoundedBoxGeometryForAgent args={args} radius={radius} />
-    </>
-  );
-}
-
-function RoundedBoxGeometryForAgent({ args, radius }: { args: [number, number, number]; radius: number }) {
-  // Implemented as a single rounded primitive mesh using the imported drei component.
-  return <RoundedBox args={args} radius={radius} smoothness={6} />;
 }
 
 export default function AgentSystem({ selected, onSelect, onComputerSelect, compact }: AgentSystemProps) {
