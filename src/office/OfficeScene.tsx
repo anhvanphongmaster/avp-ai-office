@@ -889,7 +889,7 @@ function Scene({ selected, onSelect, onBackground, compact, aiViewStage, onCompu
     <OfficeFloor />
     {departments.map((room) => <Room key={room.id} room={room} />)}
     <AgentSystem selected={selected} onSelect={onSelect} onComputerSelect={onComputerSelect} compact={compact} />
-    {!compact && <Hub selected={selected === "ceo"} onSelect={() => onSelect("ceo")} menuMode={false} />}
+    {!compact && <Hub selected={selected === "boss-core"} onSelect={() => onSelect("boss-core")} menuMode={false} />}
     {aiViewStage !== "off" && <AIProjection key="avp-ai-projection" stage={aiViewStage} actorPosition={aiActorPosition} actorYaw={aiActorYaw} />}
     <Lounge />
     <SideEngines />
@@ -923,7 +923,8 @@ function CameraRig({ selected, compact, aiViewStage, aiActorPosition, aiActorYaw
   const menuOrbitStarted = useRef(false);
   const destinations = useMemo(() => new Map<AreaId, [THREE.Vector3, THREE.Vector3]>([
     [null, [new THREE.Vector3(20, 21, 23), new THREE.Vector3(0, 0, 0)]],
-    ["ceo", [new THREE.Vector3(12, 12, 14), new THREE.Vector3(0, 0.6, 0)]],
+    ["boss-core", [new THREE.Vector3(12, 12, 14), new THREE.Vector3(0, 0.6, 0)]],
+    ["ceo", [new THREE.Vector3(-21.5, 10.5, 0), new THREE.Vector3(-10.9, 0.9, 0)]],
     ...departments.map((room) => [room.id, [new THREE.Vector3(room.position[0] + 9.5, 11.5, room.position[2] + (room.side === "north" ? 11 : -11)), new THREE.Vector3(room.position[0], 0.4, room.position[2])]] as [RoomId, [THREE.Vector3, THREE.Vector3]]),
   ]), []);
 
