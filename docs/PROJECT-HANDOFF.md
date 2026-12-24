@@ -11,7 +11,7 @@ Giữ AVP AI OFFICE ở trạng thái **UI-only**. Dọn toàn bộ runtime, đi
 - Văn phòng 3D, buồng lái, phòng ban, avatar, nhãn Agent và vị trí workstation.
 - Điều khiển camera/góc nhìn, chọn Agent/phòng và mở màn hình máy tính.
 - Menu quản trị: Đào tạo Agent, Danh sách Agent, Quy trình, Quản lý nhiệm vụ, Báo cáo, Kho tri thức và Lịch sử.
-- Boss panel và ô nhập yêu cầu nháp.
+- Boss panel và ô nhập yêu cầu nháp; luồng nhận yêu cầu cố định Boss / Owner → CEO / AI Director. Owner không chọn Agent thực hiện; CEO chịu trách nhiệm điều phối 8 Agent còn lại.
 - Các màn hình vận hành, khách hàng/nội dung và kiểm định ở dạng khung giao diện.
 
 ## Những gì không còn được phép chạy
@@ -70,3 +70,12 @@ Không lấy các quyết định PC1/PC2, NORMAL/CODEX, task capacity, schedule
 - CI uses pnpm v10 with `pnpm install --frozen-lockfile`.
 - Detailed audit: `docs/audits/2026-12-24-pre-runtime-cleanup.md`.
 
+
+
+## Owner intake routing update — 2026-12-24
+
+- Boss / Owner submits requests directly to CEO / AI Director.
+- The Owner Workspace no longer exposes an Agent selector. CEO is the fixed recipient and decides how to coordinate the other 8 Agents.
+- Priority remains an Owner-provided task attribute; it does not select or reassign an Agent.
+- Current UI remains UI-only/offline: draft content is not persisted or dispatched, and the submit button remains disabled until an authoritative Task Service and runtime connection exist.
+- The 9-Agent catalog is unchanged: CEO, Executive & Planning, Research & Data, Content & Education, Media Production, Social & Communications, Web & Technology, Client & Projects, and Quality Assurance.
