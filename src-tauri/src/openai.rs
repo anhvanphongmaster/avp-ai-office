@@ -127,8 +127,8 @@ pub fn plan_owner_request(description: &str) -> Result<AgentPlan, String> {
     const PLANNING_TIMEOUT: Duration = Duration::from_secs(90);
 
     let request = description.trim();
-    if request.is_empty() || request.chars().count() > 20_000 {
-        return Err("Yêu cầu lập kế hoạch trống hoặc vượt quá 20000 ký tự.".to_owned());
+    if request.is_empty() || request.chars().count() > 80_000 {
+        return Err("Yêu cầu lập kế hoạch trống hoặc vượt quá 80000 ký tự.".to_owned());
     }
     let api_key = credential_store::read_api_key()?.ok_or_else(|| {
         "Chưa cấu hình OpenAI API Key trên PC2. CEO AI Planner không thể lập kế hoạch.".to_owned()
