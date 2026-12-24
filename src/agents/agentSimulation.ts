@@ -1,6 +1,7 @@
 import { departments, type RoomId } from "./agentCatalog";
 
 export type AgentMode = "STATIONED" | "IDLE" | "MOVING" | "ARRIVING" | "WORKING" | "BREAK";
+export type AgentLocation = RoomId | "lounge";
 export type Point3 = [number, number, number];
 
 const byId = new Map(departments.map((room) => [room.id, room]));
@@ -10,25 +11,40 @@ export function getRoom(roomId: RoomId) {
 }
 
 /**
- * Routes between departments use the open central aisle. The route deliberately
- * exits each room through its open front before crossing the aisle; it does not
- * cut through transparent walls or desks.
+ * Department-to-department travel goes through each room's open front and the
+ * central aisle. Lounge travel enters/exits through the west-side opening.
+ * No route is allowed to cross a room's glass walls.
  */
 export function buildAgentRoute(
-  fromRoomId: RoomId,
-  toRoomId: RoomId,
+  fromLocation: AgentLocation,
+  toLocation: AgentLocation,
   destination: Point3,
 ): Point3[] {
-  if (fromRoomId === toRoomId) return [destination];
+  if (fromLocation === toLocation) return [destination];
 
-  const from = getRoom(fromRoomId);
-  const to = getRoom(toRoomId);
-  const fromDoor: Point3 = [from.position[0], 0.48, from.side === "north" ? -3.02 : 3.02];
-  const fromAisle: Point3 = [from.position[0], 0.48, 0];
-  const toAisle: Point3 = [to.position[0], 0.48, 0];
-  const toDoor: Point3 = [to.position[0], 0.48, to.side === "north" ? -3.02 : 3.02];
+  const points: Point3[] = [];
+  if (fromLocation === "lounge") {
+    points.push([9.55, 0.48, 0]);
+  } else {
+    const from = getRoom(fromLocation);
+    points.push(
+      [from.position[0], 0.48, from.side === "north" ? -3.02 : 3.02],
+      [from.position[0], 0.48, 0],
+    );
+  }
 
-  return [fromDoor, fromAisle, toAisle, toDoor, destination];
+  if (toLocation === "lounge") {
+    points.push([9.55, 0.48, 0], destination);
+  } else {
+    const to = getRoom(toLocation);
+    points.push(
+      [to.position[0], 0.48, 0],
+      [to.position[0], 0.48, to.side === "north" ? -3.02 : 3.02],
+      destination,
+    );
+  }
+
+  return points;
 }
 
 export function chooseWorkRoom(homeRoomId: RoomId, tripNumber: number): RoomId {
