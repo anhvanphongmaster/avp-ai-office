@@ -26,6 +26,7 @@ impl std::error::Error for TaskRepositoryError {}
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum TaskEventKind {
     Created,
+    AgentAssigned { from_agent_id: String, to_agent_id: String },
     PriorityChanged {
         priority: TaskPriority,
     },
@@ -308,6 +309,33 @@ impl<R: TaskRepository> TaskService<R> {
         })
     }
 
+    /// Reassigns a queued task and persists its revision and event atomically.
+    pub fn assign_agent(
+        &self,
+        task_id: &str,
+        agent_id: impl Into<String>,
+    ) -> Result<Task, TaskServiceError> {
+        let agent_id = agent_id.into();
+        self.repository.transaction(|transaction| {
+            let mut task = transaction
+                .find_task(task_id)
+                .map_err(TaskServiceError::Repository)?
+                .ok_or_else(|| TaskServiceError::TaskNotFound(task_id.to_owned()))?;
+            let from_agent_id = task.agent_id.clone();
+            if from_agent_id == agent_id {
+                return Ok(task);
+            }
+            task.assign_agent(agent_id.clone())?;
+            let task = persist_updated_task(transaction, task)?;
+            append_event(
+                transaction,
+                &task,
+                TaskEventKind::AgentAssigned { from_agent_id, to_agent_id: agent_id },
+            )?;
+            Ok(task)
+        })
+    }
+
     pub fn mark_execution_succeeded(&self, task_id: &str) -> Result<Task, TaskServiceError> {
         self.finish_attempt(task_id, true, None)
     }
@@ -441,8 +469,8 @@ fn append_event(
 #[cfg(test)]
 mod tests {
     use super::{
-        TaskEvent, TaskRepository, TaskRepositoryError, TaskRepositoryTransaction, TaskService,
-        TaskServiceError,
+        TaskEvent, TaskEventKind, TaskRepository, TaskRepositoryError, TaskRepositoryTransaction,
+        TaskService, TaskServiceError,
     };
     use crate::tasks::domain::{
         OwnerDecision, RuntimeKind, Task, TaskDomainError, TaskPriority, TaskStatus,
@@ -555,6 +583,22 @@ mod tests {
 
     fn service() -> TaskService<MemoryRepository> {
         TaskService::new(MemoryRepository::default())
+    }
+
+    #[test]
+    fn queued_assignment_persists_revisioned_event() {
+        let service = service();
+        service.create_task("task-assign", "Research topic", "ceo", TaskPriority::Normal, false).unwrap();
+        let assigned = service.assign_agent("task-assign", "research-data").unwrap();
+        assert_eq!(assigned.agent_id, "research-data");
+        assert_eq!(assigned.revision, 1);
+        let events = service.list_events("task-assign").unwrap();
+        assert_eq!(events.len(), 2);
+        assert!(matches!(
+            &events[1].kind,
+            TaskEventKind::AgentAssigned { from_agent_id, to_agent_id }
+                if from_agent_id == "ceo" && to_agent_id == "research-data"
+        ));
     }
 
     #[test]
