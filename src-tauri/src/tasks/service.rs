@@ -43,6 +43,7 @@ pub enum TaskEventKind {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TaskEvent {
     pub task_id: String,
+    pub task_revision: u64,
     pub sequence: u64,
     pub kind: TaskEventKind,
 }
@@ -54,6 +55,7 @@ pub enum TaskServiceError {
     TaskNotFound(String),
     DuplicateAttemptId,
     InvalidRepositorySequence,
+    RevisionExhausted,
     RevisionExhausted,
 }
 
@@ -68,6 +70,9 @@ impl fmt::Display for TaskServiceError {
             }
             Self::InvalidRepositorySequence => {
                 formatter.write_str("task repository returned an invalid event sequence")
+            }
+            Self::RevisionExhausted => {
+                formatter.write_str("task revision counter is exhausted")
             }
             Self::RevisionExhausted => {
                 formatter.write_str("task revision counter is exhausted")
@@ -94,7 +99,12 @@ pub trait TaskRepositoryTransaction {
     fn list_tasks(&mut self) -> Result<Vec<Task>, TaskRepositoryError>;
     fn find_task(&mut self, task_id: &str) -> Result<Option<Task>, TaskRepositoryError>;
     fn insert_task(&mut self, task: Task) -> Result<(), TaskRepositoryError>;
-    fn update_task(&mut self, task: Task) -> Result<(), TaskRepositoryError>;
+    /// Compare-and-swap update against the previously read aggregate version.
+    fn update_task(
+        &mut self,
+        task: Task,
+        expected_revision: u64,
+    ) -> Result<(), TaskRepositoryError>;
     fn next_created_order(&mut self) -> Result<u64, TaskRepositoryError>;
     fn next_event_sequence(&mut self, task_id: &str) -> Result<u64, TaskRepositoryError>;
     fn append_event(&mut self, event: TaskEvent) -> Result<(), TaskRepositoryError>;
@@ -153,7 +163,7 @@ impl<R: TaskRepository> TaskService<R> {
             transaction
                 .insert_task(task.clone())
                 .map_err(TaskServiceError::Repository)?;
-            append_event(transaction, &task.id, TaskEventKind::Created)?;
+            append_event(transaction, &task, TaskEventKind::Created)?;
             Ok(task)
         })
     }
@@ -255,12 +265,10 @@ impl<R: TaskRepository> TaskService<R> {
             }
             advance_revision(&mut task)?;
 
-            transaction
-                .update_task(task.clone())
-                .map_err(TaskServiceError::Repository)?;
+            let task = persist_updated_task(transaction, task)?;
             append_event(
                 transaction,
-                task_id,
+                &task,
                 TaskEventKind::AttemptStarted {
                     attempt_id,
                     runtime,
@@ -308,9 +316,7 @@ impl<R: TaskRepository> TaskService<R> {
             }
 
             advance_revision(&mut task)?;
-            transaction
-                .update_task(task.clone())
-                .map_err(TaskServiceError::Repository)?;
+            let task = persist_updated_task(transaction, task)?;
             Ok(task)
         })
     }
@@ -327,12 +333,10 @@ impl<R: TaskRepository> TaskService<R> {
                 .ok_or_else(|| TaskServiceError::TaskNotFound(task_id.to_owned()))?;
             task.apply_owner_decision(decision)?;
             advance_revision(&mut task)?;
-            transaction
-                .update_task(task.clone())
-                .map_err(TaskServiceError::Repository)?;
+            let task = persist_updated_task(transaction, task)?;
             append_event(
                 transaction,
-                task_id,
+                &task,
                 TaskEventKind::OwnerDecisionApplied { decision },
             )?;
             Ok(task)
@@ -347,10 +351,8 @@ impl<R: TaskRepository> TaskService<R> {
                 .ok_or_else(|| TaskServiceError::TaskNotFound(task_id.to_owned()))?;
             task.cancel_queued()?;
             advance_revision(&mut task)?;
-            transaction
-                .update_task(task.clone())
-                .map_err(TaskServiceError::Repository)?;
-            append_event(transaction, task_id, TaskEventKind::Cancelled)?;
+            let task = persist_updated_task(transaction, task)?;
+            append_event(transaction, &task, TaskEventKind::Cancelled)?;
             Ok(task)
         })
     }
@@ -364,20 +366,35 @@ fn advance_revision(task: &mut Task) -> Result<(), TaskServiceError> {
     Ok(())
 }
 
+fn persist_updated_task(
+    transaction: &mut dyn TaskRepositoryTransaction,
+    mut task: Task,
+) -> Result<Task, TaskServiceError> {
+    let expected_revision = task.revision;
+    task.revision = expected_revision
+        .checked_add(1)
+        .ok_or(TaskServiceError::RevisionExhausted)?;
+    transaction
+        .update_task(task.clone(), expected_revision)
+        .map_err(TaskServiceError::Repository)?;
+    Ok(task)
+}
+
 fn append_event(
     transaction: &mut dyn TaskRepositoryTransaction,
-    task_id: &str,
+    task: &Task,
     kind: TaskEventKind,
 ) -> Result<(), TaskServiceError> {
     let sequence = transaction
-        .next_event_sequence(task_id)
+        .next_event_sequence(&task.id)
         .map_err(TaskServiceError::Repository)?;
     if sequence == 0 {
         return Err(TaskServiceError::InvalidRepositorySequence);
     }
     transaction
         .append_event(TaskEvent {
-            task_id: task_id.to_owned(),
+            task_id: task.id.clone(),
+            task_revision: task.revision,
             sequence,
             kind,
         })
@@ -449,8 +466,17 @@ mod tests {
             Ok(())
         }
 
-        fn update_task(&mut self, task: Task) -> Result<(), TaskRepositoryError> {
-            if !self.state.tasks.contains_key(&task.id) {
+        fn update_task(
+            &mut self,
+            task: Task,
+            expected_revision: u64,
+        ) -> Result<(), TaskRepositoryError> {
+            let Some(current) = self.state.tasks.get(&task.id) else {
+                return Err(TaskRepositoryError::Conflict);
+            };
+            if current.revision != expected_revision
+                || task.revision != expected_revision.saturating_add(1)
+            {
                 return Err(TaskRepositoryError::Conflict);
             }
             self.state.tasks.insert(task.id.clone(), task);
@@ -640,6 +666,67 @@ mod tests {
     }
 
     #[test]
+    fn revisions_increment_with_mutations_and_event_history_references_them() {
+        let service = service();
+        let created = service
+            .create_task("task-1", "Prepare report", "content", TaskPriority::Normal, false)
+            .unwrap();
+        assert_eq!(created.revision, 0);
+
+        let running = service
+            .start_attempt("task-1", "attempt-1", RuntimeKind::CodexLocal)
+            .unwrap();
+        assert_eq!(running.revision, 1);
+
+        let review = service.mark_execution_succeeded("task-1").unwrap();
+        assert_eq!(review.revision, 2);
+
+        let accepted = service
+            .apply_owner_decision("task-1", OwnerDecision::Accept)
+            .unwrap();
+        assert_eq!(accepted.revision, 3);
+
+        let events = service.list_events("task-1").unwrap();
+        let revisions: Vec<u64> = events.iter().map(|event| event.task_revision).collect();
+        assert_eq!(revisions, [0, 1, 2, 3]);
+        assert_eq!(
+            events.iter().map(|event| event.sequence).collect::<Vec<_>>(),
+            [1, 2, 3, 4]
+        );
+    }
+
+    #[test]
+    fn stale_task_revision_cannot_overwrite_a_newer_state() {
+        let service = service();
+        service
+            .create_task("task-1", "One", "content", TaskPriority::Normal, false)
+            .unwrap();
+        let stale_snapshot = service.list_tasks().unwrap().remove(0);
+
+        service
+            .start_attempt("task-1", "attempt-1", RuntimeKind::CodexLocal)
+            .unwrap();
+
+        let stale_update = service.repository.transaction(|transaction| {
+            let mut stale = stale_snapshot;
+            let expected_revision = stale.revision;
+            stale.cancel_queued().unwrap();
+            stale.revision = expected_revision + 1;
+            transaction
+                .update_task(stale, expected_revision)
+                .map_err(TaskServiceError::Repository)
+        });
+
+        assert_eq!(
+            stale_update,
+            Err(TaskServiceError::Repository(TaskRepositoryError::Conflict))
+        );
+        let current = service.list_tasks().unwrap().remove(0);
+        assert_eq!(current.status, TaskStatus::Running);
+        assert_eq!(current.revision, 1);
+    }
+
+    #[test]
     fn repository_transaction_rolls_back_task_and_event_mutations_on_error() {
         let service = service();
         service
@@ -653,9 +740,11 @@ mod tests {
                     .find_task("task-1")
                     .map_err(TaskServiceError::Repository)?
                     .unwrap();
+                let expected_revision = task.revision;
                 task.cancel_queued().unwrap();
+                task.revision = expected_revision + 1;
                 transaction
-                    .update_task(task)
+                    .update_task(task, expected_revision)
                     .map_err(TaskServiceError::Repository)?;
                 Err(TaskServiceError::Repository(TaskRepositoryError::Storage(
                     "forced rollback".to_owned(),
