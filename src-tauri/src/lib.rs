@@ -2,6 +2,7 @@ use std::sync::OnceLock;
 
 // Bounded framing codec and strict envelope validation for Worker transport.
 mod protocol;
+pub mod worker;
 
 // Task lifecycle and admission rules; persistence is supplied by the future Task Service.
 mod tasks;
