@@ -417,6 +417,10 @@ mod windows_runtime {
     /// Starts one explicitly selected OpenAI text-only attempt and waits for a
     /// bounded, PID/session/sequence-validated Worker result.
     fn dispatch_next_openai_task(
+        if !crate::openai::has_saved_api_key() {
+            return Ok(false);
+        }
+
         task_service: &TaskService<SqliteTaskRepository>,
         supervisor: &mut WorkerSupervisor,
         generation: u64,
