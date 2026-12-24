@@ -668,7 +668,13 @@ mod tests {
     fn revisions_increment_with_mutations_and_event_history_references_them() {
         let service = service();
         let created = service
-            .create_task("task-1", "Prepare report", "content", TaskPriority::Normal, false)
+            .create_task(
+                "task-1",
+                "Prepare report",
+                "content",
+                TaskPriority::Normal,
+                false,
+            )
             .unwrap();
         assert_eq!(created.revision, 0);
 
