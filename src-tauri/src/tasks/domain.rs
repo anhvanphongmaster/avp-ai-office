@@ -44,7 +44,10 @@ impl TaskStatus {
     }
 
     pub fn is_terminal(self) -> bool {
-        matches!(self, Self::Accepted | Self::Rejected | Self::Cancelled | Self::Failed)
+        matches!(
+            self,
+            Self::Accepted | Self::Rejected | Self::Cancelled | Self::Failed
+        )
     }
 }
 
@@ -94,7 +97,9 @@ pub enum TaskDomainError {
     InvalidDescription,
     UnknownAgent(String),
     InvalidCreatedOrder,
-    ActiveTaskCapacityReached { maximum: usize },
+    ActiveTaskCapacityReached {
+        maximum: usize,
+    },
     GuiLeaseBusy,
     InvalidTransition {
         current: TaskStatus,
@@ -108,13 +113,19 @@ impl fmt::Display for TaskDomainError {
         match self {
             Self::InvalidTaskId => formatter.write_str("task ID is invalid"),
             Self::InvalidAttemptId => formatter.write_str("execution attempt ID is invalid"),
-            Self::InvalidDescription => formatter.write_str("task description is empty or too long"),
+            Self::InvalidDescription => {
+                formatter.write_str("task description is empty or too long")
+            }
             Self::UnknownAgent(agent) => write!(formatter, "unknown Agent ID: {agent}"),
-            Self::InvalidCreatedOrder => formatter.write_str("task creation order must be greater than zero"),
+            Self::InvalidCreatedOrder => {
+                formatter.write_str("task creation order must be greater than zero")
+            }
             Self::ActiveTaskCapacityReached { maximum } => {
                 write!(formatter, "active task capacity reached ({maximum})")
             }
-            Self::GuiLeaseBusy => formatter.write_str("the exclusive GUI session is already in use"),
+            Self::GuiLeaseBusy => {
+                formatter.write_str("the exclusive GUI session is already in use")
+            }
             Self::InvalidTransition { current, action } => {
                 write!(formatter, "cannot {action} while task is {current:?}")
             }
@@ -144,8 +155,7 @@ impl Task {
 
         validate_identifier(&id).map_err(|_| TaskDomainError::InvalidTaskId)?;
 
-        if description.trim().is_empty()
-            || description.chars().count() > MAX_DESCRIPTION_CHARACTERS
+        if description.trim().is_empty() || description.chars().count() > MAX_DESCRIPTION_CHARACTERS
         {
             return Err(TaskDomainError::InvalidDescription);
         }
@@ -222,10 +232,7 @@ impl Task {
         Ok(())
     }
 
-    pub fn apply_owner_decision(
-        &mut self,
-        decision: OwnerDecision,
-    ) -> Result<(), TaskDomainError> {
+    pub fn apply_owner_decision(&mut self, decision: OwnerDecision) -> Result<(), TaskDomainError> {
         if self.status != TaskStatus::AwaitingReview {
             return Err(TaskDomainError::InvalidTransition {
                 current: self.status,
@@ -310,17 +317,11 @@ fn validate_identifier(value: &str) -> Result<(), ()> {
 #[cfg(test)]
 mod tests {
     use super::{
-        compare_queue_order, validate_admission, validate_gui_lease, AttemptStatus,
-        OwnerDecision, RuntimeKind, Task, TaskDomainError, TaskPriority, TaskStatus,
-        MAX_ACTIVE_TASKS,
+        compare_queue_order, validate_admission, validate_gui_lease, AttemptStatus, OwnerDecision,
+        RuntimeKind, Task, TaskDomainError, TaskPriority, TaskStatus, MAX_ACTIVE_TASKS,
     };
 
-    fn task(
-        id: &str,
-        priority: TaskPriority,
-        created_order: u64,
-        requires_gui: bool,
-    ) -> Task {
+    fn task(id: &str, priority: TaskPriority, created_order: u64, requires_gui: bool) -> Task {
         Task::queue(
             id,
             "Prepare the requested report",
@@ -344,7 +345,10 @@ mod tests {
         )
         .unwrap_err();
 
-        assert_eq!(error, TaskDomainError::UnknownAgent("unknown-agent".to_owned()));
+        assert_eq!(
+            error,
+            TaskDomainError::UnknownAgent("unknown-agent".to_owned())
+        );
     }
 
     #[test]
@@ -354,7 +358,14 @@ mod tests {
             Err(TaskDomainError::InvalidDescription)
         );
         assert_eq!(
-            Task::queue("bad id", "Do work", "content", TaskPriority::Normal, 1, false),
+            Task::queue(
+                "bad id",
+                "Do work",
+                "content",
+                TaskPriority::Normal,
+                1,
+                false
+            ),
             Err(TaskDomainError::InvalidTaskId)
         );
     }
@@ -401,7 +412,10 @@ mod tests {
             .unwrap();
 
         assert_eq!(item.status, TaskStatus::Running);
-        assert_eq!(item.attempt.as_ref().unwrap().runtime, RuntimeKind::CodexLocal);
+        assert_eq!(
+            item.attempt.as_ref().unwrap().runtime,
+            RuntimeKind::CodexLocal
+        );
 
         item.mark_execution_succeeded().unwrap();
         assert_eq!(item.status, TaskStatus::AwaitingReview);
@@ -434,7 +448,10 @@ mod tests {
         item.mark_execution_failed().unwrap();
 
         assert_eq!(item.status, TaskStatus::Failed);
-        assert_eq!(item.attempt.as_ref().unwrap().runtime, RuntimeKind::OpenAiApi);
+        assert_eq!(
+            item.attempt.as_ref().unwrap().runtime,
+            RuntimeKind::OpenAiApi
+        );
         assert_eq!(item.attempt.as_ref().unwrap().status, AttemptStatus::Failed);
         assert!(matches!(
             item.start_attempt("attempt-2", RuntimeKind::CodexLocal, 0),
