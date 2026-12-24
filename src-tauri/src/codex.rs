@@ -10,6 +10,7 @@ use std::{
     io::{Read, Write},
     path::PathBuf,
     process::{Command, Stdio},
+    sync::{Mutex, OnceLock},
     thread,
     time::{Duration, Instant},
 };
@@ -130,8 +131,23 @@ pub fn connection_status() -> ConnectionStatus {
 }
 
 pub fn is_available() -> bool {
+    static AVAILABILITY_CACHE: OnceLock<Mutex<Option<(Instant, bool)>>> = OnceLock::new();
+    const CACHE_TTL: Duration = Duration::from_secs(30);
+
+    let cache = AVAILABILITY_CACHE.get_or_init(|| Mutex::new(None));
+    let mut cached = cache
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    if let Some((checked_at, available)) = *cached {
+        if checked_at.elapsed() < CACHE_TTL {
+            return available;
+        }
+    }
+
     let status = connection_status();
-    status.installed && status.authenticated && status.workspace_ready
+    let available = status.installed && status.authenticated && status.workspace_ready;
+    *cached = Some((Instant::now(), available));
+    available
 }
 
 pub fn health_code() -> &'static str {
