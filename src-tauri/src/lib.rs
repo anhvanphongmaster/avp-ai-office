@@ -276,11 +276,10 @@ async fn create_ceo_plan(
     service: State<'_, Arc<TaskService<SqliteTaskRepository>>>,
 ) -> Result<Task, String> {
     let planner_input = description.clone();
-    let plan = tauri::async_runtime::spawn_blocking(move || {
-        openai::plan_owner_request(&planner_input)
-    })
-    .await
-    .map_err(|error| format!("Không khởi chạy được CEO AI Planner: {error}"))??;
+    let plan =
+        tauri::async_runtime::spawn_blocking(move || openai::plan_owner_request(&planner_input))
+            .await
+            .map_err(|error| format!("Không khởi chạy được CEO AI Planner: {error}"))??;
 
     service
         .create_ceo_plan_task(
@@ -318,8 +317,7 @@ fn approve_ceo_plan(
         .map_err(|error| error.to_string())
 }
 
-static PLAN_ATTEMPT_ID_COUNTER: std::sync::atomic::AtomicU64 =
-    std::sync::atomic::AtomicU64::new(1);
+static PLAN_ATTEMPT_ID_COUNTER: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
 
 fn new_plan_attempt_id() -> String {
     let timestamp = std::time::SystemTime::now()
