@@ -157,6 +157,17 @@ fn get_codex_local_status() -> codex::ConnectionStatus {
     codex::connection_status()
 }
 
+#[tauri::command]
+fn open_codex_workspace() -> Result<(), String> {
+    let path = codex::ensure_workspace()?;
+    let executable = if cfg!(windows) { "explorer.exe" } else { "xdg-open" };
+    std::process::Command::new(executable)
+        .arg(&path)
+        .spawn()
+        .map(|_| ())
+        .map_err(|error| format!("Không mở được Codex workspace '{}': {error}", path.display()))
+}
+
 /// Restarts the Core-owned Worker and reconnects it to the persistent task service.
 #[tauri::command]
 fn restart_execution_worker(
@@ -522,6 +533,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             get_desktop_health,
             get_codex_local_status,
+            open_codex_workspace,
             get_runtime_snapshot,
             list_tasks,
             list_task_events,
