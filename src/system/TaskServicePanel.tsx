@@ -107,7 +107,7 @@ export default function TaskServicePanel() {
   };
 
   if (!desktop) {
-    return <section className="task-service-panel"><h3>TASK SERVICE · PC2</h3><p>SQLite chỉ hoạt động trong ứng dụng Windows desktop trên PC2. Phiên bản web không giả lập hoặc lưu task vào bộ nhớ trình duyệt.</p></section>;
+    return <section className="task-service-panel"><h3>TASK SERVICE · PC2</h3><p>Task trên Desktop đọc từ SQLite cục bộ PC2. Website dùng Browser Test Mode/localStorage riêng; dữ liệu này không đồng bộ với SQLite PC2 hoặc GitHub.</p></section>;
   }
 
   const current = tasks.find((task) => task.id === selected);
