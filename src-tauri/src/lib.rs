@@ -1,4 +1,9 @@
-use std::sync::OnceLock;
+use std::sync::{
+    atomic::{AtomicBool, Ordering},
+    OnceLock,
+};
+
+static SHUTDOWN_IN_PROGRESS: AtomicBool = AtomicBool::new(false);
 
 // Bounded framing codec and strict envelope validation for Worker transport.
 pub(crate) mod protocol;
@@ -142,9 +147,19 @@ pub fn run() {
             worker::runtime::start_core_worker_supervisor();
             Ok(())
         })
-        .on_window_event(|_window, event| {
-            if let tauri::WindowEvent::CloseRequested { .. } = event {
-                worker::runtime::stop_core_worker_supervisor();
+        .on_window_event(|window, event| {
+            if let tauri::WindowEvent::CloseRequested { api, .. } = event {
+                // Keep the UI responsive while the Core asks Worker to shut
+                // down, waits for the bounded grace period, and reaps the child.
+                api.prevent_close();
+
+                if !SHUTDOWN_IN_PROGRESS.swap(true, Ordering::AcqRel) {
+                    let app = window.app_handle().clone();
+                    thread::spawn(move || {
+                        worker::runtime::stop_core_worker_supervisor();
+                        app.exit(0);
+                    });
+                }
             }
         })
         .invoke_handler(tauri::generate_handler![get_desktop_health])
