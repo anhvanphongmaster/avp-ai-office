@@ -160,7 +160,7 @@ impl PipeConnection {
                 if unsafe {
                     PeekNamedPipe(
                         raw,
-                        header.as_mut_ptr(),
+                        header.as_mut_ptr().cast(),
                         header.len() as u32,
                         &mut header_read,
                         &mut available,
