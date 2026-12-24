@@ -335,3 +335,9 @@
 - Immutable checkpoint: `docs/checkpoints/2026-12-24-agent-stationary-direct-selection.md` (commit `de03df0845e972671e126a897daa17708f36a69c`).
 - CI exact-head: Windows run `51479886426` in progress; Pages deployment run `51479886443` queued at time of recording. Verify both before claiming validation/deployment success.
 - Rollback: revert `60eb6f7e72bb0b748a29665dc8b188095374e4e7` then `5351e86ca4d7ba649f4ceb248054d8a2fcb32560`.
+
+## Main — north-wing Agent facing transform correction (2026-12-24)
+- Correction commit: `0ac574d2f74e74343421452de3d0a83646efcae8`.
+- Removed duplicate parent-group rotation during the stationary hold. The nested Robot now applies the 180-degree north-wing facing exactly once.
+- Immutable correction checkpoint: `docs/checkpoints/2026-12-24-agent-facing-transform-correction.md` (commit `cb0e64a9605d8ae0558a4d9cde747c0e3a748ebc`).
+- Exact correction-HEAD CI runs: Windows `51479970633` and Pages `51479970327`, queued when recorded. Verify current run state; do not claim deployment/validation until successful.
