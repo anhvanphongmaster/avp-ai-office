@@ -271,6 +271,7 @@
 .boss-task-composer textarea{min-height:112px;resize:vertical}
 .task-start-button{width:100%;border:1px solid #77e2c5;border-radius:9px;background:linear-gradient(120deg,#1b7a67,#15506a);color:#effff9;padding:11px;font-size:10px;font-weight:900;letter-spacing:1px;cursor:pointer}
 .task-start-button:disabled{opacity:.45;cursor:not-allowed}
+.boss-routing-reason{display:block;margin-top:3px;color:#8bb8c2!important;font-size:8px!important;line-height:1.45;overflow-wrap:anywhere}
 .boss-queue-preview{margin-top:15px;border-top:1px solid #72cdb52b;padding-top:12px}
 
 

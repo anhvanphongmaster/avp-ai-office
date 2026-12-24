@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { invoke, isTauri } from "@tauri-apps/api/core";
+import { AGENT_DEFINITIONS } from "../agents/agentCatalog";
 
 type Priority = "normal" | "high";
 type Decision = "accept" | "reject" | "request_revision";
@@ -152,7 +153,7 @@ export default function TaskServicePanel() {
           {current ? <>
             <b className="task-detail-title">{current.description}</b>
             <p>{current.id} · revision {current.revision}</p>
-            <p>Agent tự phân công: {current.agent_id} · Runtime: {current.runtime_preference} · Ưu tiên: {current.priority === "high" ? "Cao" : "Bình thường"}</p>
+            <p>Agent tự phân công: {AGENT_DEFINITIONS.find((agent) => agent.id === current.agent_id)?.role ?? current.agent_id} · Runtime: {current.runtime_preference} · Ưu tiên: {current.priority === "high" ? "Cao" : "Bình thường"}</p>
             <p>Trạng thái: <strong>{STATUS[current.status] ?? current.status}</strong></p>{current.routing_reason && <p>Lý do phân tuyến: {current.routing_reason}</p>}
             <p>Execution attempts: {current.attempts.length}</p>
             {current.attempts.map((attempt) => <div className="task-attempt" key={attempt.id}><b>{attempt.id}</b><small>{attempt.runtime} · {attempt.status}</small></div>)}

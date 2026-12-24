@@ -1,5 +1,6 @@
 import {useCallback,useEffect,useMemo,useState} from "react";
 import {invoke,isTauri} from "@tauri-apps/api/core";
+import {AGENT_DEFINITIONS} from "../agents/agentCatalog";
 import {createBrowserTestTask,decideBrowserTestTask,listBrowserTestTasks,resetBrowserTestTasks,type RuntimePreference,type TestTask} from "./browserTestStore";
 type Task=Pick<TestTask,"id"|"description"|"agent_id"|"routing_reason"|"priority"|"revision"|"status"|"runtime_preference">;
 type Decision="accept"|"reject"|"request_revision";
