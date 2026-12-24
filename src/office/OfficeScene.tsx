@@ -34,7 +34,7 @@ function Robot({ position, color, label, ceo = false, selected = false, onClick,
     if (leftArm.current) leftArm.current.rotation.z = .1 + Math.sin(t * 1.6 + position[0]) * .045;
     if (rightArm.current) rightArm.current.rotation.z = -.1 - Math.sin(t * 1.6 + position[0] + 1) * .045;
   });
-  const body = ceo ? "#f0eadc" : "#e8f1ed";
+  const body = color;
   return (
     <group ref={root} position={position} rotation={[0, facing, 0]} scale={ceo ? 1.42 : 1.12} onClick={(event) => { event.stopPropagation(); if (interactive) onClick?.(); }}>
       {/* Refined service-robot shell: layered chest armor, identity light and precision joints. */}
@@ -64,11 +64,11 @@ function Robot({ position, color, label, ceo = false, selected = false, onClick,
       </mesh>
       <mesh position={[0,.79,0]}>
         <cylinderGeometry args={[.075,.09,.1,24]}/>
-        <meshStandardMaterial color="#667c80" metalness={.78} roughness={.22}/>
+        <meshStandardMaterial color={body} metalness={.78} roughness={.22}/>
       </mesh>
       <mesh position={[-.285,.34,0]}>
         <sphereGeometry args={[.105,20,16]}/>
-        <meshPhysicalMaterial color="#8fa5a5" metalness={.65} roughness={.26}/>
+        <meshPhysicalMaterial color={body} metalness={.65} roughness={.26}/>
       </mesh>
       <mesh position={[.285,.34,0]}>
         <sphereGeometry args={[.105,20,16]}/>
@@ -129,7 +129,7 @@ function Robot({ position, color, label, ceo = false, selected = false, onClick,
         <mesh position={[0.02, -0.12, 0]} rotation={[0, 0, 0.16]}><capsuleGeometry args={[0.075, 0.2, 5, 10]} /><meshStandardMaterial color={body} roughness={0.36} metalness={0.14} /></mesh>
         <mesh position={[0.04, -0.27, 0]}><sphereGeometry args={[0.075, 16, 12]} /><meshStandardMaterial color={body} /></mesh>
       </group>
-      <mesh position={[-0.105, -0.11, 0]}><capsuleGeometry args={[0.09, 0.18, 5, 10]} /><meshStandardMaterial color="#b8c7c1" /></mesh>
+      <mesh position={[-0.105, -0.11, 0]}><capsuleGeometry args={[0.09, 0.18, 5, 10]} /><meshStandardMaterial color={body} /></mesh>
       <mesh position={[0.105, -0.11, 0]}><capsuleGeometry args={[0.09, 0.18, 5, 10]} /><meshStandardMaterial color="#b8c7c1" /></mesh>
       {/* Generous invisible head hit-area: selection follows the Agent, not its room or desk. */}
       <mesh position={[0, 0.57, 0.08]}>
