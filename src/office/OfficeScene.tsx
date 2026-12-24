@@ -10,12 +10,12 @@ export type CleaningEvent = { cycleKey:number; agent:RoomId; type:"picked"|"zone
 export type NavigationEvent = { agent:RoomId; reason:string; from:[number,number,number]; to:[number,number,number] };
 
 export const departments = [
-  { id: "research" as const, title: "Research & Intelligence", color: "#85aeb9", locked: false, position: [-6.6, 0, -5.15] as [number, number, number], side: "north" as const },
-  { id: "content" as const, title: "Planner & Content", color: "#62d9bc", locked: false, position: [0, 0, -5.15] as [number, number, number], side: "north" as const },
-  { id: "media" as const, title: "Production Studio", color: "#82a8ff", locked: false, position: [6.6, 0, -5.15] as [number, number, number], side: "north" as const },
-  { id: "customer" as const, title: "Client Desk", color: "#c4a0f0", locked: false, position: [-6.6, 0, 5.15] as [number, number, number], side: "south" as const },
-  { id: "technology" as const, title: "Quality Control", color: "#9a9db6", locked: false, position: [0, 0, 5.15] as [number, number, number], side: "south" as const },
-  { id: "social" as const, title: "Channel Operator", color: "#f0b76f", locked: false, position: [6.6, 0, 5.15] as [number, number, number], side: "south" as const },
+  { id: "research" as const, title: "Quality Assurance", color: "#85aeb9", locked: false, position: [-6.6, 0, -5.15] as [number, number, number], side: "north" as const },
+  { id: "content" as const, title: "Content & Education", color: "#62d9bc", locked: false, position: [0, 0, -5.15] as [number, number, number], side: "north" as const },
+  { id: "media" as const, title: "Media Production", color: "#82a8ff", locked: false, position: [6.6, 0, -5.15] as [number, number, number], side: "north" as const },
+  { id: "customer" as const, title: "Client & Projects", color: "#c4a0f0", locked: false, position: [-6.6, 0, 5.15] as [number, number, number], side: "south" as const },
+  { id: "technology" as const, title: "Web & Technology", color: "#9a9db6", locked: false, position: [0, 0, 5.15] as [number, number, number], side: "south" as const },
+  { id: "social" as const, title: "Social & Communications", color: "#f0b76f", locked: false, position: [6.6, 0, 5.15] as [number, number, number], side: "south" as const },
 ];
 
 const ROOM_W = 6.05;
@@ -1636,6 +1636,16 @@ function ShipCabin({ onComputerSelect }: { onComputerSelect: (station: number) =
 }
 
 
+function CockpitAgents({ onComputerSelect }: { onComputerSelect: (station: number) => void }) {
+  // The three command agents stay seated at the existing left, centre and right consoles.
+  // Positions are aligned to the pilot chairs; no cockpit geometry or camera values change.
+  return <>
+    <Robot position={[-11.55, 0, -5.55]} color="#62d9bc" label="EXECUTIVE & PLANNING" facing={-Math.PI / 2} onClick={() => onComputerSelect(0)} />
+    <Robot position={[-11.55, 0, 0]} color="#f0c778" label="CEO" ceo facing={-Math.PI / 2} onClick={() => onComputerSelect(1)} />
+    <Robot position={[-11.55, 0, 5.55]} color="#82a8ff" label="RESEARCH & DATA" facing={-Math.PI / 2} onClick={() => onComputerSelect(2)} />
+  </>;
+}
+
 function OfficeFloor() {
   const deckTexture = useMemo(() => {
     const canvas = document.createElement("canvas"); canvas.width = 512; canvas.height = 512;
@@ -1684,6 +1694,7 @@ function Scene({ selected, onSelect, onBackground, dispatches, onDispatchComplet
     <hemisphereLight args={["#d3f5ff", "#1b2930", 1.1]} />
     <directionalLight position={[10, 19, 10]} intensity={2.1} />
     <ShipCabin onComputerSelect={onComputerSelect} />
+    <CockpitAgents onComputerSelect={onComputerSelect} />
     <OfficeFloor />
     {departments.map((room) => <Room key={room.id} room={room} onSelect={() => onSelect(room.id)} />)}
     {agentQueues.map((tasks,index) => <HallCourier key={activeRobots[index]} index={index} color={departments[index].color} label={departments[index].title} commandSignalKey={broadcastKey} cleaningJob={cleaningJob} onCleaningEvent={onCleaningEvent} onNavigationError={onNavigationError} warningCount={tasks.length} task={tasks[0] ? {to:tasks[0].to,key:tasks[0].key} : undefined} workTask={simulationJobs.find(job=>job.agent===activeRobots[index])} onCommandReady={onCommandReady} onWorkComplete={onSimulationJobComplete} onComplete={(key) => onDispatchComplete([key])} />)}
