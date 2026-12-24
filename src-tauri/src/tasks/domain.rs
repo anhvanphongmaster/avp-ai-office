@@ -87,7 +87,7 @@ pub struct Task {
     pub created_order: u64,
     pub requires_gui: bool,
     pub status: TaskStatus,
-    pub attempt: Option<ExecutionAttempt>,
+    pub attempts: Vec<ExecutionAttempt>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -106,6 +106,7 @@ pub enum TaskDomainError {
         action: &'static str,
     },
     MissingExecutionAttempt,
+    DuplicateAttemptId,
 }
 
 impl fmt::Display for TaskDomainError {
@@ -131,6 +132,9 @@ impl fmt::Display for TaskDomainError {
             }
             Self::MissingExecutionAttempt => {
                 formatter.write_str("task has no execution attempt to update")
+            }
+            Self::DuplicateAttemptId => {
+                formatter.write_str("execution attempt ID must be unique within a task")
             }
         }
     }
@@ -176,11 +180,11 @@ impl Task {
             created_order,
             requires_gui,
             status: TaskStatus::Queued,
-            attempt: None,
+            attempts: Vec::new(),
         })
     }
 
-    /// Starts exactly one explicitly selected runtime for this attempt.
+    /// Starts the first execution attempt using exactly one selected runtime.
     /// There is deliberately no implicit runtime fallback or retry path.
     pub fn start_attempt(
         &mut self,
@@ -188,19 +192,63 @@ impl Task {
         runtime: RuntimeKind,
         active_gui_leases: usize,
     ) -> Result<(), TaskDomainError> {
-        if self.status != TaskStatus::Queued {
+        self.start_attempt_from(
+            TaskStatus::Queued,
+            attempt_id.into(),
+            runtime,
+            active_gui_leases,
+            "start an execution attempt",
+        )
+    }
+
+    /// Starts a new attempt only after the Owner explicitly requested revision.
+    /// Previous attempts remain in history and are never overwritten.
+    pub fn start_revision_attempt(
+        &mut self,
+        attempt_id: impl Into<String>,
+        runtime: RuntimeKind,
+        active_gui_leases: usize,
+    ) -> Result<(), TaskDomainError> {
+        self.start_attempt_from(
+            TaskStatus::RevisionRequested,
+            attempt_id.into(),
+            runtime,
+            active_gui_leases,
+            "start a revision attempt",
+        )
+    }
+
+    pub fn attempts(&self) -> &[ExecutionAttempt] {
+        &self.attempts
+    }
+
+    pub fn latest_attempt(&self) -> Option<&ExecutionAttempt> {
+        self.attempts.last()
+    }
+
+    fn start_attempt_from(
+        &mut self,
+        expected_status: TaskStatus,
+        attempt_id: String,
+        runtime: RuntimeKind,
+        active_gui_leases: usize,
+        action: &'static str,
+    ) -> Result<(), TaskDomainError> {
+        if self.status != expected_status {
             return Err(TaskDomainError::InvalidTransition {
                 current: self.status,
-                action: "start an execution attempt",
+                action,
             });
         }
 
         validate_gui_lease(self.requires_gui, active_gui_leases)?;
-
-        let attempt_id = attempt_id.into();
         validate_identifier(&attempt_id).map_err(|_| TaskDomainError::InvalidAttemptId)?;
 
-        self.attempt = Some(ExecutionAttempt {
+        if self.attempts.iter().any(|attempt| attempt.id == attempt_id) {
+            return Err(TaskDomainError::DuplicateAttemptId);
+        }
+
+        self.attempts.push(ExecutionAttempt {
             id: attempt_id,
             runtime,
             status: AttemptStatus::Running,
@@ -212,10 +260,14 @@ impl Task {
     /// Execution success is not Owner acceptance.
     pub fn mark_execution_succeeded(&mut self) -> Result<(), TaskDomainError> {
         self.ensure_running("complete execution")?;
-        self.attempt
-            .as_mut()
-            .ok_or(TaskDomainError::MissingExecutionAttempt)?
-            .status = AttemptStatus::Succeeded;
+        let attempt = self
+            .attempts
+            .last_mut()
+            .ok_or(TaskDomainError::MissingExecutionAttempt)?;
+        if attempt.status != AttemptStatus::Running {
+            return Err(TaskDomainError::MissingExecutionAttempt);
+        }
+        attempt.status = AttemptStatus::Succeeded;
         self.status = TaskStatus::AwaitingReview;
         Ok(())
     }
@@ -224,10 +276,14 @@ impl Task {
     /// explicitly authorized service operation after side-effect reconciliation.
     pub fn mark_execution_failed(&mut self) -> Result<(), TaskDomainError> {
         self.ensure_running("fail execution")?;
-        self.attempt
-            .as_mut()
-            .ok_or(TaskDomainError::MissingExecutionAttempt)?
-            .status = AttemptStatus::Failed;
+        let attempt = self
+            .attempts
+            .last_mut()
+            .ok_or(TaskDomainError::MissingExecutionAttempt)?;
+        if attempt.status != AttemptStatus::Running {
+            return Err(TaskDomainError::MissingExecutionAttempt);
+        }
+        attempt.status = AttemptStatus::Failed;
         self.status = TaskStatus::Failed;
         Ok(())
     }
@@ -413,14 +469,14 @@ mod tests {
 
         assert_eq!(item.status, TaskStatus::Running);
         assert_eq!(
-            item.attempt.as_ref().unwrap().runtime,
+            item.latest_attempt().unwrap().runtime,
             RuntimeKind::CodexLocal
         );
 
         item.mark_execution_succeeded().unwrap();
         assert_eq!(item.status, TaskStatus::AwaitingReview);
         assert_eq!(
-            item.attempt.as_ref().unwrap().status,
+            item.latest_attempt().unwrap().status,
             AttemptStatus::Succeeded
         );
 
@@ -474,6 +530,49 @@ mod tests {
         assert_eq!(item.status, TaskStatus::RevisionRequested);
         assert!(item.status.is_active());
         assert!(!item.status.is_terminal());
+    }
+
+    #[test]
+    fn revision_attempt_appends_history_without_overwriting_previous_attempt() {
+        let mut item = task("task-1", TaskPriority::Normal, 1, false);
+        item.start_attempt("attempt-1", RuntimeKind::CodexLocal, 0)
+            .unwrap();
+        item.mark_execution_succeeded().unwrap();
+        item.apply_owner_decision(OwnerDecision::RequestRevision)
+            .unwrap();
+
+        item.start_revision_attempt("attempt-2", RuntimeKind::OpenAiApi, 0)
+            .unwrap();
+        assert_eq!(item.status, TaskStatus::Running);
+        assert_eq!(item.attempts().len(), 2);
+        assert_eq!(item.attempts()[0].id, "attempt-1");
+        assert_eq!(item.attempts()[0].status, AttemptStatus::Succeeded);
+        assert_eq!(item.attempts()[1].id, "attempt-2");
+        assert_eq!(item.attempts()[1].runtime, RuntimeKind::OpenAiApi);
+        assert_eq!(item.attempts()[1].status, AttemptStatus::Running);
+    }
+
+    #[test]
+    fn revision_attempt_requires_owner_revision_request_and_unique_id() {
+        let mut item = task("task-1", TaskPriority::Normal, 1, false);
+        assert_eq!(
+            item.start_revision_attempt("attempt-1", RuntimeKind::CodexLocal, 0),
+            Err(TaskDomainError::InvalidTransition {
+                current: TaskStatus::Queued,
+                action: "start a revision attempt"
+            })
+        );
+
+        item.start_attempt("attempt-1", RuntimeKind::CodexLocal, 0)
+            .unwrap();
+        item.mark_execution_succeeded().unwrap();
+        item.apply_owner_decision(OwnerDecision::RequestRevision)
+            .unwrap();
+
+        assert_eq!(
+            item.start_revision_attempt("attempt-1", RuntimeKind::OpenAiApi, 0),
+            Err(TaskDomainError::DuplicateAttemptId)
+        );
     }
 
     #[test]
