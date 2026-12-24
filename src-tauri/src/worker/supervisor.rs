@@ -423,7 +423,6 @@ mod tests {
 
     #[test]
     fn rejects_invalid_session_ids() {
-        let now = Instant::now();
         let mut supervisor = WorkerSupervisor::default();
         let (generation, process_id) = start_waiting_for_handshake(&mut supervisor);
 
@@ -493,7 +492,6 @@ mod tests {
 
     #[test]
     fn stale_generation_cannot_reactivate_a_replaced_worker() {
-        let now = Instant::now();
         let mut supervisor = WorkerSupervisor::default();
         let (old_generation, _) = start_waiting_for_handshake(&mut supervisor);
         supervisor
