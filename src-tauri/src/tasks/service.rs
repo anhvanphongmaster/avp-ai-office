@@ -294,20 +294,17 @@ impl<R: TaskRepository> TaskService<R> {
             let existing = transaction
                 .list_tasks()
                 .map_err(TaskServiceError::Repository)?;
-            let active_count = existing.iter().filter(|task| task.status.is_active()).count();
+            let active_count = existing
+                .iter()
+                .filter(|task| task.status.is_active())
+                .count();
             validate_admission(active_count)?;
 
             let created_order = transaction
                 .next_created_order()
                 .map_err(TaskServiceError::Repository)?;
-            let mut task = Task::queue(
-                task_id,
-                description,
-                "ceo",
-                priority,
-                created_order,
-                false,
-            )?;
+            let mut task =
+                Task::queue(task_id, description, "ceo", priority, created_order, false)?;
             task.runtime_preference = runtime_preference;
             task.plan_id = Some(task.id.clone());
             task.plan_title = Some(plan.title.clone());
@@ -372,9 +369,15 @@ impl<R: TaskRepository> TaskService<R> {
                 ));
             }
 
-            let plan_id = plan_task.plan_id.clone().unwrap_or_else(|| plan_task.id.clone());
+            let plan_id = plan_task
+                .plan_id
+                .clone()
+                .unwrap_or_else(|| plan_task.id.clone());
             let mut unique_ids = std::collections::HashSet::new();
-            if child_task_ids.iter().any(|id| !unique_ids.insert(id.clone()) || id == plan_task_id) {
+            if child_task_ids
+                .iter()
+                .any(|id| !unique_ids.insert(id.clone()) || id == plan_task_id)
+            {
                 return Err(TaskServiceError::InvalidAgentPlan(
                     "ID task con bị trùng hoặc trùng ID kế hoạch".to_owned(),
                 ));
@@ -395,15 +398,25 @@ impl<R: TaskRepository> TaskService<R> {
             let existing = transaction
                 .list_tasks()
                 .map_err(TaskServiceError::Repository)?;
-            let mut active_count = existing.iter().filter(|task| task.status.is_active()).count();
+            let mut active_count = existing
+                .iter()
+                .filter(|task| task.status.is_active())
+                .count();
             if active_count + plan.tasks.len() > MAX_ACTIVE_TASKS {
                 return Err(TaskServiceError::Domain(
-                    TaskDomainError::ActiveTaskCapacityReached { maximum: MAX_ACTIVE_TASKS },
+                    TaskDomainError::ActiveTaskCapacityReached {
+                        maximum: MAX_ACTIVE_TASKS,
+                    },
                 ));
             }
 
             let mut created = Vec::with_capacity(plan.tasks.len());
-            for (index, (item, task_id)) in plan.tasks.iter().zip(child_task_ids.into_iter()).enumerate() {
+            for (index, (item, task_id)) in plan
+                .tasks
+                .iter()
+                .zip(child_task_ids.into_iter())
+                .enumerate()
+            {
                 validate_planned_work_item(item)?;
                 validate_admission(active_count)?;
                 let created_order = transaction
@@ -412,7 +425,9 @@ impl<R: TaskRepository> TaskService<R> {
                 let requires_gui = item.required_capability == RequiredCapability::WindowsGui;
                 let runtime_preference = match item.required_capability {
                     RequiredCapability::TextOnly => plan_task.runtime_preference,
-                    RequiredCapability::LocalFiles | RequiredCapability::WindowsGui => RuntimePreference::Auto,
+                    RequiredCapability::LocalFiles | RequiredCapability::WindowsGui => {
+                        RuntimePreference::Auto
+                    }
                     RequiredCapability::CodeWorkspace => RuntimePreference::CodexLocal,
                 };
                 validate_runtime_requirements(runtime_preference, requires_gui)?;
@@ -434,7 +449,8 @@ impl<R: TaskRepository> TaskService<R> {
                 task.plan_step = Some((index + 1) as u8);
                 task.plan_total = Some(plan.tasks.len() as u8);
                 task.required_capability = Some(item.required_capability);
-                task.blocked_reason = capability_blocker(item.required_capability).map(str::to_owned);
+                task.blocked_reason =
+                    capability_blocker(item.required_capability).map(str::to_owned);
 
                 transaction
                     .insert_task(task.clone())
@@ -949,9 +965,9 @@ fn capability_blocker(capability: RequiredCapability) -> Option<&'static str> {
         RequiredCapability::CodeWorkspace => Some(
             "Cần Codex Local Adapter; task được giữ trong hàng đợi cho tới khi Codex được kết nối.",
         ),
-        RequiredCapability::WindowsGui => Some(
-            "Cần Windows GUI Automation và phiên desktop tương tác; chưa có adapter khả dụng.",
-        ),
+        RequiredCapability::WindowsGui => {
+            Some("Cần Windows GUI Automation và phiên desktop tương tác; chưa có adapter khả dụng.")
+        }
     }
 }
 
@@ -1901,11 +1917,21 @@ mod ceo_plan_tests {
         assert_eq!(task.plan_id.as_deref(), Some("ceo-plan-1"));
         assert_eq!(task.plan_step, Some(0));
         assert_eq!(task.plan_total, Some(3));
-        assert!(task.execution_output.as_deref().unwrap().contains("Báo cáo vận hành"));
+        assert!(task
+            .execution_output
+            .as_deref()
+            .unwrap()
+            .contains("Báo cáo vận hành"));
         let events = service.list_events("ceo-plan-1").unwrap();
         assert!(matches!(events[0].kind, TaskEventKind::Created));
-        assert!(matches!(events[1].kind, TaskEventKind::AttemptStarted { .. }));
-        assert!(matches!(events[2].kind, TaskEventKind::ExecutionSucceeded { .. }));
+        assert!(matches!(
+            events[1].kind,
+            TaskEventKind::AttemptStarted { .. }
+        ));
+        assert!(matches!(
+            events[2].kind,
+            TaskEventKind::ExecutionSucceeded { .. }
+        ));
     }
 
     #[test]
@@ -1923,11 +1949,14 @@ mod ceo_plan_tests {
             .unwrap();
 
         let created = service
-            .approve_ceo_plan("ceo-plan-2", vec![
-                "planned-task-1".to_owned(),
-                "planned-task-2".to_owned(),
-                "planned-task-3".to_owned(),
-            ])
+            .approve_ceo_plan(
+                "ceo-plan-2",
+                vec![
+                    "planned-task-1".to_owned(),
+                    "planned-task-2".to_owned(),
+                    "planned-task-3".to_owned(),
+                ],
+            )
             .unwrap();
 
         assert_eq!(created.len(), 3);
@@ -1936,16 +1965,31 @@ mod ceo_plan_tests {
         assert_eq!(created[0].plan_id.as_deref(), Some("ceo-plan-2"));
         assert_eq!(created[0].plan_step, Some(1));
         assert_eq!(created[1].runtime_preference, RuntimePreference::CodexLocal);
-        assert!(created[1].blocked_reason.as_deref().unwrap().contains("Codex Local"));
+        assert!(created[1]
+            .blocked_reason
+            .as_deref()
+            .unwrap()
+            .contains("Codex Local"));
         assert_eq!(created[2].runtime_preference, RuntimePreference::Auto);
         assert!(created[2].requires_gui);
-        assert!(created[2].blocked_reason.as_deref().unwrap().contains("GUI Automation"));
+        assert!(created[2]
+            .blocked_reason
+            .as_deref()
+            .unwrap()
+            .contains("GUI Automation"));
 
-        let plan_task = service.list_tasks().unwrap().into_iter()
-            .find(|task| task.id == "ceo-plan-2").unwrap();
+        let plan_task = service
+            .list_tasks()
+            .unwrap()
+            .into_iter()
+            .find(|task| task.id == "ceo-plan-2")
+            .unwrap();
         assert_eq!(plan_task.status, TaskStatus::Accepted);
         let events = service.list_events("ceo-plan-2").unwrap();
-        assert!(matches!(events.last().unwrap().kind, TaskEventKind::AgentPlanApproved { .. }));
+        assert!(matches!(
+            events.last().unwrap().kind,
+            TaskEventKind::AgentPlanApproved { .. }
+        ));
     }
 
     #[test]
@@ -1962,25 +2006,52 @@ mod ceo_plan_tests {
             )
             .unwrap();
         service
-            .create_task("active-1", "Existing task 1", "content", TaskPriority::Normal, false)
+            .create_task(
+                "active-1",
+                "Existing task 1",
+                "content",
+                TaskPriority::Normal,
+                false,
+            )
             .unwrap();
         service
-            .create_task("active-2", "Existing task 2", "content", TaskPriority::Normal, false)
+            .create_task(
+                "active-2",
+                "Existing task 2",
+                "content",
+                TaskPriority::Normal,
+                false,
+            )
             .unwrap();
         service
-            .create_task("active-3", "Existing task 3", "content", TaskPriority::Normal, false)
+            .create_task(
+                "active-3",
+                "Existing task 3",
+                "content",
+                TaskPriority::Normal,
+                false,
+            )
             .unwrap();
 
-        let result = service.approve_ceo_plan("ceo-plan-3", vec![
-            "planned-task-1".to_owned(),
-            "planned-task-2".to_owned(),
-            "planned-task-3".to_owned(),
-        ]);
+        let result = service.approve_ceo_plan(
+            "ceo-plan-3",
+            vec![
+                "planned-task-1".to_owned(),
+                "planned-task-2".to_owned(),
+                "planned-task-3".to_owned(),
+            ],
+        );
         assert!(result.is_err());
         let tasks = service.list_tasks().unwrap();
-        assert!(!tasks.iter().any(|task| task.id.starts_with("planned-task-")));
+        assert!(!tasks
+            .iter()
+            .any(|task| task.id.starts_with("planned-task-")));
         assert_eq!(
-            tasks.into_iter().find(|task| task.id == "ceo-plan-3").unwrap().status,
+            tasks
+                .into_iter()
+                .find(|task| task.id == "ceo-plan-3")
+                .unwrap()
+                .status,
             TaskStatus::AwaitingReview,
         );
     }
