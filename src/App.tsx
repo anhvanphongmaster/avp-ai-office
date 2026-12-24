@@ -145,7 +145,7 @@ export default function App() {
 
 
   const codexThread: string | null = null;
-  const [codexError, setCodexError] = useState("");
+  const codexError = "";
   const [lastCodexEvent, setLastCodexEvent] = useState("");
   const [page, setPage] = useState<"office" | "reports" | "knowledge">("office");
   const [compact, setCompact] = useState(false);
