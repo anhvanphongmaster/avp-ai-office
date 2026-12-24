@@ -596,12 +596,16 @@ mod windows_runtime {
 }
 
 #[cfg(windows)]
-pub fn start_core_worker_supervisor() {
-    windows_runtime::start_core_worker_supervisor()
+pub fn start_core_worker_supervisor(
+    task_service: std::sync::Arc<crate::tasks::service::TaskService<crate::tasks::sqlite::SqliteTaskRepository>>,
+) {
+    windows_runtime::start_core_worker_supervisor(task_service)
 }
 
 #[cfg(not(windows))]
-pub fn start_core_worker_supervisor() {}
+pub fn start_core_worker_supervisor(
+    _task_service: std::sync::Arc<crate::tasks::service::TaskService<crate::tasks::sqlite::SqliteTaskRepository>>,
+) {}
 
 #[cfg(windows)]
 pub fn request_shutdown() {
@@ -620,12 +624,16 @@ pub fn stop_core_worker_supervisor() {
 pub fn stop_core_worker_supervisor() {}
 
 #[cfg(windows)]
-pub fn restart_core_worker_supervisor() -> Result<(), String> {
-    windows_runtime::restart_core_worker_supervisor()
+pub fn restart_core_worker_supervisor(
+    task_service: std::sync::Arc<crate::tasks::service::TaskService<crate::tasks::sqlite::SqliteTaskRepository>>,
+) -> Result<(), String> {
+    windows_runtime::restart_core_worker_supervisor(task_service)
 }
 
 #[cfg(not(windows))]
-pub fn restart_core_worker_supervisor() -> Result<(), String> {
+pub fn restart_core_worker_supervisor(
+    _task_service: std::sync::Arc<crate::tasks::service::TaskService<crate::tasks::sqlite::SqliteTaskRepository>>,
+) -> Result<(), String> {
     Err("Execution Worker restart is available only in the Windows desktop app".to_owned())
 }
 
