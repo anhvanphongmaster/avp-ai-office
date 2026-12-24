@@ -154,7 +154,6 @@ impl<R: TaskRepository> TaskService<R> {
                 created_order,
                 requires_gui,
             )?;
-            task.revision = 1;
 
             transaction
                 .insert_task(task.clone())
@@ -259,7 +258,6 @@ impl<R: TaskRepository> TaskService<R> {
             } else {
                 task.start_attempt(attempt_id.clone(), runtime, active_gui_leases)?;
             }
-            advance_revision(&mut task)?;
 
             let task = persist_updated_task(transaction, task)?;
             append_event(
@@ -295,24 +293,16 @@ impl<R: TaskRepository> TaskService<R> {
                     TaskDomainError::MissingExecutionAttempt,
                 ))?;
 
-            if succeeded {
+            let event_kind = if succeeded {
                 task.mark_execution_succeeded()?;
-                append_event(
-                    transaction,
-                    task_id,
-                    TaskEventKind::ExecutionSucceeded { attempt_id },
-                )?;
+                TaskEventKind::ExecutionSucceeded { attempt_id }
             } else {
                 task.mark_execution_failed()?;
-                append_event(
-                    transaction,
-                    task_id,
-                    TaskEventKind::ExecutionFailed { attempt_id },
-                )?;
-            }
+                TaskEventKind::ExecutionFailed { attempt_id }
+            };
 
-            advance_revision(&mut task)?;
             let task = persist_updated_task(transaction, task)?;
+            append_event(transaction, &task, event_kind)?;
             Ok(task)
         })
     }
@@ -328,7 +318,6 @@ impl<R: TaskRepository> TaskService<R> {
                 .map_err(TaskServiceError::Repository)?
                 .ok_or_else(|| TaskServiceError::TaskNotFound(task_id.to_owned()))?;
             task.apply_owner_decision(decision)?;
-            advance_revision(&mut task)?;
             let task = persist_updated_task(transaction, task)?;
             append_event(
                 transaction,
@@ -346,20 +335,11 @@ impl<R: TaskRepository> TaskService<R> {
                 .map_err(TaskServiceError::Repository)?
                 .ok_or_else(|| TaskServiceError::TaskNotFound(task_id.to_owned()))?;
             task.cancel_queued()?;
-            advance_revision(&mut task)?;
             let task = persist_updated_task(transaction, task)?;
             append_event(transaction, &task, TaskEventKind::Cancelled)?;
             Ok(task)
         })
     }
-}
-
-fn advance_revision(task: &mut Task) -> Result<(), TaskServiceError> {
-    task.revision = task
-        .revision
-        .checked_add(1)
-        .ok_or(TaskServiceError::RevisionExhausted)?;
-    Ok(())
 }
 
 fn persist_updated_task(
