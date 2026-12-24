@@ -299,7 +299,11 @@ pub fn run() {
             let database_path = data_dir.join("avp-ai-office.sqlite3");
             let repository =
                 SqliteTaskRepository::open(&database_path).map_err(std::io::Error::other)?;
-            app.manage(Arc::new(TaskService::new(repository)));
+            let task_service = Arc::new(TaskService::new(repository));
+            task_service
+                .route_pending_owner_tasks()
+                .map_err(std::io::Error::other)?;
+            app.manage(task_service);
             worker::runtime::start_core_worker_supervisor();
             Ok(())
         })

@@ -255,6 +255,43 @@ impl<R: TaskRepository> TaskService<R> {
         })
     }
 
+    /// Repairs queued tasks created by earlier versions that left the Agent as
+    /// the CEO intake placeholder. Running or reviewed tasks are never rewritten.
+    pub fn route_pending_owner_tasks(&self) -> Result<usize, TaskServiceError> {
+        self.repository.transaction(|transaction| {
+            let tasks = transaction
+                .list_tasks()
+                .map_err(TaskServiceError::Repository)?;
+            let mut routed = 0_usize;
+
+            for mut task in tasks {
+                if task.status != TaskStatus::Queued
+                    || task.agent_id != "ceo"
+                    || task.routing_reason.is_some()
+                {
+                    continue;
+                }
+
+                let route = route_owner_task(&task.description);
+                let from_agent_id = task.agent_id.clone();
+                task.assign_agent(route.agent_id)?;
+                task.routing_reason = Some(route.reason);
+                let task = persist_updated_task(transaction, task)?;
+                append_event(
+                    transaction,
+                    &task,
+                    TaskEventKind::AgentAssigned {
+                        from_agent_id,
+                        to_agent_id: task.agent_id.clone(),
+                    },
+                )?;
+                routed = routed.saturating_add(1);
+            }
+
+            Ok(routed)
+        })
+    }
+
     pub fn list_tasks(&self) -> Result<Vec<Task>, TaskServiceError> {
         self.repository.transaction(|transaction| {
             let mut tasks = transaction
@@ -1165,5 +1202,60 @@ mod owner_task_routing_tests {
                 if from_agent_id == "ceo" && to_agent_id == "research"
         ));
         assert_eq!(events[1].task_revision, 1);
+    }
+}
+
+#[cfg(test)]
+mod owner_task_routing_migration_tests {
+    use crate::tasks::{
+        domain::{RuntimePreference, TaskPriority, TaskStatus},
+        service::{TaskEventKind, TaskService},
+        sqlite::SqliteTaskRepository,
+    };
+
+    #[test]
+    fn startup_migration_routes_only_queued_ceo_placeholders() {
+        let service = TaskService::new(SqliteTaskRepository::open_in_memory().unwrap());
+        service
+            .create_task_with_runtime(
+                "legacy-task",
+                "Kiểm tra quy trình tạo và phân công task",
+                "ceo",
+                TaskPriority::Normal,
+                false,
+                RuntimePreference::Simulation,
+            )
+            .unwrap();
+        service
+            .create_task_with_runtime(
+                "already-running",
+                "Xây dựng bài học Excel",
+                "ceo",
+                TaskPriority::Normal,
+                false,
+                RuntimePreference::Simulation,
+            )
+            .unwrap();
+        service
+            .start_attempt("already-running", "attempt-running", crate::tasks::domain::RuntimeKind::Simulation)
+            .unwrap();
+
+        assert_eq!(service.route_pending_owner_tasks().unwrap(), 1);
+
+        let tasks = service.list_tasks().unwrap();
+        let legacy = tasks.iter().find(|task| task.id == "legacy-task").unwrap();
+        assert_eq!(legacy.agent_id, "technology");
+        assert_eq!(legacy.status, TaskStatus::Queued);
+        let running = tasks.iter().find(|task| task.id == "already-running").unwrap();
+        assert_eq!(running.agent_id, "ceo");
+        assert_eq!(running.status, TaskStatus::Running);
+
+        let events = service.list_events("legacy-task").unwrap();
+        assert_eq!(events.len(), 2);
+        assert!(matches!(
+            &events[1].kind,
+            TaskEventKind::AgentAssigned { from_agent_id, to_agent_id }
+                if from_agent_id == "ceo" && to_agent_id == "technology"
+        ));
     }
 }

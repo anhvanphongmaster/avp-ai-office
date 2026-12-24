@@ -7,6 +7,17 @@ const active=(s:string)=>["queued","running","awaiting_review","revision_request
 function read():Store{
  const raw=localStorage.getItem(KEY);if(!raw)return{version:1,next:1,tasks:[]};
  const v=JSON.parse(raw) as Store;if(v.version!==1||!Array.isArray(v.tasks)||typeof v.next!=="number")throw new Error("Dữ liệu Browser Test Mode không hợp lệ.");
+ let migrated=false;
+ for(const t of v.tasks){
+  if(t.status!=="queued"||t.agent_id!=="ceo"||t.routing_reason)continue;
+  const route=routeOwnerTask(t.description);
+  t.agent_id=route.agentId;
+  t.routing_reason=route.reason;
+  t.revision+=1;
+  event(t,"agent_assigned",{from_agent_id:"ceo",to_agent_id:route.agentId,reason:route.reason,migrated:true});
+  migrated=true;
+ }
+ if(migrated)save(v);
  return v;
 }
 function save(s:Store){localStorage.setItem(KEY,JSON.stringify(s));}
