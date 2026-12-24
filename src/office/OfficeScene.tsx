@@ -21,7 +21,7 @@ const ROOM_D = 4.1;
 const WALL_H = 1.42;
 
 function Robot({ position, color, label, ceo = false, selected = false, onClick, facing = 0, interactive = true, showLabel = true }: { position: [number, number, number]; color: string; label: string; ceo?: boolean; selected?: boolean; onClick?: () => void; facing?: number; interactive?: boolean; showLabel?: boolean }) {
-  const root = useRef<THREE.Group>(null);  const root = useRef<THREE.Group>(null);
+  const root = useRef<THREE.Group>(null);
   const head = useRef<THREE.Group>(null);
   const leftArm = useRef<THREE.Group>(null);
   const rightArm = useRef<THREE.Group>(null);

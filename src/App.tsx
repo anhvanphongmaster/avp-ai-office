@@ -5,7 +5,7 @@ import ReportsWorkspace from "./ReportsWorkspace";
 
 type AiViewStage = "off" | "revealing" | "settling" | "entering" | "active" | "despawning";
 
-function AiMobileControls() {function AiMobileControls() {
+function AiMobileControls() {
   const movePointer = useRef<number | null>(null);
   const lookPointer = useRef<number | null>(null);
   const moveOrigin = useRef({ x: 0, y: 0 });
@@ -156,7 +156,7 @@ export default function App() {
     return () => window.clearTimeout(fallback);
   }, [computer, computerStage]);
 
-  const [bossReportPeriod, setBossReportPeriod] = useState<"day" | "week" | "month">("day");
+
   const selectedRoom = departments.find((room) => room.id === selected);
   const title = selectedRoom?.title ?? (selected === "ceo" ? "CEO · AI Director" : "Văn phòng AVP");
   const subtitle = selectedRoom?.locked
