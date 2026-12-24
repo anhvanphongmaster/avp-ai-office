@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import TaskServicePanel from "./TaskServicePanel";
 import OpenAiConnectionPanel from "./OpenAiConnectionPanel";
 import { invoke, isTauri } from "@tauri-apps/api/core";
@@ -18,7 +18,7 @@ const SERVICE_ROWS = [
   },
   {
     index: 1,
-    title: "Execution Worker · OpenAI text-only",
+    title: "Execution Worker · OpenAI + Codex Local",
     description: "Core khởi chạy Worker con, xác thực PID/pipe và heartbeat. Worker nhận task OpenAI API dạng văn bản, xử lý tuần tự và trả kết quả cho Core.",
   },
   {
@@ -29,7 +29,7 @@ const SERVICE_ROWS = [
   {
     index: 3,
     title: "Codex Local Adapter",
-    description: "Adapter chưa triển khai; chưa dò bản cài, xác thực hoặc khởi chạy Codex. Task dispatch vẫn khóa.",
+    description: "Dò Codex CLI trên PC2 và chạy task code workspace cho Agent Web & Technology bằng sandbox workspace-write. Phiên đăng nhập CLI cần được xác nhận trên máy; không hỗ trợ điều khiển GUI.",
   },
   {
     index: 4,
@@ -61,6 +61,64 @@ function parseHealthResponse(response: unknown): HealthCode[] {
   return response;
 }
 
+
+type CodexConnectionStatus = {
+  installed: boolean;
+  version: string | null;
+  workspacePath: string;
+  authenticatedHint: string;
+  error: string | null;
+};
+
+function CodexConnectionPanel() {
+  const desktop = isTauri();
+  const [status, setStatus] = useState<CodexConnectionStatus | null>(null);
+  const [checking, setChecking] = useState(false);
+  const [error, setError] = useState("");
+
+  const refresh = async () => {
+    if (!desktop) return;
+    setChecking(true);
+    setError("");
+    try {
+      const next = await invoke<CodexConnectionStatus>("get_codex_connection_status");
+      setStatus(next);
+      if (next.error) setError(next.error);
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : String(reason));
+    } finally {
+      setChecking(false);
+    }
+  };
+
+  useEffect(() => {
+    if (desktop) void refresh();
+  }, [desktop]);
+
+  return (
+    <section className="codex-connection-panel">
+      <header>
+        <div><small>LOCAL RUNTIME · WINDOWS PC2</small><h3>CODEX CLI</h3></div>
+        <span className={status?.installed ? "is-installed" : ""}>
+          {!desktop ? "CHỈ DÀNH CHO EXE" : checking ? "ĐANG KIỂM TRA" : status?.installed ? "ĐÃ TÌM THẤY CLI" : "CHƯA CÀI / CHƯA CÓ PATH"}
+        </span>
+      </header>
+      {!desktop ? (
+        <p>Kiểm tra Codex CLI chỉ khả dụng trong ứng dụng Windows desktop.</p>
+      ) : (
+        <>
+          {status?.version && <p><b>Phiên bản:</b> {status.version}</p>}
+          <p><b>Workspace:</b> <code>{status?.workspacePath ?? "Đang kiểm tra…"}</code></p>
+          <p className="codex-auth-note">Trạng thái phiên đăng nhập chưa được xác minh tự động. Trên PC2, chạy <code>codex login</code> trong PowerShell trước khi giao task Code Workspace.</p>
+          {error && <p className="codex-connection-error" role="status">{error}</p>}
+          <button type="button" onClick={() => void refresh()} disabled={checking}>
+            {checking ? "ĐANG KIỂM TRA…" : "KIỂM TRA CODEX CLI"}
+          </button>
+        </>
+      )}
+    </section>
+  );
+}
 
 export default function DesktopHealthPanel() {
   const [checkState, setCheckState] = useState<CheckState>({ kind: "not_checked" });
@@ -110,7 +168,7 @@ export default function DesktopHealthPanel() {
 
         if (codes[1] === "ready") {
           setRestartState("idle");
-          setRestartMessage("Worker đã phản hồi PONG và Core xác nhận trạng thái SẴN SÀNG. OpenAI text-only là runtime duy nhất đã nối; Codex và GUI vẫn chưa triển khai.");
+          setRestartMessage("Worker đã phản hồi PONG và Core xác nhận trạng thái SẴN SÀNG. OpenAI text-only và Codex Local adapter được khởi tạo theo cấu hình; cần kiểm tra API Key và Codex login. Windows GUI chưa triển khai.");
           return;
         }
       }
@@ -222,6 +280,8 @@ export default function DesktopHealthPanel() {
       )}
 
       <OpenAiConnectionPanel />
+
+      <CodexConnectionPanel />
 
       <TaskServicePanel />
 
