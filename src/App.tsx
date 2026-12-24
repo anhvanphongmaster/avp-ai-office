@@ -7,10 +7,6 @@ import DesktopHealthPanel from "./system/DesktopHealthPanel";
 import BossCoreWorkspace from "./system/BossCoreWorkspace";
 import CockpitWorkstation from "./system/CockpitWorkstation";
 
-const COCKPIT_AGENTS = AGENT_DEFINITIONS
-  .filter((agent) => agent.kind === "cockpit")
-  .sort((a, b) => (a.computerStation ?? 99) - (b.computerStation ?? 99));
-
 type AiViewStage = "off" | "revealing" | "settling" | "entering" | "active" | "despawning";
 
 function AiMobileControls() {
