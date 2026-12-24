@@ -2,7 +2,7 @@ import { useRef, useState } from "react";
 import { Html, RoundedBox } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
-import { AGENT_DEFINITIONS, departments, type AgentDefinition, type AreaId, type RoomId } from "./agentCatalog";
+import { AGENT_DEFINITIONS, departments, type AgentDefinition, type AreaId } from "./agentCatalog";
 import { buildAgentRoute, chooseWorkRoom, getAgentModeLabel, type AgentLocation, type AgentMode, type Point3 } from "./agentSimulation";
 
 type AgentSystemProps = {
@@ -93,7 +93,6 @@ function AgentActor({
     if (!actor) return;
     const elapsed = clock.getElapsedTime();
     const dt = Math.min(delta, 0.05);
-    const moving = modeRef.current === "MOVING";
 
     if (definition.kind === "cockpit") {
       actor.position.y = definition.homePosition[1] + Math.sin(elapsed * 1.6 + index) * 0.012;
