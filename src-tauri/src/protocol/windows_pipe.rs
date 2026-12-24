@@ -173,6 +173,13 @@ impl PipeConnection {
         let mut offset = 0_usize;
 
         while offset < output.len() {
+            if started.elapsed() >= timeout {
+                return Err(PipeError::Io(io::Error::new(
+                    io::ErrorKind::TimedOut,
+                    "timed out while reading a Worker protocol frame",
+                )));
+            }
+
             let mut available = 0_u32;
             if unsafe { PeekNamedPipe(raw, null_mut(), 0, null_mut(), &mut available, null_mut()) }
                 == 0
