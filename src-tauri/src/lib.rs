@@ -14,6 +14,7 @@ pub(crate) mod protocol;
 pub mod worker;
 
 // Core-owned task lifecycle, SQLite persistence, and append-only event history.
+mod codex;
 mod openai;
 mod permissions;
 mod tasks;
@@ -108,7 +109,10 @@ fn acquire_single_instance() -> Result<bool, String> {
 
 /// Returns the actual integration boundary currently available in this desktop build.
 /// Only a successful invocation proves that the frontend can reach the Tauri Core.
-fn desktop_health_snapshot(task_service_healthy: bool) -> [&'static str; 5] {
+fn desktop_health_snapshot(
+    task_service_healthy: bool,
+    codex_cli_available: bool,
+) -> [&'static str; 5] {
     [
         "ready",
         worker::runtime::health_code(),
@@ -117,7 +121,13 @@ fn desktop_health_snapshot(task_service_healthy: bool) -> [&'static str; 5] {
         } else {
             "partial"
         },
-        "not_implemented",
+        if codex_cli_available {
+            // CLI presence is verified; interactive account authentication is
+            // intentionally not inferred from the version probe.
+            "partial"
+        } else {
+            "not_configured"
+        },
         if openai::has_saved_api_key() {
             "partial"
         } else {
@@ -132,7 +142,7 @@ fn get_desktop_health(
 ) -> Vec<&'static str> {
     // A live SQLite read verifies the database and TaskService query path;
     // do not report ready merely because setup previously opened the file.
-    desktop_health_snapshot(service.list_tasks().is_ok()).to_vec()
+    desktop_health_snapshot(service.list_tasks().is_ok(), codex::is_available()).to_vec()
 }
 
 /// Restarts the Core-owned Worker and reconnects it to the persistent task service.
@@ -141,6 +151,11 @@ fn restart_execution_worker(
     service: State<'_, Arc<TaskService<SqliteTaskRepository>>>,
 ) -> Result<(), String> {
     worker::runtime::restart_core_worker_supervisor(Arc::clone(&service))
+}
+
+#[tauri::command]
+fn get_codex_connection_status() -> codex::ConnectionStatus {
+    codex::connection_status()
 }
 
 #[tauri::command]
@@ -468,18 +483,19 @@ mod tests {
 
     #[test]
     fn reports_sqlite_task_service_ready_only_after_a_successful_query() {
-        let healthy = desktop_health_snapshot(true);
+        let healthy = desktop_health_snapshot(true, true);
         assert_eq!(healthy[0], "ready");
         assert_eq!(healthy[2], "ready");
-        assert_eq!(healthy[3], "not_implemented");
+        assert_eq!(healthy[3], "partial");
 
-        let unhealthy = desktop_health_snapshot(false);
+        let unhealthy = desktop_health_snapshot(false, false);
         assert_eq!(unhealthy[2], "partial");
+        assert_eq!(unhealthy[3], "not_configured");
     }
 
     #[test]
     fn openai_status_reflects_whether_a_key_is_saved() {
-        let snapshot = desktop_health_snapshot(true);
+        let snapshot = desktop_health_snapshot(true, false);
         assert!(
             snapshot[4] == "partial" || snapshot[4] == "not_configured",
             "OpenAI status must reflect whether a key is saved"
@@ -534,6 +550,7 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             get_desktop_health,
+            get_codex_connection_status,
             get_runtime_snapshot,
             list_tasks,
             list_task_events,
