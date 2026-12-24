@@ -814,18 +814,29 @@ function OfficeFloor() {
   </group>;
 }
 
-function Scene({ selected, onSelect, onBackground, compact, aiViewStage, onComputerSelect, computerFocus, onComputerFocusComplete, onComputerReturnComplete }: { selected: AreaId; onSelect: (id: AreaId) => void; onBackground: () => void; compact: boolean; aiViewStage: AiViewStage; onComputerSelect: (station: number) => void; computerFocus: number | null; onComputerFocusComplete: () => void; onComputerReturnComplete: () => void }) {
+function FrameRateLimiter({ fps }: { fps: number }) {
+  const invalidate = useThree((state) => state.invalidate);
+  useEffect(() => {
+    const timer = window.setInterval(invalidate, 1000 / fps);
+    return () => window.clearInterval(timer);
+  }, [fps, invalidate]);
+  return null;
+}
+
+function Scene({ selected, onSelect, onBackground, compact, aiViewStage, onComputerSelect, computerFocus, onComputerFocusComplete, onComputerReturnComplete, fps }: { selected: AreaId; onSelect: (id: AreaId) => void; onBackground: () => void; compact: boolean; aiViewStage: AiViewStage; onComputerSelect: (station: number) => void; computerFocus: number | null; onComputerFocusComplete: () => void; onComputerReturnComplete: () => void; fps: number }) {
   const aiActorPosition = useRef(new THREE.Vector3(0, 0, 1.98));
   const aiActorYaw = useRef(0);
   // Render at 1x by default and lower resolution automatically on slower devices.
   const [renderDpr, setRenderDpr] = useState(1);
   return <Canvas
+    frameloop="demand"
     shadows={false}
     dpr={renderDpr}
     camera={{ position: [20, 21, 23], fov: 38, near: 0.1, far: 260 }}
     gl={{ antialias: true, powerPreference: "high-performance", toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: 1.08 }}
     onPointerMissed={onBackground}
   >
+    <FrameRateLimiter fps={fps} />
     <PerformanceMonitor
       onChange={({ factor }) => setRenderDpr(0.78 + factor * 0.22)}
       onFallback={() => setRenderDpr(0.78)}
@@ -1101,8 +1112,8 @@ function CameraRig({ selected, compact, aiViewStage, aiActorPosition, aiActorYaw
 }
 
 
-function OfficeScene({ selected, onSelect, onBackground, compact = false, aiViewStage = "off", onComputerSelect, computerFocus = null, onComputerFocusComplete = () => undefined, onComputerReturnComplete = () => undefined }: { selected: AreaId; onSelect: (id: AreaId) => void; onBackground: () => void; compact?: boolean; aiViewStage?: AiViewStage; onComputerSelect: (station: number) => void; computerFocus?: number | null; onComputerFocusComplete?: () => void; onComputerReturnComplete?: () => void }) {
-  return <Scene selected={selected} onSelect={onSelect} onBackground={onBackground} compact={compact} aiViewStage={aiViewStage} onComputerSelect={onComputerSelect} computerFocus={computerFocus} onComputerFocusComplete={onComputerFocusComplete} onComputerReturnComplete={onComputerReturnComplete} />;
+function OfficeScene({ selected, onSelect, onBackground, compact = false, aiViewStage = "off", onComputerSelect, computerFocus = null, onComputerFocusComplete = () => undefined, onComputerReturnComplete = () => undefined, fps = 60 }: { selected: AreaId; onSelect: (id: AreaId) => void; onBackground: () => void; compact?: boolean; aiViewStage?: AiViewStage; onComputerSelect: (station: number) => void; computerFocus?: number | null; onComputerFocusComplete?: () => void; onComputerReturnComplete?: () => void; fps?: number }) {
+  return <Scene selected={selected} onSelect={onSelect} onBackground={onBackground} compact={compact} aiViewStage={aiViewStage} onComputerSelect={onComputerSelect} computerFocus={computerFocus} onComputerFocusComplete={onComputerFocusComplete} onComputerReturnComplete={onComputerReturnComplete} fps={fps} />;
 }
 
 // Typing or changing non-scene UI state must not reconcile the entire 3D scene.
