@@ -1856,7 +1856,6 @@ mod failed_task_retry_tests {
     }
 }
 
-
 #[cfg(test)]
 mod ceo_plan_tests {
     use crate::tasks::{
