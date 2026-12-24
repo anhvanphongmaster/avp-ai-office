@@ -196,7 +196,9 @@ fn assign_queued_task(
     agent_id: String,
     service: State<'_, Arc<TaskService<SqliteTaskRepository>>>,
 ) -> Result<Task, String> {
-    service.assign_agent(&task_id, agent_id).map_err(|error| error.to_string())
+    service
+        .assign_agent(&task_id, agent_id)
+        .map_err(|error| error.to_string())
 }
 
 #[tauri::command]
