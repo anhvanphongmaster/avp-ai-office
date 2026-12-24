@@ -29,7 +29,7 @@ AVP AI OFFICE là ứng dụng Web/Desktop với không gian văn phòng 3D, cá
 - Saves the secret in the current Windows user's Credential Manager under `AVP_AI_OFFICE\\OpenAI_API_KEY`; the webview receives only a masked suffix and configured/not-configured status.
 - The Core verifies the saved key with an authenticated HTTPS `GET https://api.openai.com/v1/models` request, with a 20-second timeout. This does not create a billable model response.
 - The returned model IDs are shown as evidence that the key can access the Project's model list.
-- API key connection is separate from Codex CLI sign-in and separate from Task execution. OpenAI model execution through the Task Worker remains disabled until the Responses API runtime adapter and execution dispatch are implemented.
+- API key connection is separate from Codex CLI sign-in and separate from Task execution. The text-only Responses API request function exists, but it is not connected to the Task Worker or dispatcher; real task execution remains disabled.
 - Never paste API keys into Browser Test Mode, GitHub issues, source files, or chat messages.
 
 ## Cập nhật ứng dụng Desktop
