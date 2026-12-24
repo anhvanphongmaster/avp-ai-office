@@ -56,13 +56,13 @@ impl fmt::Display for MessageError {
             Self::InvalidJson(error) => write!(formatter, "invalid JSON message: {error}"),
             Self::InvalidEnvelope => {
                 formatter.write_str("protocol message must be an object with exactly six fields")
-            },
+            }
             Self::MissingField(field) => {
                 write!(formatter, "protocol message is missing field {field}")
-            },
+            }
             Self::InvalidField(field) => {
                 write!(formatter, "protocol message field {field} is invalid")
-            },
+            }
             Self::UnsupportedVersion(version) => {
                 write!(formatter, "unsupported protocol version {version}")
             }
