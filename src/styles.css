@@ -601,6 +601,10 @@
 .desktop-health-summary strong{font-size:12px;letter-spacing:.7px;color:#e2fff4}
 .desktop-health-summary button{flex:none;border:1px solid #83e5c6;border-radius:7px;background:#65d8b6;color:#06221c;padding:9px 10px;font-size:8px;font-weight:900;letter-spacing:.5px;cursor:pointer}
 .desktop-health-summary button:disabled{opacity:.5;cursor:wait}
+.desktop-health-restart-button{align-self:flex-start;border:1px solid #d8a45c;border-radius:7px;background:#35291a;color:#f4d39a;padding:9px 12px;font-size:8px;font-weight:900;letter-spacing:.55px;cursor:pointer}
+.desktop-health-restart-button:hover,.desktop-health-restart-button:focus-visible{border-color:#f2c47c;background:#49351d;color:#fff0cf;outline:none}
+.desktop-health-restart-button:disabled{opacity:.55;cursor:wait}
+.desktop-health-footnote.has-warning{border-left-color:#dba35e;background:#332817;color:#f0d5a5}
 .desktop-health-row{padding:10px;border:1px solid #6b9e9c2b;border-radius:8px;background:#0c202c}
 .desktop-health-row-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:8px}
 .desktop-health-row-heading>b{font-size:9px;color:#e0f3ef;line-height:1.4}
