@@ -324,7 +324,6 @@ export default function App() {
       {aiViewStage === "active" && <><div className="ai-view-reticle" aria-hidden="true"/><AiMobileControls /></>}
       <header className="topbar">
         <div className="brand"><span className="brand-icon">AVP</span><div><small>ANH VĂN PHÒNG</small><strong>AI OFFICE</strong></div></div>
-        <DesktopUpdateControl />
       </header>
       {compact && <aside className="admin-sidebar" aria-label="Quản trị AVP AI Office">
         <nav className="admin-sidebar-rail" aria-label="Danh mục quản trị">
@@ -344,6 +343,7 @@ export default function App() {
             setAdminSection(nextSection);
             if (nextSection !== "agents") setSelectedAdminAgentId(null);
           }} aria-label={label} aria-pressed={adminSection===id}><span className="admin-nav-icon">{icon}</span><span className="admin-nav-label">{label}</span><small>{tag}</small></button>)}
+          <DesktopUpdateControl />
         </nav>
         {adminSection && <div className="avp-dialog-backdrop admin-dialog-backdrop" onMouseDown={(event)=>{
           if(event.target===event.currentTarget){
