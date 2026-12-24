@@ -22,10 +22,18 @@ pub enum HandshakeError {
 impl std::fmt::Display for HandshakeError {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            Self::InvalidPhase => formatter.write_str("Worker handshake message arrived in the wrong phase"),
-            Self::InvalidMessageKind => formatter.write_str("unexpected Worker handshake message kind"),
-            Self::InvalidProtocolVersion => formatter.write_str("Worker handshake protocol version is unsupported"),
-            Self::InvalidSequence => formatter.write_str("Worker handshake message sequence is invalid"),
+            Self::InvalidPhase => {
+                formatter.write_str("Worker handshake message arrived in the wrong phase")
+            }
+            Self::InvalidMessageKind => {
+                formatter.write_str("unexpected Worker handshake message kind")
+            }
+            Self::InvalidProtocolVersion => {
+                formatter.write_str("Worker handshake protocol version is unsupported")
+            }
+            Self::InvalidSequence => {
+                formatter.write_str("Worker handshake message sequence is invalid")
+            }
             Self::InvalidSessionId => formatter.write_str("Worker handshake session ID is invalid"),
             Self::InvalidPayload => formatter.write_str("Worker handshake payload is invalid"),
             Self::InvalidProcessId => formatter.write_str("Worker handshake process ID is invalid"),
