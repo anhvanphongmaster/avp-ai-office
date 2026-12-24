@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { invoke, isTauri } from "@tauri-apps/api/core";
 
-type HealthCode = "ready" | "not_implemented" | "not_configured";
+type HealthCode = "ready" | "partial" | "not_implemented" | "not_configured";
 type CheckState =
   | { kind: "not_checked" }
   | { kind: "checking" }
@@ -17,33 +17,34 @@ const SERVICE_ROWS = [
   {
     index: 1,
     title: "Execution Worker",
-    description: "Tiến trình thực thi riêng do Core khởi chạy và giám sát.",
+    description: "Supervisor state machine đã có; tiến trình riêng, Named Pipes và handshake chưa triển khai.",
   },
   {
     index: 2,
     title: "Task Service",
-    description: "Tạo ID nhiệm vụ, kiểm tra dữ liệu, quản lý vòng đời và hàng đợi.",
+    description: "Quy tắc miền đã có; repository, lưu bền vững và IPC chưa được nối.",
   },
   {
     index: 3,
     title: "Codex Local Adapter",
-    description: "Kiểm tra/cấu hình kết nối Codex trên PC2; chưa khởi chạy tiến trình.",
+    description: "Adapter chưa triển khai; chưa dò bản cài, xác thực hoặc khởi chạy Codex.",
   },
   {
     index: 4,
     title: "OpenAI API Adapter",
-    description: "Kết nối API qua Core; chưa đọc hoặc lưu API key.",
+    description: "Adapter chưa triển khai; chưa có cấu hình endpoint hoặc quản lý API key an toàn.",
   },
 ] as const;
 
 const STATUS_LABEL: Record<HealthCode, string> = {
   ready: "SẴN SÀNG",
+  partial: "ĐANG TRIỂN KHAI",
   not_implemented: "CHƯA TRIỂN KHAI",
   not_configured: "CHƯA CẤU HÌNH",
 };
 
 function isHealthCode(value: unknown): value is HealthCode {
-  return value === "ready" || value === "not_implemented" || value === "not_configured";
+  return value === "ready" || value === "partial" || value === "not_implemented" || value === "not_configured";
 }
 
 export default function DesktopHealthPanel() {
@@ -132,7 +133,7 @@ export default function DesktopHealthPanel() {
           <article className={`desktop-health-row ${code === "ready" ? "is-ready" : ""}`} key={service.title}>
             <div className="desktop-health-row-heading">
               <b>{service.title}</b>
-              <span className={`desktop-health-status ${code === "ready" ? "ready" : code === "not_implemented" ? "pending" : ""}`}>
+              <span className={`desktop-health-status ${code === "ready" ? "ready" : code === "partial" || code === "not_implemented" ? "pending" : ""}`}>
                 {label}
               </span>
             </div>
