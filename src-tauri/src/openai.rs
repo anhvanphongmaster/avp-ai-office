@@ -146,7 +146,7 @@ pub fn plan_owner_request(description: &str) -> Result<AgentPlan, String> {
                     "properties": {
                         "title": { "type": "string" },
                         "description": { "type": "string" },
-                        "agent_id": {
+                        "agentId": {
                             "type": "string",
                             "enum": ["research-data", "research", "content", "media", "customer", "technology", "social"]
                         },
@@ -156,7 +156,7 @@ pub fn plan_owner_request(description: &str) -> Result<AgentPlan, String> {
                             "enum": ["text_only", "local_files", "code_workspace", "windows_gui"]
                         }
                     },
-                    "required": ["title", "description", "agent_id", "reason", "requiredCapability"],
+                    "required": ["title", "description", "agentId", "reason", "requiredCapability"],
                     "additionalProperties": false
                 }
             }
@@ -167,7 +167,7 @@ pub fn plan_owner_request(description: &str) -> Result<AgentPlan, String> {
     let instructions = [
         "You are the CEO / AI Director of AVP AI OFFICE.",
         "Analyze the Owner request and create a concise execution plan with between 1 and 5 work items.",
-        "Assign each item to exactly one specialist Agent using only the allowed agent_id enum.",
+        "Assign each item to exactly one specialist Agent using only the allowed agentId enum.",
         "Use research for Quality Assurance / IPQC / defects / SOP; research-data for analysis and research; content for Excel education and written learning content; media for video/image/audio production; customer for client and project coordination; technology for software, code and automation; social for marketing and social channels.",
         "Split work only when distinct specialist contributions are genuinely useful. Keep a simple request as one work item.",
         "Order items in a sensible execution sequence. Each description must be independently actionable and state expected deliverables.",
