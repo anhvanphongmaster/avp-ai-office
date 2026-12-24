@@ -574,7 +574,6 @@ mod response_text_tests {
     }
 }
 
-
 #[cfg(test)]
 mod planner_schema_tests {
     use crate::tasks::domain::{AgentPlan, RequiredCapability};
