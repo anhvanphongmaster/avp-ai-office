@@ -278,7 +278,7 @@ fn run_control_loop(
                     };
 
                 let response = message(
-                    &format!("worker-{kind.to_ascii_lowercase()}-{next_worker_sequence}"),
+                    &format!("worker-{}-{}", kind.to_ascii_lowercase(), next_worker_sequence),
                     session_id,
                     next_worker_sequence,
                     kind,
