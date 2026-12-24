@@ -2030,7 +2030,10 @@ mod ceo_plan_tests {
 
         assert_eq!(task.agent_id, "ceo");
         assert_eq!(task.status, TaskStatus::AwaitingReview);
-        assert_eq!(task.plan_title.as_deref(), Some("Báo cáo vận hành đã bổ sung QA"));
+        assert_eq!(
+            task.plan_title.as_deref(),
+            Some("Báo cáo vận hành đã bổ sung QA")
+        );
         assert_eq!(task.attempts.len(), 2);
         let output: AgentPlan =
             serde_json::from_str(task.execution_output.as_deref().unwrap()).unwrap();
