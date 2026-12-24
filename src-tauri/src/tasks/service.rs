@@ -1317,8 +1317,14 @@ mod execution_output_tests {
             )
             .unwrap();
 
-        assert_eq!(completed.execution_output.as_deref(), Some("Checklist prepared for Owner review."));
-        assert_eq!(completed.status, crate::tasks::domain::TaskStatus::AwaitingReview);
+        assert_eq!(
+            completed.execution_output.as_deref(),
+            Some("Checklist prepared for Owner review.")
+        );
+        assert_eq!(
+            completed.status,
+            crate::tasks::domain::TaskStatus::AwaitingReview
+        );
         assert_eq!(service.list_events("output-task").unwrap().len(), 3);
     }
 
@@ -1335,13 +1341,22 @@ mod execution_output_tests {
             )
             .unwrap();
         service
-            .start_attempt("output-limits", "output-limits-attempt", RuntimeKind::OpenAiApi)
+            .start_attempt(
+                "output-limits",
+                "output-limits-attempt",
+                RuntimeKind::OpenAiApi,
+            )
             .unwrap();
 
-        assert!(service.mark_execution_succeeded_with_output("output-limits", "   ").is_err());
+        assert!(service
+            .mark_execution_succeeded_with_output("output-limits", "   ")
+            .is_err());
         assert!(service
             .mark_execution_succeeded_with_output("output-limits", "x".repeat(100_001))
             .is_err());
-        assert_eq!(service.list_tasks().unwrap()[0].status, crate::tasks::domain::TaskStatus::Running);
+        assert_eq!(
+            service.list_tasks().unwrap()[0].status,
+            crate::tasks::domain::TaskStatus::Running
+        );
     }
 }
