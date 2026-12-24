@@ -13,7 +13,7 @@ type Task = {
   plan_summary?: string | null;
   plan_step?: number | null;
   plan_total?: number | null;
-  required_capability?: "text_only" | "local_files" | "code_workspace" | "windows_gui" | null;
+  requiredCapability?: "text_only" | "local_files" | "code_workspace" | "windows_gui" | null;
   blocked_reason?: string | null;
   agent_id: string;
   routing_reason?: string | null;
@@ -34,7 +34,7 @@ type AgentPlanPreview = {
     description: string;
     agent_id: string;
     reason: string;
-    required_capability: "text_only" | "local_files" | "code_workspace" | "windows_gui";
+    requiredCapability: "text_only" | "local_files" | "code_workspace" | "windows_gui";
   }[];
 };
 type TaskEvent = {
@@ -206,7 +206,7 @@ export default function TaskServicePanel() {
                   <header><strong>{index + 1}. {item.title}</strong><span>{item.agent_id}</span></header>
                   <p>{item.description}</p>
                   <small>{item.reason}</small>
-                  <em>{item.required_capability === "text_only" ? "TEXT-ONLY" : item.required_capability === "local_files" ? "LOCAL FILES" : item.required_capability === "code_workspace" ? "CODE WORKSPACE" : "WINDOWS GUI"}</em>
+                  <em>{item.requiredCapability === "text_only" ? "TEXT-ONLY" : item.requiredCapability === "local_files" ? "LOCAL FILES" : item.requiredCapability === "code_workspace" ? "CODE WORKSPACE" : "WINDOWS GUI"}</em>
                 </article>)}
               </div>
               <small>Kế hoạch được tạo bởi CEO AI. Chưa có task con nào được gửi cho Agent trước khi Owner duyệt.</small>
