@@ -95,7 +95,7 @@ fn acquire_single_instance() -> Result<bool, String> {
 fn desktop_health_snapshot() -> [&'static str; 5] {
     [
         "ready",
-        "partial",
+        worker::runtime::health_code(),
         "partial",
         "not_implemented",
         "not_implemented",
@@ -117,7 +117,7 @@ mod tests {
             desktop_health_snapshot(),
             [
                 "ready",
-                "partial",
+                worker::runtime::health_code(),
                 "partial",
                 "not_implemented",
                 "not_implemented",
@@ -138,6 +138,15 @@ pub fn run() {
     }
 
     tauri::Builder::default()
+        .setup(|_app| {
+            worker::runtime::start_core_worker_supervisor();
+            Ok(())
+        })
+        .on_window_event(|_window, event| {
+            if let tauri::WindowEvent::CloseRequested { .. } = event {
+                worker::runtime::request_shutdown();
+            }
+        })
         .invoke_handler(tauri::generate_handler![get_desktop_health])
         .run(tauri::generate_context!())
         .expect("error while running AVP AI OFFICE");
