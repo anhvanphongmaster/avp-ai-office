@@ -13,7 +13,7 @@ type Task = {
   plan_summary?: string | null;
   plan_step?: number | null;
   plan_total?: number | null;
-  requiredCapability?: "text_only" | "local_files" | "code_workspace" | "windows_gui" | null;
+  required_capability?: "text_only" | "local_files" | "code_workspace" | "windows_gui" | null;
   blocked_reason?: string | null;
   agent_id: string;
   routing_reason?: string | null;
@@ -40,7 +40,7 @@ type AgentPlanPreview = {
   tasks: {
     title: string;
     description: string;
-    agent_id: string;
+    agentId: string;
     reason: string;
     requiredCapability: "text_only" | "local_files" | "code_workspace" | "windows_gui";
   }[];
@@ -234,7 +234,7 @@ export default function TaskServicePanel() {
               <p>{currentPlan.summary}</p>
               <div className="task-plan-steps">
                 {currentPlan.tasks.map((item, index) => <article key={`${current.id}-step-${index}`}>
-                  <header><strong>{index + 1}. {item.title}</strong><span>{item.agent_id}</span></header>
+                  <header><strong>{index + 1}. {item.title}</strong><span>{item.agentId}</span></header>
                   <p>{item.description}</p>
                   <small>{item.reason}</small>
                   <em>{item.requiredCapability === "text_only" ? "TEXT-ONLY" : item.requiredCapability === "local_files" ? "LOCAL FILES" : item.requiredCapability === "code_workspace" ? "CODE WORKSPACE" : "WINDOWS GUI"}</em>
