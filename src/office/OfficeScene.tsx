@@ -5,9 +5,6 @@ import * as THREE from "three";
 
 export type RoomId = "content" | "media" | "social" | "customer" | "research" | "technology";
 export type AreaId = RoomId | "ceo" | null;
-export type CleaningJob = { cycleKey:number; agent:RoomId; phase:"pickup"|"sweeping"|"returning"; zoneIndex:number };
-export type CleaningEvent = { cycleKey:number; agent:RoomId; type:"picked"|"zone-complete"|"returned"|"interrupted-return"; zoneIndex?:number };
-export type NavigationEvent = { agent:RoomId; reason:string; from:[number,number,number]; to:[number,number,number] };
 export type AiViewStage = "off" | "revealing" | "settling" | "entering" | "active" | "despawning";
 
 export const departments = [
@@ -22,9 +19,8 @@ export const departments = [
 const ROOM_W = 6.05;
 const ROOM_D = 4.1;
 const WALL_H = 1.42;
-const activeRobots: RoomId[] = ["research", "content", "media", "customer", "technology", "social"];
 
-function Robot({ position, color, label, ceo = false, selected = false, onClick, walking = false, facing = 0, working = false, cleaning = false, interactive = true, showLabel = true, warningCount = 0, gesture = null }: { position: [number, number, number]; color: string; label: string; ceo?: boolean; selected?: boolean; onClick?: () => void; walking?: boolean; facing?: number; working?: boolean; cleaning?: boolean; interactive?: boolean; showLabel?: boolean; warningCount?: number; gesture?: "handoff" | "receive" | null }) {
+function Robot({ position, color, label, ceo = false, selected = false, onClick, facing = 0, working = false, interactive = true, showLabel = true }: { position: [number, number, number]; color: string; label: string; ceo?: boolean; selected?: boolean; onClick?: () => void; facing?: number; working?: boolean; interactive?: boolean; showLabel?: boolean }) {
   const root = useRef<THREE.Group>(null);
   const head = useRef<THREE.Group>(null);
   const leftArm = useRef<THREE.Group>(null);
@@ -32,11 +28,11 @@ function Robot({ position, color, label, ceo = false, selected = false, onClick,
   useFrame(({ clock }) => {
     const t = clock.getElapsedTime();
     if (root.current) {
-      root.current.position.y = position[1] + Math.sin(t * (walking ? 4.2 : 1.7) + position[0]) * (walking ? 0.025 : 0.035);
+      root.current.position.y = position[1] + Math.sin(t * 1.7 + position[0]) * 0.035;
     }
     if (head.current) head.current.rotation.y = Math.sin(t * 0.55 + position[2]) * 0.1;
-    if (leftArm.current) leftArm.current.rotation.z = gesture ? .95 + Math.sin(t*5.2)*.18 : .1 + Math.sin(t * (working ? 4.2 : 1.6) + position[0]) * (working ? .12 : .045);
-    if (rightArm.current) rightArm.current.rotation.z = gesture ? -.95 - Math.sin(t*5.2+.7)*.18 : -.1 - Math.sin(t * (working ? 4.2 : 1.6) + position[0] + 1) * (working ? .12 : .045);
+    if (leftArm.current) leftArm.current.rotation.z = .1 + Math.sin(t * (working ? 4.2 : 1.6) + position[0]) * (working ? .12 : .045);
+    if (rightArm.current) rightArm.current.rotation.z = -.1 - Math.sin(t * (working ? 4.2 : 1.6) + position[0] + 1) * (working ? .12 : .045);
   });
   const body = ceo ? "#f0eadc" : "#e8f1ed";
   return (
@@ -136,16 +132,7 @@ function Robot({ position, color, label, ceo = false, selected = false, onClick,
       </group>
       <mesh position={[-0.105, -0.11, 0]}><capsuleGeometry args={[0.09, 0.18, 5, 10]} /><meshStandardMaterial color="#b8c7c1" /></mesh>
       <mesh position={[0.105, -0.11, 0]}><capsuleGeometry args={[0.09, 0.18, 5, 10]} /><meshStandardMaterial color="#b8c7c1" /></mesh>
-      {cleaning && <group position={[.42,.02,-.28]}>
-        <RoundedBox args={[.22,.15,.24]} radius={.045} smoothness={4} castShadow>
-          <meshStandardMaterial color="#263e49" metalness={.72} roughness={.28}/>
-        </RoundedBox>
-        <mesh position={[0,.085,0]}><cylinderGeometry args={[.055,.055,.025,20]}/><meshStandardMaterial color="#67e4db" emissive="#2aa89f" emissiveIntensity={.65}/></mesh>
-        {[-.085,.085].map(x=><mesh key={x} position={[x,-.075,.055]} rotation={[Math.PI/2,0,0]}><cylinderGeometry args={[.035,.035,.035,16]}/><meshStandardMaterial color="#111d25" metalness={.5}/></mesh>)}
-        <mesh><tubeGeometry args={[new THREE.CatmullRomCurve3([new THREE.Vector3(.08,.05,-.06),new THREE.Vector3(.2,.18,-.12),new THREE.Vector3(.22,.42,-.1),new THREE.Vector3(.13,.62,-.08)]),18,.018,7,false]}/><meshStandardMaterial color="#d7e4df" metalness={.5} roughness={.34}/></mesh>
-        <mesh position={[.13,.65,-.08]} rotation={[0,0,-.22]}><cylinderGeometry args={[.022,.022,.22,10]}/><meshStandardMaterial color="#738a8c" metalness={.7}/></mesh>
-        <mesh position={[.13,.76,-.08]} rotation={[0,0,Math.PI/2]}><boxGeometry args={[.28,.045,.065]}/><meshStandardMaterial color="#263e49" metalness={.68}/></mesh>
-      </group>}
+
       {/* Generous invisible head hit-area: selection follows the Agent, not its room or desk. */}
       <mesh position={[0, 0.57, 0.08]}>
         <sphereGeometry args={[0.43, 20, 16]} />
@@ -154,7 +141,7 @@ function Robot({ position, color, label, ceo = false, selected = false, onClick,
       {selected && <pointLight position={[0, 0.7, 0.5]} color={color} intensity={1.4} distance={2.8} />}
       {showLabel && <Html position={[0, 1.12, 0]} center zIndexRange={[30, 0]}>
         <div className={`bot-label ${ceo ? "bot-ceo" : ""}`} style={{ "--bot-color": color } as React.CSSProperties}>
-          <i />{label}{warningCount>3&&<strong className="bot-overload-mark">!</strong>}
+          <i />{label}
         </div>
       </Html>}
     </group>
@@ -516,754 +503,25 @@ function PowerConduits() {
 }
 
 
-// Grid A* navigation over the office floor. Obstacles are authored from the scene geometry
-// and inflated by the robot's collision radius; agents are intentionally not obstacles.
-type NavRect = { minX:number; maxX:number; minZ:number; maxZ:number };
-const NAV_CELL = 0.25;
-const NAV_MIN_X = -16.75;
-const NAV_MAX_X = 16.75;
-const NAV_MIN_Z = -8.85;
-const NAV_MAX_Z = 8.85;
-const NAV_COLS = Math.floor((NAV_MAX_X-NAV_MIN_X)/NAV_CELL)+1;
-const NAV_ROWS = Math.floor((NAV_MAX_Z-NAV_MIN_Z)/NAV_CELL)+1;
-// Includes the robot's extended shoulder/arm envelope at its rendered 1.12 scale.
-const NAV_AGENT_RADIUS = 0.46;
-const navRects:NavRect[] = [];
-const addNavRect=(cx:number,cz:number,w:number,d:number)=>navRects.push({minX:cx-w/2,maxX:cx+w/2,minZ:cz-d/2,maxZ:cz+d/2});
-const addNavWall=(cx:number,cz:number,w:number,d:number)=>addNavRect(cx,cz,w,d);
-
-// Static room walls and furniture. The open front of each room remains the valid doorway.
-for(const room of departments){
-  const north=room.side==="north";
-  const halfW=ROOM_W/2;
-  const halfD=ROOM_D/2;
-  addNavWall(room.position[0]-halfW,room.position[2],.14,ROOM_D);
-  addNavWall(room.position[0]+halfW,room.position[2],.14,ROOM_D);
-  addNavWall(room.position[0],room.position[2]+(north?-halfD:halfD),ROOM_W,.14);
-  const deskX=room.position[0]-.45;
-  const deskZ=room.position[2]+(north?-.55:.45);
-  addNavRect(deskX,deskZ,1.92,1.08);
-  // Desk-mounted chair / pedestal.
-  addNavRect(deskX,deskZ+(north?.88:-.88),.68,.72);
-  // Rear fitout: the wall display, shelving and room-specific equipment.
-  const rearZ=room.position[2]+(north?-1.56:1.56);
-  addNavRect(room.position[0],rearZ,4.85,.92);
-  const face=north?1:-1;
-  const backZ=north?-ROOM_D/2:ROOM_D/2;
-  if(room.id==="research"){
-    for(const offset of [-1.95,1.95]) addNavRect(room.position[0]+offset,room.position[2]+backZ+face*.48,.92,.82);
-    addNavRect(room.position[0],room.position[2]+backZ+face*.52,4.35,.5);
-  }else if(room.id==="media"){
-    addNavRect(room.position[0]-1.55,room.position[2]+backZ+face*.68,.82,.82);
-    addNavRect(room.position[0]+1.45,room.position[2]+backZ+face*.62,1.02,.92);
-  }else if(room.id==="customer"){
-    addNavRect(room.position[0],room.position[2]+backZ+face*.62,2.0,.95);
-    for(const offset of [-1.85,1.85]) addNavRect(room.position[0]+offset,room.position[2]+backZ+face*.82,.92,1.02);
-  }else if(room.id==="technology"){
-    addNavRect(room.position[0]-1.7,room.position[2]+backZ+face*.58,.82,.92);
-    addNavRect(room.position[0]+1.55,room.position[2]+backZ+face*.58,1.02,.95);
-    addNavRect(room.position[0],room.position[2]+backZ+face*.56,1.25,.82);
-  }else if(room.id==="social"){
-    addNavRect(room.position[0]-1.55,room.position[2]+backZ+face*.65,.78,.82);
-    addNavRect(room.position[0]+1.45,room.position[2]+backZ+face*.56,1.02,.82);
-  }
-}
-// Cockpit bulkheads, doorway and three command workstations (global coordinates).
-addNavWall(-16.53,0,.2,17.72);
-addNavWall(-13.16,-8.82,6.62,.16);
-addNavWall(-13.16,8.82,6.62,.16);
-addNavWall(-9.73,-6.25,.2,5.35);
-addNavWall(-9.73,6.25,.2,5.35);
-for(const z of [-5.55,0,5.55]){
-  addNavRect(-12.69,z,1.96,2.58); // cockpit console and desk
-  addNavRect(-10.89,z,1.04,1.08); // pilot chair and pedestal
-}
-// Central hub and lounge boundary / furniture.
-const NAV_CIRCLES=[{x:0,z:0,r:2.02}];
-addNavWall(16.8,0,.16,8.8);
-addNavWall(13.25,-4.4,7.1,.16);
-addNavWall(13.25,4.4,7.1,.16);
-addNavWall(9.7,-2.56,.16,3.68);
-addNavWall(9.7,2.56,.16,3.68);
-addNavRect(13.45,1.5,2.85,1.78);       // billiards table and rails
-NAV_CIRCLES.push({x:14.9,z:-2.25,r:.52}); // punching bag
-addNavRect(10.8,-2.65,1.7,1.08);       // charging station
-addNavRect(13.25,-6.65,1.2,1.2);       // side engine
-addNavRect(13.25,6.65,1.2,1.2);
-
-const navBlocked=(x:number,z:number)=>{
-  if(x<NAV_MIN_X+NAV_AGENT_RADIUS||x>NAV_MAX_X-NAV_AGENT_RADIUS||z<NAV_MIN_Z+NAV_AGENT_RADIUS||z>NAV_MAX_Z-NAV_AGENT_RADIUS)return true;
-  if(NAV_CIRCLES.some(circle=>(x-circle.x)**2+(z-circle.z)**2<(circle.r+NAV_AGENT_RADIUS)**2))return true;
-  return navRects.some(rect=>x>=rect.minX-NAV_AGENT_RADIUS&&x<=rect.maxX+NAV_AGENT_RADIUS&&z>=rect.minZ-NAV_AGENT_RADIUS&&z<=rect.maxZ+NAV_AGENT_RADIUS);
-};
-const NAV_BLOCKED_CELLS=new Uint8Array(NAV_COLS*NAV_ROWS);
-for(let row=0;row<NAV_ROWS;row++)for(let col=0;col<NAV_COLS;col++){
-  if(navBlocked(NAV_MIN_X+col*NAV_CELL,NAV_MIN_Z+row*NAV_CELL))NAV_BLOCKED_CELLS[row*NAV_COLS+col]=1;
-}
-const navCellBlocked=(col:number,row:number)=>col<0||row<0||col>=NAV_COLS||row>=NAV_ROWS||NAV_BLOCKED_CELLS[row*NAV_COLS+col]===1;
-const navIndex=(col:number,row:number)=>row*NAV_COLS+col;
-const navCoords=(index:number)=>({col:index%NAV_COLS,row:Math.floor(index/NAV_COLS)});
-const navWorld=(col:number,row:number)=>new THREE.Vector3(NAV_MIN_X+col*NAV_CELL,.16,NAV_MIN_Z+row*NAV_CELL);
-const navCell=(point:THREE.Vector3)=>({
-  col:THREE.MathUtils.clamp(Math.round((point.x-NAV_MIN_X)/NAV_CELL),0,NAV_COLS-1),
-  row:THREE.MathUtils.clamp(Math.round((point.z-NAV_MIN_Z)/NAV_CELL),0,NAV_ROWS-1)
-});
-const nearestWalkable=(point:THREE.Vector3)=>{
-  const origin=navCell(point);
-  if(!navCellBlocked(origin.col,origin.row))return navIndex(origin.col,origin.row);
-  for(let radius=1;radius<=16;radius++){
-    let best=-1,bestDistance=Infinity;
-    for(let dz=-radius;dz<=radius;dz++)for(let dx=-radius;dx<=radius;dx++){
-      if(Math.max(Math.abs(dx),Math.abs(dz))!==radius)continue;
-      const col=origin.col+dx,row=origin.row+dz;
-      if(col<0||row<0||col>=NAV_COLS||row>=NAV_ROWS)continue;
-      const candidate=navWorld(col,row);
-      if(navCellBlocked(col,row))continue;
-      const distance=(candidate.x-point.x)**2+(candidate.z-point.z)**2;
-      if(distance<bestDistance){bestDistance=distance;best=navIndex(col,row);}
-    }
-    if(best>=0)return best;
-  }
-  return -1;
-};
-const navSegmentClear=(a:THREE.Vector3,b:THREE.Vector3)=>{
-  const distance=a.distanceTo(b);
-  const steps=Math.max(2,Math.ceil(distance/(NAV_CELL*.35)));
-  for(let i=0;i<=steps;i++){
-    const p=a.clone().lerp(b,i/steps);
-    if(navBlocked(p.x,p.z))return false;
-  }
-  return true;
-};
-function findOfficePath(from:THREE.Vector3,to:THREE.Vector3){
-  const startIndex=nearestWalkable(from),goalIndex=nearestWalkable(to);
-  if(startIndex<0||goalIndex<0){console.warn("[AVP NAV] Start or goal is outside the walkable map.",{from:from.toArray(),to:to.toArray()});return [];}
-  const total=NAV_COLS*NAV_ROWS;
-  const gScore=new Float64Array(total);gScore.fill(Infinity);
-  const cameFrom=new Int32Array(total);cameFrom.fill(-1);
-  const closed=new Uint8Array(total);
-  const open:{index:number;score:number}[]=[];
-  const fScore=new Float64Array(total);fScore.fill(Infinity);
-  const heuristic=(a:number,b:number)=>{
-    const p=navCoords(a),q=navCoords(b);
-    const dx=Math.abs(p.col-q.col),dz=Math.abs(p.row-q.row);
-    return Math.max(dx,dz)+(Math.SQRT2-1)*Math.min(dx,dz);
-  };
-  // Heap entries keep an immutable score snapshot so improved nodes cannot corrupt heap order.
-  const push=(index:number)=>{
-    const entry={index,score:fScore[index]};
-    open.push(entry);let i=open.length-1;
-    while(i>0){const parent=(i-1)>>1;if(open[parent].score<=entry.score)break;open[i]=open[parent];i=parent;}
-    open[i]=entry;
-  };
-  const pop=()=>{
-    const first=open[0],last=open.pop()!;
-    if(open.length){let i=0;while(true){const left=i*2+1,right=left+1;if(left>=open.length)break;let child=left;if(right<open.length&&open[right].score<open[left].score)child=right;if(last.score<=open[child].score)break;open[i]=open[child];i=child;}open[i]=last;}
-    return first;
-  };
-  gScore[startIndex]=0;fScore[startIndex]=heuristic(startIndex,goalIndex);push(startIndex);
-  const neighbors=[[-1,0,1],[1,0,1],[0,-1,1],[0,1,1],[-1,-1,Math.SQRT2],[-1,1,Math.SQRT2],[1,-1,Math.SQRT2],[1,1,Math.SQRT2]] as const;
-  let found=false;
-  while(open.length){
-    const entry=pop();
-    const current=entry.index;
-    if(entry.score>fScore[current]||closed[current])continue;
-    if(current===goalIndex){found=true;break;}
-    closed[current]=1;
-    const {col,row}=navCoords(current);
-    for(const [dx,dz,cost] of neighbors){
-      const nc=col+dx,nr=row+dz;
-      if(nc<0||nr<0||nc>=NAV_COLS||nr>=NAV_ROWS)continue;
-      const next=navIndex(nc,nr);
-      if(closed[next])continue;
-      if(navCellBlocked(nc,nr))continue;
-      if(dx!==0&&dz!==0){
-        if(navCellBlocked(col+dx,row)||navCellBlocked(col,row+dz))continue;
-      }
-      const tentative=gScore[current]+cost;
-      if(tentative>=gScore[next])continue;
-      cameFrom[next]=current;gScore[next]=tentative;fScore[next]=tentative+heuristic(next,goalIndex);push(next);
-    }
-  }
-  if(!found){console.warn("[AVP NAV] No collision-free route was found.",{from:from.toArray(),to:to.toArray()});return [];}
-  const cells:number[]=[];
-  for(let cursor=goalIndex;cursor!==-1;cursor=cameFrom[cursor]){cells.push(cursor);if(cursor===startIndex)break;}
-  cells.reverse();
-  const raw=cells.map(index=>{const p=navCoords(index);return navWorld(p.col,p.row);});
-  const smooth:THREE.Vector3[]=[];
-  let anchor=0;
-  while(anchor<raw.length-1){
-    let next=raw.length-1;
-    while(next>anchor+1&&!navSegmentClear(raw[anchor],raw[next]))next--;
-    smooth.push(raw[next]);anchor=next;
-  }
-  const start=from.clone();start.y=.16;
-  const end=to.clone();end.y=.16;
-  if(smooth.length>0&&!navSegmentClear(start,smooth[0])){
-    console.warn("[AVP NAV] Start connector intersects an obstacle.",{from:from.toArray(),first:smooth[0].toArray()});
-    return [];
-  }
-  if(navBlocked(end.x,end.z)){
-    console.warn("[AVP NAV] Destination lies inside an obstacle.",{to:to.toArray()});
-    return [];
-  }
-  const points=[start,...smooth.filter(p=>p.distanceTo(start)>.18)];
-  const last=points[points.length-1];
-  if(last.distanceTo(end)>.12){
-    if(!navSegmentClear(last,end)){
-      console.warn("[AVP NAV] Destination connector intersects an obstacle.",{last:last.toArray(),to:end.toArray()});
-      return [];
-    }
-    points.push(end);
-  }
-  return points.length>1?points:(start.distanceTo(end)<=.08?[start,end]:[]);
-}
-// Agent stands at the former chair position, nudged slightly toward the workstation.
-const roomHome=(room:(typeof departments)[number])=>new THREE.Vector3(
-  room.position[0]-.45,.16,room.position[2]+(room.side==="north"?.31:-.41)
-);
-const roomVisitPoint=(room:(typeof departments)[number],variant:number)=>new THREE.Vector3(
-  room.position[0]+[-1.45,-.25,1.15,.75,-1.0,.2][variant%6],.16,
-  room.position[2]+(room.side==="north"?1.7:-1.7)
-);
-function buildHallRoute(from:THREE.Vector3,to:RoomId){
-  const target=departments.find(item=>item.id===to);
-  return findOfficePath(from,target?roomVisitPoint(target,Math.abs(Math.round(from.x*10))):from);
-}
-// Safe approach point outside the globe pedestal and the inflated collision envelope.
-const HUB_PICKUP_POINT=new THREE.Vector3(2.9,.16,0);
-const CLEANING_ZONES:THREE.Vector3[]=[
-  // Cockpit: left aisle and clear centre passages, avoiding consoles and pilot chairs.
-  ...[-7.2,-3,3,7.2].map(z=>new THREE.Vector3(-15.3,.16,z)),
-  ...[-3,3].map(z=>new THREE.Vector3(-10.25,.16,z)),
-  // Each department: both side lanes, first in the front section and then the centre aisle.
-  ...departments.flatMap(room=>{
-    const front=room.position[2]+(room.side==="north"?1.55:-1.55);
-    const middle=room.position[2]+(room.side==="north"?.45:-.45);
-    return [-2.35,2.35].flatMap(offset=>[
-      new THREE.Vector3(room.position[0]+offset,.16,front),
-      new THREE.Vector3(room.position[0]+offset,.16,middle)
-    ]);
-  }),
-  // Main corridor: both sides of the hub and the outer passage.
-  ...[[-9,0],[-6,0],[6,0],[9,0]].map(([x,z])=>new THREE.Vector3(x,.16,z)),
-  // Leisure area: perimeter passes around the billiards table, punching bag and charging dock.
-  ...[[10.45,.1],[10.45,3.85],[16.1,3.85],[16.1,-3.85],[11.7,-3.85]].map(([x,z])=>new THREE.Vector3(x,.16,z))
-];
-export const CLEANING_ZONE_COUNT=CLEANING_ZONES.length;
-
-function HallCourier({ index, color, label, task, workTask, commandSignalKey, cleaningJob, onCleaningEvent, onNavigationError, onCommandReady, onWorkComplete, warningCount, onComplete, onSelect, selected, compact }: { index: number; color: string; label: string; task?: { to: RoomId; key: number }; workTask?: { agent: RoomId; key: number; taskId: string }; commandSignalKey: number | null; cleaningJob:CleaningJob|null; onCleaningEvent:(event:CleaningEvent)=>void; onNavigationError:(event:NavigationEvent)=>void; onCommandReady: (agent:RoomId)=>void; onWorkComplete: (key: number, taskId: string) => void; warningCount: number; onComplete: (key: number) => void; onSelect: (agent:RoomId)=>void; selected: boolean; compact: boolean }) {
-  const root=useRef<THREE.Group>(null);
-  const movementHold=useRef(true);
-  const position=useRef(new THREE.Vector3());
-  const route=useRef<THREE.Vector3[]>([]);
-  const routeIndex=useRef(0);
-  const waitUntil=useRef(0);
-  const activeTaskKey=useRef<number|null>(null);
-  const activeWorkKey=useRef<number|null>(null);
-  const workUntil=useRef(0);
-  const workReturning=useRef(false);
-  const workStage=useRef<"idle"|"toDesk"|"starting"|"running"|"returningToDesk"|"finishing"|"done"|"routeFailed">("idle");
-  const seenCommandSignal=useRef<number|null>(null);
-  const returningForCommand=useRef(false);
-  const commandPauseUntil=useRef(0);
-  const loungeIndex=useRef(0);
-  const cleaningCycleKey=useRef<number|null>(null);
-  const cleaningState=useRef<"idle"|"toPickup"|"pickupWait"|"awaitSweep"|"toZone"|"zoneWait"|"toHub"|"dropWait"|"interruptedToHub"|"interruptedDropWait"|"routeFailed">("idle");
-  const cleaningZoneIndex=useRef(0);
-  const cleaningWaitUntil=useRef(0);
-  const waitingCleaning=useRef(false);
-  const waitingCleaningUntil=useRef(0);
-  const [carryingVacuum,setCarryingVacuum]=useState(false);
-  const destinationIndex=useRef<number|null>(null);
-  const stopPhase=useRef<"destination"|"home"|null>(null);
-  const idleMode=useRef<"working"|"toBreak"|"resting"|"returning"|"visiting"|"returningVisit"|"lounging">("working");
-  const idleTargetRoom=useRef<RoomId|null>(null);
-  const idleStarted=useRef(false);
-  const workingUntil=useRef(0);
-  const [gesture,setGesture]=useState<"handoff"|"receive"|null>(null);
-  const [idleWalking,setIdleWalking]=useState(false);
-  const idleWalkingState=(value:boolean)=>setIdleWalking(value);
-  // 1.5x baseline movement speed (0.62 -> 0.93 world units/second).
-  const speed=.93;
-  const room=departments.find(item=>item.id===activeRobots[index])!;
-  const home=useMemo(()=>roomHome(room),[room]);
-  const desk=useMemo(()=>roomHome(room),[room]);
-  const randomBetween=(min:number,max:number)=>min+Math.random()*(max-min);
-  // Six distinct lounge loops. A* connects each stop around fixed lounge furniture.
-  const loungeLoops:THREE.Vector3[][]=[
-    [[10.45,.16,.1],[10.45,.16,3.85],[16.1,.16,3.85],[16.1,.16,-3.85],[11.7,.16,-3.85]].map(([x,y,z])=>new THREE.Vector3(x,y,z)),
-    [[10.45,.16,.1],[12.2,.16,3.85],[16.1,.16,2.95],[16.1,.16,-3.85],[12.0,.16,-3.85]].map(([x,y,z])=>new THREE.Vector3(x,y,z)),
-    [[10.45,.16,.1],[11.5,.16,3.85],[16.1,.16,3.85],[15.9,.16,-.1],[16.1,.16,-3.85]].map(([x,y,z])=>new THREE.Vector3(x,y,z)),
-    [[10.45,.16,.1],[12.0,.16,-.1],[11.8,.16,-3.85],[16.1,.16,-3.85],[16.1,.16,3.85]].map(([x,y,z])=>new THREE.Vector3(x,y,z)),
-    [[10.45,.16,.1],[10.45,.16,3.85],[14.5,.16,3.85],[16.1,.16,-3.85],[11.9,.16,-3.85]].map(([x,y,z])=>new THREE.Vector3(x,y,z)),
-    [[10.45,.16,.1],[11.7,.16,-3.85],[16.1,.16,-3.85],[16.1,.16,3.85],[12.0,.16,3.85]].map(([x,y,z])=>new THREE.Vector3(x,y,z))
+function DepartmentAgent({ room, selected, compact, onSelect }: { room: (typeof departments)[number]; selected: boolean; compact: boolean; onSelect: () => void }) {
+  const home: [number, number, number] = [
+    room.position[0] - 0.45,
+    0.16,
+    room.position[2] + (room.side === "north" ? 0.31 : -0.41),
   ];
-  const loungeRoute=(from:THREE.Vector3, returning:boolean)=>{
-    if(returning)return findOfficePath(from,home);
-    const points=loungeLoops[index];
-    const target=points[loungeIndex.current%points.length];
-    loungeIndex.current=(loungeIndex.current+1)%points.length;
-    return findOfficePath(from,target);
-  };
-  const installRoute=(next:THREE.Vector3[],from:THREE.Vector3,to:THREE.Vector3,reason:string)=>{
-    if(next.length<2){
-      onNavigationError({agent:activeRobots[index],reason,from:from.toArray() as [number,number,number],to:to.toArray() as [number,number,number]});
-      route.current=[];routeIndex.current=0;idleWalkingState(false);
-      return false;
-    }
-    route.current=next;routeIndex.current=1;
-    return true;
-  };
-  const beginCommandReturn=()=>{
-    returningForCommand.current=true;
-    commandPauseUntil.current=0;
-    idleStarted.current=false;
-    const from=position.current.clone();
-    if(!installRoute(findOfficePath(from,desk),from,desk,"Quay về workstation"))commandPauseUntil.current=-1;
-    setGesture(null);
-  };
-  const beginLoungeAfterDesk=()=>{
-    returningForCommand.current=false;commandPauseUntil.current=0;
-    idleMode.current="toBreak";idleTargetRoom.current=null;idleStarted.current=true;
-    const from=position.current.clone(),next=loungeRoute(from,false),to=next[next.length-1]??from;
-    if(!installRoute(next,from,to,"Đi tới khu giải trí")){idleMode.current="working";workingUntil.current=0;}
-    workingUntil.current=0;setGesture(null);
-  };
-
-  useEffect(()=>{
-    if(position.current.lengthSq()<.001) position.current.copy(home);
-    const self=activeRobots[index];
-    if(cleaningJob?.agent===self){
-      waitingCleaning.current=false;
-      if(cleaningCycleKey.current!==cleaningJob.cycleKey){
-        cleaningCycleKey.current=cleaningJob.cycleKey;
-        cleaningZoneIndex.current=0;
-        cleaningState.current="toPickup";
-        cleaningWaitUntil.current=0;
-        const from=position.current.clone();
-        if(installRoute(findOfficePath(from,HUB_PICKUP_POINT),from,HUB_PICKUP_POINT,"Đến quả địa cầu nhận máy hút bụi")){
-          cleaningState.current="toPickup";
-        }else{
-          cleaningState.current="routeFailed";
-        }
-        returningForCommand.current=false;
-        idleStarted.current=false;
-        setGesture(null);
-      }else if(cleaningJob.phase==="sweeping" && cleaningState.current==="awaitSweep"){
-        cleaningZoneIndex.current=cleaningJob.zoneIndex;
-        const zone=CLEANING_ZONES[cleaningJob.zoneIndex];
-        const from=position.current.clone();
-        if(zone&&installRoute(findOfficePath(from,zone),from,zone,`Vệ sinh khu vực ${cleaningJob.zoneIndex+1}`)){
-          cleaningState.current="toZone";cleaningWaitUntil.current=0;
-        }else{
-          cleaningState.current="routeFailed";
-        }
-      }else if(cleaningJob.phase==="returning" && cleaningState.current!=="toHub" && cleaningState.current!=="dropWait"){
-        const from=position.current.clone();
-        if(installRoute(findOfficePath(from,HUB_PICKUP_POINT),from,HUB_PICKUP_POINT,"Quay về quả địa cầu trả máy hút bụi")){
-          cleaningState.current="toHub";cleaningWaitUntil.current=0;
-        }else{
-          cleaningState.current="routeFailed";
-        }
-      }
-    }else if(cleaningJob && cleaningJob.agent!==self && !task && !workTask){
-      if(commandSignalKey!==null)seenCommandSignal.current=commandSignalKey;
-      returningForCommand.current=false;commandPauseUntil.current=0;
-      if(cleaningState.current!=="idle" && !carryingVacuum){
-        cleaningState.current="idle";cleaningCycleKey.current=null;route.current=[];routeIndex.current=0;
-      }
-      if(!waitingCleaning.current){
-        waitingCleaning.current=true;
-        const from=position.current.clone(),next=loungeRoute(from,false),goal=next[next.length-1]??from;
-        waitingCleaningUntil.current=0;
-        if(!installRoute(next,from,goal,"Agent chờ lượt vệ sinh trong khu giải trí")){
-          waitingCleaningUntil.current=-1;
-        }
-      }
-    }else if(!cleaningJob){
-      waitingCleaning.current=false;
-      if(cleaningState.current!=="idle"){
-        if(carryingVacuum){
-          cleaningState.current="interruptedToHub";
-          const from=position.current.clone();
-          if(installRoute(findOfficePath(from,HUB_PICKUP_POINT),from,HUB_PICKUP_POINT,"Khẩn cấp trả máy hút bụi")){
-            cleaningState.current="interruptedToHub";cleaningWaitUntil.current=0;
-          }else{
-            cleaningState.current="routeFailed";
-          }
-        }else{
-          cleaningState.current="idle";cleaningCycleKey.current=null;route.current=[];routeIndex.current=0;
-          if(commandSignalKey!==null && seenCommandSignal.current!==commandSignalKey && !task && !workTask){
-            seenCommandSignal.current=commandSignalKey;
-            beginCommandReturn();
-          }
-        }
-      }
-    }
-    if(workTask && activeWorkKey.current!==workTask.key && !task){
-      returningForCommand.current=false;commandPauseUntil.current=0;
-      activeWorkKey.current=workTask.key;
-      workStage.current="toDesk";
-      idleMode.current="working";idleTargetRoom.current=null;
-      idleStarted.current=false;
-      const from=position.current.clone();
-      if(!installRoute(findOfficePath(from,desk),from,desk,"Đến workstation nhận nhiệm vụ")){
-        workStage.current="routeFailed";
-      }else{
-        workStage.current="toDesk";
-      }
-      workUntil.current=0;
-      workReturning.current=false;
-      idleWalkingState(true);
-      setGesture(null);
-    }
-    if(!workTask && activeWorkKey.current!==null){
-      activeWorkKey.current=null;workUntil.current=0;workStage.current="idle";
-      if(idleMode.current!=="toBreak"){
-        route.current=[];routeIndex.current=0;idleStarted.current=false;
-      }
-    }
-    if(commandSignalKey!==null && seenCommandSignal.current!==commandSignalKey && !task && !workTask && cleaningState.current==="idle" && !carryingVacuum){
-      seenCommandSignal.current=commandSignalKey;
-      beginCommandReturn();
-    }
-    if(task && activeTaskKey.current!==task.key){
-      activeTaskKey.current=task.key;
-      const targetRoom=departments.find(item=>item.id===task.to);
-      const destination=targetRoom?roomVisitPoint(targetRoom,Math.abs(Math.round(position.current.x*10))):position.current.clone();
-      const outward=buildHallRoute(position.current,task.to);
-      if(outward.length<2){
-        route.current=[];routeIndex.current=0;
-        onNavigationError({agent:activeRobots[index],reason:`Di chuyển tới phòng ${task.to}`,from:position.current.toArray() as [number,number,number],to:destination.toArray() as [number,number,number]});
-      }else{
-        route.current=[...outward,...outward.slice(0,-1).reverse().map(point=>point.clone())];
-        destinationIndex.current=outward.length-1;
-        routeIndex.current=1;
-      }
-      waitUntil.current=0;
-      stopPhase.current=null;
-      setGesture(null);
-      setIdleWalking(false);
-    }else if(!task && activeTaskKey.current!==null){
-      activeTaskKey.current=null;
-      destinationIndex.current=null;
-      route.current=[];
-      routeIndex.current=0;
-      waitUntil.current=0;
-      stopPhase.current=null;
-      setGesture(null);
-      idleStarted.current=false;
-    }
-  },[task?.key,task?.to,workTask?.key,commandSignalKey,cleaningJob?.cycleKey,cleaningJob?.agent,cleaningJob?.phase,cleaningJob?.zoneIndex,carryingVacuum,index,home,desk]);
-
-  useFrame(({clock},delta)=>{
-    if(!root.current)return;
-    // TEMPORARY HOLD: suspend every autonomous route, handoff walk and leisure loop.
-    // Keep each Agent anchored at its workstation until movement rules are reintroduced.
-    if(movementHold.current){
-      root.current.position.set(home.x, home.y + Math.abs(Math.sin(clock.getElapsedTime()*1.7+index))*.018, home.z);
-      root.current.rotation.y = 0; // Facing is applied once by the nested Robot component.
-      return;
-    }
-    const now=clock.getElapsedTime();
-    const advanceCleaningRoute=(arrivalState:"pickupWait"|"zoneWait"|"dropWait"|"interruptedDropWait")=>{
-      const target=route.current[routeIndex.current];
-      const goal=arrivalState==="zoneWait"?(CLEANING_ZONES[cleaningZoneIndex.current]??position.current):HUB_PICKUP_POINT;
-      if(!target){
-        cleaningState.current="routeFailed";route.current=[];routeIndex.current=0;
-        onNavigationError({agent:activeRobots[index],reason:"Lộ trình vệ sinh bị thiếu waypoint",from:position.current.toArray() as [number,number,number],to:goal.toArray() as [number,number,number]});
-        return;
-      }
-      const direction=target.clone().sub(position.current),distance=direction.length();
-      if(distance<.07){
-        position.current.copy(target);routeIndex.current++;
-        if(routeIndex.current>=route.current.length){
-          route.current=[];routeIndex.current=0;cleaningState.current=arrivalState;
-          if(arrivalState==="zoneWait"){
-            // Sweep continuously through each zone: no 3s dwell and no receive gesture.
-            cleaningWaitUntil.current=now;
-            setGesture(null);
-          }else{
-            // Only pickup/drop-off at Boss AI use the 3s interaction pause.
-            root.current!.rotation.y=-Math.PI/2;
-            cleaningWaitUntil.current=now+3;
-            setGesture("receive");
-          }
-          setIdleWalking(false);
-        }
-      }else{
-        direction.normalize();position.current.addScaledVector(direction,Math.min(distance,speed*delta));
-        root.current!.rotation.y=Math.atan2(direction.x,direction.z);
-      }
-    };
-    if(cleaningState.current!=="idle"){
-      switch(cleaningState.current){
-        case "toPickup": advanceCleaningRoute("pickupWait"); break;
-        case "pickupWait":
-          if(now>=cleaningWaitUntil.current){
-            cleaningWaitUntil.current=0;
-            // The tool appears only after the Agent has stood at Boss AI for the full 3 seconds.
-            setCarryingVacuum(true);cleaningState.current="awaitSweep";
-            onCleaningEvent({cycleKey:cleaningCycleKey.current!,agent:activeRobots[index],type:"picked"});
-          }
-          break;
-        case "awaitSweep":
-          break;
-        case "toZone": advanceCleaningRoute("zoneWait"); break;
-        case "zoneWait":
-          if(now>=cleaningWaitUntil.current){
-            cleaningWaitUntil.current=0;cleaningState.current="awaitSweep";
-            onCleaningEvent({cycleKey:cleaningCycleKey.current!,agent:activeRobots[index],type:"zone-complete",zoneIndex:cleaningZoneIndex.current});
-          }
-          break;
-        case "toHub": advanceCleaningRoute("dropWait"); break;
-        case "interruptedToHub": advanceCleaningRoute("interruptedDropWait"); break;
-        case "dropWait":
-        case "interruptedDropWait":
-          if(now>=cleaningWaitUntil.current){
-            const interrupted=cleaningState.current==="interruptedDropWait";
-            cleaningWaitUntil.current=0;setCarryingVacuum(false);setGesture(null);
-            const cycleKey=cleaningCycleKey.current!;
-            cleaningState.current="idle";cleaningCycleKey.current=null;route.current=[];routeIndex.current=0;
-            onCleaningEvent({cycleKey,agent:activeRobots[index],type:interrupted?"interrupted-return":"returned"});
-            if(interrupted && commandSignalKey!==null && seenCommandSignal.current!==commandSignalKey){
-              seenCommandSignal.current=commandSignalKey;beginCommandReturn();
-            }
-          }
-          break;
-        case "routeFailed":
-          break;
-      }
-      root.current.position.copy(position.current);
-      root.current.position.y+=Math.abs(Math.sin(now*3.8+index))*.02;
-      return;
-    }
-    if(waitingCleaning.current){
-      if(waitingCleaningUntil.current<0){
-        root.current.position.copy(position.current);
-        return;
-      }
-      if(route.current.length>1 && routeIndex.current<route.current.length){
-        const target=route.current[routeIndex.current];
-        const direction=target.clone().sub(position.current),distance=direction.length();
-        if(distance<.07){
-          position.current.copy(target);routeIndex.current++;
-          if(routeIndex.current>=route.current.length){
-            route.current=[];routeIndex.current=0;waitingCleaningUntil.current=now+20;setIdleWalking(false);
-          }
-        }else{
-          direction.normalize();position.current.addScaledVector(direction,Math.min(distance,speed*delta));
-          root.current.rotation.y=Math.atan2(direction.x,direction.z);
-        }
-      }else if(waitingCleaningUntil.current===0 || now>=waitingCleaningUntil.current){
-        const from=position.current.clone(),next=loungeRoute(from,false),goal=next[next.length-1]??from;
-        waitingCleaningUntil.current=0;
-        if(!installRoute(next,from,goal,"Agent tiếp tục tuyến giải trí trong khi chờ vệ sinh")){
-          waitingCleaningUntil.current=-1;
-        }
-      }
-      root.current.position.copy(position.current);
-      root.current.position.y+=Math.abs(Math.sin(now*3.1+index*1.7))*.018;
-      return;
-    }
-    if(workTask && !task && workStage.current==="routeFailed"){
-      root.current.position.copy(position.current);
-      return;
-    }
-    if(workTask && !task && (workStage.current==="toDesk" || workStage.current==="starting" || workStage.current==="returningToDesk" || workStage.current==="finishing")){
-      if(workStage.current==="toDesk" || workStage.current==="returningToDesk"){
-        if(route.current.length>1 && routeIndex.current<route.current.length){
-          const target=route.current[routeIndex.current];
-          if(target){
-            const direction=target.clone().sub(position.current),distance=direction.length();
-            if(distance<.07){
-              position.current.copy(target);routeIndex.current++;
-              if(routeIndex.current>=route.current.length){
-                route.current=[];routeIndex.current=0;
-                workStage.current=workStage.current==="toDesk"?"starting":"finishing";
-                workUntil.current=now+3;setGesture("receive");setIdleWalking(false);
-              }
-            }else{
-              direction.normalize();position.current.addScaledVector(direction,Math.min(distance,speed*delta));
-              root.current.rotation.y=Math.atan2(direction.x,direction.z);
-            }
-          }
-        }else{
-          workStage.current=workStage.current==="toDesk"?"starting":"finishing";
-          workUntil.current=now+3;setGesture("receive");setIdleWalking(false);
-        }
-      }else if(workStage.current==="starting" && now>=workUntil.current){
-        workStage.current="running";workUntil.current=now+300;
-        onCommandReady(activeRobots[index]);setGesture(null);idleStarted.current=false;workingUntil.current=now+randomBetween(3,12);
-      }else if(workStage.current==="finishing" && now>=workUntil.current){
-        workStage.current="done";setGesture(null);
-        onCommandReady(activeRobots[index]);
-        onWorkComplete(workTask.key,workTask.taskId);
-        beginLoungeAfterDesk();
-      }
-      root.current.position.copy(position.current);root.current.position.y+=Math.abs(Math.sin(now*3.8+index))*.02;return;
-    }
-    if(workTask && !task && workStage.current==="running" && now>=workUntil.current && activeWorkKey.current===workTask.key){
-      workStage.current="returningToDesk";
-      const from=position.current.clone();
-      if(!installRoute(findOfficePath(from,desk),from,desk,"Quay về workstation sau xử lý")){
-        workStage.current="routeFailed";
-      }else setIdleWalking(true);
-      setGesture(null);
-    }
-    if(returningForCommand.current && commandPauseUntil.current<0){
-      root.current.position.copy(position.current);
-      return;
-    }
-    if(returningForCommand.current){
-      if(route.current.length>1 && routeIndex.current<route.current.length){
-        const target=route.current[routeIndex.current];
-        const direction=target.clone().sub(position.current),distance=direction.length();
-        if(distance<.07){
-          position.current.copy(target);routeIndex.current++;
-          if(routeIndex.current>=route.current.length){
-            route.current=[];routeIndex.current=0;commandPauseUntil.current=now+3;setGesture("receive");setIdleWalking(false);
-          }
-        }else{
-          direction.normalize();position.current.addScaledVector(direction,Math.min(distance,speed*delta));
-          root.current.rotation.y=Math.atan2(direction.x,direction.z);setIdleWalking(true);
-        }
-      }else if(commandPauseUntil.current===0){
-        commandPauseUntil.current=now+3;setGesture("receive");setIdleWalking(false);
-      }else if(now>=commandPauseUntil.current){
-        onCommandReady(activeRobots[index]);
-        beginLoungeAfterDesk();
-      }
-      root.current.position.copy(position.current);root.current.position.y+=Math.abs(Math.sin(now*3.8+index))*.02;return;
-    }
-    if(task){
-      if(route.current.length<2){root.current.position.copy(position.current);return;}
-      if(now<waitUntil.current){root.current.position.copy(position.current);return;}
-      if(waitUntil.current>0){
-        waitUntil.current=0;
-        if(stopPhase.current==="destination"){stopPhase.current=null;setGesture(null);}
-        else if(stopPhase.current==="home"){
-          stopPhase.current=null;setGesture(null);
-          if(activeTaskKey.current===task.key){onComplete(task.key);return;}
-        }
-      }
-      const target=route.current[routeIndex.current];
-      if(!target)return;
-      const direction=target.clone().sub(position.current),distance=direction.length();
-      if(distance<.055){
-        position.current.copy(target);
-        const reached=routeIndex.current++;
-        if(activeTaskKey.current!==null&&reached===destinationIndex.current){
-          stopPhase.current="destination";setGesture("handoff");waitUntil.current=now+3;
-        }else if(activeTaskKey.current!==null&&routeIndex.current>=route.current.length){
-          stopPhase.current="home";setGesture("receive");waitUntil.current=now+3;
-        }
-        if(routeIndex.current>=route.current.length && stopPhase.current!=="home"){
-          stopPhase.current="home";setGesture("receive");waitUntil.current=now+3;
-        }
-      }else{
-        const step=Math.min(distance,speed*delta);direction.normalize();
-        position.current.addScaledVector(direction,step);
-        root.current.position.copy(position.current);
-        root.current.rotation.y=Math.atan2(direction.x,direction.z);
-        root.current.position.y+=Math.abs(Math.sin(now*4+index))*.022;
-      }
-      return;
-    }
-
-    // Ambient office life: each robot follows its own work/rest cycle.
-    if(!idleStarted.current){
-      idleStarted.current=true;
-      idleMode.current="working";
-      workingUntil.current=now+randomBetween(8,90);
-      route.current=[];
-      routeIndex.current=0;
-      setIdleWalking(false);
-    }
-    if(now>=workingUntil.current && route.current.length===0){
-      if(idleMode.current==="working"){
-        const otherRooms=departments.map(item=>item.id).filter(id=>id!==activeRobots[index]);
-        if(Math.random()<.72 && otherRooms.length){
-          const destination=otherRooms[Math.floor(Math.random()*otherRooms.length)];
-          const targetRoom=departments.find(item=>item.id===destination)!;
-          const goal=roomVisitPoint(targetRoom,Math.abs(Math.round(position.current.x*10)));
-          idleTargetRoom.current=destination;
-          idleMode.current="visiting";
-          if(!installRoute(buildHallRoute(position.current,destination),position.current,goal,`Ghé phòng ${destination}`)){
-            idleMode.current="working";idleTargetRoom.current=null;workingUntil.current=now+3;
-          }else setIdleWalking(true);
-        }else{
-          idleTargetRoom.current=null;
-          idleMode.current="toBreak";
-          const from=position.current.clone(),next=loungeRoute(from,false),goal=next[next.length-1]??from;
-          if(!installRoute(next,from,goal,"Đi tới khu giải trí")){
-            idleMode.current="working";workingUntil.current=now+3;
-          }
-        }
-      }else if(idleMode.current==="resting"){
-        if(idleTargetRoom.current){
-          idleMode.current="returningVisit";
-          const from=position.current.clone();
-          if(!installRoute(findOfficePath(from,home),from,home,"Quay lại khu vực văn phòng")){
-            idleMode.current="working";idleTargetRoom.current=null;workingUntil.current=now+3;
-          }else setIdleWalking(true);
-        }else if(position.current.x>9){
-          idleMode.current="lounging";
-          const from=position.current.clone(),next=loungeRoute(from,false),goal=next[next.length-1]??from;
-          if(!installRoute(next,from,goal,"Di chuyển trong khu giải trí")){
-            idleMode.current="resting";workingUntil.current=now+20;
-          }
-        }else{
-          idleMode.current="working";
-          workingUntil.current=now+randomBetween(8,45);
-          setIdleWalking(false);
-        }
-      }else if(idleMode.current==="toBreak"){
-        idleMode.current="resting";
-        workingUntil.current=now+20;
-        setIdleWalking(false);
-      }else{
-        idleMode.current="working";
-        workingUntil.current=now+3;
-        setIdleWalking(false);
-      }
-    }
-    if(route.current.length>1){
-      const target=route.current[routeIndex.current];
-      if(target){
-        const direction=target.clone().sub(position.current),distance=direction.length();
-        if(distance<.07){
-          position.current.copy(target);
-          routeIndex.current++;
-          if(routeIndex.current>=route.current.length){
-            route.current=[];
-            routeIndex.current=0;
-            if(idleMode.current==="toBreak" || idleMode.current==="lounging"){
-              idleMode.current="resting";
-              workingUntil.current=now+20;
-            }else if(idleMode.current==="visiting"){
-              idleMode.current="resting";
-              workingUntil.current=now+3;
-            }else if(idleMode.current==="returning" || idleMode.current==="returningVisit"){
-              idleMode.current="working";
-              idleTargetRoom.current=null;
-              workingUntil.current=now+3;
-            }
-            setIdleWalking(false);
-          }
-        }else{
-          direction.normalize();
-          position.current.addScaledVector(direction,Math.min(distance,speed*delta));
-          root.current.rotation.y=Math.atan2(direction.x,direction.z);
-        }
-      }
-    }
-    root.current.position.copy(position.current);
-    root.current.position.y+=Math.abs(Math.sin(now*3.1+index*1.7))*.018;
-  });
-  const isWorking=Boolean(task)||(!idleWalking&&idleMode.current==="working");
-  return <group ref={root} position={[home.x,home.y,home.z]}><Robot position={[0,0,0]} color={color} label={label} facing={room.side === "north" ? Math.PI : 0} selected={selected} onClick={()=>onSelect(activeRobots[index])} walking={false} working={Boolean(task)||isWorking} cleaning={false} showLabel={!compact} warningCount={warningCount} gesture={gesture}/></group>;
+  return (
+    <group position={home}>
+      <Robot
+        position={[0, 0, 0]}
+        color={room.color}
+        label={room.title}
+        facing={room.side === "north" ? Math.PI : 0}
+        selected={selected}
+        onClick={onSelect}
+        showLabel={!compact}
+      />
+    </group>
+  );
 }
 
 function makeGlobeTexture() {
@@ -1763,8 +1021,7 @@ function OfficeFloor() {
   </group>;
 }
 
-function Scene({ selected, onSelect, onBackground, dispatches, onDispatchComplete, simulationJobs, onSimulationJobComplete, onCommandReady, cleaningJob, onCleaningEvent, onNavigationError, compact, aiViewStage, onComputerSelect, computerFocus, onComputerFocusComplete, onComputerReturnComplete, broadcastKey, prioritySignalKey }: { selected: AreaId; onSelect: (id: AreaId) => void; onBackground: () => void; dispatches: { from: RoomId; to: RoomId; key: number }[]; onDispatchComplete: (keys: number[]) => void; simulationJobs: { agent: RoomId; key: number; taskId: string }[]; onSimulationJobComplete: (key: number, taskId: string) => void; onCommandReady: (agent:RoomId)=>void; cleaningJob:CleaningJob|null; onCleaningEvent:(event:CleaningEvent)=>void; onNavigationError:(event:NavigationEvent)=>void; compact: boolean; aiViewStage: AiViewStage; onComputerSelect: (station: number) => void; computerFocus: number | null; onComputerFocusComplete: () => void; onComputerReturnComplete: () => void; broadcastKey: number | null; prioritySignalKey: number | null }) {
-  const agentQueues = activeRobots.map((from) => dispatches.filter((task) => task.from === from));
+function Scene({ selected, onSelect, onBackground, compact, aiViewStage, onComputerSelect, computerFocus, onComputerFocusComplete, onComputerReturnComplete, broadcastKey, prioritySignalKey }: { selected: AreaId; onSelect: (id: AreaId) => void; onBackground: () => void; compact: boolean; aiViewStage: AiViewStage; onComputerSelect: (station: number) => void; computerFocus: number | null; onComputerFocusComplete: () => void; onComputerReturnComplete: () => void; broadcastKey: number | null; prioritySignalKey: number | null }) {
   const aiActorPosition = useRef(new THREE.Vector3(0, 0, 1.98));
   const aiActorYaw = useRef(0);
   return <Canvas
@@ -1787,7 +1044,7 @@ function Scene({ selected, onSelect, onBackground, dispatches, onDispatchComplet
     <CockpitAgents onComputerSelect={onComputerSelect} compact={compact} />
     <OfficeFloor />
     {departments.map((room) => <Room key={room.id} room={room} />)}
-    {agentQueues.map((tasks,index) => <HallCourier key={activeRobots[index]} index={index} color={departments[index].color} label={departments[index].title} commandSignalKey={broadcastKey} cleaningJob={cleaningJob} onCleaningEvent={onCleaningEvent} onNavigationError={onNavigationError} warningCount={tasks.length} task={tasks[0] ? {to:tasks[0].to,key:tasks[0].key} : undefined} workTask={simulationJobs.find(job=>job.agent===activeRobots[index])} onCommandReady={onCommandReady} onWorkComplete={onSimulationJobComplete} onComplete={(key) => onDispatchComplete([key])} onSelect={onSelect} selected={selected===activeRobots[index]} compact={compact} />)}
+    {departments.map((room) => <DepartmentAgent key={room.id} room={room} selected={selected === room.id} compact={compact} onSelect={() => onSelect(room.id)} />)}
     {broadcastKey !== null && <DepartmentSignalBurst key={broadcastKey} signalKey={broadcastKey} />}
     {prioritySignalKey !== null && <DepartmentSignalBurst key={`priority-${prioritySignalKey}`} signalKey={prioritySignalKey} priority />}
     {!compact && <Hub selected={selected === "ceo"} onSelect={() => onSelect("ceo")} menuMode={false} />}
@@ -2001,7 +1258,6 @@ function CameraRig({ selected, compact, aiViewStage, aiActorPosition, aiActorYaw
 }
 
 
-export default function OfficeScene({ selected, onSelect, onBackground, dispatches, onDispatchComplete, simulationJobs = [], onSimulationJobComplete = () => undefined, onCommandReady = () => undefined, cleaningJob = null, onCleaningEvent = () => undefined, onNavigationError = () => undefined, compact = false, aiViewStage = "off", onComputerSelect, computerFocus = null, onComputerFocusComplete = () => undefined, onComputerReturnComplete = () => undefined, broadcastKey = null, prioritySignalKey = null }: { selected: AreaId; onSelect: (id: AreaId) => void; onBackground: () => void; dispatches: { from: RoomId; to: RoomId; key: number }[]; onDispatchComplete: (keys: number[]) => void; simulationJobs?: { agent: RoomId; key: number; taskId: string }[]; onSimulationJobComplete?: (key: number, taskId: string) => void; onCommandReady?: (agent:RoomId)=>void; cleaningJob?:CleaningJob|null; onCleaningEvent?:(event:CleaningEvent)=>void; onNavigationError?:(event:NavigationEvent)=>void; compact?: boolean; aiViewStage?: AiViewStage; onComputerSelect: (station: number) => void; computerFocus?: number | null; onComputerFocusComplete?: () => void; onComputerReturnComplete?: () => void; broadcastKey?: number | null; prioritySignalKey?: number | null }) {
-  return <Scene selected={selected} onSelect={onSelect} onBackground={onBackground} dispatches={dispatches} onDispatchComplete={onDispatchComplete} simulationJobs={simulationJobs} onSimulationJobComplete={onSimulationJobComplete} onCommandReady={onCommandReady} cleaningJob={cleaningJob} onCleaningEvent={onCleaningEvent} onNavigationError={onNavigationError} compact={compact} aiViewStage={aiViewStage} broadcastKey={broadcastKey} prioritySignalKey={prioritySignalKey} onComputerSelect={onComputerSelect} computerFocus={computerFocus} onComputerFocusComplete={onComputerFocusComplete} onComputerReturnComplete={onComputerReturnComplete} />;
+export default function OfficeScene({ selected, onSelect, onBackground, compact = false, aiViewStage = "off", onComputerSelect, computerFocus = null, onComputerFocusComplete = () => undefined, onComputerReturnComplete = () => undefined, broadcastKey = null, prioritySignalKey = null }: { selected: AreaId; onSelect: (id: AreaId) => void; onBackground: () => void; compact?: boolean; aiViewStage?: AiViewStage; onComputerSelect: (station: number) => void; computerFocus?: number | null; onComputerFocusComplete?: () => void; onComputerReturnComplete?: () => void; broadcastKey?: number | null; prioritySignalKey?: number | null }) {
+  return <Scene selected={selected} onSelect={onSelect} onBackground={onBackground} compact={compact} aiViewStage={aiViewStage} broadcastKey={broadcastKey} prioritySignalKey={prioritySignalKey} onComputerSelect={onComputerSelect} computerFocus={computerFocus} onComputerFocusComplete={onComputerFocusComplete} onComputerReturnComplete={onComputerReturnComplete} />;
 }
-

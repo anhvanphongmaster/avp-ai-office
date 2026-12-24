@@ -1,23 +1,18 @@
 # Evidence Status
 
-This inventory is a routing aid, not new biography. Details remain in the source-derived numbered files.
+This file is an index of the owner-provided profile information. It does not define Agent roles, permissions, procedures or operating instructions.
 
-## Confirmed in owner-supplied knowledge base
+## Owner-provided profile
 
-- Owner identifies as Doãn Anh Tuấn and uses Anh Văn Phòng / AVP.
-- Roles and expertise described in `01_OWNER_PROFILE.md`.
-- Working preferences and process are owner-stated in `02_WORKING_STYLE.md`.
-- AI Office roles and two locked rooms are owner-stated in `09_AI_OFFICE_ROLES.md`.
-- Decision boundaries are owner-stated in `08_DECISION_RIGHTS.md`.
+- Identity and background: `01_OWNER_PROFILE.md`.
+- Working preferences: `02_WORKING_STYLE.md`.
+- Excel expertise: `03_EXCEL_EXPERTISE.md`.
+- IPQC expertise: `04_IPQC_EXPERTISE.md`.
+- Content and brand context: `05_CONTENT_AND_BRAND.md`.
+- Project history: `06_PROJECTS.md` and `12_LONG_TERM_PROJECTS.md`.
+- Design and tool preferences: `07_TOOLS_AND_WORKFLOWS.md`.
+- Learning context: `11_LEARNING.md`.
 
-## Observed
+## AI OFFICE project context
 
-- None added by this split. Record observations separately and do not treat them as confirmed without owner validation.
-
-## Unconfirmed / to validate before building skills
-
-- Exact tools, accounts, APIs, and approval steps used for media production, publishing, and customer messaging.
-- Which repeated workflows should be automated first and their acceptance criteria.
-- Any details explicitly marked uncertain in the source document.
-
-Review the original topic files before treating an item as unknown; this list only flags information needed to implement actual agent skills and integrations.
+The product's visible department labels and UI components are defined in the application source. They are not a maintained policy catalogue or evidence of separate AI runtimes.
