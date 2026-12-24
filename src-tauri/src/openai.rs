@@ -6,7 +6,6 @@ use serde::Serialize;
 use serde_json::Value;
 use std::time::Duration;
 
-const API_KEY_TARGET: &str = "AVP_AI_OFFICE\\OpenAI_API_KEY";
 const MODELS_ENDPOINT: &str = "https://api.openai.com/v1/models";
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(20);
 

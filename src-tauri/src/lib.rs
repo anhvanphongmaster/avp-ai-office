@@ -292,15 +292,19 @@ mod tests {
 
     #[test]
     fn reports_only_the_native_core_as_ready() {
+        let snapshot = desktop_health_snapshot();
         assert_eq!(
-            desktop_health_snapshot(),
-            [
+            &snapshot[..4],
+            &[
                 "ready",
                 crate::worker::runtime::health_code(),
                 "partial",
                 "not_implemented",
-                "not_implemented",
             ]
+        );
+        assert!(
+            snapshot[4] == "partial" || snapshot[4] == "not_configured",
+            "OpenAI status must reflect whether a key is saved"
         );
     }
 }
