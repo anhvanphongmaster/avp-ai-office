@@ -118,6 +118,15 @@
 .terminal-agent-strip{display:flex;flex-wrap:wrap;gap:8px}
 .terminal-agent-strip span{display:flex;align-items:center;gap:5px;padding:5px 7px;border:1px solid #293b4f;color:#a9b7ce;font-size:8px}
 .terminal-agent-strip i{width:6px;height:6px;background:#58677e;box-shadow:none}.terminal-agent-strip i.active{background:#6df2a2;box-shadow:0 0 7px #6df2a2}
+.terminal-head-right>i.offline{background:#f0bd61;box-shadow:0 0 9px #f0bd61}
+.terminal-metrics strong.metric-offline{font-size:12px;letter-spacing:.5px;color:#f0bd61}
+.terminal-cockpit-agents{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+.terminal-cockpit-agent{min-width:0;display:flex;flex-direction:column;gap:6px;padding:9px;border:1px solid color-mix(in srgb,var(--agent-accent) 48%,#2e3a55);border-top:2px solid var(--agent-accent);background:linear-gradient(145deg,#172338,#0d1727)}
+.terminal-agent-station{color:var(--agent-accent);font-size:7px;font-weight:900;letter-spacing:.8px}
+.terminal-cockpit-agent>strong{color:#e5edf8;font-size:10px;line-height:1.35;overflow-wrap:anywhere}
+.terminal-cockpit-agent>span{flex:1;color:#9eacc2;font-size:8px;line-height:1.4}
+.terminal-cockpit-agent>small{display:flex;align-items:center;gap:5px;color:#b9c3d4;font-size:7px;letter-spacing:.35px}
+.terminal-cockpit-agent>small i{width:6px;height:6px;border-radius:50%;background:#8b98aa;display:inline-block;flex:none}
 .terminal-message{display:flex;gap:12px;padding:13px 8px;border-bottom:1px solid #27334a;font-size:11px}
 .terminal-message>b{height:20px;padding:4px 6px;background:#153a49;color:#5ce6ed;font-size:8px;letter-spacing:1px}
 .terminal-message>span{color:#d9e0ed}.terminal-message small{display:block;margin-top:5px;color:#8c9bb5;font-size:9px}
@@ -129,7 +138,7 @@
 .terminal-final-check{flex:none}
 .terminal-footer{height:27px;flex:none;display:flex;align-items:center;justify-content:space-between;padding:0 16px;background:#090f1c;border-top:1px solid #293650;color:#92a1b9;font-size:8px;letter-spacing:1px}
 .terminal-footer span{color:#d3ae72}
-@media(max-width:760px){.terminal-screen{border-width:3px}.terminal-top{height:auto;min-height:58px;padding:7px 9px;gap:6px}.terminal-brand{min-width:auto}.terminal-brand>span{font-size:9px}.terminal-brand small{font-size:6px}.terminal-head-title{font-size:9px;letter-spacing:.6px}.terminal-head-right{font-size:0;gap:4px}.terminal-head-right button{font-size:7px;padding:7px 6px}.terminal-switch{height:34px;padding:0 5px}.terminal-switch button{font-size:7px;padding:0 7px}.terminal-content{padding:7px;gap:7px}.terminal-metrics{gap:5px}.terminal-metrics article{height:49px;padding:5px 7px}.terminal-metrics small{font-size:7px;letter-spacing:.3px}.terminal-metrics strong{font-size:19px}.terminal-columns{grid-template-columns:1fr;gap:7px}.terminal-panel{padding:9px}.terminal-panel h2{font-size:9px}.terminal-task{font-size:9px;padding:5px}.terminal-log>div{font-size:9px}.terminal-footer{height:24px;font-size:6px;padding:0 7px}}
+@media(max-width:760px){.terminal-screen{border-width:3px}.terminal-top{height:auto;min-height:58px;padding:7px 9px;gap:6px}.terminal-brand{min-width:auto}.terminal-brand>span{font-size:9px}.terminal-brand small{font-size:6px}.terminal-head-title{font-size:9px;letter-spacing:.6px}.terminal-head-right{font-size:0;gap:4px}.terminal-head-right button{font-size:7px;padding:7px 6px}.terminal-switch{height:34px;padding:0 5px}.terminal-switch button{font-size:7px;padding:0 7px}.terminal-content{padding:7px;gap:7px}.terminal-metrics{gap:5px}.terminal-metrics article{height:49px;padding:5px 7px}.terminal-metrics small{font-size:7px;letter-spacing:.3px}.terminal-metrics strong{font-size:19px}.terminal-columns{grid-template-columns:1fr;gap:7px}.terminal-panel{padding:9px}.terminal-panel h2{font-size:9px}.terminal-task{font-size:9px;padding:5px}.terminal-log>div{font-size:9px}.terminal-cockpit-agents{gap:5px}.terminal-cockpit-agent{padding:7px;gap:5px}.terminal-agent-station{font-size:6px;letter-spacing:.3px}.terminal-cockpit-agent>strong{font-size:8px}.terminal-cockpit-agent>span{font-size:7px}.terminal-cockpit-agent>small{font-size:6px}.terminal-footer{height:24px;font-size:6px;padding:0 7px}}
 
 /* Boss AI globe: command and executive reporting console */
 .detail-panel.detail-open:has(.boss-console){position:fixed;;max-height:min(82vh,820px);overflow:auto;right:18px;top:50%;transform:translateY(-50%);padding:16px 17px;background:linear-gradient(145deg,#081b28f5,#09121ff5 65%,#111329f5);border-color:#55d5d05c;box-shadow:0 18px 65px #0009,0 0 32px #2bc6c51c,inset 0 1px #b8ffff22}
