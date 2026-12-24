@@ -1712,7 +1712,7 @@ function ShipCabin({ onComputerSelect }: { onComputerSelect: (station: number) =
     {/* Regression guard: removing this Html node previously made all Robot Html labels disappear.
         Keep it until the Drei Html overlay behavior is independently refactored and regression-tested. */}
     <Html position={[-12.25, 2.55, 0]} center distanceFactor={22} zIndexRange={[15, 0]}>
-      <div style={{ color: "#8ce8df", fontSize: "10px", letterSpacing: "5px", fontWeight: 800, textShadow: "0 0 14px #3ccfc0" }}>AVP · DEEP SPACE OPERATIONS</div>
+      <div aria-hidden="true" style={{ display: "none" }} />
     </Html>
     <group ref={engineLights}>
       {[-1, 1].map((side) => <mesh key={side} position={[17.8, 0.15, side * 6.65]}>
