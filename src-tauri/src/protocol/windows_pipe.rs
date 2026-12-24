@@ -616,8 +616,14 @@ mod tests {
         let core = server.accept(expected_pid, Duration::from_secs(5)).unwrap();
         let client = worker.join().unwrap();
 
-        assert_eq!(core.verify_peer_process_id(expected_pid).unwrap(), expected_pid);
-        assert_eq!(client.verify_peer_process_id(expected_pid).unwrap(), expected_pid);
+        assert_eq!(
+            core.verify_peer_process_id(expected_pid).unwrap(),
+            expected_pid
+        );
+        assert_eq!(
+            client.verify_peer_process_id(expected_pid).unwrap(),
+            expected_pid
+        );
 
         assert!(matches!(
             core.verify_peer_process_id(expected_pid + 1),
