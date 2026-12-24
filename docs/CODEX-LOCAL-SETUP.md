@@ -49,6 +49,6 @@ Trong task, ghi rõ tên thư mục dự án cần thao tác. Không đặt khó
 | LocalFiles | Giữ trong hàng đợi; cần Tool Gateway và cấp quyền file rõ ràng |
 | WindowsGui | Giữ trong hàng đợi; chưa có Windows GUI Automation |
 
-Codex Local hiện không điều khiển Excel/PowerPoint bằng giao diện, không đọc/ghi tùy ý các thư mục ngoài Workspace, không deploy, publish, gửi tin nhắn hay thực hiện thao tác nhạy cảm. Các thao tác này cần adapter và quyền riêng; không được giả định là đã có.
+Codex Local hiện không điều khiển Excel/PowerPoint bằng giao diện, không có quyền ghi ngoài workspace được chỉ định, không deploy, publish, gửi tin nhắn hay thực hiện thao tác nhạy cảm. CLI được gọi với `--ignore-user-config`, `sandbox_workspace_write.writable_roots=[]` và tắt network cho lệnh con bên trong sandbox, để không kế thừa thêm writable roots từ cấu hình cá nhân. Tuy vậy, sandbox workspace-write không phải ranh giới bảo mật cho dữ liệu đọc: không đưa bí mật hoặc dữ liệu cá nhân vào cùng tài khoản Windows; cần tài khoản Windows/VM riêng nếu yêu cầu cách ly đọc dữ liệu ở mức hệ điều hành. Các thao tác Excel/GUI và file ngoài workspace cần adapter và quyền riêng; không được giả định là đã có.
 
 Task Codex hoàn tất vẫn chuyển về Owner Review. Kiểm tra nội dung, file thay đổi và kết quả test trước khi chấp nhận.
