@@ -654,7 +654,8 @@ mod tests {
 
     #[test]
     fn frame_read_can_be_cancelled_while_peer_is_silent() {
-        let (server, pipe_name, _nonce) = create_instance().unwrap();
+        let (server, _session_id, _nonce) = create_instance().unwrap();
+        let pipe_name = server.pipe_name().to_owned();
         let worker_pipe_name = pipe_name.clone();
         let expected_pid = current_process_id();
 
@@ -689,7 +690,8 @@ mod tests {
 
     #[test]
     fn read_message_timeout_returns_when_peer_stays_silent() {
-        let (server, pipe_name, _nonce) = create_instance().unwrap();
+        let (server, _session_id, _nonce) = create_instance().unwrap();
+        let pipe_name = server.pipe_name().to_owned();
         let worker_name = pipe_name.clone();
         let expected_pid = current_process_id();
 
@@ -714,7 +716,8 @@ mod tests {
 
     #[test]
     fn restricted_named_pipe_accepts_only_the_expected_local_process() {
-        let (server, pipe_name, _nonce) = create_instance().unwrap();
+        let (server, _session_id, _nonce) = create_instance().unwrap();
+        let pipe_name = server.pipe_name().to_owned();
         let worker_name = pipe_name.clone();
         let expected_pid = current_process_id();
 
@@ -754,7 +757,8 @@ mod tests {
     fn timeout_reader_drains_frames_larger_than_the_pipe_buffer() {
         const PAYLOAD_LENGTH: usize = 128 * 1024;
 
-        let (server, pipe_name, _nonce) = create_instance().unwrap();
+        let (server, _session_id, _nonce) = create_instance().unwrap();
+        let pipe_name = server.pipe_name().to_owned();
         let worker_name = pipe_name.clone();
         let expected_pid = current_process_id();
 
