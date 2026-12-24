@@ -55,12 +55,12 @@ Giao diện phải phản ánh trạng thái có thẩm quyền từ Core. Khôn
 - Task domain: 9 Agent IDs hợp lệ, giới hạn 5 active tasks, priority/FIFO, GUI lease, runtime cố định cho mỗi attempt, state transitions, Owner review và lưu nhiều execution attempt khi Owner yêu cầu sửa.
 - Permission policy engine phía Rust Core: quyết định allow theo role, yêu cầu Owner approval cho nhóm hành động nhạy cảm và từ chối tự nâng quyền/sửa Root Policy/tự duyệt.
 
-Các mục trên là source-code implementation, chưa phải luồng end-to-end. Handshake state machine chưa được nối với Windows Named Pipe; challenge echo không phải bằng chứng sở hữu khóa mật mã. Xác thực tiến trình thực tế vẫn cần ACL, PID hai chiều, nguồn nonce/session an toàn và transport đã kiểm thử. Policy engine chưa được nối vào Tool Gateway/Worker nên chưa phải enforcement runtime.
+Các mục trên phân biệt rõ phần đã được nối và phần mới chỉ là domain logic. Worker runtime hiện có đường khởi chạy từ Core, Named Pipe ACL theo SID người dùng hiện tại + SYSTEM, xác minh PID bằng API Windows ở cả hai đầu, nonce/session mới cho mỗi lần chạy, handshake và PING/PONG heartbeat. Nonce challenge hiện được echo trong phiên đã kiểm tra PID; không coi riêng thao tác echo là bằng chứng mật mã về quyền sở hữu khóa. Các phần này vẫn cần CI Windows hoàn tất và kiểm thử trực tiếp trên PC2 trước khi xác nhận vận hành thực tế. Worker chỉ xử lý health/control và SHUTDOWN, chưa có handler thực thi task; dispatch vẫn phải khóa. Policy engine mới là quyết định chính sách, chưa được nối vào Tool Gateway nên chưa phải enforcement runtime.
 
 ### Chưa được triển khai / chưa được phép tuyên bố hoạt động
-- Worker executable riêng; Core spawn/kill/wait process thực tế.
-- Windows Named Pipe server/client, ACL giới hạn Current User + SYSTEM, xác thực PID qua API Win32 và kết nối framing/envelope/handshake vào transport.
-- Sinh session ID/nonce bằng Windows CSPRNG, heartbeat hai chiều qua pipe, Worker supervision thực tế và kiểm thử giả mạo/crash/disconnect.
+- Kiểm thử thực tế trên Windows PC2: khởi chạy app, xác nhận tiến trình Worker, kiểm tra kết nối, đóng app, crash/disconnect, giả mạo PID và khôi phục sau restart. CI compile/test không thay thế được kiểm thử trên máy đích.
+- Kiểm thử tải frame lớn hơn pipe buffer. Pipe buffer hiện là 64 KiB trong khi giới hạn frame là 1 MiB; hàm đọc có timeout cần được xác nhận không chờ toàn frame trước khi drain dữ liệu, tránh deadlock với payload lớn.
+- Windows Job Object hoặc cơ chế tương đương để ràng buộc vòng đời child process khi Core bị kết thúc cưỡng bức; hiện có ChildGuard cho các đường thoát có kiểm soát, chưa chứng minh được mọi tình huống kill Core.
 - Task Repository/Task Service bền vững, cấp ID, queue transaction, event history, restart recovery và liên kết giao diện CEO.
 - Database, schema, migration và backup/restore implementation. Công nghệ database cụ thể (SQLite hay PostgreSQL) chưa được Owner chốt.
 - Owner approval workflow, approval ticket một lần, Tool Gateway, sandbox và enforcement thực tế của Permission Manager.
