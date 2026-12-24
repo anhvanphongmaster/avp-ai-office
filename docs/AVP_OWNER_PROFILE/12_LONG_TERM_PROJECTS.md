@@ -10,7 +10,7 @@ Xây dựng thương hiệu nội dung đa lĩnh vực.
 
 ## 12.3. AVP AI Office
 
-Xây dựng văn phòng AI có nhiều agent phối hợp.
+Xây dựng không gian 3D để nhập yêu cầu và gửi trực tiếp tới runtime do người dùng chủ động kết nối.
 
 ## 12.4. Excel Education
 

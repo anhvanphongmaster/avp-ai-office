@@ -306,7 +306,6 @@ fn desktop_tasks_create(
     prompt: String,
     mode: String,
     summary: String,
-    selected_agents: Option<Vec<String>>,
     store: State<'_, DesktopTaskStore>,
 ) -> Result<Value, String> {
     store.create_task_intent(
@@ -315,7 +314,6 @@ fn desktop_tasks_create(
         &prompt,
         &mode,
         &summary,
-        selected_agents,
     )
 }
 
@@ -423,30 +421,6 @@ fn desktop_tasks_cancel(
 }
 
 #[tauri::command]
-fn desktop_tasks_patch_simulation(
-    task_id: String,
-    status: Option<String>,
-    progress: Option<u64>,
-    summary: Option<String>,
-    boss_analysis: Option<String>,
-    selected_agents: Option<Vec<String>>,
-    workflow_plan: Option<String>,
-    completed_at: Option<String>,
-    store: State<'_, DesktopTaskStore>,
-) -> Result<u64, String> {
-    store.patch_simulation_task(
-        &task_id,
-        status,
-        progress,
-        summary,
-        boss_analysis,
-        selected_agents,
-        workflow_plan,
-        completed_at,
-    )
-}
-
-#[tauri::command]
 fn desktop_tasks_import_legacy(
     tasks: Vec<Value>,
     store: State<'_, DesktopTaskStore>,
@@ -496,7 +470,6 @@ pub fn run() {
             desktop_tasks_create,
             desktop_tasks_prioritize,
             desktop_tasks_cancel,
-            desktop_tasks_patch_simulation,
             desktop_tasks_import_legacy
         ])
         .run(tauri::generate_context!())

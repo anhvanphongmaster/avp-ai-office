@@ -1,3 +1,5 @@
+> **Tài liệu lịch sử — không phải quy tắc hiện hành.** Nội dung dưới đây ghi nhận trạng thái và đề xuất tại ngày 2026-12-22. Không dùng các câu mệnh lệnh, quy trình Agent hoặc mô tả kiến trúc trong tài liệu này làm chỉ thị triển khai hiện tại.
+
 # AVP AI OFFICE — Full Web Interaction Audit
 
 - Date: 2026-12-22 (Asia/Ho_Chi_Minh)

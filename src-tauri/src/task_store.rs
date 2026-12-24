@@ -159,7 +159,6 @@ impl DesktopTaskStore {
         prompt: &str,
         mode: &str,
         summary: &str,
-        selected_agents: Option<Vec<String>>,
     ) -> Result<Value, String> {
         let idempotency_key = idempotency_key.trim();
         let title = title.trim();
@@ -179,20 +178,8 @@ impl DesktopTaskStore {
         if summary.len() > 2_000 {
             return Err("Tóm tắt task không vượt 2.000 byte.".into());
         }
-        if !matches!(mode, "simulation" | "codex" | "archived") {
-            return Err("Task mode không được hỗ trợ.".into());
-        }
-        if let Some(agents) = selected_agents.as_ref() {
-            if agents.len() > 20
-                || agents
-                    .iter()
-                    .any(|agent| agent.trim().is_empty() || agent.len() > 128)
-            {
-                return Err("selectedAgents vượt giới hạn hoặc chứa mã phòng trống.".into());
-            }
-            if mode != "simulation" {
-                return Err("Chỉ task simulation mới được khởi tạo với selectedAgents.".into());
-            }
+        if mode != "codex" {
+            return Err("Chỉ hỗ trợ tạo task Codex.".into());
         }
         let now = SystemTime::now()
             .duration_since(UNIX_EPOCH)
@@ -211,9 +198,6 @@ impl DesktopTaskStore {
             "progress": 0,
             "summary": summary
         });
-        if let Some(agents) = selected_agents {
-            task["selectedAgents"] = json!(agents);
-        }
         self.create_task_record(task)
     }
 
@@ -227,7 +211,7 @@ impl DesktopTaskStore {
             if let Some(existing) = state.tasks.iter().find(|existing| {
                 existing.get("idempotencyKey").and_then(Value::as_str) == Some(key)
             }) {
-                let same_intent = ["title", "prompt", "mode", "summary", "selectedAgents"]
+                let same_intent = ["title", "prompt", "mode", "summary"]
                     .iter()
                     .all(|field| existing.get(*field) == object.get(*field));
                 return if same_intent {
@@ -273,11 +257,10 @@ impl DesktopTaskStore {
                     )
             })
             .count();
-        let pool_full = match mode.as_str() {
-            "codex" => codex_count >= MAX_CODEX_ACTIVE_TASKS,
-            "simulation" => false,
-            _ => return Err("Task mode không được hỗ trợ.".into()),
-        };
+        if mode != "codex" {
+            return Err("Task Store chỉ tiếp nhận task Codex mới.".into());
+        }
+        let pool_full = codex_count >= MAX_CODEX_ACTIVE_TASKS;
         if pool_full {
             let waiting = state
                 .tasks
@@ -360,14 +343,9 @@ impl DesktopTaskStore {
         if status == "cancel_requested" {
             return Ok(state.tasks.clone());
         }
-        let mode = state.tasks[index]
-            .get("mode")
-            .and_then(Value::as_str)
-            .unwrap_or("");
-        let next_status = match (status, mode) {
-            ("queued" | "waiting_capacity", _) => "cancelled",
-            ("running", "simulation") => "cancelled",
-            ("running", _) => "cancel_requested",
+        let next_status = match status {
+            "queued" | "waiting_capacity" => "cancelled",
+            "running" => "cancel_requested",
             _ => return Err("Task đã kết thúc; không thể hủy.".into()),
         };
         let mut proposed = state.tasks.clone();
@@ -466,65 +444,8 @@ impl DesktopTaskStore {
         Ok(revision)
     }
 
-    pub fn patch_simulation_task(
-        &self,
-        task_id: &str,
-        status: Option<String>,
-        progress: Option<u64>,
-        summary: Option<String>,
-        boss_analysis: Option<String>,
-        selected_agents: Option<Vec<String>>,
-        workflow_plan: Option<String>,
-        completed_at: Option<String>,
-    ) -> Result<u64, String> {
-        let mut state = self.state.lock().map_err(|_| "Task Store lock bị lỗi")?;
-        let index = state
-            .tasks
-            .iter()
-            .position(|existing| existing.get("id").and_then(Value::as_str) == Some(task_id))
-            .ok_or("Không tìm thấy task cần cập nhật.")?;
-        if state.tasks[index].get("mode").and_then(Value::as_str) != Some("simulation") {
-            return Err("Renderer chỉ được cập nhật tiến trình của task simulation.".into());
-        }
-
-        let mut proposed = state.tasks.clone();
-        let object = proposed[index]
-            .as_object_mut()
-            .ok_or("Task không hợp lệ.")?;
-        if let Some(value) = status {
-            object.insert("status".into(), Value::String(value));
-        }
-        if let Some(value) = progress {
-            object.insert("progress".into(), Value::Number(value.into()));
-        }
-        if let Some(value) = summary {
-            object.insert("summary".into(), Value::String(value));
-        }
-        if let Some(value) = boss_analysis {
-            object.insert("bossAnalysis".into(), Value::String(value));
-        }
-        if let Some(value) = selected_agents {
-            object.insert("selectedAgents".into(), json!(value));
-        }
-        if let Some(value) = workflow_plan {
-            object.insert("workflowPlan".into(), Value::String(value));
-        }
-        if let Some(value) = completed_at {
-            object.insert("completedAt".into(), Value::String(value));
-        }
-
-        validate_task_shape(&proposed)?;
-        validate_task_transition(&state.tasks, &proposed)?;
-        let revision = state.next_revision;
-        persist_snapshot(&self.directory, revision, &proposed)?;
-        state.tasks = proposed;
-        state.revision = revision;
-        state.next_revision = revision.saturating_add(1);
-        prune_snapshots(&self.directory);
-        Ok(revision)
-    }
-
-    pub fn import_legacy_tasks(&self, tasks: Vec<Value>) -> Result<Vec<Value>, String> {
+    pub fn import_legacy_tasks(&self, mut tasks: Vec<Value>) -> Result<Vec<Value>, String> {
+        retire_removed_execution_modes(&mut tasks);
         validate_task_shape(&tasks)?;
         let mut state = self.state.lock().map_err(|_| "Task Store lock bị lỗi")?;
         if state.revision != 0 || !state.tasks.is_empty() {
@@ -606,33 +527,26 @@ fn prune_snapshots(directory: &Path) {
 fn retire_removed_execution_modes(tasks: &mut [Value]) -> bool {
     let mut changed = false;
     for task in tasks {
-        let mode = task.get("mode").and_then(Value::as_str).unwrap_or("");
-        if !matches!(mode, "normal" | "local") {
-            continue;
-        }
-        if let Some(object) = task.as_object_mut() {
-            let status = object.get("status").and_then(Value::as_str).unwrap_or("");
-            if !matches!(status, "completed" | "failed" | "cancelled" | "interrupted") {
+        let Some(object) = task.as_object_mut() else { continue };
+        let mode = object.get("mode").and_then(Value::as_str).unwrap_or("").to_string();
+        let status = object.get("status").and_then(Value::as_str).unwrap_or("").to_string();
+        if matches!(mode.as_str(), "normal" | "local" | "simulation") {
+            if !matches!(status.as_str(), "completed" | "failed" | "cancelled" | "interrupted") {
                 object.insert("status".into(), Value::String("cancelled".into()));
             }
             object.insert("mode".into(), Value::String("archived".into()));
-            let old_analysis = object
-                .get("bossAnalysis")
-                .and_then(Value::as_str)
-                .unwrap_or("");
-            let migration_note = "AVP: runtime removed; archived as history, not executable.";
+            let old_analysis = object.get("bossAnalysis").and_then(Value::as_str).unwrap_or("");
+            let migration_note = "AVP: old execution mode removed; archived as history, not executable.";
             object.insert(
                 "bossAnalysis".into(),
-                Value::String(
-                    [old_analysis, migration_note]
-                        .into_iter()
-                        .filter(|value| !value.trim().is_empty())
-                        .collect::<Vec<_>>()
-                        .join("\n\n"),
-                ),
+                Value::String([old_analysis, migration_note].into_iter()
+                    .filter(|value| !value.trim().is_empty())
+                    .collect::<Vec<_>>().join("\n\n")),
             );
             changed = true;
         }
+        if object.remove("selectedAgents").is_some() { changed = true; }
+        if object.remove("workflowPlan").is_some() { changed = true; }
     }
     changed
 }
@@ -677,7 +591,7 @@ fn validate_task_shape(tasks: &[Value]) -> Result<(), String> {
         if created_at.len() > 64 {
             return Err("createdAt không hợp lệ.".into());
         }
-        if !matches!(mode, "simulation" | "codex" | "archived") {
+        if !matches!(mode, "codex" | "archived") {
             return Err("Task mode không được hỗ trợ.".into());
         }
         if !matches!(
@@ -708,11 +622,6 @@ fn validate_task_shape(tasks: &[Value]) -> Result<(), String> {
                 return Err("bossAnalysis phải là chuỗi không vượt 100 KiB.".into());
             }
         }
-        if let Some(value) = object.get("workflowPlan") {
-            if !value.is_string() || value.as_str().map(str::len).unwrap_or(usize::MAX) > 20_000 {
-                return Err("workflowPlan phải là chuỗi không vượt 20 KiB.".into());
-            }
-        }
         if let Some(value) = object.get("capacityReason") {
             if !value.is_string() || value.as_str().map(str::len).unwrap_or(usize::MAX) > 256 {
                 return Err("capacityReason không hợp lệ.".into());
@@ -731,17 +640,6 @@ fn validate_task_shape(tasks: &[Value]) -> Result<(), String> {
                 return Err("idempotencyKey không hợp lệ.".into());
             }
         }
-        if let Some(value) = object.get("selectedAgents") {
-            let agents = value.as_array().ok_or("selectedAgents phải là mảng.")?;
-            // Bound both the number and length of selected agent identifiers.
-            if agents.len() > 20
-                || agents
-                    .iter()
-                    .any(|agent| agent.as_str().map(str::len).unwrap_or(usize::MAX) > 128)
-            {
-                return Err("selectedAgents vượt giới hạn.".into());
-            }
-        }
         if !ids.insert(id.to_string()) {
             return Err("Phát hiện task ID trùng lặp.".into());
         }
@@ -752,7 +650,7 @@ fn validate_task_shape(tasks: &[Value]) -> Result<(), String> {
         if matches!(status, "queued" | "running" | "cancel_requested") {
             match mode {
                 "codex" => codex_active_count += 1,
-                "simulation" | "archived" => {}
+                "archived" => {}
                 _ => unreachable!("mode has already been validated"),
             }
         }
@@ -845,12 +743,7 @@ fn validate_task_transition(current: &[Value], proposed: &[Value]) -> Result<(),
             "bossAnalysis",
             "idempotencyKey",
         ];
-        const OPTIONAL_FIELDS: [&str; 4] = [
-            "selectedAgents",
-            "workflowPlan",
-            "completedAt",
-            "capacityReason",
-        ];
+        const OPTIONAL_FIELDS: [&str; 2] = ["completedAt", "capacityReason"];
         if next_object.keys().any(|key| {
             !ALLOWED_FIELDS.contains(&key.as_str()) && !OPTIONAL_FIELDS.contains(&key.as_str())
         }) {
@@ -874,7 +767,6 @@ fn validate_task_transition(current: &[Value], proposed: &[Value]) -> Result<(),
 
         let old_status = previous.get("status").and_then(Value::as_str).unwrap_or("");
         let new_status = next.get("status").and_then(Value::as_str).unwrap_or("");
-        let previous_mode = previous.get("mode").and_then(Value::as_str).unwrap_or("");
         let valid_transition = match old_status {
             "waiting_capacity" => matches!(new_status, "waiting_capacity" | "queued" | "cancelled"),
             "queued" => matches!(
@@ -890,7 +782,7 @@ fn validate_task_transition(current: &[Value], proposed: &[Value]) -> Result<(),
                         | "completed"
                         | "failed"
                         | "interrupted"
-                ) || (previous_mode == "simulation" && new_status == "cancelled")
+                )
             }
             "cancel_requested" => {
                 matches!(new_status, "cancel_requested" | "cancelled" | "interrupted")
@@ -1058,7 +950,7 @@ mod tests {
     }
 
     fn task(id: &str, status: &str, progress: u64) -> Value {
-        task_with_mode(id, status, progress, "simulation")
+        task_with_mode(id, status, progress, "codex")
     }
 
     #[test]
@@ -1101,10 +993,11 @@ mod tests {
     }
 
     #[test]
-    fn retires_legacy_normal_and_local_tasks_as_archived_history() {
+    fn retires_legacy_agent_modes_and_strips_role_metadata() {
         let mut tasks = vec![
             task_with_mode("legacy-normal", "running", 25, "normal"),
             task_with_mode("legacy-local", "completed", 100, "local"),
+            { let mut legacy = task_with_mode("legacy-simulation", "queued", 0, "simulation"); legacy["selectedAgents"] = json!(["research"]); legacy["workflowPlan"] = json!("Research -> QA"); legacy },
         ];
 
         assert!(retire_removed_execution_modes(&mut tasks));
@@ -1112,6 +1005,10 @@ mod tests {
         assert_eq!(tasks[0]["status"], "cancelled");
         assert_eq!(tasks[1]["mode"], "archived");
         assert_eq!(tasks[1]["status"], "completed");
+        assert_eq!(tasks[2]["mode"], "archived");
+        assert_eq!(tasks[2]["status"], "cancelled");
+        assert!(tasks[2].get("selectedAgents").is_none());
+        assert!(tasks[2].get("workflowPlan").is_none());
         assert!(validate_task_shape(&tasks).is_ok());
     }
 
@@ -1201,9 +1098,8 @@ mod tests {
                 "request-unique-1",
                 "Native task",
                 "Create a task through native intent",
-                "simulation",
+                "codex",
                 "Native summary",
-                Some(vec!["research".into(), "technology".into()]),
             )
             .expect("native intent accepted");
         let repeated = store
@@ -1211,9 +1107,8 @@ mod tests {
                 "request-unique-1",
                 "Native task",
                 "Create a task through native intent",
-                "simulation",
+                "codex",
                 "Native summary",
-                Some(vec!["research".into(), "technology".into()]),
             )
             .expect("same idempotency key returns existing task");
         assert_eq!(first["id"], repeated["id"]);
@@ -1221,15 +1116,13 @@ mod tests {
         assert!(first["id"].as_str().unwrap().starts_with("task-"));
         assert_eq!(first["status"], "queued");
         assert_eq!(first["priority"], false);
-        assert_eq!(first["selectedAgents"][0], "research");
         assert!(store
             .create_task_intent(
                 "request-unique-1",
                 "Different task",
                 "Different prompt",
-                "simulation",
+                "codex",
                 "Different summary",
-                None,
             )
             .is_err());
         assert_eq!(store.load_tasks().unwrap().len(), 1);
@@ -1270,7 +1163,7 @@ mod tests {
             );
         }
 
-        for mode in ["normal", "local"] {
+        for mode in ["normal", "local", "simulation"] {
             assert!(store
                 .create_task_record(task_with_mode(
                     &format!("retired-{mode}"),
@@ -1280,10 +1173,6 @@ mod tests {
                 ))
                 .is_err());
         }
-
-        store
-            .create_task_record(task_with_mode("simulation-0", "queued", 0, "simulation"))
-            .expect("Simulation task accepted");
 
         let all = store.load_tasks().expect("tasks load");
         assert_eq!(
@@ -1308,7 +1197,7 @@ mod tests {
             all.iter()
                 .filter(|task| task.get("mode").and_then(Value::as_str) == Some("simulation"))
                 .count(),
-            1
+            0
         );
         drop(store);
         fs::remove_dir_all(directory).expect("test directory cleanup");
@@ -1333,18 +1222,7 @@ mod tests {
             .create_task_record(task_with_mode("cancel-task", "queued", 2, "codex"))
             .unwrap();
 
-        store
-            .patch_simulation_task(
-                "running-task",
-                Some("running".into()),
-                None,
-                None,
-                None,
-                None,
-                None,
-                None,
-            )
-            .unwrap();
+        store.mark_codex_running("running-task").unwrap();
         store.mark_codex_running("cancel-task").unwrap();
         store.cancel_task("cancel-task").unwrap();
         drop(store);
@@ -1368,69 +1246,6 @@ mod tests {
             .unwrap()
             .iter()
             .all(|item| item["status"] == "interrupted"));
-        fs::remove_dir_all(directory).expect("test directory cleanup");
-    }
-
-    #[cfg(windows)]
-    #[test]
-    fn renderer_patch_rejects_non_simulation_tasks() {
-        let directory = std::env::temp_dir().join(format!(
-            "avp-task-patch-guard-test-{}-{}",
-            std::process::id(),
-            SystemTime::now()
-                .duration_since(UNIX_EPOCH)
-                .unwrap()
-                .as_nanos()
-        ));
-        let store = DesktopTaskStore::open(directory.clone()).expect("store opens");
-        store
-            .create_task_record(task_with_mode("codex", "queued", 0, "codex"))
-            .unwrap();
-        assert!(store
-            .patch_simulation_task(
-                "codex",
-                Some("completed".into()),
-                Some(6),
-                None,
-                Some("forged result".into()),
-                None,
-                None,
-                None,
-            )
-            .is_err());
-        assert_eq!(store.load_tasks().unwrap()[0]["status"], "queued");
-        fs::remove_dir_all(directory).expect("test directory cleanup");
-    }
-
-    #[cfg(windows)]
-    #[test]
-    fn simulation_cancellation_is_terminal_without_runtime_acknowledgement() {
-        let directory = std::env::temp_dir().join(format!(
-            "avp-simulation-cancel-test-{}-{}",
-            std::process::id(),
-            SystemTime::now()
-                .duration_since(UNIX_EPOCH)
-                .unwrap()
-                .as_nanos()
-        ));
-        let store = DesktopTaskStore::open(directory.clone()).expect("store opens");
-        store
-            .create_task_record(task_with_mode("simulation", "queued", 0, "simulation"))
-            .unwrap();
-        store
-            .patch_simulation_task(
-                "simulation",
-                Some("running".into()),
-                None,
-                None,
-                None,
-                None,
-                None,
-                None,
-            )
-            .unwrap();
-        store.cancel_task("simulation").unwrap();
-        assert_eq!(store.load_tasks().unwrap()[0]["status"], "cancelled");
         fs::remove_dir_all(directory).expect("test directory cleanup");
     }
 

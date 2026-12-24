@@ -8,12 +8,12 @@ export type AreaId = RoomId | "ceo" | null;
 export type AiViewStage = "off" | "revealing" | "settling" | "entering" | "active" | "despawning";
 
 export const departments = [
-  { id: "research" as const, title: "Quality Assurance", color: "#85aeb9", locked: false, position: [-6.6, 0, -5.15] as [number, number, number], side: "north" as const },
-  { id: "content" as const, title: "Content & Education", color: "#62d9bc", locked: false, position: [0, 0, -5.15] as [number, number, number], side: "north" as const },
-  { id: "media" as const, title: "Media Production", color: "#82a8ff", locked: false, position: [6.6, 0, -5.15] as [number, number, number], side: "north" as const },
-  { id: "customer" as const, title: "Client & Projects", color: "#c4a0f0", locked: false, position: [-6.6, 0, 5.15] as [number, number, number], side: "south" as const },
-  { id: "technology" as const, title: "Web & Technology", color: "#9a9db6", locked: false, position: [0, 0, 5.15] as [number, number, number], side: "south" as const },
-  { id: "social" as const, title: "Social & Communications", color: "#f0b76f", locked: false, position: [6.6, 0, 5.15] as [number, number, number], side: "south" as const },
+  { id: "research" as const, title: "Quality Assurance", color: "#85aeb9", position: [-6.6, 0, -5.15] as [number, number, number], side: "north" as const },
+  { id: "content" as const, title: "Content & Education", color: "#62d9bc", position: [0, 0, -5.15] as [number, number, number], side: "north" as const },
+  { id: "media" as const, title: "Media Production", color: "#82a8ff", position: [6.6, 0, -5.15] as [number, number, number], side: "north" as const },
+  { id: "customer" as const, title: "Client & Projects", color: "#c4a0f0", position: [-6.6, 0, 5.15] as [number, number, number], side: "south" as const },
+  { id: "technology" as const, title: "Web & Technology", color: "#9a9db6", position: [0, 0, 5.15] as [number, number, number], side: "south" as const },
+  { id: "social" as const, title: "Social & Communications", color: "#f0b76f", position: [6.6, 0, 5.15] as [number, number, number], side: "south" as const },
 ];
 
 const ROOM_W = 6.05;
@@ -319,7 +319,7 @@ function Room({ room }: { room: (typeof departments)[number] }) {
         <circleGeometry args={[0.055, 20]} /><meshBasicMaterial color={room.color} />
       </mesh>)}
       <DepartmentFitout room={room} backZ={backZ} />
-      {!room.locked && <>
+      <>
         <Desk position={[-0.45, 0.09, room.side === "north" ? -0.55 : 0.45]} color={room.color} facing={room.side === "north" ? 0 : Math.PI} />
         
       </>}

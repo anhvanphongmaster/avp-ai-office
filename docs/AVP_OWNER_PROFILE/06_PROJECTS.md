@@ -63,24 +63,3 @@ Không tự ý sửa Database, RLS, Auth hoặc cấu trúc bảng khi yêu cầ
 
 Phải kiểm tra tác động của thay đổi trước khi triển khai.
 
-## 6.5. Nguyên tắc phát triển phần mềm
-
-Đây là những yêu cầu bắt buộc:
-
-1. Đọc repository trước khi sửa.
-2. Kiểm tra cấu trúc hiện tại.
-3. Xác định đúng component và file liên quan.
-4. Không tạo bản sao chức năng.
-5. Không giữ code cũ nếu chủ nhân đã yêu cầu thay thế hoặc xóa.
-6. Không tự ý xóa dữ liệu.
-7. Không phá vỡ backend.
-8. Kiểm tra luồng điều hướng.
-9. Kiểm tra desktop.
-10. Kiểm tra mobile.
-11. Kiểm tra chức năng sau khi sửa.
-12. Báo cáo chính xác các file đã thay đổi.
-
-Không được tuyên bố hoàn thành nếu chỉ mới sửa code mà chưa kiểm tra.
-
----
-
