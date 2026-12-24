@@ -158,7 +158,7 @@ export default function DesktopHealthPanel() {
 
       <div className="desktop-health-blocker">
         <b>THỰC THI NHIỆM VỤ: ĐANG KHÓA</b>
-        <span>Chưa có Worker được xác thực, Task Service và Permission Manager hoạt động. Không gửi nhiệm vụ đến bất kỳ runtime nào ở trạng thái hiện tại.</span>
+        <span>Worker hiện chỉ cung cấp kênh điều khiển và heartbeat. Task Repository, Permission Manager enforcement, Tool Gateway và AI Runtime chưa hoàn thiện; Core chưa gửi bất kỳ nhiệm vụ nào đến Worker.</span>
       </div>
     </div>
   );
