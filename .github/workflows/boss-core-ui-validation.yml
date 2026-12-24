@@ -14,17 +14,22 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+          cache: pnpm
       - name: Install dependencies
-        run: npm install
+        run: pnpm install --frozen-lockfile
       - name: TypeScript and Vite production build
         id: build
         shell: bash
         run: |
           set +e
-          npm run build 2>&1 | tee build.log
+          pnpm run build 2>&1 | tee build.log
           code=${PIPESTATUS[0]}
           echo "build_exit_code=$code" >> "$GITHUB_OUTPUT"
           exit "$code"
