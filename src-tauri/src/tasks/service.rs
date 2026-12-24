@@ -616,6 +616,67 @@ mod tests {
     }
 
     #[test]
+    fn changing_queued_task_priority_updates_queue_order_and_event_history() {
+        let service = service();
+        service
+            .create_task("normal-1", "Normal 1", "content", TaskPriority::Normal, false)
+            .unwrap();
+        service
+            .create_task("normal-2", "Normal 2", "content", TaskPriority::Normal, false)
+            .unwrap();
+
+        let reprioritized = service
+            .change_priority("normal-2", TaskPriority::High)
+            .unwrap();
+        assert_eq!(reprioritized.priority, TaskPriority::High);
+        assert_eq!(reprioritized.revision, 1);
+
+        let queue = service.list_queue().unwrap();
+        let ids: Vec<&str> = queue.iter().map(|task| task.id.as_str()).collect();
+        assert_eq!(ids, ["normal-2", "normal-1"]);
+
+        let events = service.list_events("normal-2").unwrap();
+        assert_eq!(events.len(), 2);
+        assert_eq!(events[1].task_revision, 1);
+        assert_eq!(
+            events[1].kind,
+            super::TaskEventKind::PriorityChanged {
+                priority: TaskPriority::High
+            }
+        );
+
+        let unchanged = service
+            .change_priority("normal-2", TaskPriority::High)
+            .unwrap();
+        assert_eq!(unchanged.revision, 1);
+        assert_eq!(service.list_events("normal-2").unwrap().len(), 2);
+    }
+
+    #[test]
+    fn priority_cannot_change_after_a_task_starts_running() {
+        let service = service();
+        service
+            .create_task("task-1", "One", "content", TaskPriority::Normal, false)
+            .unwrap();
+        service
+            .start_attempt("task-1", "attempt-1", RuntimeKind::CodexLocal)
+            .unwrap();
+
+        assert_eq!(
+            service.change_priority("task-1", TaskPriority::High),
+            Err(TaskServiceError::Domain(TaskDomainError::InvalidTransition {
+                current: TaskStatus::Running,
+                action: "change task priority"
+            }))
+        );
+
+        let task = service.list_tasks().unwrap().remove(0);
+        assert_eq!(task.priority, TaskPriority::Normal);
+        assert_eq!(task.revision, 1);
+        assert_eq!(service.list_events("task-1").unwrap().len(), 2);
+    }
+
+    #[test]
     fn execution_revision_appends_attempt_history_and_events() {
         let service = service();
         service
