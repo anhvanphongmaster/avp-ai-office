@@ -1,5 +1,102 @@
+use std::sync::OnceLock;
+
+#[cfg(windows)]
+use std::{ffi::c_void, thread, time::Duration};
+
+/// Keeps the named mutex handle alive for the lifetime of the main process.
+/// The handle is intentionally not closed until process termination.
+#[cfg(windows)]
+static INSTANCE_MUTEX: OnceLock<usize> = OnceLock::new();
+
+#[cfg(windows)]
+const ERROR_ALREADY_EXISTS: u32 = 183;
+#[cfg(windows)]
+const SW_RESTORE: i32 = 9;
+
+#[cfg(windows)]
+#[link(name = "kernel32")]
+extern "system" {
+    fn CreateMutexW(
+        attributes: *mut c_void,
+        initial_owner: i32,
+        name: *const u16,
+    ) -> *mut c_void;
+    fn GetLastError() -> u32;
+}
+
+#[cfg(windows)]
+#[link(name = "user32")]
+extern "system" {
+    fn FindWindowW(class_name: *const u16, window_name: *const u16) -> *mut c_void;
+    fn ShowWindow(window: *mut c_void, command: i32) -> i32;
+    fn SetForegroundWindow(window: *mut c_void) -> i32;
+}
+
+/// Returns true only for the process that owns the application instance.
+/// If another instance exists, its window is restored and brought forward.
+#[cfg(windows)]
+fn acquire_single_instance() -> Result<bool, String> {
+    let mutex_name: Vec<u16> = "Local\\AVP_AI_OFFICE_SINGLE_INSTANCE_V1"
+        .encode_utf16()
+        .chain(std::iter::once(0))
+        .collect();
+
+    // SAFETY: the name is a valid, NUL-terminated UTF-16 string and the
+    // default security descriptor applies the current user's default DACL.
+    let handle = unsafe { CreateMutexW(std::ptr::null_mut(), 1, mutex_name.as_ptr()) };
+    if handle.is_null() {
+        // Do not start without the single-instance guard: duplicate Core/Worker
+        // ownership would violate the desktop process model.
+        return Err(format!(
+            "Could not create the single-instance mutex (Win32 error {}).",
+            unsafe { GetLastError() }
+        ));
+    }
+
+    let last_error = unsafe { GetLastError() };
+    if last_error == ERROR_ALREADY_EXISTS {
+        let title: Vec<u16> = "AVP AI OFFICE"
+            .encode_utf16()
+            .chain(std::iter::once(0))
+            .collect();
+
+        // The first process may still be creating its WebView window.
+        for _ in 0..30 {
+            let window = unsafe { FindWindowW(std::ptr::null(), title.as_ptr()) };
+            if !window.is_null() {
+                unsafe {
+                    ShowWindow(window, SW_RESTORE);
+                    SetForegroundWindow(window);
+                }
+                break;
+            }
+            thread::sleep(Duration::from_millis(100));
+        }
+        return Ok(false);
+    }
+
+    INSTANCE_MUTEX
+        .set(handle as usize)
+        .map_err(|_| "The single-instance mutex was initialized twice.".to_string())?;
+    Ok(true)
+}
+
+#[cfg(not(windows))]
+fn acquire_single_instance() -> Result<bool, String> {
+    Ok(true)
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    match acquire_single_instance() {
+        Ok(true) => {}
+        Ok(false) => return,
+        Err(error) => {
+            eprintln!("AVP AI OFFICE startup blocked: {error}");
+            return;
+        }
+    }
+
     tauri::Builder::default()
         .run(tauri::generate_context!())
         .expect("error while running AVP AI OFFICE");
