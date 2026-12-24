@@ -230,9 +230,13 @@ impl WorkerSupervisor {
     /// Moves a stale or failed Worker out of Ready. This is a hard dispatch
     /// barrier: no attempt may be sent while the Worker is degraded.
     pub fn check_heartbeat(&mut self, now: Instant) -> bool {
+        if !matches!(&self.state, WorkerState::Ready { .. }) {
+            return false;
+        }
+
         let stale = self
             .last_heartbeat
-            .is_some_and(|last| now.saturating_duration_since(last) > self.heartbeat_timeout);
+            .map_or(true, |last| now.saturating_duration_since(last) > self.heartbeat_timeout);
 
         if stale {
             let generation = self.generation;
@@ -251,7 +255,12 @@ impl WorkerSupervisor {
         reason: impl Into<String>,
     ) -> Result<(), SupervisorError> {
         self.check_generation(generation)?;
-        if matches!(&self.state, WorkerState::Stopping { .. } | WorkerState::Stopped) {
+        if !matches!(
+            &self.state,
+            WorkerState::Starting { .. }
+                | WorkerState::AwaitingHandshake { .. }
+                | WorkerState::Ready { .. }
+        ) {
             return Err(self.invalid_transition("record failure"));
         }
 
@@ -377,6 +386,20 @@ mod tests {
     }
 
     #[test]
+    fn heartbeat_check_never_reports_a_non_ready_worker_as_healthy() {
+        let now = Instant::now();
+        let mut supervisor = WorkerSupervisor::default();
+
+        assert!(!supervisor.check_heartbeat(now));
+        let generation = supervisor.begin_start().unwrap();
+        assert!(!supervisor.check_heartbeat(now));
+        assert!(matches!(
+            supervisor.state(),
+            WorkerState::Starting { generation: active } if *active == generation
+        ));
+    }
+
+    #[test]
     fn heartbeat_timeout_degrades_worker_and_closes_dispatch_gate() {
         let started = Instant::now();
         let mut supervisor =
@@ -450,9 +473,7 @@ mod tests {
             supervisor
                 .record_failure(generation, "simulated process failure")
                 .unwrap();
-            if restart < MAX_RESTARTS {
-                assert_eq!(supervisor.restart_count(), restart + 1);
-            }
+            assert_eq!(supervisor.restart_count(), restart);
         }
 
         assert_eq!(
