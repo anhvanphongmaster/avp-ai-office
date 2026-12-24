@@ -1,9 +1,6 @@
 #![cfg(windows)]
 
-use std::{
-    ffi::OsString,
-    time::Duration,
-};
+use std::{ffi::OsString, time::Duration};
 
 use serde_json::{json, Value};
 
@@ -61,7 +58,9 @@ impl WorkerLaunchArgs {
         }
 
         if args.len() != 6 {
-            return Err("Worker launch requires exactly --pipe, --core-pid and --session-id".to_owned());
+            return Err(
+                "Worker launch requires exactly --pipe, --core-pid and --session-id".to_owned(),
+            );
         }
 
         Ok(Self {
@@ -96,8 +95,7 @@ fn run_worker(args: &[OsString]) -> Result<(), String> {
     .map_err(|error| format!("could not connect to Core: {error}"))?;
 
     let worker_pid = crate::protocol::windows_pipe::current_process_id();
-    let mut handshake =
-        HandshakeClient::new(worker_pid).map_err(|error| error.to_string())?;
+    let mut handshake = HandshakeClient::new(worker_pid).map_err(|error| error.to_string())?;
 
     let hello = handshake.hello().map_err(|error| error.to_string())?;
     connection
@@ -155,12 +153,7 @@ fn run_control_loop(
                 ))
             }
         };
-        validate_message(
-            &incoming,
-            expected_kind,
-            session_id,
-            expected_core_sequence,
-        )?;
+        validate_message(&incoming, expected_kind, session_id, expected_core_sequence)?;
         expected_core_sequence = expected_core_sequence
             .checked_add(1)
             .ok_or_else(|| "Core message sequence is exhausted".to_owned())?;
@@ -262,7 +255,6 @@ fn valid_identifier(value: &str) -> bool {
             .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-' || byte == b'_')
 }
 
-
 fn format_pipe_error(error: PipeError) -> String {
     error.to_string()
 }
@@ -284,10 +276,7 @@ mod tests {
         ];
         let parsed = WorkerLaunchArgs::parse(&args).unwrap();
         assert_eq!(parsed.core_process_id, 1234);
-        assert_eq!(
-            parsed.session_id,
-            "0123456789abcdef0123456789abcdef"
-        );
+        assert_eq!(parsed.session_id, "0123456789abcdef0123456789abcdef");
     }
 
     #[test]
