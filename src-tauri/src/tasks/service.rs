@@ -1285,3 +1285,63 @@ mod owner_task_routing_migration_tests {
         ));
     }
 }
+
+#[cfg(test)]
+mod execution_output_tests {
+    use crate::tasks::{
+        domain::{RuntimeKind, TaskPriority},
+        service::TaskService,
+        sqlite::SqliteTaskRepository,
+    };
+
+    #[test]
+    fn successful_attempt_persists_output_for_owner_review() {
+        let service = TaskService::new(SqliteTaskRepository::open_in_memory().unwrap());
+        service
+            .create_task(
+                "output-task",
+                "Prepare an inspection checklist",
+                "research",
+                TaskPriority::Normal,
+                false,
+            )
+            .unwrap();
+        service
+            .start_attempt("output-task", "output-attempt", RuntimeKind::OpenAiApi)
+            .unwrap();
+
+        let completed = service
+            .mark_execution_succeeded_with_output(
+                "output-task",
+                "Checklist prepared for Owner review.",
+            )
+            .unwrap();
+
+        assert_eq!(completed.execution_output.as_deref(), Some("Checklist prepared for Owner review."));
+        assert_eq!(completed.status, crate::tasks::domain::TaskStatus::AwaitingReview);
+        assert_eq!(service.list_events("output-task").unwrap().len(), 3);
+    }
+
+    #[test]
+    fn rejects_empty_or_oversized_execution_output() {
+        let service = TaskService::new(SqliteTaskRepository::open_in_memory().unwrap());
+        service
+            .create_task(
+                "output-limits",
+                "Prepare an inspection checklist",
+                "research",
+                TaskPriority::Normal,
+                false,
+            )
+            .unwrap();
+        service
+            .start_attempt("output-limits", "output-limits-attempt", RuntimeKind::OpenAiApi)
+            .unwrap();
+
+        assert!(service.mark_execution_succeeded_with_output("output-limits", "   ").is_err());
+        assert!(service
+            .mark_execution_succeeded_with_output("output-limits", "x".repeat(100_001))
+            .is_err());
+        assert_eq!(service.list_tasks().unwrap()[0].status, crate::tasks::domain::TaskStatus::Running);
+    }
+}

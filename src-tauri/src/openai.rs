@@ -362,3 +362,42 @@ mod credential_store {
         Err("Xóa OpenAI API Key chỉ được hỗ trợ trong ứng dụng Windows Desktop PC2.".to_owned())
     }
 }
+
+#[cfg(test)]
+mod response_text_tests {
+    use super::extract_response_text;
+    use serde_json::json;
+
+    #[test]
+    fn reads_convenience_output_text() {
+        let payload = json!({ "output_text": "  Agent result  " });
+        assert_eq!(extract_response_text(&payload).unwrap(), "Agent result");
+    }
+
+    #[test]
+    fn reads_text_from_ordered_response_output_items() {
+        let payload = json!({
+            "output": [
+                { "type": "reasoning", "summary": [] },
+                {
+                    "type": "message",
+                    "content": [
+                        { "type": "output_text", "text": "First section" },
+                        { "type": "refusal", "refusal": "not relevant" },
+                        { "type": "output_text", "text": "Second section" }
+                    ]
+                }
+            ]
+        });
+        assert_eq!(
+            extract_response_text(&payload).unwrap(),
+            "First section\n\nSecond section"
+        );
+    }
+
+    #[test]
+    fn rejects_response_without_text_output() {
+        let payload = json!({ "output": [] });
+        assert!(extract_response_text(&payload).is_err());
+    }
+}
