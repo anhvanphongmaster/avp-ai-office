@@ -205,8 +205,11 @@ mod windows_runtime {
         let hello = pipe
             .read_message_timeout(HANDSHAKE_TIMEOUT)
             .map_err(|error| format!("read Worker HELLO: {error}"))?;
+        let hello_pid = pipe
+            .verify_peer_process_id(worker_pid)
+            .map_err(|error| format!("revalidate Worker PID for HELLO: {error}"))?;
         let challenge = handshake
-            .accept_hello(&hello, pipe.peer_process_id())
+            .accept_hello(&hello, hello_pid)
             .map_err(|error| format!("validate Worker HELLO: {error}"))?;
         pipe.write_message(&challenge)
             .map_err(|error| format!("write Core challenge: {error}"))?;
@@ -214,8 +217,11 @@ mod windows_runtime {
         let proof = pipe
             .read_message_timeout(HANDSHAKE_TIMEOUT)
             .map_err(|error| format!("read Worker proof: {error}"))?;
+        let proof_pid = pipe
+            .verify_peer_process_id(worker_pid)
+            .map_err(|error| format!("revalidate Worker PID for proof: {error}"))?;
         let accepted = handshake
-            .accept_proof(&proof, pipe.peer_process_id())
+            .accept_proof(&proof, proof_pid)
             .map_err(|error| format!("validate Worker proof: {error}"))?;
         pipe.write_message(&accepted)
             .map_err(|error| format!("write session acceptance: {error}"))?;
@@ -223,8 +229,11 @@ mod windows_runtime {
         let ready = pipe
             .read_message_timeout(HANDSHAKE_TIMEOUT)
             .map_err(|error| format!("read Worker readiness: {error}"))?;
+        let ready_pid = pipe
+            .verify_peer_process_id(worker_pid)
+            .map_err(|error| format!("revalidate Worker PID for readiness: {error}"))?;
         handshake
-            .accept_ready(&ready, pipe.peer_process_id())
+            .accept_ready(&ready, ready_pid)
             .map_err(|error| format!("validate Worker readiness: {error}"))?;
         if !handshake.is_accepted() {
             return Err("Core handshake did not reach accepted state".to_owned());
@@ -289,6 +298,8 @@ mod windows_runtime {
             let pong = pipe
                 .read_message_timeout(HEARTBEAT_READ_TIMEOUT)
                 .map_err(|error| format!("read Worker heartbeat: {error}"))?;
+            pipe.verify_peer_process_id(worker_pid)
+                .map_err(|error| format!("revalidate Worker PID for heartbeat: {error}"))?;
             validate_pong(
                 &pong,
                 &session_id,
@@ -303,7 +314,7 @@ mod windows_runtime {
             supervisor
                 .record_heartbeat(
                     generation,
-                    pipe.peer_process_id(),
+                    worker_pid,
                     &session_id,
                     Instant::now(),
                 )
