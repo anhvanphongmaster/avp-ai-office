@@ -218,7 +218,6 @@ export default function App() {
 
   const [bossReportPeriod, setBossReportPeriod] = useState<"day" | "week" | "month">("day");
   const connectCodex = async () => { setCodexError("Runtime Agent chưa được kết nối. Giao diện đang ở chế độ đào tạo."); };
-  const sendTestPrompt = async () => { setCodexError("Không gửi lệnh trong giai đoạn đào tạo lại Agent."); };
   const selectedRoom = departments.find((room) => room.id === selected);
   const title = selectedRoom?.title ?? (selected === "ceo" ? "CEO · AI Director" : "Văn phòng AVP");
   const subtitle = selectedRoom?.locked
@@ -349,7 +348,7 @@ export default function App() {
         <footer className="terminal-footer">AVP AI OFFICE · WORKSTATION 0{computer+1} <span>DEMO DATA · CHƯA KẾT NỐI NGUỒN THỰC</span></footer>
       </section></div>}
       {codexError && <div className="connection-error">{codexError}</div>}
-      {isTauri() && page === "office" && codexThread && <div className="connection-event"><input aria-label="Prompt Codex" value={testPrompt} onChange={(event) => setTestPrompt(event.target.value)} /><button onClick={sendTestPrompt}>Gửi thử</button><small>{lastCodexEvent || "Thread đã mở · chưa gửi lượt làm việc"}</small></div>}
+
     </main>
   );
 }
