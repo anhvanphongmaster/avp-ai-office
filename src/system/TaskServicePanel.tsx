@@ -132,7 +132,7 @@ export default function TaskServicePanel() {
         <div className="task-create-controls">
           <div className="task-routing-note"><b>OWNER → CEO / AI DIRECTOR</b><small>CEO tự phân tuyến đến Agent chuyên trách bằng bộ quy tắc chuyên môn. Người gửi không phải chọn Agent.</small></div>
           <label>RUNTIME
-            <select value={runtimePreference} onChange={(event) => setRuntimePreference(event.target.value as Task["runtime_preference"])}>
+            <select value={runtimePreference} onChange={(event) => { const next = event.target.value as Task["runtime_preference"]; setRuntimePreference(next); if (next === "open_ai_api") setRequiresGui(false); }}>
               <option value="open_ai_api">OpenAI API · Worker text-only</option>
               <option value="auto">Auto · chưa có chính sách chọn runtime</option>
               <option value="codex_local" disabled>Codex Local · chưa triển khai</option>
