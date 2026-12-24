@@ -33,8 +33,15 @@ const AgentActor = memo(function AgentActor({
   const rightArm = useRef<THREE.Group>(null);
 
   const handleClick = useCallback(() => {
-    if (definition.computerStation !== undefined) onComputerSelect(definition.computerStation);
-    else if (definition.roomId) onSelect(definition.roomId);
+    if (definition.ceo) {
+      onSelect("ceo");
+      return;
+    }
+    if (definition.computerStation !== undefined) {
+      onComputerSelect(definition.computerStation);
+      return;
+    }
+    if (definition.roomId) onSelect(definition.roomId);
   }, [definition, onComputerSelect, onSelect]);
 
   const initialYaw = definition.kind === "cockpit"

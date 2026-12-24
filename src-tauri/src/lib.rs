@@ -1,4 +1,26 @@
-use std::sync::OnceLock;
+use serde::Serialize;
+use std::sync::Arc;
+use std::sync::{
+    atomic::{AtomicBool, Ordering},
+    OnceLock,
+};
+use tauri::{Manager, State};
+
+static SHUTDOWN_IN_PROGRESS: AtomicBool = AtomicBool::new(false);
+
+// Bounded framing codec and strict envelope validation for Worker transport.
+pub(crate) mod protocol;
+pub mod worker;
+
+// Core-owned task lifecycle, SQLite persistence, and append-only event history.
+mod permissions;
+mod tasks;
+
+use tasks::{
+    domain::{OwnerDecision, Task, TaskPriority},
+    service::{TaskEvent, TaskService},
+    sqlite::SqliteTaskRepository,
+};
 
 #[cfg(windows)]
 use std::{ffi::c_void, thread, time::Duration};
@@ -16,11 +38,7 @@ const SW_RESTORE: i32 = 9;
 #[cfg(windows)]
 #[link(name = "kernel32")]
 extern "system" {
-    fn CreateMutexW(
-        attributes: *mut c_void,
-        initial_owner: i32,
-        name: *const u16,
-    ) -> *mut c_void;
+    fn CreateMutexW(attributes: *mut c_void, initial_owner: i32, name: *const u16) -> *mut c_void;
     fn GetLastError() -> u32;
 }
 
@@ -86,6 +104,143 @@ fn acquire_single_instance() -> Result<bool, String> {
     Ok(true)
 }
 
+/// Returns the actual integration boundary currently available in this desktop build.
+/// Only a successful invocation proves that the frontend can reach the Tauri Core.
+fn desktop_health_snapshot() -> [&'static str; 5] {
+    [
+        "ready",
+        worker::runtime::health_code(),
+        "partial",
+        "not_implemented",
+        "not_implemented",
+    ]
+}
+
+#[tauri::command]
+fn get_desktop_health() -> Vec<&'static str> {
+    desktop_health_snapshot().to_vec()
+}
+
+/// Restarts only the Core-owned Worker control process. This does not enable
+/// task dispatch or change runtime/permission policy.
+#[tauri::command]
+fn restart_execution_worker() -> Result<(), String> {
+    worker::runtime::restart_core_worker_supervisor()
+}
+
+static TASK_ID_COUNTER: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
+
+fn new_task_id() -> String {
+    let timestamp = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_micros();
+    let counter = TASK_ID_COUNTER.fetch_add(1, Ordering::Relaxed);
+    format!("task-{timestamp}-{counter}")
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct RuntimeSnapshot {
+    core: &'static str,
+    worker_control: &'static str,
+    task_storage: &'static str,
+    task_execution: &'static str,
+    task_execution_reason: &'static str,
+}
+
+#[tauri::command]
+fn get_runtime_snapshot() -> RuntimeSnapshot {
+    let worker = worker::runtime::health_code();
+    RuntimeSnapshot {
+        core: "ready",
+        worker_control: worker,
+        task_storage: "sqlite_ready",
+        task_execution: "disabled",
+        task_execution_reason: "Worker currently authenticates and monitors its control channel only; EXECUTE_ATTEMPT dispatch and runtime adapters are not yet implemented.",
+    }
+}
+
+#[tauri::command]
+fn list_tasks(
+    service: State<'_, Arc<TaskService<SqliteTaskRepository>>>,
+) -> Result<Vec<Task>, String> {
+    service.list_tasks().map_err(|error| error.to_string())
+}
+
+#[tauri::command]
+fn list_task_events(
+    task_id: String,
+    service: State<'_, Arc<TaskService<SqliteTaskRepository>>>,
+) -> Result<Vec<TaskEvent>, String> {
+    service
+        .list_events(&task_id)
+        .map_err(|error| error.to_string())
+}
+
+#[tauri::command]
+fn create_task(
+    description: String,
+    priority: TaskPriority,
+    requires_gui: bool,
+    service: State<'_, Arc<TaskService<SqliteTaskRepository>>>,
+) -> Result<Task, String> {
+    service
+        .create_task(new_task_id(), description, "ceo", priority, requires_gui)
+        .map_err(|error| error.to_string())
+}
+
+#[tauri::command]
+fn change_task_priority(
+    task_id: String,
+    priority: TaskPriority,
+    service: State<'_, Arc<TaskService<SqliteTaskRepository>>>,
+) -> Result<Task, String> {
+    service
+        .change_priority(&task_id, priority)
+        .map_err(|error| error.to_string())
+}
+
+#[tauri::command]
+fn cancel_queued_task(
+    task_id: String,
+    service: State<'_, Arc<TaskService<SqliteTaskRepository>>>,
+) -> Result<Task, String> {
+    service
+        .cancel_queued(&task_id)
+        .map_err(|error| error.to_string())
+}
+
+#[tauri::command]
+fn apply_task_owner_decision(
+    task_id: String,
+    decision: OwnerDecision,
+    service: State<'_, Arc<TaskService<SqliteTaskRepository>>>,
+) -> Result<Task, String> {
+    service
+        .apply_owner_decision(&task_id, decision)
+        .map_err(|error| error.to_string())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::desktop_health_snapshot;
+
+    #[test]
+    fn reports_only_the_native_core_as_ready() {
+        assert_eq!(
+            desktop_health_snapshot(),
+            [
+                "ready",
+                crate::worker::runtime::health_code(),
+                "partial",
+                "not_implemented",
+                "not_implemented",
+            ]
+        );
+    }
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     match acquire_single_instance() {
@@ -98,6 +253,42 @@ pub fn run() {
     }
 
     tauri::Builder::default()
+        .setup(|app| {
+            let data_dir = app.path().app_data_dir()?;
+            std::fs::create_dir_all(&data_dir)?;
+            let database_path = data_dir.join("avp-ai-office.sqlite3");
+            let repository =
+                SqliteTaskRepository::open(&database_path).map_err(std::io::Error::other)?;
+            app.manage(Arc::new(TaskService::new(repository)));
+            worker::runtime::start_core_worker_supervisor();
+            Ok(())
+        })
+        .on_window_event(|window, event| {
+            if let tauri::WindowEvent::CloseRequested { api, .. } = event {
+                // Keep the UI responsive while the Core asks Worker to shut
+                // down, waits for the bounded grace period, and reaps the child.
+                api.prevent_close();
+
+                if !SHUTDOWN_IN_PROGRESS.swap(true, Ordering::AcqRel) {
+                    let app = window.app_handle().clone();
+                    std::thread::spawn(move || {
+                        worker::runtime::stop_core_worker_supervisor();
+                        app.exit(0);
+                    });
+                }
+            }
+        })
+        .invoke_handler(tauri::generate_handler![
+            get_desktop_health,
+            get_runtime_snapshot,
+            list_tasks,
+            list_task_events,
+            create_task,
+            change_task_priority,
+            cancel_queued_task,
+            apply_task_owner_decision,
+            restart_execution_worker
+        ])
         .run(tauri::generate_context!())
         .expect("error while running AVP AI OFFICE");
 }

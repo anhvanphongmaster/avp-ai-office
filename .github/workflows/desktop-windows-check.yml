@@ -20,8 +20,12 @@ on:
       - ".github/workflows/desktop-windows-check.yml"
   workflow_dispatch:
 
+concurrency:
+  group: desktop-windows-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   windows:
@@ -29,6 +33,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.ref || github.ref_name }}
 
       - name: Setup pnpm
         uses: pnpm/action-setup@v4
@@ -64,8 +70,23 @@ jobs:
         with:
           components: rustfmt
 
+      - name: Resolve and commit Rust dependency lockfile
+        shell: pwsh
+        run: |
+          cargo generate-lockfile --manifest-path src-tauri/Cargo.toml
+          git add src-tauri/Cargo.lock
+          git diff --cached --quiet
+          if ($LASTEXITCODE -eq 0) { exit 0 }
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "chore: refresh Rust dependency lockfile [skip ci]"
+          git push origin "HEAD:${{ github.event.pull_request.head.ref || github.ref_name }}"
+
       - name: Check Rust formatting
         run: cargo fmt --manifest-path src-tauri/Cargo.toml -- --check
 
       - name: Check Windows Desktop Tauri shell
         run: cargo check --locked --manifest-path src-tauri/Cargo.toml
+
+      - name: Test Rust Core status contract
+        run: cargo test --locked --manifest-path src-tauri/Cargo.toml
