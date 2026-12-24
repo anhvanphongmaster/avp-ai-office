@@ -169,9 +169,22 @@ impl PipeConnection {
         &mut self,
         timeout: Duration,
     ) -> Result<MessageEnvelope, PipeError> {
+        self.read_message_timeout_with_cancel(timeout, || false)
+    }
+
+    /// Same bounded reader, but allows the Core supervisor to interrupt a
+    /// pending read during desktop shutdown.
+    pub fn read_message_timeout_with_cancel<F>(
+        &mut self,
+        timeout: Duration,
+        mut is_cancelled: F,
+    ) -> Result<MessageEnvelope, PipeError>
+    where
+        F: FnMut() -> bool,
+    {
         let started = std::time::Instant::now();
         let mut header = [0_u8; 4];
-        self.read_exact_timeout(&mut header, started, timeout)?;
+        self.read_exact_timeout(&mut header, started, timeout, &mut is_cancelled)?;
 
         let length = u32::from_le_bytes(header) as usize;
         if length == 0 {
@@ -185,20 +198,30 @@ impl PipeConnection {
         }
 
         let mut payload = vec![0_u8; length];
-        self.read_exact_timeout(&mut payload, started, timeout)?;
+        self.read_exact_timeout(&mut payload, started, timeout, &mut is_cancelled)?;
         Ok(MessageEnvelope::parse(&payload)?)
     }
 
-    fn read_exact_timeout(
+    fn read_exact_timeout<F>(
         &mut self,
         output: &mut [u8],
         started: std::time::Instant,
         timeout: Duration,
-    ) -> Result<(), PipeError> {
+        is_cancelled: &mut F,
+    ) -> Result<(), PipeError>
+    where
+        F: FnMut() -> bool,
+    {
         let raw = self.file.as_raw_handle() as windows_sys::Win32::Foundation::HANDLE;
         let mut offset = 0_usize;
 
         while offset < output.len() {
+            if is_cancelled() {
+                return Err(PipeError::Io(io::Error::new(
+                    io::ErrorKind::Interrupted,
+                    "Worker pipe read was cancelled by desktop shutdown",
+                )));
+            }
             if started.elapsed() >= timeout {
                 return Err(PipeError::Io(io::Error::new(
                     io::ErrorKind::TimedOut,
@@ -230,12 +253,6 @@ impl PipeConnection {
                 continue;
             }
 
-            if started.elapsed() >= timeout {
-                return Err(PipeError::Io(io::Error::new(
-                    io::ErrorKind::TimedOut,
-                    "timed out while reading a Worker protocol frame",
-                )));
-            }
             std::thread::sleep(Duration::from_millis(10));
         }
 
@@ -258,10 +275,24 @@ impl PipeServer {
     /// Synchronous accept. The caller must run this on a dedicated Core
     /// worker thread, never on the Tauri UI thread.
     pub fn accept(
-        mut self,
+        self,
         expected_worker_pid: u32,
         timeout: Duration,
     ) -> Result<PipeConnection, PipeError> {
+        self.accept_with_cancel(expected_worker_pid, timeout, || false)
+    }
+
+    /// Accepts the expected Worker while allowing shutdown to abort the
+    /// connection wait without consuming the full startup timeout.
+    pub fn accept_with_cancel<F>(
+        mut self,
+        expected_worker_pid: u32,
+        timeout: Duration,
+        mut is_cancelled: F,
+    ) -> Result<PipeConnection, PipeError>
+    where
+        F: FnMut() -> bool,
+    {
         if expected_worker_pid == 0 {
             return Err(PipeError::InvalidToken);
         }
@@ -271,6 +302,13 @@ impl PipeServer {
 
         let deadline = std::time::Instant::now() + timeout;
         loop {
+            if is_cancelled() {
+                return Err(PipeError::Io(io::Error::new(
+                    io::ErrorKind::Interrupted,
+                    "Worker pipe accept was cancelled by desktop shutdown",
+                )));
+            }
+
             let connected = unsafe { ConnectNamedPipe(raw, null_mut()) };
             if connected != 0 {
                 break;
