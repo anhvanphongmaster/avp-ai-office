@@ -40,7 +40,7 @@ function Robot({ position, color, label, ceo = false, selected = false, onClick,
       {/* Refined service-robot shell: layered chest armor, identity light and precision joints. */}
       <mesh position={[0,.245,.255]}>
         <RoundedBox args={[.29,.23,.035]} radius={.055} smoothness={5}/>
-        <meshStandardMaterial color="#000000" metalness={.82} roughness={.12}/>
+        <meshBasicMaterial color="#000000" toneMapped={false}/>
       </mesh>
       <mesh position={[0,.25,.278]}>
         <boxGeometry args={[.17,.018,.008]}/>
@@ -48,15 +48,15 @@ function Robot({ position, color, label, ceo = false, selected = false, onClick,
       </mesh>
       <mesh position={[0,.055,.245]}>
         <RoundedBox args={[.24,.055,.035]} radius={.018} smoothness={3}/>
-        <meshStandardMaterial color="#05070A" metalness={.78} roughness={.24}/>
+        <meshBasicMaterial color="#050505" toneMapped={false}/>
       </mesh>
       <mesh position={[0,.405,0]}>
         <torusGeometry args={[.105,.025,10,28]}/>
-        <meshStandardMaterial color="#05070A" metalness={.82} roughness={.22}/>
+        <meshBasicMaterial color="#050505" toneMapped={false}/>
       </mesh>
       <mesh position={[0,.49,.275]}>
         <RoundedBox args={[.39,.19,.045]} radius={.075} smoothness={6}/>
-        <meshPhysicalMaterial color="#020407" metalness={.86} roughness={.1} clearcoat={1}/>
+        <meshBasicMaterial color="#000000" toneMapped={false}/>
       </mesh>
       <mesh position={[0,.49,.302]}>
         <boxGeometry args={[.25,.012,.008]}/>
@@ -104,7 +104,7 @@ function Robot({ position, color, label, ceo = false, selected = false, onClick,
         {/* Single front-facing black optical visor. Never mirror it onto the back of the head. */}
         <mesh position={[0, -0.025, 0.326]}>
           <RoundedBox args={[0.43, 0.205, 0.055]} radius={0.082} smoothness={6} />
-          <meshPhysicalMaterial color="#000000" metalness={0.72} roughness={0.16} clearcoat={1} clearcoatRoughness={0.08} />
+          <meshBasicMaterial color="#000000" toneMapped={false} />
         </mesh>
         <mesh position={[-0.082, -0.02, 0.359]}>
           <sphereGeometry args={[0.032, 20, 16]} />
