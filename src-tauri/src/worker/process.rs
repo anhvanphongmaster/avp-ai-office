@@ -311,9 +311,19 @@ mod tests {
     }
 
     #[test]
-    fn validates_nonce_shape_without_treating_it_as_a_shared_secret() {
-        assert!(is_hex_nonce(&"ab".repeat(32)));
-        assert!(!is_hex_nonce(&"zz".repeat(32)));
-        assert!(!is_hex_nonce("short"));
+    fn rejects_missing_or_extra_worker_launch_arguments() {
+        assert!(WorkerLaunchArgs::parse(&[]).is_err());
+
+        let args = [
+            OsString::from("--pipe"),
+            OsString::from(r"\\.\pipe\AVP_AI_OFFICE_0123456789abcdef"),
+            OsString::from("--core-pid"),
+            OsString::from("1234"),
+            OsString::from("--session-id"),
+            OsString::from("0123456789abcdef0123456789abcdef"),
+            OsString::from("--unexpected"),
+            OsString::from("value"),
+        ];
+        assert!(WorkerLaunchArgs::parse(&args).is_err());
     }
 }
