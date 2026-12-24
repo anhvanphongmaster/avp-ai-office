@@ -82,6 +82,8 @@ pub struct ExecutionAttempt {
     pub id: String,
     pub runtime: RuntimeKind,
     pub status: AttemptStatus,
+    #[serde(default)]
+    pub error_message: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -261,6 +263,7 @@ impl Task {
             id: attempt_id,
             runtime,
             status: AttemptStatus::Running,
+            error_message: None,
         });
         self.status = TaskStatus::Running;
         Ok(())
