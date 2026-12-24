@@ -168,13 +168,13 @@ mod windows_runtime {
             create_instance().map_err(|error| format!("create pipe: {error}"))?;
         let pipe_name = server.pipe_name().to_owned();
         let core_pid = current_process_id();
-        let executable =
-            std::env::current_exe().map_err(|error| format!("resolve desktop executable: {error}"))?;
+        let executable = std::env::current_exe()
+            .map_err(|error| format!("resolve desktop executable: {error}"))?;
 
         // The pipe name is random and per-launch. The PID argument is only an
         // expected value; the Worker independently verifies the actual server PID.
         let child = Command::new(executable)
-            .arg("--avp-worker")
+            .arg("--avp-execution-worker")
             .arg("--pipe")
             .arg(pipe_name)
             .arg("--core-pid")
@@ -229,12 +229,7 @@ mod windows_runtime {
         }
 
         supervisor
-            .handshake_accepted(
-                generation,
-                worker_pid,
-                session_id.clone(),
-                Instant::now(),
-            )
+            .handshake_accepted(generation, worker_pid, session_id.clone(), Instant::now())
             .map_err(|error| error.to_string())?;
 
         let mut core_sequence = 3_u64;
@@ -244,13 +239,8 @@ mod windows_runtime {
                 supervisor
                     .begin_shutdown()
                     .map_err(|error| error.to_string())?;
-                pipe.write_message(&envelope(
-                    &session_id,
-                    core_sequence,
-                    "SHUTDOWN",
-                    json!({}),
-                ))
-                .map_err(|error| format!("send Worker shutdown: {error}"))?;
+                pipe.write_message(&envelope(&session_id, core_sequence, "SHUTDOWN", json!({})))
+                    .map_err(|error| format!("send Worker shutdown: {error}"))?;
 
                 match child.wait_until_exit(SHUTDOWN_GRACE) {
                     Ok(Some(status)) if status.success() => {}
@@ -330,12 +320,7 @@ mod windows_runtime {
         }
     }
 
-    fn envelope(
-        session_id: &str,
-        sequence: u64,
-        kind: &str,
-        payload: Value,
-    ) -> MessageEnvelope {
+    fn envelope(session_id: &str, sequence: u64, kind: &str, payload: Value) -> MessageEnvelope {
         MessageEnvelope {
             protocol_version: PROTOCOL_VERSION,
             message_id: format!("{}-{sequence}", kind.to_ascii_lowercase()),
