@@ -93,7 +93,7 @@ mod tests {
 
     #[test]
     fn round_trips_one_frame() {
-        let payload = br#"{\"protocol_version\":1,\"kind\":\"PING\"}"#;
+        let payload = br#"{"protocol_version":1,"kind":"PING"}"#;
         let mut bytes = Vec::new();
         write_frame(&mut bytes, payload).unwrap();
 
@@ -136,6 +136,50 @@ mod tests {
         match error {
             FrameError::Io(source) => assert_eq!(source.kind(), ErrorKind::UnexpectedEof),
             other => panic!("expected an I/O truncation error, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn accepts_the_maximum_payload_size() {
+        let payload = vec![0x5a; MAX_FRAME_SIZE];
+        let mut bytes = Vec::new();
+        write_frame(&mut bytes, &payload).unwrap();
+
+        let decoded = read_frame(&mut Cursor::new(bytes)).unwrap();
+        assert_eq!(decoded, payload);
+    }
+
+    #[test]
+    fn rejects_payload_larger_than_the_maximum_on_write() {
+        let payload = vec![0x5a; MAX_FRAME_SIZE + 1];
+        let error = write_frame(&mut Vec::new(), &payload).unwrap_err();
+
+        assert!(matches!(
+            error,
+            FrameError::PayloadTooLarge {
+                length,
+                maximum
+            } if length == MAX_FRAME_SIZE + 1 && maximum == MAX_FRAME_SIZE
+        ));
+    }
+
+    #[test]
+    fn reads_consecutive_frames_without_crossing_boundaries() {
+        let mut bytes = Vec::new();
+        write_frame(&mut bytes, b"first").unwrap();
+        write_frame(&mut bytes, b"second").unwrap();
+
+        let mut reader = Cursor::new(bytes);
+        assert_eq!(read_frame(&mut reader).unwrap(), b"first");
+        assert_eq!(read_frame(&mut reader).unwrap(), b"second");
+    }
+
+    #[test]
+    fn rejects_truncated_header() {
+        let error = read_frame(&mut Cursor::new([0_u8, 1_u8])).unwrap_err();
+        match error {
+            FrameError::Io(source) => assert_eq!(source.kind(), ErrorKind::UnexpectedEof),
+            other => panic!("expected a header truncation error, got {other:?}"),
         }
     }
 }
