@@ -675,6 +675,7 @@ impl<R: TaskRepository> TaskService<R> {
             } else {
                 task.start_attempt(attempt_id.clone(), runtime, active_gui_leases)?;
             }
+            task.blocked_reason = None;
 
             let task = persist_updated_task(transaction, task)?;
             append_event(
@@ -948,6 +949,8 @@ fn validate_planned_work_item(item: &PlannedWorkItem) -> Result<(), TaskServiceE
         || item.reason.chars().count() > 1_000
         || item.agent_id == "ceo"
         || item.agent_id == "executive"
+        || (item.required_capability == RequiredCapability::CodeWorkspace
+            && item.agent_id != "technology")
     {
         return Err(TaskServiceError::InvalidAgentPlan(
             "một bước có tiêu đề, mô tả, lý do hoặc Agent không hợp lệ".to_owned(),
