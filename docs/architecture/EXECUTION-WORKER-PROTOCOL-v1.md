@@ -1,6 +1,6 @@
 # Execution Worker — Process & Named Pipe Protocol v1
 
-- Status: Partial implementation — bounded frame codec and JSON envelope validation are implemented with unit tests; Windows transport and authentication are not implemented
+- Status: Partial implementation — bounded framing, JSON envelope validation, handshake state machine, and Worker lifecycle state machine are implemented with unit tests; no Windows Named Pipe transport, process launcher, pipe ACL, or runtime authentication integration exists
 - Scope: Core-owned Worker process on Windows PC2
 - Related decisions: ADR-001, ADR-005, ADR-006, ADR-007
 - Non-goal: task execution, runtime adapters, database access, or UI changes
@@ -21,8 +21,10 @@
 - Core launches the child and records its OS process ID.
 - After connection, Core obtains the connecting client PID with GetNamedPipeClientProcessId and requires an exact match with the spawned Worker PID.
 - Worker obtains the server PID with GetNamedPipeServerProcessId and verifies it matches the parent Core PID supplied through a protected launch context; the value is not accepted as sole authentication.
-- Both sides exchange protocol version, per-launch nonce, and role identity before the channel becomes Ready. A failed or timed-out handshake closes the pipe and terminates that Worker attempt.
-- Pipe ACL plus OS process-ID checks establish the local process boundary; the nonce prevents stale-session replay. The protocol must not treat a secret passed only in command-line arguments as authentication.
+- Both sides exchange protocol version, per-launch session ID and nonce before the channel becomes Ready. A failed or timed-out handshake closes the pipe and terminates that Worker attempt.
+- Core must query GetNamedPipeClientProcessId before accepting each Worker handshake message and require an exact match with the spawned child PID. Worker must query GetNamedPipeServerProcessId and verify the actual Core PID.
+- Pipe ACL plus OS-observed process-ID checks establish the local process identity boundary. The nonce echo binds the exchange to the fresh session and helps reject stale exchanges; it is not cryptographic proof of secret possession.
+- If a cryptographic proof is required in a later revision, it must use a reviewed primitive and a secret established through a protected OS mechanism or inherited private handle. A nonce sent in clear on the same pipe is not a secret. Never treat a secret passed only in command-line arguments as authentication.
 
 ## 3. Framing and message envelope
 
@@ -36,13 +38,15 @@
 ## 4. Initial handshake
 
 1. Core creates the pipe endpoint and launches exactly one Worker child.
-2. Worker connects and sends WORKER_HELLO with supported protocol versions and its process metadata.
-3. Core verifies the OS client PID against the child PID, validates the protocol, and sends CORE_CHALLENGE with a fresh session nonce.
-4. Worker returns WORKER_PROOF bound to the nonce and session metadata.
-5. Core validates the proof and sends SESSION_ACCEPTED.
-6. Worker sends WORKER_READY; only then does Core mark the Worker Ready.
+2. Worker connects and sends WORKER_HELLO with its process metadata and the bootstrap session marker.
+3. Core obtains the connected client PID from Windows, requires an exact match with the spawned Worker PID, validates the envelope and sends CORE_CHALLENGE with a fresh per-launch session ID and nonce.
+4. Worker returns WORKER_PROOF with the same OS-observed PID, session ID and nonce echo.
+5. Core re-queries the OS client PID, validates the PID and challenge echo, then sends SESSION_ACCEPTED.
+6. Worker sends WORKER_READY. Core re-queries the OS client PID again and validates the final acknowledgement before the Worker can be marked Ready.
 
-The proof construction must use a reviewed cryptographic primitive and a secret established through a protected OS mechanism or inherited private handle. Do not invent a custom hash/MAC scheme. Until this is implemented, the Worker must not receive executable tasks.
+**Security distinction:** the current handshake state machine checks the OS-observed PID supplied by its caller and validates a fresh challenge echo. The nonce is sent to the Worker over the pipe, so echoing it is not proof of possession of a cryptographic secret. The actual local process identity check must be the Windows PID returned by the Named Pipe API together with the explicit pipe ACL. The state machine is not a substitute for the missing OS transport.
+
+Until the pipe ACL, child-process identity checks, bounded transport, timeout handling and Windows integration tests are implemented, the Worker must not receive executable tasks.
 
 ## 5. Runtime messages
 
@@ -78,11 +82,12 @@ Every execution request includes an immutable attempt ID, selected runtime, Agen
 
 1. **Framing codec — implemented, not yet connected to a pipe.** `src-tauri/src/protocol/framing.rs` reads/writes a 4-byte little-endian length followed by the payload, rejects empty payloads, and caps allocation at 1 MiB. Unit tests cover round-trip, boundaries, truncation, and consecutive frames.
 2. **Message envelope validation — implemented, not yet connected to a transport.** `src-tauri/src/protocol/message.rs` validates protocol version 1, exact envelope fields, identifier shape, allowlisted message kinds, object payloads, and strict per-direction sequence order. Unit tests cover valid/invalid messages and replay/gap rejection.
-3. Implement pipe ACL, instance-scoped endpoint, child launch, and OS PID verification.
-4. Implement the authenticated versioned handshake using a reviewed cryptographic primitive and a protected secret establishment method.
-5. Connect the framing and envelope layers to the duplex Named Pipe transport.
-6. Implement Worker Supervisor state machine, heartbeat, graceful shutdown, and bounded crash recovery.
-7. Add Windows integration and fault-injection tests for all acceptance cases.
-8. Only then connect Tool Gateway and runtime execution.
+3. **Handshake state machine — implemented, not connected to a pipe.** `src-tauri/src/protocol/handshake.rs` validates handshake phases, session ID, PID, challenge echo and exact payload fields. The caller must supply an OS-observed client PID from GetNamedPipeClientProcessId; no transport currently provides it.
+4. **Worker lifecycle state machine — implemented, not connected to an OS child process.** `src-tauri/src/worker/supervisor.rs` models generations, startup, readiness, heartbeat timeout, bounded restarts, shutdown and the dispatch gate.
+5. Implement the Windows Named Pipe server/client, restricted ACL, unpredictable endpoint, system-random session/nonce generation, Core-owned Worker launch and OS PID verification in both directions.
+6. Connect framing, envelope validation, handshake and lifecycle supervisor to the duplex Named Pipe transport; implement heartbeat, process monitoring, graceful shutdown and bounded recovery.
+7. **Task domain and permission policy — implemented as pure Core contracts, not yet connected to storage or Tool Gateway.** Task transitions enforce five active tasks, one GUI lease, explicit runtime selection, Owner review and revision attempt history. The policy engine returns role-based allow / Owner-approval / deny decisions but does not yet enforce execution.
+8. Add Windows integration and fault-injection tests for ACL, wrong PID, challenge replay, malformed frames, disconnect, crash, heartbeat timeout and shutdown.
+9. Only then connect Tool Gateway, runtime execution and Task Router.
 
-**Current security boundary:** No Windows Named Pipe is created. No Worker executable or supervisor is present. The protocol codec does not authenticate a peer and does not authorize a task. No task may be dispatched until all Windows acceptance tests pass. No Worker execution capability is claimed operational.
+**Current security boundary:** No Windows Named Pipe is created and no Worker executable is launched. The handshake state machine is not an authentication mechanism by itself; OS ACL and OS-observed PID checks are not yet wired. No task may be dispatched. No Worker execution capability or runtime permission enforcement is claimed operational.
