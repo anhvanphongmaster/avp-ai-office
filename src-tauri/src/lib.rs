@@ -1,5 +1,8 @@
 use std::sync::OnceLock;
 
+// Bounded framing codec used by the upcoming authenticated Worker transport.
+mod protocol;
+
 #[cfg(windows)]
 use std::{ffi::c_void, thread, time::Duration};
 
