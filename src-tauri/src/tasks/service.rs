@@ -1,6 +1,6 @@
 use super::domain::{
-    compare_queue_order, validate_admission, OwnerDecision, RuntimeKind, Task, TaskDomainError,
-    TaskPriority, TaskStatus,
+    compare_queue_order, validate_admission, OwnerDecision, RuntimeKind, RuntimePreference,
+    Task, TaskDomainError, TaskPriority, TaskStatus,
 };
 use serde::{Deserialize, Serialize};
 use std::fmt;
@@ -65,6 +65,7 @@ pub enum TaskServiceError {
     Repository(TaskRepositoryError),
     TaskNotFound(String),
     DuplicateAttemptId,
+    SimulationNotSelected,
     InvalidRepositorySequence,
     RevisionExhausted,
 }
@@ -77,6 +78,9 @@ impl fmt::Display for TaskServiceError {
             Self::TaskNotFound(task_id) => write!(formatter, "task {task_id} was not found"),
             Self::DuplicateAttemptId => {
                 formatter.write_str("execution attempt ID is already used by another task")
+            }
+            Self::SimulationNotSelected => {
+                formatter.write_str("simulation execution is allowed only for tasks explicitly created in Simulation/Test mode")
             }
             Self::InvalidRepositorySequence => {
                 formatter.write_str("task repository returned an invalid event sequence")
@@ -141,35 +145,32 @@ impl<R: TaskRepository> TaskService<R> {
         priority: TaskPriority,
         requires_gui: bool,
     ) -> Result<Task, TaskServiceError> {
+        self.create_task_with_runtime(
+            task_id, description, agent_id, priority, requires_gui, RuntimePreference::Auto,
+        )
+    }
+
+    pub fn create_task_with_runtime(
+        &self,
+        task_id: impl Into<String>,
+        description: impl Into<String>,
+        agent_id: impl Into<String>,
+        priority: TaskPriority,
+        requires_gui: bool,
+        runtime_preference: RuntimePreference,
+    ) -> Result<Task, TaskServiceError> {
         let task_id = task_id.into();
         let description = description.into();
         let agent_id = agent_id.into();
 
         self.repository.transaction(|transaction| {
-            let existing = transaction
-                .list_tasks()
-                .map_err(TaskServiceError::Repository)?;
-            let active_count = existing
-                .iter()
-                .filter(|task| task.status.is_active())
-                .count();
+            let existing = transaction.list_tasks().map_err(TaskServiceError::Repository)?;
+            let active_count = existing.iter().filter(|task| task.status.is_active()).count();
             validate_admission(active_count)?;
-
-            let created_order = transaction
-                .next_created_order()
-                .map_err(TaskServiceError::Repository)?;
-            let task = Task::queue(
-                task_id,
-                description,
-                agent_id,
-                priority,
-                created_order,
-                requires_gui,
-            )?;
-
-            transaction
-                .insert_task(task.clone())
-                .map_err(TaskServiceError::Repository)?;
+            let created_order = transaction.next_created_order().map_err(TaskServiceError::Repository)?;
+            let mut task = Task::queue(task_id, description, agent_id, priority, created_order, requires_gui)?;
+            task.runtime_preference = runtime_preference;
+            transaction.insert_task(task.clone()).map_err(TaskServiceError::Repository)?;
             append_event(transaction, &task, TaskEventKind::Created)?;
             Ok(task)
         })
@@ -342,6 +343,30 @@ impl<R: TaskRepository> TaskService<R> {
         })
     }
 
+    /// Executes deterministic state transitions for tests without invoking Worker or an AI provider.
+    pub fn simulate_task(
+        &self,
+        task_id: &str,
+        attempt_id: impl Into<String>,
+    ) -> Result<Task, TaskServiceError> {
+        let snapshot = self.repository.transaction(|transaction| {
+            transaction.find_task(task_id)
+                .map_err(TaskServiceError::Repository)?
+                .ok_or_else(|| TaskServiceError::TaskNotFound(task_id.to_owned()))
+        })?;
+        if snapshot.runtime_preference != RuntimePreference::Simulation {
+            return Err(TaskServiceError::SimulationNotSelected);
+        }
+        match snapshot.status {
+            TaskStatus::Queued => { self.start_attempt(task_id, attempt_id, RuntimeKind::Simulation)?; }
+            TaskStatus::RevisionRequested => { self.start_revision_attempt(task_id, attempt_id, RuntimeKind::Simulation)?; }
+            current => return Err(TaskServiceError::Domain(TaskDomainError::InvalidTransition {
+                current, action: "run a simulation attempt",
+            })),
+        }
+        self.mark_execution_succeeded(task_id)
+    }
+
     pub fn mark_execution_succeeded(&self, task_id: &str) -> Result<Task, TaskServiceError> {
         self.finish_attempt(task_id, true, None)
     }
@@ -479,8 +504,8 @@ mod tests {
         TaskService, TaskServiceError,
     };
     use crate::tasks::domain::{
-        OwnerDecision, RuntimeKind, Task, TaskDomainError, TaskPriority, TaskStatus,
-        MAX_ACTIVE_TASKS,
+        OwnerDecision, RuntimeKind, RuntimePreference, Task, TaskDomainError, TaskPriority,
+        TaskStatus, MAX_ACTIVE_TASKS,
     };
     use std::collections::HashMap;
     use std::sync::Mutex;
@@ -615,6 +640,32 @@ mod tests {
             TaskEventKind::AgentAssigned { from_agent_id, to_agent_id }
                 if from_agent_id == "ceo" && to_agent_id == "research-data"
         ));
+    }
+
+    #[test]
+    fn simulation_runs_task_lifecycle_and_persists_attempt_events() {
+        let service = service();
+        let created = service.create_task_with_runtime(
+            "task-sim", "Validate task flow", "ceo", TaskPriority::Normal, false,
+            RuntimePreference::Simulation,
+        ).unwrap();
+        assert_eq!(created.runtime_preference, RuntimePreference::Simulation);
+        let finished = service.simulate_task("task-sim", "sim-attempt-1").unwrap();
+        assert_eq!(finished.status, TaskStatus::AwaitingReview);
+        assert_eq!(finished.attempts().len(), 1);
+        assert_eq!(finished.attempts()[0].runtime, RuntimeKind::Simulation);
+        assert_eq!(finished.attempts()[0].status, super::super::domain::AttemptStatus::Succeeded);
+        let events = service.list_events("task-sim").unwrap();
+        assert_eq!(events.len(), 3);
+        assert!(matches!(&events[1].kind, TaskEventKind::AttemptStarted { runtime: RuntimeKind::Simulation, .. }));
+        assert!(matches!(&events[2].kind, TaskEventKind::ExecutionSucceeded { .. }));
+    }
+
+    #[test]
+    fn simulation_is_rejected_for_tasks_not_created_in_test_mode() {
+        let service = service();
+        service.create_task("task-auto", "No runtime", "ceo", TaskPriority::Normal, false).unwrap();
+        assert_eq!(service.simulate_task("task-auto", "sim-attempt"), Err(TaskServiceError::SimulationNotSelected));
     }
 
     #[test]

@@ -17,7 +17,7 @@ mod permissions;
 mod tasks;
 
 use tasks::{
-    domain::{OwnerDecision, Task, TaskPriority},
+    domain::{OwnerDecision, RuntimePreference, Task, TaskPriority},
     service::{TaskEvent, TaskService},
     sqlite::SqliteTaskRepository,
 };
@@ -183,10 +183,33 @@ fn create_task(
     description: String,
     priority: TaskPriority,
     requires_gui: bool,
+    runtime_preference: Option<RuntimePreference>,
     service: State<'_, Arc<TaskService<SqliteTaskRepository>>>,
 ) -> Result<Task, String> {
-    service
-        .create_task(new_task_id(), description, "ceo", priority, requires_gui)
+    service.create_task_with_runtime(
+        new_task_id(), description, "ceo", priority, requires_gui,
+        runtime_preference.unwrap_or_default(),
+    ).map_err(|error| error.to_string())
+}
+
+static SIMULATION_ATTEMPT_COUNTER: std::sync::atomic::AtomicU64 =
+    std::sync::atomic::AtomicU64::new(1);
+
+fn new_simulation_attempt_id() -> String {
+    let timestamp = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_micros();
+    let counter = SIMULATION_ATTEMPT_COUNTER.fetch_add(1, Ordering::Relaxed);
+    format!("sim-{timestamp}-{counter}")
+}
+
+#[tauri::command]
+fn simulate_task_execution(
+    task_id: String,
+    service: State<'_, Arc<TaskService<SqliteTaskRepository>>>,
+) -> Result<Task, String> {
+    service.simulate_task(&task_id, new_simulation_attempt_id())
         .map_err(|error| error.to_string())
 }
 
@@ -295,6 +318,7 @@ pub fn run() {
             list_tasks,
             list_task_events,
             create_task,
+            simulate_task_execution,
             assign_queued_task,
             change_task_priority,
             cancel_queued_task,

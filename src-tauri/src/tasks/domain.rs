@@ -59,6 +59,21 @@ impl TaskStatus {
 pub enum RuntimeKind {
     CodexLocal,
     OpenAiApi,
+    /// Deterministic Task Service test execution. Never invokes an AI provider.
+    Simulation,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum RuntimePreference {
+    Auto,
+    OpenAiApi,
+    CodexLocal,
+    Simulation,
+}
+
+impl Default for RuntimePreference {
+    fn default() -> Self { Self::Auto }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -92,6 +107,9 @@ pub struct Task {
     pub description: String,
     pub agent_id: String,
     pub priority: TaskPriority,
+    /// Owner-selected runtime preference. Old SQLite task payloads default to Auto.
+    #[serde(default)]
+    pub runtime_preference: RuntimePreference,
     pub created_order: u64,
     /// Monotonic optimistic-concurrency revision assigned by the repository.
     pub revision: u64,
@@ -187,6 +205,7 @@ impl Task {
             description,
             agent_id,
             priority,
+            runtime_preference: RuntimePreference::Auto,
             created_order,
             revision: 0,
             requires_gui,
