@@ -15,14 +15,14 @@ AVP AI OFFICE là dự án xây dựng môi trường làm việc AI trên Web v
 
 - Giao diện văn phòng 3D, buồng lái, các phòng chức năng và workstation.
 - Giao diện Boss, danh sách khu vực/Agent và các màn hình quản trị, báo cáo, tri thức.
-- Task management và các adapter runtime được phát triển, kiểm chứng độc lập với phần trình diễn 3D.
-- Các kết nối dịch vụ ngoài chỉ được xem là hoạt động khi có runtime, quyền truy cập và kết quả thực tế được xác minh.
+- Giao diện lưu yêu cầu nháp, chưa thực thi hoặc gửi yêu cầu tới Agent/runtime.
+- Các kết nối dịch vụ ngoài hiện chưa được kích hoạt trong giao diện.
 
 ## Trạng thái giao diện
 
 Scene hiện có Boss, sáu avatar Agent, các phòng ban, workstation, buồng lái và khu vực chung. Avatar đang ở trạng thái hiển thị tĩnh. Sự hiện diện của avatar, nhãn hoặc phòng ban không chứng minh có tác vụ đang chạy hay runtime đã kết nối.
 
-Các cơ chế điều phối, di chuyển, Random/Idle, vệ sinh và bàn giao tự động trước đây không còn được xác định là quy chuẩn vận hành trong tài liệu dự án. Mã nguồn còn tồn dư của các cơ chế này cần được phân loại riêng trước khi quyết định gỡ khỏi runtime; không coi trạng thái bị tạm dừng là đã xoá.
+Các cơ chế điều phối, lập lịch, phân công, di chuyển Agent, Random/Idle, vệ sinh, bàn giao và thực thi mô phỏng đã được gỡ khỏi scene/runtime giao diện. Agent chỉ còn avatar tĩnh và hồ sơ hiển thị. Khu vực đào tạo là khung giao diện chưa kết nối; không có bộ quy tắc vận hành Agent nào được áp dụng.
 
 ## Chất lượng và phát triển
 
