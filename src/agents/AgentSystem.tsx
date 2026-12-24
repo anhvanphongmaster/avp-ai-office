@@ -145,8 +145,8 @@ function AgentActor({
           returningHome.current = false;
           if (breakAtLounge.current) {
             breakAtLounge.current = false;
-            changeMode("BREAK");
-            timer.current = 2.5 + random.current() * 2.5;
+            changeMode("IDLE");
+            timer.current = 2 + random.current() * 2.5;
           } else if (random.current() < 0.55) {
             breakAtLounge.current = true;
             startRoute("lounge", [13.25, 0.48, -0.5], false);
