@@ -172,7 +172,7 @@ pub fn plan_owner_request(description: &str) -> Result<AgentPlan, String> {
         "Split work only when distinct specialist contributions are genuinely useful. Keep a simple request as one work item.",
         "Order items in a sensible execution sequence. Each description must be independently actionable and state expected deliverables.",
         "Set required_capability to text_only only when the Agent can complete the item using reasoning and text generation without accessing local files, a repository, another application, or the Windows desktop.",
-        "Use local_files when reading or writing local files is necessary; code_workspace when inspecting or editing a local code repository; windows_gui when operating a Windows application or its visible interface is required.",
+        "Use local_files when reading or writing local files is necessary; code_workspace when inspecting or editing a local code repository; windows_gui when operating a Windows application or its visible interface is required. Code workspace tasks must be assigned to agent_id technology.",
         "Never claim that a capability exists just because it is requested. The Core will keep unsupported capability tasks queued until the corresponding adapter is available.",
         "Do not call tools, do not claim to have executed work, and do not create tasks yourself. Return only the JSON object required by the schema."
     ].join(" ");
@@ -265,8 +265,14 @@ pub fn plan_owner_request(description: &str) -> Result<AgentPlan, String> {
         match item.required_capability {
             RequiredCapability::TextOnly
             | RequiredCapability::LocalFiles
-            | RequiredCapability::CodeWorkspace
             | RequiredCapability::WindowsGui => {}
+            RequiredCapability::CodeWorkspace if item.agent_id == "technology" => {}
+            RequiredCapability::CodeWorkspace => {
+                return Err(format!(
+                    "CEO AI Planner phải giao Code Workspace cho Web & Technology (task {}).",
+                    index + 1
+                ));
+            }
         }
     }
 
