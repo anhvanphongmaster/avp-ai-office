@@ -1,5 +1,5 @@
 use super::domain::{
-    compare_queue_order, validate_admission, AttemptStatus, OwnerDecision, RuntimeKind, Task,
+    compare_queue_order, validate_admission, OwnerDecision, RuntimeKind, Task,
     TaskDomainError, TaskPriority, TaskStatus,
 };
 use std::fmt;
@@ -381,7 +381,7 @@ fn append_event(
 #[cfg(test)]
 mod tests {
     use super::{
-        TaskEvent, TaskEventKind, TaskRepository, TaskRepositoryError, TaskRepositoryTransaction,
+        TaskEvent, TaskRepository, TaskRepositoryError, TaskRepositoryTransaction,
         TaskService, TaskServiceError,
     };
     use crate::tasks::domain::{
@@ -741,7 +741,7 @@ mod tests {
             .create_task("task-1", "One", "content", TaskPriority::Normal, false)
             .unwrap();
 
-        let result = service.repository.transaction(|transaction| {
+        let result: Result<(), TaskServiceError> = service.repository.transaction(|transaction| {
             let mut task = transaction
                 .find_task("task-1")
                 .map_err(TaskServiceError::Repository)?
