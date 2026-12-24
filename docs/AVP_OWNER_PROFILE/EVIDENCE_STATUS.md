@@ -1,23 +1,31 @@
 # Evidence Status
 
-This inventory is a routing aid, not new biography. Details remain in the source-derived numbered files.
+This file describes the evidence state of the owner knowledge base. It does not define Agent roles, permissions, prompts or runtime behavior.
 
 ## Confirmed in owner-supplied knowledge base
 
-- Owner identifies as Doãn Anh Tuấn and uses Anh Văn Phòng / AVP.
-- Roles and expertise described in `01_OWNER_PROFILE.md`.
-- Working preferences and process are owner-stated in `02_WORKING_STYLE.md`.
-- AI Office roles and two locked rooms are owner-stated in `09_AI_OFFICE_ROLES.md`.
-- Decision boundaries are owner-stated in `08_DECISION_RIGHTS.md`.
+- Owner identity and AVP / Anh Văn Phòng brand are recorded in `01_OWNER_PROFILE.md`.
+- Working preferences are recorded as historical owner context in `02_WORKING_STYLE.md`.
+- Technical, content, IPQC and learning experience are described in their respective topic files.
+- Decision boundaries and approval preferences are recorded in `08_DECISION_RIGHTS.md`.
+
+## AVP AI OFFICE Agent status
+
+- The current product state is UI-only.
+- No operational Agent roster, role assignment, prompt, tool access, memory policy, workflow or runtime is approved or enabled by this knowledge base.
+- Any older references to department assignments, locked rooms or automatic Agent reading/routing are retired and must not be treated as current configuration.
 
 ## Observed
 
-- None added by this split. Record observations separately and do not treat them as confirmed without owner validation.
+- No observations are promoted to owner-confirmed facts in this inventory.
 
-## Unconfirmed / to validate before building skills
+## Unconfirmed / to validate before future Agent training
 
-- Exact tools, accounts, APIs, and approval steps used for media production, publishing, and customer messaging.
-- Which repeated workflows should be automated first and their acceptance criteria.
-- Any details explicitly marked uncertain in the source document.
+- Which owner-profile facts should be made available to which future Agent.
+- Which tools, accounts, APIs and data sources each future Agent may use.
+- Which tasks each future Agent may perform autonomously.
+- Which actions require explicit Owner approval.
+- What memory, logging and retention behavior should apply.
+- Acceptance criteria for each Agent and its tools.
 
-Review the original topic files before treating an item as unknown; this list only flags information needed to implement actual agent skills and integrations.
+These questions require a separate, explicit design and training stage. No role or permission is inferred from this inventory.
