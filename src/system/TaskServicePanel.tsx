@@ -93,9 +93,22 @@ export default function TaskServicePanel() {
 
   useEffect(() => {
     if (!desktop) return;
-    void invoke<CodexStatus>("get_codex_connection_status")
-      .then(setCodexStatus)
-      .catch(() => setCodexStatus(null));
+    let active = true;
+    const refreshCodexStatus = () => {
+      void invoke<CodexStatus>("get_codex_connection_status")
+        .then((status) => {
+          if (active) setCodexStatus(status);
+        })
+        .catch(() => {
+          if (active) setCodexStatus(null);
+        });
+    };
+    refreshCodexStatus();
+    const timer = window.setInterval(refreshCodexStatus, 15_000);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+    };
   }, [desktop]);
 
   const run = async (operation: () => Promise<unknown>, success: string, taskId = selected): Promise<boolean> => {
