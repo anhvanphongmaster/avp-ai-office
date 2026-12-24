@@ -150,12 +150,12 @@ pub fn plan_owner_request(description: &str) -> Result<AgentPlan, String> {
                             "enum": ["research-data", "research", "content", "media", "customer", "technology", "social"]
                         },
                         "reason": { "type": "string" },
-                        "required_capability": {
+                        "requiredCapability": {
                             "type": "string",
                             "enum": ["text_only", "local_files", "code_workspace", "windows_gui"]
                         }
                     },
-                    "required": ["title", "description", "agent_id", "reason", "required_capability"],
+                    "required": ["title", "description", "agent_id", "reason", "requiredCapability"],
                     "additionalProperties": false
                 }
             }
