@@ -1014,7 +1014,9 @@ fn validate_agent_plan(plan: &AgentPlan) -> Result<(), TaskServiceError> {
 }
 
 fn validate_planned_work_item(item: &PlannedWorkItem) -> Result<(), TaskServiceError> {
-    if item.required_capability == RequiredCapability::CodeWorkspace && item.agent_id != "technology" {
+    if item.required_capability == RequiredCapability::CodeWorkspace
+        && item.agent_id != "technology"
+    {
         return Err(TaskServiceError::InvalidAgentPlan(
             "Code Workspace chỉ được phân công cho Agent Web & Technology.".to_owned(),
         ));
