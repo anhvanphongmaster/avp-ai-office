@@ -315,6 +315,26 @@ impl Task {
 
     /// Failures are terminal here. A later retry requires a separate,
     /// explicitly authorized service operation after side-effect reconciliation.
+    /// Returns a failed task to the queue only after an explicit Owner retry.
+    /// The previous attempts and output remain available for audit and revision context.
+    pub fn retry_failed(&mut self) -> Result<(), TaskDomainError> {
+        if self.status != TaskStatus::Failed {
+            return Err(TaskDomainError::InvalidTransition {
+                current: self.status,
+                action: "retry a failed task",
+            });
+        }
+        if self
+            .attempts
+            .last()
+            .is_none_or(|attempt| attempt.status != AttemptStatus::Failed)
+        {
+            return Err(TaskDomainError::MissingExecutionAttempt);
+        }
+        self.status = TaskStatus::Queued;
+        Ok(())
+    }
+
     pub fn mark_execution_failed(&mut self) -> Result<(), TaskDomainError> {
         self.ensure_running("fail execution")?;
         let attempt = self
