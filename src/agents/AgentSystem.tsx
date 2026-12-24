@@ -1,9 +1,9 @@
-import { useRef, useState } from "react";
+import { useRef } from "react";
 import { Html, RoundedBox } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { AGENT_DEFINITIONS, departments, type AgentDefinition, type AreaId } from "./agentCatalog";
-import { buildAgentRoute, getAgentModeLabel, type AgentLocation, type AgentMode, type Point3 } from "./agentSimulation";
+
 
 type AgentSystemProps = {
   selected: AreaId;
@@ -11,14 +11,6 @@ type AgentSystemProps = {
   onComputerSelect: (station: number) => void;
   compact: boolean;
 };
-
-function seededRandom(seed: number) {
-  let value = (seed >>> 0) || 1;
-  return () => {
-    value = (value * 1664525 + 1013904223) >>> 0;
-    return value / 4294967296;
-  };
-}
 
 function AgentActor({
   definition,
@@ -37,142 +29,22 @@ function AgentActor({
   const head = useRef<THREE.Group>(null);
   const leftArm = useRef<THREE.Group>(null);
   const rightArm = useRef<THREE.Group>(null);
-  const leftLeg = useRef<THREE.Group>(null);
-  const rightLeg = useRef<THREE.Group>(null);
-  const random = useRef(seededRandom(7919 + index * 104729));
-  const currentRoom = useRef<AgentLocation>(definition.roomId ?? "research");
-  const destinationRoom = useRef<AgentLocation>(definition.roomId ?? "research");
-  const route = useRef<THREE.Vector3[]>([]);
-  const routeIndex = useRef(0);
-  const returningHome = useRef(false);
-  const breakAtLounge = useRef(false);
-  const timer = useRef(definition.kind === "department" ? 1.5 + index * 0.55 : 0);
-  const [mode, setMode] = useState<AgentMode>(definition.kind === "cockpit" ? "STATIONED" : "IDLE");
-  const modeRef = useRef<AgentMode>(definition.kind === "cockpit" ? "STATIONED" : "IDLE");
-
-  const changeMode = (next: AgentMode) => {
-    if (modeRef.current === next) return;
-    modeRef.current = next;
-    setMode(next);
-  };
-
-  const startRoute = (roomId: AgentLocation, destination: Point3, isReturn: boolean) => {
-    if (!root.current) return;
-    destinationRoom.current = roomId;
-    returningHome.current = isReturn;
-    route.current = buildAgentRoute(currentRoom.current, roomId, destination).map(
-      (point) => new THREE.Vector3(point[0], point[1], point[2]),
-    );
-    routeIndex.current = 0;
-    changeMode("MOVING");
-  };
-
-  const startWorkTrip = () => {
-    if (!definition.roomId) return;
-    const candidates = departments.filter((room) => room.id !== definition.roomId);
-    const targetRoom = candidates[Math.floor(random.current() * candidates.length)];
-    if (!targetRoom) return;
-    const lateral = (random.current() - 0.5) * 0.72;
-    const depth = targetRoom.side === "north" ? 0.72 : -0.72;
-    startRoute(targetRoom.id, [targetRoom.position[0] + lateral, 0.48, targetRoom.position[2] + depth], false);
-  };
-
-  const startReturnHome = () => {
-    if (!definition.roomId) return;
-    startRoute(definition.roomId, definition.homePosition, true);
-  };
 
   const initialYaw = definition.kind === "cockpit"
     ? -Math.PI / 2
     : (definition.roomId && departments.find((room) => room.id === definition.roomId)?.side === "north" ? Math.PI : 0);
 
-  useFrame(({ clock }, delta) => {
+  // Decorative idle motion only. Agent position and task lifecycle are not
+  // simulated here; a future runtime may publish real state separately.
+  useFrame(({ clock }) => {
     const actor = root.current;
     if (!actor) return;
     const elapsed = clock.getElapsedTime();
-    const dt = Math.min(delta, 0.05);
-
-    if (definition.kind === "cockpit") {
-      actor.position.y = definition.homePosition[1] + Math.sin(elapsed * 1.6 + index) * 0.012;
-      if (head.current) head.current.rotation.y = Math.sin(elapsed * 0.52 + index * 1.7) * 0.11;
-      if (leftArm.current) leftArm.current.rotation.z = 0.08 + Math.sin(elapsed * 1.45 + index) * 0.035;
-      if (rightArm.current) rightArm.current.rotation.z = -0.08 - Math.sin(elapsed * 1.45 + index * 1.4) * 0.035;
-      return;
-    }
-
-    const activeMode = modeRef.current;
-    if (activeMode === "IDLE") {
-      timer.current -= dt;
-      if (timer.current <= 0) startWorkTrip();
-    } else if (activeMode === "BREAK") {
-      timer.current -= dt;
-      if (timer.current <= 0) {
-        if (currentRoom.current === "lounge") startReturnHome();
-        else {
-          changeMode("IDLE");
-          timer.current = 1.8 + random.current() * 2.2;
-        }
-      }
-    } else if (activeMode === "MOVING") {
-      const waypoint = route.current[routeIndex.current];
-      if (waypoint) {
-        const offset = waypoint.clone().sub(actor.position);
-        const distance = offset.length();
-        if (distance < 0.12) {
-          routeIndex.current += 1;
-          if (routeIndex.current >= route.current.length) {
-            if (destinationRoom.current) currentRoom.current = destinationRoom.current;
-            changeMode("ARRIVING");
-            timer.current = 3;
-          }
-        } else {
-          const direction = offset.multiplyScalar(1 / Math.max(distance, 0.0001));
-          actor.position.addScaledVector(direction, Math.min(distance, 1.28 * dt));
-          const desiredYaw = Math.atan2(direction.x, direction.z);
-          const yawDelta = THREE.MathUtils.euclideanModulo(desiredYaw - actor.rotation.y + Math.PI, Math.PI * 2) - Math.PI;
-          actor.rotation.y += yawDelta * Math.min(1, dt * 5.2);
-        }
-      } else {
-        changeMode("ARRIVING");
-        timer.current = 3;
-      }
-    } else if (activeMode === "ARRIVING") {
-      timer.current -= dt;
-      if (timer.current <= 0) {
-        if (returningHome.current) {
-          returningHome.current = false;
-          if (breakAtLounge.current) {
-            breakAtLounge.current = false;
-            changeMode("IDLE");
-            timer.current = 2 + random.current() * 2.5;
-          } else if (random.current() < 0.55) {
-            breakAtLounge.current = true;
-            startRoute("lounge", [13.25, 0.48, -0.5], false);
-          } else {
-            changeMode("BREAK");
-            timer.current = 2.5 + random.current() * 2.5;
-          }
-        } else if (destinationRoom.current === "lounge") {
-          changeMode("BREAK");
-          timer.current = 6 + random.current() * 5;
-        } else {
-          changeMode("WORKING");
-          timer.current = 6 + random.current() * 5;
-        }
-      }
-    } else if (activeMode === "WORKING") {
-      timer.current -= dt;
-      if (timer.current <= 0) startReturnHome();
-    }
-
-    const walking = modeRef.current === "MOVING";
-    actor.position.y = 0.48 + (walking ? Math.abs(Math.sin(elapsed * 9 + index)) * 0.025 : Math.sin(elapsed * 1.4 + index) * 0.012);
-    const swing = walking ? Math.sin(elapsed * 8.2 + index) * 0.34 : Math.sin(elapsed * 1.25 + index) * 0.025;
-    if (leftArm.current) leftArm.current.rotation.z = 0.08 + swing;
-    if (rightArm.current) rightArm.current.rotation.z = -0.08 - swing;
-    if (leftLeg.current) leftLeg.current.rotation.x = walking ? Math.sin(elapsed * 8.2 + index) * 0.38 : 0;
-    if (rightLeg.current) rightLeg.current.rotation.x = walking ? -Math.sin(elapsed * 8.2 + index) * 0.38 : 0;
-    if (head.current) head.current.rotation.y = Math.sin(elapsed * 0.48 + index * 1.9) * 0.075;
+    const phase = index * 0.73;
+    actor.position.y = definition.homePosition[1] + Math.sin(elapsed * 1.25 + phase) * 0.009;
+    if (head.current) head.current.rotation.y = Math.sin(elapsed * 0.42 + phase) * 0.055;
+    if (leftArm.current) leftArm.current.rotation.z = 0.08 + Math.sin(elapsed * 1.1 + phase) * 0.012;
+    if (rightArm.current) rightArm.current.rotation.z = -0.08 - Math.sin(elapsed * 1.1 + phase + 0.8) * 0.012;
   });
 
   return (
@@ -250,7 +122,7 @@ function AgentActor({
         </mesh>
       </group>
       {[-1, 1].map((side) => (
-        <group key={side} ref={side < 0 ? leftLeg : rightLeg} position={[side * 0.105, -0.11, 0]}>
+        <group key={side} position={[side * 0.105, -0.11, 0]}>
           <mesh>
             <capsuleGeometry args={[0.09, 0.18, 5, 10]} />
             <meshStandardMaterial color={definition.color} roughness={0.42} metalness={0.14} />
@@ -269,7 +141,7 @@ function AgentActor({
         <Html position={[0, 1.12, 0]} center zIndexRange={[30, 0]}>
           <div className={`bot-label ${definition.ceo ? "bot-ceo" : ""}`} style={{ "--bot-color": definition.color } as React.CSSProperties}>
             <i />{definition.title}
-            <small className="agent-state-label">{getAgentModeLabel(mode)}</small>
+            <small className="agent-state-label">{definition.kind === "cockpit" ? "Trực Buồng Lái" : "Sẵn Sàng"}</small>
           </div>
         </Html>
       )}
