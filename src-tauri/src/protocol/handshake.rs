@@ -87,12 +87,16 @@ impl HandshakeServer {
     }
 
     /// Validates the first Worker message and returns the one-time challenge.
+    /// observed_client_process_id must come from GetNamedPipeClientProcessId,
+    /// not from the message payload.
     pub fn accept_hello(
         &mut self,
         message: &MessageEnvelope,
+        observed_client_process_id: u32,
     ) -> Result<MessageEnvelope, HandshakeError> {
         self.require_state(HandshakeState::AwaitingHello)?;
         validate_common(message, "WORKER_HELLO", BOOTSTRAP_SESSION_ID, 1)?;
+        self.validate_process_id(observed_client_process_id)?;
 
         require_exact_payload_fields(&message.payload, &["process_id"])?;
         let process_id = payload_u32(&message.payload, "process_id")?;
@@ -106,13 +110,16 @@ impl HandshakeServer {
         )
     }
 
-    /// Validates proof of the unpredictable nonce on the PID-checked pipe.
+    /// Validates the challenge echo on the PID-checked pipe. The caller must
+    /// query GetNamedPipeClientProcessId again immediately before this call.
     pub fn accept_proof(
         &mut self,
         message: &MessageEnvelope,
+        observed_client_process_id: u32,
     ) -> Result<MessageEnvelope, HandshakeError> {
         self.require_state(HandshakeState::AwaitingProof)?;
         validate_common(message, "WORKER_PROOF", &self.session_id, 2)?;
+        self.validate_process_id(observed_client_process_id)?;
 
         require_exact_payload_fields(&message.payload, &["nonce", "process_id"])?;
         let process_id = payload_u32(&message.payload, "process_id")?;
@@ -136,13 +143,15 @@ impl HandshakeServer {
     }
 
     /// Accepts the final readiness acknowledgement. The OS transport must
-    /// independently check the connected pipe client PID again before calling.
+    /// query GetNamedPipeClientProcessId immediately before calling.
     pub fn accept_ready(
         &mut self,
         message: &MessageEnvelope,
+        observed_client_process_id: u32,
     ) -> Result<(), HandshakeError> {
         self.require_state(HandshakeState::AwaitingReady)?;
         validate_common(message, "WORKER_READY", &self.session_id, 3)?;
+        self.validate_process_id(observed_client_process_id)?;
 
         require_exact_payload_fields(&message.payload, &["process_id", "ready"])?;
         let process_id = payload_u32(&message.payload, "process_id")?;
@@ -331,14 +340,14 @@ mod tests {
     #[test]
     fn completes_the_full_one_time_handshake() {
         let mut server = server();
-        let challenge = server.accept_hello(&hello(WORKER_PID)).unwrap();
+        let challenge = server.accept_hello(&hello(WORKER_PID), WORKER_PID).unwrap();
 
         assert_eq!(challenge.kind, "CORE_CHALLENGE");
         assert_eq!(challenge.sequence, 1);
         assert_eq!(challenge.session_id, SESSION_ID);
         assert_eq!(challenge.payload["nonce"], nonce_hex());
 
-        let accepted = server.accept_proof(&proof(WORKER_PID, &nonce_hex())).unwrap();
+        let accepted = server.accept_proof(&proof(WORKER_PID, &nonce_hex()), WORKER_PID).unwrap();
         assert_eq!(accepted.kind, "SESSION_ACCEPTED");
         assert_eq!(accepted.sequence, 2);
         assert_eq!(accepted.payload["heartbeat_interval_ms"], 5_000);
@@ -349,7 +358,7 @@ mod tests {
             "WORKER_READY",
             json!({ "process_id": WORKER_PID, "ready": true }),
         );
-        assert!(server.accept_ready(&ready).is_ok());
+        assert!(server.accept_ready(&ready, WORKER_PID).is_ok());
         assert!(server.is_accepted());
     }
 
@@ -357,7 +366,21 @@ mod tests {
     fn rejects_hello_from_a_different_process() {
         let mut server = server();
         assert_eq!(
-            server.accept_hello(&hello(WORKER_PID + 1)),
+            server.accept_hello(&hello(WORKER_PID + 1), WORKER_PID + 1),
+            Err(HandshakeError::ProcessIdMismatch {
+                expected: WORKER_PID,
+                actual: WORKER_PID + 1
+            })
+        );
+        assert!(!server.is_accepted());
+    }
+
+    #[test]
+    fn rejects_a_forged_payload_pid_when_the_os_reports_another_client() {
+        let mut server = server();
+
+        assert_eq!(
+            server.accept_hello(&hello(WORKER_PID), WORKER_PID + 1),
             Err(HandshakeError::ProcessIdMismatch {
                 expected: WORKER_PID,
                 actual: WORKER_PID + 1
@@ -376,7 +399,7 @@ mod tests {
             json!({ "process_id": WORKER_PID }),
         );
         assert_eq!(
-            server.accept_hello(&wrong_session),
+            server.accept_hello(&wrong_session, WORKER_PID),
             Err(HandshakeError::InvalidSessionId)
         );
 
@@ -387,7 +410,7 @@ mod tests {
             json!({ "process_id": WORKER_PID }),
         );
         assert_eq!(
-            server.accept_hello(&wrong_sequence),
+            server.accept_hello(&wrong_sequence, WORKER_PID),
             Err(HandshakeError::InvalidSequence)
         );
     }
@@ -409,7 +432,7 @@ mod tests {
         server.accept_hello(&hello(WORKER_PID)).unwrap();
 
         assert_eq!(
-            server.accept_proof(&proof(WORKER_PID, &"00".repeat(32))),
+            server.accept_proof(&proof(WORKER_PID, &"00".repeat(32)), WORKER_PID),
             Err(HandshakeError::NonceMismatch)
         );
         assert!(!server.is_accepted());
@@ -421,7 +444,7 @@ mod tests {
         server.accept_hello(&hello(WORKER_PID)).unwrap();
 
         assert_eq!(
-            server.accept_proof(&proof(WORKER_PID, "5a")),
+            server.accept_proof(&proof(WORKER_PID, "5a"), WORKER_PID),
             Err(HandshakeError::NonceMismatch)
         );
     }
@@ -437,7 +460,7 @@ mod tests {
         );
 
         assert_eq!(
-            server.accept_ready(&ready),
+            server.accept_ready(&ready, WORKER_PID),
             Err(HandshakeError::InvalidPhase)
         );
     }
@@ -453,7 +476,7 @@ mod tests {
         );
 
         assert_eq!(
-            server.accept_hello(&extra),
+            server.accept_hello(&extra, WORKER_PID),
             Err(HandshakeError::InvalidPayload)
         );
     }
