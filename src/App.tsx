@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { invoke, isTauri } from "@tauri-apps/api/core";
-import { listen } from "@tauri-apps/api/event";
+import { isTauri } from "@tauri-apps/api/core";
 import OfficeScene, { CLEANING_ZONE_COUNT, departments, type AreaId, type CleaningEvent, type CleaningJob, type NavigationEvent, type RoomId } from "./office/OfficeScene";
 import ReportsWorkspace from "./ReportsWorkspace";
 
@@ -158,25 +157,24 @@ export default function App() {
 
 
 
-  const [agentBrain, setAgentBrain] = useState<AgentBrain>(() => { try { return JSON.parse(window.localStorage.getItem("avp-agent-brain-v1") || "{}") as AgentBrain; } catch { return {} as AgentBrain; } });
-  const [codexThread, setCodexThread] = useState<string | null>(null);
-  const [codexBusy, setCodexBusy] = useState(false);
-  const [codexTurnActive,setCodexTurnActive]=useState(false);
+  const agentBrain = {} as AgentBrain;
+  const codexThread: string | null = null;
+  const codexBusy = false;
+  const codexTurnActive = false;
   const [codexError, setCodexError] = useState("");
   const [lastCodexEvent, setLastCodexEvent] = useState("");
   const [page, setPage] = useState<"office" | "reports" | "knowledge">("office");
   const [compact, setCompact] = useState(false);
   const [adminSection, setAdminSection] = useState<"training" | "agents" | "workflow" | "tasks" | "reports" | "knowledge" | "history" | null>(null);
-  const [taskMode, setTaskMode] = useState<TaskMode>("simulation");
+  const [taskMode, setTaskMode] = useState<TaskMode>("archived");
   const [modePickerOpen, setModePickerOpen] = useState(false);
   const [taskDraft, setTaskDraft] = useState("");
   const [taskError, setTaskError] = useState("");
   const [cancelConfirmTaskId, setCancelConfirmTaskId] = useState<string | null>(null);
-  const [codexSendingTaskId, setCodexSendingTaskId] = useState<string | null>(null);
   const [tasks, setTasks] = useState<BossTask[]>(() => {
     try { return normalizeStoredTasks(JSON.parse(window.localStorage.getItem("avp-boss-tasks-v1") || "[]")); } catch { return []; }
   });
-  const [simulationEnabled] = useState(false);
+  const simulationEnabled = false;
   const simulationStep = 0;
   const simulationStages = [
     { agent: "CEO", action: "Tiếp nhận yêu cầu và quyết định hướng xử lý", task: "CEO đang phân tích mục tiêu và chuẩn bị điều phối." },
@@ -188,8 +186,9 @@ export default function App() {
   ];
   const simulationLogs: {time:string;agent:string;action:string}[] = [];
   useEffect(() => { window.localStorage.setItem("avp-boss-tasks-v1", JSON.stringify(tasks)); }, [tasks]);
-  useEffect(() => { window.localStorage.setItem("avp-agent-brain-v1", JSON.stringify(agentBrain)); }, [agentBrain]);
   const activeTasks=tasks.filter((task)=>task.status==="queued"||task.status==="running").sort((x,y)=>Number(y.priority)-Number(x.priority)||x.createdAt.localeCompare(y.createdAt));
+  const dispatches: {from:RoomId;to:RoomId;key:number}[]=[];
+  const simulationJobs: {agent:RoomId;key:number;taskId:string}[]=[];
   const codexActiveCount=activeTasks.filter(task=>task.mode==="codex").length;
   // Agent execution and automatic cleaning are disabled while the interface is being rebuilt.
   const todayTasks=tasks.filter((task)=>(task.status==="completed"||task.status==="cancelled")&&localDayKey(task.completedAt??task.createdAt)===localDayKey(new Date().toISOString())).sort((x,y)=>(y.completedAt||"").localeCompare(x.completedAt||""));
@@ -244,56 +243,8 @@ export default function App() {
   }, [computer, computerStage]);
 
   const [bossReportPeriod, setBossReportPeriod] = useState<"day" | "week" | "month">("day");
-  useEffect(() => {
-    if (!isTauri()) return;
-    let unlisten: (() => void) | undefined;
-    void invoke<string | null>("codex_status").then((id) => setCodexThread(id));
-    void listen<Record<string, unknown>>("codex://event", (event) => {
-      const p = event.payload;
-      if (p.id === 2) {
-        if (p.error) {
-          setCodexTurnActive(false);
-          setCodexError(`Codex từ chối lượt: ${JSON.stringify(p.error)}`);
-          setTasks(current=>current.map(task=>task.mode==="codex"&&task.status==="running"?{...task,status:"failed",bossAnalysis:JSON.stringify(p.error)}:task));
-        } else setLastCodexEvent("Codex đã xác nhận nhận lượt làm việc.");
-      } else if (p.method === "item/agentMessage/delta") {
-        const params = p.params as Record<string, unknown> | undefined;
-        setLastCodexEvent(String(params?.delta ?? "Codex đang trả lời…"));
-      } else if (p.method === "item/completed") {
-        const params = p.params as Record<string, unknown> | undefined;
-        const item = params?.item as Record<string, unknown> | undefined;
-        if (item?.type === "agentMessage" && typeof item.text === "string") setLastCodexEvent(`Codex: ${item.text}`);
-      } else if (p.method === "turn/completed") {
-        const params = p.params as Record<string, unknown> | undefined;
-        const turn = params?.turn as Record<string, unknown> | undefined;
-        const items = Array.isArray(turn?.items) ? turn.items as Record<string, unknown>[] : [];
-        const answer = items.find((item) => item.type === "agentMessage" && typeof item.text === "string");
-        const turnStatus = String(turn?.status ?? "completed");
-        setLastCodexEvent(answer ? `Codex: ${answer.text}` : `Codex kết thúc lượt: ${turnStatus}`);
-        setCodexTurnActive(false);
-        setWorkstationReadyTaskId(null);
-        setBroadcastKey(Date.now());
-        const finalText=typeof answer?.text==="string"?answer.text:"";
-        setTasks((current)=>current.map((task)=>{
-          if(task.mode!=="codex" || task.status!=="running") return task;
-          if(turnStatus==="completed" || turnStatus==="complete") return {...task,status:"completed",completedAt:new Date().toISOString(),progress:6,bossAnalysis:finalText,selectedAgents:agentsMentioned(extractSection(finalText,"AGENT ĐƯỢC CHỌN")),workflowPlan:extractSection(finalText,"THỨ TỰ CÔNG VIỆC / PHỤ THUỘC")};
-          return {...task,status:"failed",bossAnalysis:finalText};
-        }));
-      }
-    }).then((stop) => { unlisten = stop; });
-    return () => unlisten?.();
-  }, []);
-  useEffect(() => {
-    if (!isTauri()) return;
-    const timer = window.setInterval(() => {
-      void invoke<string | null>("codex_poll").then((message) => {
-        if (message) setLastCodexEvent(`Codex: ${message}`);
-      }).catch(() => undefined);
-    }, 800);
-    return () => window.clearInterval(timer);
-  }, []);
-  const connectCodex = async () => { setCodexError("Kết nối runtime đang tạm ngừng trong giai đoạn đào tạo lại Agent."); };
-  const sendTestPrompt = async () => { setCodexError("Runtime Agent đang tạm ngừng trong giai đoạn đào tạo lại."); };
+  const connectCodex = async () => { setCodexError("Runtime Agent chưa được kết nối. Giao diện đang ở chế độ đào tạo."); };
+  const sendTestPrompt = async () => { setCodexError("Không gửi lệnh trong giai đoạn đào tạo lại Agent."); };
   const selectedRoom = departments.find((room) => room.id === selected);
   const title = selectedRoom?.title ?? (selected === "ceo" ? "CEO · AI Director" : "Văn phòng AVP");
   const subtitle = selectedRoom?.locked
@@ -357,7 +308,7 @@ export default function App() {
         <section className="primary-task">
           <div className="terminal-section-label"><i/> ĐANG THỰC HIỆN · NHIỆM VỤ CHÍNH</div>
           <strong>{activeTasks.find((task)=>task.status==="running")?.title || (simulationEnabled ? `${simulationStages[simulationStep].agent} · ĐANG THỰC HIỆN` : lastCodexEvent ? "CODEX / BOSS ĐANG XỬ LÝ" : "CHƯA CÓ NHIỆM VỤ CHÍNH")}</strong>
-          <p>{activeTasks.find((task)=>task.status==="running")?.summary || (simulationEnabled ? simulationStages[simulationStep].task : lastCodexEvent || "Hệ thống đang chờ Chủ nhân giao nhiệm vụ. Khi có nhiệm vụ, nội dung điều phối trọng tâm sẽ hiển thị tại đây.")}</p>
+          <p>{activeTasks.find((task)=>task.status==="running")?.summary || (lastCodexEvent || "Hệ thống đang chờ Chủ nhân giao nhiệm vụ. Khi có nhiệm vụ, nội dung điều phối trọng tâm sẽ hiển thị tại đây.")}</p>
         </section>
         <section className="live-activity-section">
           <div className="terminal-section-label"><i/> HOẠT ĐỘNG TRỰC TIẾP <span>LIVE LOG</span></div>
@@ -378,7 +329,7 @@ export default function App() {
         <footer className="live-operations-footer"><span>● {simulationEnabled?"SIMULATION RUNNING":"SIMULATION READY"}</span><span>{simulationEnabled?"DEMO EVENTS":"EVENT STREAM"}</span></footer>
       </aside>}
       {page === "office" && <><div className="view-caption"><span className="caption-orbit">◌</span><div><strong>{selected ? "ĐANG XEM KHU VỰC" : "TOÀN CẢNH VĂN PHÒNG"}</strong><small>Kéo để xoay · Lăn chuột để thu phóng</small></div></div>
-      <div className="workflow-path"><small>LUỒNG CÔNG VIỆC</small><span className="signal-led" /><b>BOSS</b><i /> <b>RESEARCH</b><i /> <b>PLANNER</b><i /> <b>STUDIO</b><i /> <b>QC</b><i /> <b>CHANNEL</b></div>
+      <div className="workflow-path"><small>AVP AI OFFICE</small><span className="signal-led" /><b>WORKSPACE · GIAO DIỆN</b></div>
       {selected && <div className="detail-backdrop" aria-hidden="true" />}
       <aside className={`detail-panel ${selected ? "detail-open" : ""}`} onWheel={e=>{if(e.ctrlKey)e.preventDefault()}}>
         <div className="panel-handle" />
