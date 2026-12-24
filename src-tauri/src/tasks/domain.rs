@@ -316,6 +316,22 @@ impl Task {
         Ok(())
     }
 
+    /// Assigns a queued task to a declared Agent. Running tasks cannot be reassigned.
+    pub fn assign_agent(&mut self, agent_id: impl Into<String>) -> Result<(), TaskDomainError> {
+        if self.status != TaskStatus::Queued {
+            return Err(TaskDomainError::InvalidTransition {
+                current: self.status,
+                action: "assign a queued task to an Agent",
+            });
+        }
+        let agent_id = agent_id.into();
+        if !VALID_AGENT_IDS.contains(&agent_id.as_str()) {
+            return Err(TaskDomainError::UnknownAgent(agent_id));
+        }
+        self.agent_id = agent_id;
+        Ok(())
+    }
+
     /// Changes priority only while a task is waiting in the queue.
     pub fn change_priority(&mut self, priority: TaskPriority) -> Result<(), TaskDomainError> {
         if self.status != TaskStatus::Queued {
@@ -469,6 +485,22 @@ mod tests {
             validate_gui_lease(true, 1),
             Err(TaskDomainError::GuiLeaseBusy)
         );
+    }
+
+    #[test]
+    fn assignment_requires_a_declared_agent_and_queued_state() {
+        let mut item = task("task-assign", TaskPriority::Normal, 1, false);
+        item.assign_agent("research-data").unwrap();
+        assert_eq!(item.agent_id, "research-data");
+        assert_eq!(
+            item.assign_agent("unknown-agent"),
+            Err(TaskDomainError::UnknownAgent("unknown-agent".to_owned()))
+        );
+        item.start_attempt("attempt-1", RuntimeKind::CodexLocal, 0).unwrap();
+        assert!(matches!(
+            item.assign_agent("executive"),
+            Err(TaskDomainError::InvalidTransition { .. })
+        ));
     }
 
     #[test]
