@@ -1,3 +1,5 @@
+> **Documentation cleanup — 2026-12-24:** At the owner's request, the detailed architecture/specification documents were removed from the current `main` tree. Historical checkpoint files and the project handoff are intentionally retained. References below to removed documents describe past work only; do not recreate or treat them as active specifications. No application code, runtime, database, or production deployment was changed by this cleanup.
+
 ## Main — cockpit leadership agents and six specialist roles (2026-12-24)
 - Target branch: `main`.
 - Implementation commits: `31f1489bd54ed672434042415a4d4d85692c122d` (App workflow and roles), `fac3a4721187edc95fb42574af87d9e6b899a2f2` (cockpit avatars and room labels).
