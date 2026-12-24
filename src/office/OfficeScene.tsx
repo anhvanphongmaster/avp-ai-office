@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
-import { Html, OrbitControls, RoundedBox } from "@react-three/drei";
+import { Html, OrbitControls, PerformanceMonitor, RoundedBox } from "@react-three/drei";
 import * as THREE from "three";
 import AgentSystem from "../agents/AgentSystem";
 import { departments, type AreaId, type RoomId } from "../agents/agentCatalog";
@@ -817,14 +817,19 @@ function OfficeFloor() {
 function Scene({ selected, onSelect, onBackground, compact, aiViewStage, onComputerSelect, computerFocus, onComputerFocusComplete, onComputerReturnComplete }: { selected: AreaId; onSelect: (id: AreaId) => void; onBackground: () => void; compact: boolean; aiViewStage: AiViewStage; onComputerSelect: (station: number) => void; computerFocus: number | null; onComputerFocusComplete: () => void; onComputerReturnComplete: () => void }) {
   const aiActorPosition = useRef(new THREE.Vector3(0, 0, 1.98));
   const aiActorYaw = useRef(0);
+  // Render at 1x by default and lower resolution automatically on slower devices.
+  const [renderDpr, setRenderDpr] = useState(1);
   return <Canvas
-    // Keep the 3D office responsive on integrated GPUs and laptop displays.
     shadows={false}
-    dpr={[1, 1.2]}
+    dpr={renderDpr}
     camera={{ position: [20, 21, 23], fov: 38, near: 0.1, far: 260 }}
     gl={{ antialias: true, powerPreference: "high-performance", toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: 1.08 }}
     onPointerMissed={onBackground}
   >
+    <PerformanceMonitor
+      onChange={({ factor }) => setRenderDpr(0.78 + factor * 0.22)}
+      onFallback={() => setRenderDpr(0.78)}
+    />
     <color attach="background" args={["#020812"]} />
     <fog attach="fog" args={["#071522", 125, 220]} />
     <GalaxyBackdrop />
