@@ -42,8 +42,12 @@ pub fn workspace_path() -> Result<PathBuf, String> {
 
 pub fn ensure_workspace() -> Result<PathBuf, String> {
     let path = workspace_path()?;
-    std::fs::create_dir_all(&path)
-        .map_err(|error| format!("Không tạo được Codex workspace '{}': {error}", path.display()))?;
+    std::fs::create_dir_all(&path).map_err(|error| {
+        format!(
+            "Không tạo được Codex workspace '{}': {error}",
+            path.display()
+        )
+    })?;
 
     let git_check = Command::new("git")
         .arg("-C")
@@ -67,7 +71,10 @@ pub fn ensure_workspace() -> Result<PathBuf, String> {
         if !init.status.success() {
             return Err(format!(
                 "Git init thất bại: {}",
-                String::from_utf8_lossy(&init.stderr).chars().take(2000).collect::<String>()
+                String::from_utf8_lossy(&init.stderr)
+                    .chars()
+                    .take(2000)
+                    .collect::<String>()
             ));
         }
     }
@@ -179,7 +186,11 @@ fn probe_version() -> Result<String, String> {
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .output()
-        .map_err(|error| format!("Không tìm thấy Codex CLI trong PATH. Cài Codex CLI và đăng nhập trước: {error}"))?;
+        .map_err(|error| {
+            format!(
+                "Không tìm thấy Codex CLI trong PATH. Cài Codex CLI và đăng nhập trước: {error}"
+            )
+        })?;
     if !output.status.success() {
         let detail = String::from_utf8_lossy(&output.stderr);
         return Err(format!(
@@ -203,7 +214,9 @@ pub fn execute_task(
     previous_output: Option<&str>,
 ) -> Result<String, String> {
     if agent_id != "technology" {
-        return Err("Codex Local trong phiên bản này chỉ cấp cho Agent Web & Technology.".to_owned());
+        return Err(
+            "Codex Local trong phiên bản này chỉ cấp cho Agent Web & Technology.".to_owned(),
+        );
     }
     if description.trim().is_empty() || description.chars().count() > MAX_PROMPT_CHARS {
         return Err("Nội dung Codex task trống hoặc vượt quá 20000 ký tự.".to_owned());
@@ -258,15 +271,24 @@ pub fn execute_task(
         .spawn()
         .map_err(|error| format!("Không khởi chạy được Codex CLI: {error}"))?;
 
-    let mut stdin = child.stdin.take().ok_or_else(|| "Codex stdin không khả dụng.".to_owned())?;
+    let mut stdin = child
+        .stdin
+        .take()
+        .ok_or_else(|| "Codex stdin không khả dụng.".to_owned())?;
     if let Err(error) = stdin.write_all(prompt.as_bytes()) {
         terminate_child_tree(&mut child);
         return Err(format!("Không gửi được prompt cho Codex: {error}"));
     }
     drop(stdin);
 
-    let stdout = child.stdout.take().ok_or_else(|| "Codex stdout không khả dụng.".to_owned())?;
-    let stderr = child.stderr.take().ok_or_else(|| "Codex stderr không khả dụng.".to_owned())?;
+    let stdout = child
+        .stdout
+        .take()
+        .ok_or_else(|| "Codex stdout không khả dụng.".to_owned())?;
+    let stderr = child
+        .stderr
+        .take()
+        .ok_or_else(|| "Codex stderr không khả dụng.".to_owned())?;
     let stdout_reader = thread::spawn(move || read_bounded(stdout, MAX_OUTPUT_BYTES));
     let stderr_reader = thread::spawn(move || read_bounded(stderr, MAX_STDERR_BYTES));
 
@@ -274,7 +296,9 @@ pub fn execute_task(
     let status = loop {
         match child.try_wait() {
             Ok(Some(status)) => break status,
-            Ok(None) if started.elapsed() < CODEX_TIMEOUT => thread::sleep(Duration::from_millis(250)),
+            Ok(None) if started.elapsed() < CODEX_TIMEOUT => {
+                thread::sleep(Duration::from_millis(250))
+            }
             Ok(None) => {
                 terminate_child_tree(&mut child);
                 return Err("Codex Local vượt quá thời hạn 10 phút và đã bị dừng.".to_owned());
@@ -327,7 +351,9 @@ fn read_bounded<R: Read>(mut reader: R, limit: usize) -> Result<Vec<u8>, String>
     let mut output = Vec::new();
     let mut buffer = [0_u8; 8192];
     loop {
-        let count = reader.read(&mut buffer).map_err(|error| error.to_string())?;
+        let count = reader
+            .read(&mut buffer)
+            .map_err(|error| error.to_string())?;
         if count == 0 {
             break;
         }
@@ -347,14 +373,18 @@ fn extract_final_message(jsonl: &str) -> Result<String, String> {
         if event.get("type").and_then(Value::as_str) != Some("item.completed") {
             continue;
         }
-        let Some(item) = event.get("item") else { continue };
+        let Some(item) = event.get("item") else {
+            continue;
+        };
         if item.get("type").and_then(Value::as_str) == Some("agent_message") {
             if let Some(text) = item.get("text").and_then(Value::as_str) {
                 messages.push(text.to_owned());
             }
         }
     }
-    messages.pop().ok_or_else(|| "Codex JSONL không chứa item.completed agent_message.".to_owned())
+    messages
+        .pop()
+        .ok_or_else(|| "Codex JSONL không chứa item.completed agent_message.".to_owned())
 }
 
 #[cfg(test)]
