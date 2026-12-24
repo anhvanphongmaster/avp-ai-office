@@ -323,3 +323,15 @@
 - Added the ADR link to the package index and clarified that personal accounts may be used when terms/access permit; enterprise account is not a default prerequisite.
 - Latest immutable checkpoint: docs/checkpoints/2026-12-23-architecture-v0.2-review-final.md.
 - Review package remains documentation-only and OWNER REVIEW REQUIRED; no application code or deployment changes.
+
+## Main — temporary Agent movement hold and direct avatar selection (2026-12-24)
+- Target branch: `main`.
+- Implementation commits: `5351e86ca4d7ba649f4ceb248054d8a2fcb32560` and `60eb6f7e72bb0b748a29665dc8b188095374e4e7`.
+- All six department Agents are held at the former chair positions, nudged toward their workstations; the Desk chair assembly is removed.
+- Quality Assurance, Content & Education, and Media Production face 180 degrees toward their workstations.
+- Room-level click selection removed. Agent avatars own selection, with a larger invisible head hit target. This interaction model remains attached to the Agent itself if it is moved later.
+- Menu mode hides all Agent labels and omits the Boss globe/Hub.
+- Movement frame logic is suspended by a temporary hold. Visual handoffs, roaming, cleaning routes, and movement-driven simulation progression are paused until new movement rules are approved.
+- Immutable checkpoint: `docs/checkpoints/2026-12-24-agent-stationary-direct-selection.md` (commit `de03df0845e972671e126a897daa17708f36a69c`).
+- CI exact-head: Windows run `51479886426` in progress; Pages deployment run `51479886443` queued at time of recording. Verify both before claiming validation/deployment success.
+- Rollback: revert `60eb6f7e72bb0b748a29665dc8b188095374e4e7` then `5351e86ca4d7ba649f4ceb248054d8a2fcb32560`.
