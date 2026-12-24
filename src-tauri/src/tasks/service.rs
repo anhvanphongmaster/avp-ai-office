@@ -1413,7 +1413,7 @@ mod tests {
         assert_eq!(events.len(), 2);
         assert_eq!(events[1].task_revision, 1);
         assert_eq!(
-            events[1].kind,
+            &events[1].kind,
             super::TaskEventKind::PriorityChanged {
                 priority: TaskPriority::High
             }
@@ -1996,13 +1996,13 @@ mod ceo_plan_tests {
             .unwrap()
             .contains("Báo cáo vận hành"));
         let events = service.list_events("ceo-plan-1").unwrap();
-        assert!(matches!(events[0].kind, TaskEventKind::Created));
+        assert!(matches!(&events[0].kind, TaskEventKind::Created));
         assert!(matches!(
-            events[1].kind,
+            &events[1].kind,
             TaskEventKind::AttemptStarted { .. }
         ));
         assert!(matches!(
-            events[2].kind,
+            &events[2].kind,
             TaskEventKind::ExecutionSucceeded { .. }
         ));
     }
@@ -2044,7 +2044,7 @@ mod ceo_plan_tests {
             }
         )));
         assert!(matches!(
-            events.last().unwrap().kind,
+            &events.last().unwrap().kind,
             TaskEventKind::ExecutionSucceeded { .. }
         ));
     }
@@ -2102,7 +2102,7 @@ mod ceo_plan_tests {
         assert_eq!(plan_task.status, TaskStatus::Accepted);
         let events = service.list_events("ceo-plan-2").unwrap();
         assert!(matches!(
-            events.last().unwrap().kind,
+            &events.last().unwrap().kind,
             TaskEventKind::AgentPlanApproved { .. }
         ));
     }
