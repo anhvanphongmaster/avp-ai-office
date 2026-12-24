@@ -2,133 +2,16 @@ import { useEffect, useMemo, useRef } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { Html, OrbitControls, RoundedBox } from "@react-three/drei";
 import * as THREE from "three";
+import AgentSystem from "../agents/AgentSystem";
+import { departments, type AreaId, type RoomId } from "../agents/agentCatalog";
+export { departments } from "../agents/agentCatalog";
+export type { AreaId, RoomId } from "../agents/agentCatalog";
 
-export type RoomId = "content" | "media" | "social" | "customer" | "research" | "technology";
-export type AreaId = RoomId | "ceo" | null;
 export type AiViewStage = "off" | "revealing" | "settling" | "entering" | "active" | "despawning";
-
-export const departments = [
-  { id: "research" as const, title: "Quality Assurance", color: "#8BEA42", locked: false, position: [-6.6, 0, -5.15] as [number, number, number], side: "north" as const },
-  { id: "content" as const, title: "Content & Education", color: "#F044A5", locked: false, position: [0, 0, -5.15] as [number, number, number], side: "north" as const },
-  { id: "media" as const, title: "Media Production", color: "#00CFFF", locked: false, position: [6.6, 0, -5.15] as [number, number, number], side: "north" as const },
-  { id: "customer" as const, title: "Client & Projects", color: "#A855F7", locked: false, position: [-6.6, 0, 5.15] as [number, number, number], side: "south" as const },
-  { id: "technology" as const, title: "Web & Technology", color: "#AEB9D0", locked: false, position: [0, 0, 5.15] as [number, number, number], side: "south" as const },
-  { id: "social" as const, title: "Social & Communications", color: "#FF922E", locked: false, position: [6.6, 0, 5.15] as [number, number, number], side: "south" as const },
-];
 
 const ROOM_W = 6.05;
 const ROOM_D = 4.1;
 const WALL_H = 1.42;
-
-function Robot({ position, color, label, ceo = false, selected = false, onClick, facing = 0, interactive = true, showLabel = true }: { position: [number, number, number]; color: string; label: string; ceo?: boolean; selected?: boolean; onClick?: () => void; facing?: number; interactive?: boolean; showLabel?: boolean }) {
-  const root = useRef<THREE.Group>(null);
-  const head = useRef<THREE.Group>(null);
-  const leftArm = useRef<THREE.Group>(null);
-  const rightArm = useRef<THREE.Group>(null);
-  useFrame(({ clock }) => {
-    const t = clock.getElapsedTime();
-    if (root.current) {
-      root.current.position.y = position[1] + Math.sin(t * 1.7 + position[0]) * 0.035;
-    }
-    if (head.current) head.current.rotation.y = Math.sin(t * 0.55 + position[2]) * 0.1;
-    if (leftArm.current) leftArm.current.rotation.z = .1 + Math.sin(t * 1.6 + position[0]) * .045;
-    if (rightArm.current) rightArm.current.rotation.z = -.1 - Math.sin(t * 1.6 + position[0] + 1) * .045;
-  });
-  const body = color;
-  return (
-    <group ref={root} position={position} rotation={[0, facing, 0]} scale={ceo ? 1.42 : 1.12} onClick={(event) => { event.stopPropagation(); if (interactive) onClick?.(); }}>
-      {/* Base neck and shoulder joints; chest armor is rebuilt below the torso shell. */}
-      <mesh position={[0,.79,0]}>
-        <cylinderGeometry args={[.075,.09,.1,24]}/>
-        <meshStandardMaterial color={body} metalness={.78} roughness={.22}/>
-      </mesh>
-      <mesh position={[-.285,.34,0]}>
-        <sphereGeometry args={[.105,20,16]}/>
-        <meshPhysicalMaterial color={body} metalness={.65} roughness={.26}/>
-      </mesh>
-      <mesh position={[.285,.34,0]}>
-        <sphereGeometry args={[.105,20,16]}/>
-        <meshPhysicalMaterial color={body} metalness={.65} roughness={.26}/>
-      </mesh>
-      <mesh position={[-.11,-.285,.035]}>
-        <RoundedBox args={[.19,.09,.29]} radius={.035} smoothness={4}/>
-        <meshStandardMaterial color={body} metalness={.58} roughness={.28}/>
-      </mesh>
-      <mesh position={[.11,-.285,.035]}>
-        <RoundedBox args={[.19,.09,.29]} radius={.035} smoothness={4}/>
-        <meshStandardMaterial color={body} metalness={.58} roughness={.28}/>
-      </mesh>
-      <mesh position={[0, 0.18, 0]} castShadow>
-        <cylinderGeometry args={[0.24, 0.29, 0.46, 20]} />
-        <meshStandardMaterial color={body} roughness={0.34} metalness={0.18} />
-      </mesh>
-      <mesh position={[0, 0.18, 0.015]}>
-        <boxGeometry args={[0.2, 0.14, 0.235]} />
-        <meshStandardMaterial color={body} metalness={0.48} roughness={0.2} />
-      </mesh>
-      <mesh position={[-0.055, 0.2, 0.139]}><sphereGeometry args={[0.023, 16, 12]} /><meshBasicMaterial color={color} /></mesh>
-      <mesh position={[0.055, 0.2, 0.139]}><sphereGeometry args={[0.023, 16, 12]} /><meshBasicMaterial color={color} /></mesh>
-      <mesh position={[0, 0.49, 0]} castShadow>
-        <sphereGeometry args={[0.29, 24, 16]} />
-        <meshStandardMaterial color={body} roughness={0.32} metalness={0.16} />
-      </mesh>
-
-      {/* Matte-black armor overlay: render above the existing white chest/abdomen plates. */}
-      <group>
-        <mesh position={[0, 0.205, 0.285]} renderOrder={100} castShadow>
-          <RoundedBox args={[0.47, 0.285, 0.055]} radius={0.075} smoothness={8} />
-          <meshBasicMaterial color={0x000000} toneMapped={false} depthTest={false} depthWrite={false} />
-        </mesh>
-        <mesh position={[0, -0.035, 0.285]} renderOrder={100} castShadow>
-          <RoundedBox args={[0.34, 0.105, 0.05]} radius={0.03} smoothness={6} />
-          <meshBasicMaterial color={0x000000} toneMapped={false} depthTest={false} depthWrite={false} />
-        </mesh>
-      </group>
-      <group position={[0, 1.015, 0]}>
-        <mesh><sphereGeometry args={[0.075, 20, 16]} /><meshBasicMaterial color={color} toneMapped={false} /></mesh>
-        <mesh><sphereGeometry args={[0.125, 20, 16]} /><meshBasicMaterial color={color} transparent opacity={0.08} toneMapped={false} depthWrite={false} /></mesh>
-      </group>
-      <group ref={head} position={[0, 0.49, 0]}>
-        {/* Single front-facing black optical visor. Never mirror it onto the back of the head. */}
-        <mesh position={[0, -0.025, 0.326]}>
-          <RoundedBox args={[0.43, 0.205, 0.055]} radius={0.082} smoothness={6} />
-          <meshBasicMaterial color="#000000" toneMapped={false} />
-        </mesh>
-        <mesh position={[-0.082, -0.02, 0.359]}>
-          <sphereGeometry args={[0.032, 20, 16]} />
-          <meshBasicMaterial color={color} toneMapped={false} />
-        </mesh>
-        <mesh position={[0.082, -0.02, 0.359]}>
-          <sphereGeometry args={[0.032, 20, 16]} />
-          <meshBasicMaterial color={color} toneMapped={false} />
-        </mesh>
-        <mesh position={[0, 0.29, 0]}><cylinderGeometry args={[0.025, 0.035, 0.18, 12]} /><meshStandardMaterial color="#ccd8d2" metalness={0.32} /></mesh>
-        <mesh position={[0, 0.39, 0]}><sphereGeometry args={[0.055, 20, 14]} /><meshBasicMaterial color={color} /></mesh>
-      </group>
-      <group ref={leftArm} position={[-0.29, 0.33, 0]}>
-        <mesh position={[-0.02, -0.12, 0]} rotation={[0, 0, -0.16]}><capsuleGeometry args={[0.075, 0.2, 5, 10]} /><meshStandardMaterial color={body} roughness={0.36} metalness={0.14} /></mesh>
-        <mesh position={[-0.04, -0.27, 0]}><sphereGeometry args={[0.075, 16, 12]} /><meshStandardMaterial color={body} /></mesh>
-      </group>
-      <group ref={rightArm} position={[0.29, 0.33, 0]}>
-        <mesh position={[0.02, -0.12, 0]} rotation={[0, 0, 0.16]}><capsuleGeometry args={[0.075, 0.2, 5, 10]} /><meshStandardMaterial color={body} roughness={0.36} metalness={0.14} /></mesh>
-        <mesh position={[0.04, -0.27, 0]}><sphereGeometry args={[0.075, 16, 12]} /><meshStandardMaterial color={body} /></mesh>
-      </group>
-      <mesh position={[-0.105, -0.11, 0]}><capsuleGeometry args={[0.09, 0.18, 5, 10]} /><meshStandardMaterial color={body} /></mesh>
-      <mesh position={[0.105, -0.11, 0]}><capsuleGeometry args={[0.09, 0.18, 5, 10]} /><meshStandardMaterial color={body} /></mesh>
-      {/* Generous invisible head hit-area: selection follows the Agent, not its room or desk. */}
-      <mesh position={[0, 0.57, 0.08]}>
-        <sphereGeometry args={[0.43, 20, 16]} />
-        <meshBasicMaterial transparent opacity={0} depthWrite={false} />
-      </mesh>
-      {selected && <pointLight position={[0, 0.7, 0.5]} color={color} intensity={1.4} distance={2.8} />}
-      {showLabel && <Html position={[0, 1.12, 0]} center zIndexRange={[30, 0]}>
-        <div className={`bot-label ${ceo ? "bot-ceo" : ""}`} style={{ "--bot-color": color } as React.CSSProperties}>
-          <i />{label}
-        </div>
-      </Html>}
-    </group>
-  );
-}
 
 function Desk({ position, color = "#c58d58", facing = 0 }: { position: [number, number, number]; color?: string; facing?: number }) {
   return <group position={position} rotation={[0,facing,0]}>
@@ -902,16 +785,6 @@ function ShipCabin({ onComputerSelect }: { onComputerSelect: (station: number) =
 }
 
 
-function CockpitAgents({ onComputerSelect, compact }: { onComputerSelect: (station: number) => void; compact: boolean }) {
-  // Align each avatar to the centre of its pilot chair; lift the feet onto the seat cushion.
-  // The CEO is larger, so its root sits slightly higher. Cockpit geometry and camera remain unchanged.
-  return <>
-    <Robot position={[-10.89, 1.22, -5.55]} color="#00D6B2" label="EXECUTIVE & PLANNING" facing={-Math.PI / 2} showLabel={!compact} onClick={() => onComputerSelect(0)} />
-    <Robot position={[-10.89, 1.32, 0]} color="#FFC928" label="CEO" ceo facing={-Math.PI / 2} showLabel={!compact} onClick={() => onComputerSelect(1)} />
-    <Robot position={[-10.89, 1.22, 5.55]} color="#318BFF" label="RESEARCH & DATA" facing={-Math.PI / 2} showLabel={!compact} onClick={() => onComputerSelect(2)} />
-  </>;
-}
-
 function OfficeFloor() {
   const deckTexture = useMemo(() => {
     const canvas = document.createElement("canvas"); canvas.width = 512; canvas.height = 512;
@@ -961,10 +834,9 @@ function Scene({ selected, onSelect, onBackground, compact, aiViewStage, onCompu
     <hemisphereLight args={["#d3f5ff", "#1b2930", 1.1]} />
     <directionalLight position={[10, 19, 10]} intensity={2.1} />
     <ShipCabin onComputerSelect={onComputerSelect} />
-    <CockpitAgents onComputerSelect={onComputerSelect} compact={compact} />
     <OfficeFloor />
     {departments.map((room) => <Room key={room.id} room={room} />)}
-    {departments.map((room) => <Robot key={room.id} position={[room.position[0] - 0.45, 0.48, room.position[2] + (room.side === "north" ? 0.4 : -0.5)]} color={room.color} label={room.title} facing={room.side === "north" ? Math.PI : 0} selected={selected===room.id} onClick={() => onSelect(room.id)} />)}
+    <AgentSystem selected={selected} onSelect={onSelect} onComputerSelect={onComputerSelect} compact={compact} />
     {!compact && <Hub selected={selected === "ceo"} onSelect={() => onSelect("ceo")} menuMode={false} />}
     {aiViewStage !== "off" && <AIProjection key="avp-ai-projection" stage={aiViewStage} actorPosition={aiActorPosition} actorYaw={aiActorYaw} />}
     <Lounge />
