@@ -66,34 +66,35 @@ export default function DesktopUpdateControl() {
     }
   };
 
-  if (!desktop) return null;
-
   const hasUpdate = available !== null;
-  const label = installing
-    ? "ĐANG CÀI ĐẶT…"
+  const label = !desktop ? "CHỈ DÀNH CHO EXE" : installing
+    ? "ĐANG CÀI"
     : checking
-      ? "ĐANG KIỂM TRA…"
+      ? "ĐANG KIỂM TRA"
       : hasUpdate
-        ? `CẬP NHẬT ${available.version}`
+        ? "CẬP NHẬT"
         : error
-          ? "UPDATER LỖI"
-          : "KIỂM TRA CẬP NHẬT";
-  const title = hasUpdate
-    ? `Có bản AVP AI OFFICE ${available.version}. Bấm để tải và thay bản hiện tại. ${available.notes ?? ""}`
+          ? "LỖI UPDATER"
+          : "KIỂM TRA";
+  const title = !desktop
+    ? "Cập nhật chỉ hoạt động trong ứng dụng Windows EXE đã cài đặt."
+    : hasUpdate
+      ? `Có bản AVP AI OFFICE ${available.version}. Bấm để tải và thay bản hiện tại. ${available.notes ?? ""}`
     : error || "Kiểm tra bản phát hành mới trên GitHub.";
 
   return (
-    <div className="desktop-update-control">
+    <div className="desktop-update-control desktop-update-control--sidebar">
       <button
         type="button"
         className={`desktop-update-button ${hasUpdate ? "has-update" : ""} ${error ? "has-error" : ""}`}
         onClick={() => (hasUpdate ? void install() : void check())}
-        disabled={checking || installing}
+        disabled={!desktop || checking || installing}
         title={title}
-        aria-label={hasUpdate ? `Cài bản cập nhật ${available.version}` : "Kiểm tra cập nhật AVP AI OFFICE"}
+        aria-label={!desktop ? "Cập nhật chỉ khả dụng trong ứng dụng Windows EXE" : hasUpdate ? `Cài bản cập nhật ${available.version}` : "Kiểm tra cập nhật AVP AI OFFICE"}
       >
         <i className="desktop-update-dot" aria-hidden="true" />
-        <span>{label}</span>
+        <span className="desktop-update-icon" aria-hidden="true">↻</span>
+        <span className="desktop-update-label">{label}</span>
       </button>
     </div>
   );
