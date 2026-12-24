@@ -78,6 +78,74 @@ function AiMobileControls() {
 type RenderFps = 30 | 60 | 90 | 120;
 const FPS_OPTIONS: RenderFps[] = [30, 60, 90, 120];
 
+
+type FpsSample = { fps: number; average: number; frameTime: number; drawCalls: number; triangles: number; target: number };
+function LiveFpsMonitor() {
+  const [sample, setSample] = useState<FpsSample>({ fps: 0, average: 0, frameTime: 0, drawCalls: 0, triangles: 0, target: 60 });
+  const [expanded, setExpanded] = useState(false);
+  const [dimmed, setDimmed] = useState(false);
+  const [hovered, setHovered] = useState(false);
+  const hideTimer = useRef<number | null>(null);
+  const fadeTimer = useRef<number | null>(null);
+
+  const reveal = () => {
+    setExpanded(true);
+    setDimmed(false);
+    if (hideTimer.current !== null) window.clearTimeout(hideTimer.current);
+    if (fadeTimer.current !== null) window.clearTimeout(fadeTimer.current);
+    if (!hovered) {
+      hideTimer.current = window.setTimeout(() => setExpanded(false), 3000);
+      fadeTimer.current = window.setTimeout(() => setDimmed(true), 3000);
+    }
+  };
+
+  useEffect(() => {
+    const receive = (event: Event) => {
+      const detail = (event as CustomEvent<FpsSample>).detail;
+      if (detail) setSample(detail);
+    };
+    window.addEventListener("avp:fps-sample", receive);
+    return () => {
+      window.removeEventListener("avp:fps-sample", receive);
+      if (hideTimer.current !== null) window.clearTimeout(hideTimer.current);
+      if (fadeTimer.current !== null) window.clearTimeout(fadeTimer.current);
+    };
+  }, []);
+
+  const onEnter = () => {
+    setHovered(true);
+    setExpanded(true);
+    setDimmed(false);
+    if (hideTimer.current !== null) window.clearTimeout(hideTimer.current);
+    if (fadeTimer.current !== null) window.clearTimeout(fadeTimer.current);
+  };
+  const onLeave = () => {
+    setHovered(false);
+    if (hideTimer.current !== null) window.clearTimeout(hideTimer.current);
+    if (fadeTimer.current !== null) window.clearTimeout(fadeTimer.current);
+    hideTimer.current = window.setTimeout(() => setExpanded(false), 3000);
+    fadeTimer.current = window.setTimeout(() => setDimmed(true), 3000);
+  };
+
+  return <div className={`live-fps-monitor ${expanded ? "expanded" : ""} ${dimmed ? "dimmed" : ""}`}
+    onMouseEnter={onEnter} onMouseLeave={onLeave} onFocus={onEnter} onBlur={onLeave}>
+    <button type="button" className="live-fps-trigger" onClick={reveal} aria-label="Hiển thị thông số hiệu năng">
+      <span className={`live-fps-dot ${sample.fps > 0 && sample.fps < sample.target * 0.8 ? "warning" : ""}`} />
+      <strong>{sample.fps > 0 ? Math.round(sample.fps) : "—"}</strong><small>FPS</small>
+    </button>
+    {expanded && <div className="live-fps-details" aria-live="polite">
+      <div className="live-fps-heading"><b>HIỆU NĂNG THỰC TẾ</b><span>LIVE</span></div>
+      <div className="live-fps-metrics">
+        <div><strong>{sample.average ? Math.round(sample.average) : "—"}</strong><small>FPS TB</small></div>
+        <div><strong>{sample.frameTime ? sample.frameTime.toFixed(1) : "—"}<i>ms</i></strong><small>FRAME TIME</small></div>
+        <div><strong>{sample.target}</strong><small>FPS MỤC TIÊU</small></div>
+        <div><strong>{sample.drawCalls}</strong><small>DRAW CALLS</small></div>
+        <div><strong>{sample.triangles.toLocaleString("en-US")}</strong><small>TRIANGLES</small></div>
+      </div>
+    </div>}
+  </div>;
+}
+
 export default function App() {
   useEffect(() => {
     // Keep every 2D interface surface at a fixed browser scale.
@@ -217,6 +285,7 @@ export default function App() {
         onComputerFocusComplete={handleComputerFocusComplete}
         onComputerReturnComplete={handleComputerReturnComplete}
       />
+      <LiveFpsMonitor />
       <button className={`office-menu-button ${compact ? "menu-open" : ""} ${selected ? "detail-active" : ""}`} onClick={() => { if (aiViewStage !== "off") setAiViewStage("despawning"); setCompact((value) => !value); setSelected(null); setPage("office"); }} aria-pressed={compact} aria-label={compact ? "Đóng menu, trở về văn phòng" : "Mở menu văn phòng"}><span className="menu-button-icon">{compact ? "×" : "☰"}</span><span>{compact ? "ĐÓNG MENU" : "MENU"}</span></button>
       {!compact && <button className={`ai-view-toggle ${aiViewStage !== "off" ? "is-active" : ""}`} onClick={() => { if (aiViewStage === "off") { setSelected(null); setComputer(null); setComputerStage(null); setPage("office"); setCompact(false); setAiViewStage("revealing"); } else if (aiViewStage !== "despawning") { setAiViewStage("despawning"); } }} aria-label={aiViewStage === "off" ? "Triệu hồi AI và vào góc nhìn thứ nhất" : "Giải tán AI và trở về góc nhìn văn phòng"} title={aiViewStage === "off" ? "Góc nhìn AI" : "Thoát góc nhìn AI"}><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 5.5c-8.2 0-14 5.9-14 14.1v7.1c0 2.1 1.1 4.1 2.9 5.2l3.3 2.1 1.4 6.1h13l1.4-6.1 3.3-2.1c1.8-1.1 2.9-3.1 2.9-5.2v-7.1C38 11.4 32.2 5.5 24 5.5Z" fill="#05080d" stroke="currentColor" strokeWidth="1.8"/><path d="M16 21.5h5m6 0h5M20 29h8M24 2v4" fill="none" stroke="#ff4358" strokeWidth="2.5" strokeLinecap="round"/><path d="m12 16-4 2m28-2 4 2M14 35l-3 3m23-3 3 3" stroke="#ff4358" strokeWidth="1.8" strokeLinecap="round"/></svg></button>}
       {aiViewStage === "active" && <><div className="ai-view-reticle" aria-hidden="true"/><AiMobileControls /></>}
