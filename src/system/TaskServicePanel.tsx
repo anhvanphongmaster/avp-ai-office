@@ -90,7 +90,7 @@ export default function TaskServicePanel() {
         requiresGui,
         runtimePreference,
       }),
-      "Task đã được lưu vào SQLite; CEO đã tự phân tuyến Agent và ghi event.",
+      "Task đã được lưu vào SQLite; Task Router đã gán Agent theo quy tắc từ khóa và ghi event.",
       "",
     );
     setDescription("");
@@ -124,7 +124,7 @@ export default function TaskServicePanel() {
           <div className="task-routing-note"><b>OWNER → CEO / AI DIRECTOR</b><small>CEO tự phân tuyến đến Agent chuyên trách bằng bộ quy tắc chuyên môn. Người gửi không phải chọn Agent.</small></div>
           <label>RUNTIME
             <select value={runtimePreference} onChange={(event) => setRuntimePreference(event.target.value as Task["runtime_preference"])}>
-              <option value="auto">Auto · CEO phân tuyến Agent; runtime chưa dispatch</option>
+              <option value="auto">Auto · Rule-based routing; runtime chưa dispatch</option>
               <option value="open_ai_api">OpenAI API · chưa kết nối</option>
               <option value="codex_local">Codex Local · chưa kết nối</option>
               <option value="simulation">Simulation / Test</option>
