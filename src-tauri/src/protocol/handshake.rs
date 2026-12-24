@@ -210,6 +210,151 @@ impl HandshakeServer {
     }
 }
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum ClientHandshakeState {
+    AwaitingChallenge,
+    AwaitingSessionAccepted,
+    ReadyPending,
+    Ready,
+}
+
+/// Worker-side handshake state machine. It validates every Core response
+/// before the caller writes the next message to the authenticated pipe.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct HandshakeClient {
+    process_id: u32,
+    session_id: Option<String>,
+    nonce_hex: Option<String>,
+    state: ClientHandshakeState,
+}
+
+impl HandshakeClient {
+    pub fn new(process_id: u32) -> Result<Self, HandshakeError> {
+        if process_id == 0 {
+            return Err(HandshakeError::InvalidProcessId);
+        }
+        Ok(Self {
+            process_id,
+            session_id: None,
+            nonce_hex: None,
+            state: ClientHandshakeState::AwaitingChallenge,
+        })
+    }
+
+    pub fn hello(&self) -> Result<MessageEnvelope, HandshakeError> {
+        self.require_state(ClientHandshakeState::AwaitingChallenge)?;
+        Ok(MessageEnvelope {
+            protocol_version: PROTOCOL_VERSION,
+            message_id: format!("worker-hello-{}", self.process_id),
+            session_id: BOOTSTRAP_SESSION_ID.to_owned(),
+            sequence: 1,
+            kind: "WORKER_HELLO".to_owned(),
+            payload: json!({ "process_id": self.process_id }),
+        })
+    }
+
+    pub fn accept_challenge(
+        &mut self,
+        message: &MessageEnvelope,
+    ) -> Result<MessageEnvelope, HandshakeError> {
+        self.require_state(ClientHandshakeState::AwaitingChallenge)?;
+        if message.protocol_version != PROTOCOL_VERSION
+            || message.kind != "CORE_CHALLENGE"
+            || message.sequence != 1
+            || !valid_identifier(&message.session_id)
+            || message.session_id == BOOTSTRAP_SESSION_ID
+        {
+            return Err(HandshakeError::InvalidMessageKind);
+        }
+        require_exact_payload_fields(&message.payload, &["nonce"])?;
+
+        let nonce_hex = message
+            .payload
+            .get("nonce")
+            .and_then(Value::as_str)
+            .ok_or(HandshakeError::InvalidNonce)?;
+        if nonce_hex.len() != 64
+            || !nonce_hex
+                .bytes()
+                .all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte))
+        {
+            return Err(HandshakeError::InvalidNonce);
+        }
+
+        self.session_id = Some(message.session_id.clone());
+        self.nonce_hex = Some(nonce_hex.to_owned());
+        self.state = ClientHandshakeState::AwaitingSessionAccepted;
+
+        Ok(MessageEnvelope {
+            protocol_version: PROTOCOL_VERSION,
+            message_id: format!("worker-proof-{}", self.process_id),
+            session_id: message.session_id.clone(),
+            sequence: 2,
+            kind: "WORKER_PROOF".to_owned(),
+            payload: json!({
+                "process_id": self.process_id,
+                "nonce": nonce_hex
+            }),
+        })
+    }
+
+    pub fn accept_session_accepted(
+        &mut self,
+        message: &MessageEnvelope,
+    ) -> Result<MessageEnvelope, HandshakeError> {
+        self.require_state(ClientHandshakeState::AwaitingSessionAccepted)?;
+        let session_id = self
+            .session_id
+            .as_deref()
+            .ok_or(HandshakeError::InvalidSessionId)?;
+        validate_common(message, "SESSION_ACCEPTED", session_id, 2)?;
+        require_exact_payload_fields(&message.payload, &["heartbeat_interval_ms"])?;
+
+        let heartbeat_interval = message
+            .payload
+            .get("heartbeat_interval_ms")
+            .and_then(Value::as_u64)
+            .filter(|value| (1_000..=30_000).contains(value))
+            .ok_or(HandshakeError::InvalidPayload)?;
+
+        self.state = ClientHandshakeState::ReadyPending;
+        Ok(MessageEnvelope {
+            protocol_version: PROTOCOL_VERSION,
+            message_id: format!("worker-ready-{}", self.process_id),
+            session_id: session_id.to_owned(),
+            sequence: 3,
+            kind: "WORKER_READY".to_owned(),
+            payload: json!({
+                "process_id": self.process_id,
+                "ready": true,
+                "heartbeat_interval_ms": heartbeat_interval
+            }),
+        })
+    }
+
+    /// Call only after the WORKER_READY frame has been written successfully.
+    pub fn mark_ready_sent(&mut self) -> Result<(), HandshakeError> {
+        self.require_state(ClientHandshakeState::ReadyPending)?;
+        self.state = ClientHandshakeState::Ready;
+        Ok(())
+    }
+
+    pub fn is_ready(&self) -> bool {
+        self.state == ClientHandshakeState::Ready
+    }
+
+    pub fn session_id(&self) -> Option<&str> {
+        self.session_id.as_deref()
+    }
+
+    fn require_state(&self, expected: ClientHandshakeState) -> Result<(), HandshakeError> {
+        if self.state != expected {
+            return Err(HandshakeError::InvalidPhase);
+        }
+        Ok(())
+    }
+}
+
 fn validate_common(
     message: &MessageEnvelope,
     kind: &str,
@@ -332,6 +477,83 @@ mod tests {
 
     fn nonce_hex() -> String {
         "5a".repeat(32)
+    }
+
+    #[test]
+    fn worker_client_completes_the_same_handshake_contract() {
+        use super::HandshakeClient;
+
+        let mut client = HandshakeClient::new(WORKER_PID).unwrap();
+        let hello = client.hello().unwrap();
+        assert_eq!(hello.kind, "WORKER_HELLO");
+        assert_eq!(hello.session_id, "bootstrap");
+        assert_eq!(hello.payload["process_id"], WORKER_PID);
+
+        let mut core = server();
+        let challenge = core.accept_hello(&hello, WORKER_PID).unwrap();
+        let proof = client.accept_challenge(&challenge).unwrap();
+        assert_eq!(proof.kind, "WORKER_PROOF");
+        assert_eq!(proof.session_id, SESSION_ID);
+
+        let accepted = core.accept_proof(&proof, WORKER_PID).unwrap();
+        let ready = client.accept_session_accepted(&accepted).unwrap();
+        assert_eq!(ready.kind, "WORKER_READY");
+        assert_eq!(ready.sequence, 3);
+        assert!(!client.is_ready());
+
+        core.accept_ready(&ready, WORKER_PID).unwrap();
+        client.mark_ready_sent().unwrap();
+        assert!(core.is_accepted());
+        assert!(client.is_ready());
+    }
+
+    #[test]
+    fn worker_client_rejects_wrong_session_nonce_and_heartbeat_bounds() {
+        use super::HandshakeClient;
+
+        let mut client = HandshakeClient::new(WORKER_PID).unwrap();
+        let bad_challenge = message(
+            "bad session",
+            1,
+            "CORE_CHALLENGE",
+            json!({ "nonce": nonce_hex() }),
+        );
+        assert_eq!(
+            client.accept_challenge(&bad_challenge),
+            Err(HandshakeError::InvalidMessageKind)
+        );
+
+        let mut client = HandshakeClient::new(WORKER_PID).unwrap();
+        let mut core = server();
+        let hello = client.hello().unwrap();
+        let challenge = core.accept_hello(&hello, WORKER_PID).unwrap();
+        let proof = client.accept_challenge(&challenge).unwrap();
+        let accepted = core.accept_proof(&proof, WORKER_PID).unwrap();
+        let bad_heartbeat = message(
+            SESSION_ID,
+            2,
+            "SESSION_ACCEPTED",
+            json!({ "heartbeat_interval_ms": 60_000 }),
+        );
+        assert_eq!(
+            client.accept_session_accepted(&bad_heartbeat),
+            Err(HandshakeError::InvalidPayload)
+        );
+        assert_eq!(
+            client.accept_session_accepted(&accepted)
+                .unwrap()
+                .kind,
+            "WORKER_READY"
+        );
+    }
+
+    #[test]
+    fn worker_client_cannot_mark_ready_before_writing_ready_message() {
+        use super::HandshakeClient;
+
+        let mut client = HandshakeClient::new(WORKER_PID).unwrap();
+        assert_eq!(client.mark_ready_sent(), Err(HandshakeError::InvalidPhase));
+        assert!(!client.is_ready());
     }
 
     #[test]
