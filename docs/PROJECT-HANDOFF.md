@@ -341,3 +341,11 @@
 - Removed duplicate parent-group rotation during the stationary hold. The nested Robot now applies the 180-degree north-wing facing exactly once.
 - Immutable correction checkpoint: `docs/checkpoints/2026-12-24-agent-facing-transform-correction.md` (commit `cb0e64a9605d8ae0558a4d9cde747c0e3a748ebc`).
 - Exact correction-HEAD CI runs: Windows `51479970633` and Pages `51479970327`, queued when recorded. Verify current run state; do not claim deployment/validation until successful.
+
+## Main — stationary Agent UI Pages deployment verified (2026-12-24)
+- GitHub Pages deployment run `51480002209`: SUCCESS; build, artifact upload, and deploy completed.
+- Deployment source main commit: `7f4d95709afab9dc5ff189210653f4c258772559`.
+- Production URL: https://anhvanphongmaster.github.io/avp-ai-office/
+- Windows validation run `51479970633` on code commit `0ac574d2f74e74343421452de3d0a83646efcae8`: frontend build, Rust setup and Rust formatting passed; Windows Desktop Task Store tests were still running at checkpoint time.
+- Immutable deployment checkpoint: `docs/checkpoints/2026-12-24-agent-ui-pages-deployed.md` (commit `7cc49e4fa66860e5d05e2deb47a41034b3a6c308`).
+- Visual browser QA remains pending; verify the deployed scene in a hard refresh before considering the UI visually accepted.
