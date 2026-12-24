@@ -271,19 +271,14 @@ mod tests {
 
     #[test]
     fn rejects_unsupported_protocol_version() {
-        let bytes = VALID_MESSAGE
-            .windows(b"protocol_version".len() + 1)
-            .position(|window| window == b"protocol_version")
-            .map(|index| {
-                let mut message = VALID_MESSAGE.to_vec();
-                let version_index = index + b"protocol_version".len() + 4;
-                message[version_index] = b'2';
-                message
-            })
-            .unwrap();
+        let message = std::str::from_utf8(VALID_MESSAGE).unwrap();
+        let bytes = message.replace(
+            "\"protocol_version\": 1",
+            "\"protocol_version\": 2",
+        );
 
         assert!(matches!(
-            MessageEnvelope::parse(&bytes),
+            MessageEnvelope::parse(bytes.as_bytes()),
             Err(MessageError::UnsupportedVersion(2))
         ));
     }
