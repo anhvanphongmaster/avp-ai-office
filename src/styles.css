@@ -503,3 +503,14 @@
   .ai-mobile-look{right:max(12px,env(safe-area-inset-right))}
   .ai-mobile-stick{width:39px;height:39px}
 }
+
+/* Live Agent state under each procedural avatar label. */
+.bot-label .agent-state-label{
+  display:block;
+  margin:3px 0 0 14px;
+  color:#9fb8c7;
+  font-size:7px;
+  line-height:1.2;
+  font-weight:550;
+  letter-spacing:.65px;
+}
