@@ -5,6 +5,7 @@ use std::sync::{
     OnceLock,
 };
 use tauri::{Manager, State};
+use tauri_plugin_updater::UpdaterExt;
 
 static SHUTDOWN_IN_PROGRESS: AtomicBool = AtomicBool::new(false);
 
@@ -153,6 +154,54 @@ async fn test_openai_connection() -> Result<openai::ConnectionTest, String> {
 #[tauri::command]
 fn delete_openai_api_key() -> Result<(), String> {
     openai::delete_api_key()
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct AppUpdateInfo {
+    version: String,
+    current_version: String,
+    notes: Option<String>,
+    date: Option<String>,
+}
+
+/// Checks the signed GitHub release feed. A missing or invalid public key is
+/// reported as an error; the application never falls back to an unsigned EXE.
+#[tauri::command]
+async fn check_app_update(app: tauri::AppHandle) -> Result<Option<AppUpdateInfo>, String> {
+    let update = app
+        .updater()
+        .map_err(|error| format!("Updater chưa sẵn sàng: {error}"))?
+        .check()
+        .await
+        .map_err(|error| format!("Không kiểm tra được bản cập nhật: {error}"))?;
+
+    Ok(update.map(|update| AppUpdateInfo {
+        version: update.version,
+        current_version: update.current_version,
+        notes: update.body,
+        date: update.date.map(|date| date.to_string()),
+    }))
+}
+
+/// Re-checks the feed before downloading, verifies its Tauri signature, then
+/// launches the Windows installer to replace the current installation.
+#[tauri::command]
+async fn install_app_update(app: tauri::AppHandle) -> Result<(), String> {
+    let update = app
+        .updater()
+        .map_err(|error| format!("Updater chưa sẵn sàng: {error}"))?
+        .check()
+        .await
+        .map_err(|error| format!("Không kiểm tra được bản cập nhật: {error}"))?
+        .ok_or_else(|| "Không còn bản cập nhật mới để cài đặt.".to_owned())?;
+
+    update
+        .download_and_install(|_, _| {}, || {})
+        .await
+        .map_err(|error| format!("Cài đặt bản cập nhật thất bại: {error}"))?;
+    app.restart();
+    Ok(())
 }
 
 static TASK_ID_COUNTER: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
@@ -324,6 +373,7 @@ pub fn run() {
     }
 
     tauri::Builder::default()
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .setup(|app| {
             let data_dir = app.path().app_data_dir()?;
             std::fs::create_dir_all(&data_dir)?;
@@ -368,7 +418,9 @@ pub fn run() {
             get_openai_connection_status,
             save_openai_api_key,
             test_openai_connection,
-            delete_openai_api_key
+            delete_openai_api_key,
+            check_app_update,
+            install_app_update
         ])
         .run(tauri::generate_context!())
         .expect("error while running AVP AI OFFICE");
