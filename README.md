@@ -1,45 +1,44 @@
 # AVP AI OFFICE
 
-AVP AI OFFICE là dự án xây dựng môi trường làm việc AI trên Web và Desktop, với giao diện văn phòng 3D để quan sát và tương tác với các khu vực chức năng.
+AVP AI OFFICE là giao diện không gian làm việc Web/Desktop với văn phòng 3D, các khu vực chức năng và bảng điều khiển quản trị.
 
 ## Nền tảng
 
 - Frontend: React + TypeScript
 - 3D: React Three Fiber
-- Desktop: Tauri
-- Backend và cơ sở dữ liệu: Supabase + PostgreSQL (các tích hợp thực tế cần được xác minh theo từng giai đoạn)
+- Desktop: Tauri (vỏ ứng dụng; không đăng ký lệnh thực thi Agent)
+- Web: GitHub Pages
 - Repository: https://github.com/anhvanphongmaster/avp-ai-office
 - Web: https://anhvanphongmaster.github.io/avp-ai-office/
 
-## Phạm vi sản phẩm
+## Phạm vi đang giữ
 
-- Giao diện văn phòng 3D, buồng lái, các phòng chức năng và workstation.
-- Giao diện Boss, danh sách khu vực/Agent và các màn hình quản trị, báo cáo, tri thức.
-- Giao diện lưu yêu cầu nháp, chưa thực thi hoặc gửi yêu cầu tới Agent/runtime.
-- Các kết nối dịch vụ ngoài hiện chưa được kích hoạt trong giao diện.
+- Không gian văn phòng 3D, buồng lái, phòng ban, avatar và nhãn Agent.
+- Điều khiển camera, chọn Agent/phòng, workstation và các màn hình máy tính.
+- Giao diện Boss, danh sách Agent, menu đào tạo, quy trình, quản lý nhiệm vụ, báo cáo và kho tri thức.
+- Ô nhập yêu cầu chỉ là bản nháp tạm trong giao diện; không lưu bền vững, không gửi tới Agent và không có nút thực thi đang hoạt động.
 
-## Trạng thái giao diện
+## Trạng thái thực tế
 
-Scene hiện có Boss, sáu avatar Agent, các phòng ban, workstation, buồng lái và khu vực chung. Avatar đang ở trạng thái hiển thị tĩnh. Sự hiện diện của avatar, nhãn hoặc phòng ban không chứng minh có tác vụ đang chạy hay runtime đã kết nối.
+- Đây là **UI-only workspace**. Agent là hồ sơ/đại diện trực quan, chưa được đào tạo, chưa có prompt vận hành và không có tiến trình tự chủ.
+- Avatar có chuyển động trang trí nhẹ. Không còn điều phối, lập lịch, phân công, tuần tra, di chuyển theo nhiệm vụ, nghỉ, vệ sinh, bàn giao hoặc mô phỏng công việc.
+- Mọi số liệu nhiệm vụ, log, kết quả và báo cáo chưa có nguồn đều hiển thị rỗng/“—”; không dùng dữ liệu mẫu để giả làm hoạt động thật.
+- Native Tauri shell không còn Codex Bridge, Task Store hoặc command handler cho tạo/chạy/ưu tiên/hủy nhiệm vụ. Task Store source đã được gỡ; dữ liệu snapshot cũ trên máy người dùng không bị xóa tự động.
+- Chưa kết nối runtime AI, Codex, Supabase hay nguồn dữ liệu nghiệp vụ. Sự hiện diện của Agent, nhãn hoặc phòng ban không chứng minh có runtime đang hoạt động.
 
-Các cơ chế điều phối, lập lịch, phân công, di chuyển Agent, Random/Idle, vệ sinh, bàn giao và thực thi mô phỏng đã được gỡ khỏi scene/runtime giao diện. Agent chỉ còn avatar tĩnh và hồ sơ hiển thị. Khu vực đào tạo là khung giao diện chưa kết nối; không có bộ quy tắc vận hành Agent nào được áp dụng.
+## Hướng phát triển tiếp
+
+Đào tạo lại Agent là giai đoạn riêng. Trước khi triển khai, cần chốt vai trò, phạm vi nhiệm vụ, prompt, công cụ, quyền hạn, cơ chế phê duyệt và runtime cho từng Agent. Không tái sử dụng quy tắc vận hành cũ hoặc bật thực thi chỉ từ giao diện hiện tại.
 
 ## Chất lượng và phát triển
 
-- Ưu tiên kiểm chứng nguyên nhân trước khi sửa lỗi.
-- Không tuyên bố build, test hoặc deploy thành công nếu chưa có kết quả tương ứng.
-- Không dùng trạng thái mô phỏng để mô tả như runtime AI thật.
-- Giữ thay đổi trong đúng phạm vi yêu cầu và kiểm tra các luồng bị ảnh hưởng.
+- Kiểm chứng nguyên nhân trước khi sửa.
+- Không tuyên bố build, test hoặc deploy nếu chưa có kết quả tương ứng.
+- Không hiển thị trạng thái “Connected”, “Running” hay kết quả hoàn thành khi chưa có nguồn xác nhận.
+- Giữ thay đổi trong đúng phạm vi yêu cầu; không tự tạo checkpoint hoặc tài liệu kiến trúc mới.
 
 ## Backlog giao diện
 
-### Mở rộng không gian làm việc
-
-- Nghiên cứu nút zoom out để mở các cửa sổ Dashboard, Báo cáo và Kho tri thức trên cùng không gian 3D.
-- Camera cần có chuyển động chuyển cảnh mượt và có thể trở về góc nhìn văn phòng.
-- Đây là backlog thiết kế; chưa mặc định là đã triển khai.
-
-### Dữ liệu và tích hợp
-
-- Trước khi kết nối dữ liệu thật, xác định schema, nguồn dữ liệu, quyền truy cập, trạng thái tải/lỗi/rỗng và cơ chế cập nhật.
-- Không dùng dữ liệu demo hoặc trạng thái dựng sẵn để giả làm dữ liệu thật.
+- Xem xét mở rộng Dashboard, Báo cáo và Kho tri thức trên cùng không gian 3D.
+- Hoàn thiện chuyển cảnh camera và trạng thái rỗng của các màn hình.
+- Các mục trên là backlog thiết kế, chưa mặc định đã triển khai.
