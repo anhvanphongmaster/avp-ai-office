@@ -49,11 +49,11 @@ export function buildAgentRoute(
 
 export function getAgentModeLabel(mode: AgentMode): string {
   switch (mode) {
-    case "STATIONED": return "TRỰC BUỒNG LÁI";
-    case "IDLE": return "SẴN SÀNG";
-    case "MOVING": return "DI CHUYỂN";
-    case "ARRIVING": return "ĐANG ỔN ĐỊNH";
-    case "WORKING": return "ĐANG XỬ LÝ";
-    case "BREAK": return "GIẢI LAO";
+    case "STATIONED": return "Trực Buồng Lái";
+    case "IDLE": return "Sẵn Sàng";
+    case "MOVING": return "Di Chuyển";
+    case "ARRIVING": return "Đang Ổn Định";
+    case "WORKING": return "Đang Xử Lý";
+    case "BREAK": return "Giải Lao";
   }
 }
