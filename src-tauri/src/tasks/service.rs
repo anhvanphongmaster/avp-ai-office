@@ -2116,6 +2116,13 @@ mod ceo_plan_tests {
     }
 
     #[test]
+    fn rejects_code_workspace_assignment_to_any_agent_other_than_technology() {
+        let mut invalid = plan();
+        invalid.tasks[1].agent_id = "research".to_owned();
+        assert!(super::validate_agent_plan(&invalid).is_err());
+    }
+
+    #[test]
     fn invalid_plan_or_capacity_failure_never_partially_creates_child_tasks() {
         let service = TaskService::new(SqliteTaskRepository::open_in_memory().unwrap());
         service
