@@ -202,7 +202,6 @@ async fn install_app_update(app: tauri::AppHandle) -> Result<(), String> {
         .await
         .map_err(|error| format!("Cài đặt bản cập nhật thất bại: {error}"))?;
     app.restart();
-    Ok(())
 }
 
 static TASK_ID_COUNTER: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
