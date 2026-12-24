@@ -5,6 +5,13 @@ import { AGENT_DEFINITIONS, departments } from "./agents/agentCatalog";
 import ReportsWorkspace from "./ReportsWorkspace";
 
 type AiViewStage = "off" | "revealing" | "settling" | "entering" | "active" | "despawning";
+type LocalTask = {
+  id: number;
+  prompt: string;
+  agentId: string;
+  priority: "normal" | "high";
+  createdAt: number;
+};
 
 function AiMobileControls() {
   const movePointer = useRef<number | null>(null);
@@ -127,6 +134,22 @@ export default function App() {
   const [compact, setCompact] = useState(false);
   const [adminSection, setAdminSection] = useState<"training" | "agents" | "workflow" | "tasks" | "reports" | "knowledge" | "history" | null>(null);
   const [taskDraft, setTaskDraft] = useState("");
+  const [taskAgentId, setTaskAgentId] = useState("content");
+  const [taskPriority, setTaskPriority] = useState<"normal" | "high">("normal");
+  const [tasks, setTasks] = useState<LocalTask[]>([]);
+  const [taskNotice, setTaskNotice] = useState("");
+  const orderedTasks = [...tasks].sort((a, b) => a.priority === b.priority ? a.createdAt - b.createdAt : a.priority === "high" ? -1 : 1);
+  const addLocalTask = () => {
+    const prompt = taskDraft.trim();
+    if (!prompt) { setTaskNotice("Nhập yêu cầu trước khi thêm vào hàng đợi."); return; }
+    if (tasks.length >= 5) { setTaskNotice("Hàng đợi đã đạt giới hạn 5 nhiệm vụ."); return; }
+    setTasks((current) => [...current, { id: Date.now(), prompt, agentId: taskAgentId, priority: taskPriority, createdAt: Date.now() }]);
+    setTaskDraft("");
+    setTaskNotice("Đã lưu vào hàng đợi cục bộ. Chưa gửi tới LLM/Codex runtime.");
+  };
+  const setTaskHighPriority = (taskId: number) => setTasks((current) => current.map((task) => task.id === taskId ? { ...task, priority: "high" } : task));
+  const removeLocalTask = (taskId: number) => setTasks((current) => current.filter((task) => task.id !== taskId));
+  const agentTitle = (agentId: string) => AGENT_DEFINITIONS.find((agent) => agent.id === agentId)?.role ?? agentId;
   const [bossReportPeriod, setBossReportPeriod] = useState<"day" | "week" | "month">("day");
 
   const [computer, setComputer] = useState<number | null>(null);
