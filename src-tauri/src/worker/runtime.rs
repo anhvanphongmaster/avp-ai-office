@@ -436,7 +436,9 @@ mod windows_runtime {
             .map_err(|error| error.to_string())?
             .into_iter()
             .find(|task| {
-                task.runtime_preference == RuntimePreference::OpenAiApi && !task.requires_gui
+                task.agent_id != "ceo"
+                    && task.runtime_preference == RuntimePreference::OpenAiApi
+                    && !task.requires_gui
             });
 
         let Some(task) = task else {
