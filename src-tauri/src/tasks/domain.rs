@@ -308,10 +308,7 @@ impl Task {
     }
 
     /// Changes priority only while a task is waiting in the queue.
-    pub fn change_priority(
-        &mut self,
-        priority: TaskPriority,
-    ) -> Result<(), TaskDomainError> {
+    pub fn change_priority(&mut self, priority: TaskPriority) -> Result<(), TaskDomainError> {
         if self.status != TaskStatus::Queued {
             return Err(TaskDomainError::InvalidTransition {
                 current: self.status,
