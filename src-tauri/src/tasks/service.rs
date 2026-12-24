@@ -676,7 +676,9 @@ impl<R: TaskRepository> TaskService<R> {
             let previous_attempt_id = task
                 .latest_attempt()
                 .map(|attempt| attempt.id.clone())
-                .ok_or(TaskServiceError::Domain(TaskDomainError::MissingExecutionAttempt))?;
+                .ok_or(TaskServiceError::Domain(
+                    TaskDomainError::MissingExecutionAttempt,
+                ))?;
             task.retry_failed()?;
             let task = persist_updated_task(transaction, task)?;
             append_event(
@@ -1588,4 +1590,3 @@ mod failed_task_retry_tests {
         assert!(service.retry_failed_task("retry-not-failed").is_err());
     }
 }
-
