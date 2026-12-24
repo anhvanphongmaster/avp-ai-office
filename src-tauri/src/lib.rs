@@ -180,13 +180,12 @@ fn list_task_events(
 #[tauri::command]
 fn create_task(
     description: String,
-    agent_id: String,
     priority: TaskPriority,
     requires_gui: bool,
     service: State<'_, Arc<TaskService<SqliteTaskRepository>>>,
 ) -> Result<Task, String> {
     service
-        .create_task(new_task_id(), description, agent_id, priority, requires_gui)
+        .create_task(new_task_id(), description, "ceo", priority, requires_gui)
         .map_err(|error| error.to_string())
 }
 
