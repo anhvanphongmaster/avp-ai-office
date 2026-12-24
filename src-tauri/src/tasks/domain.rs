@@ -73,7 +73,9 @@ pub enum RuntimePreference {
 }
 
 impl Default for RuntimePreference {
-    fn default() -> Self { Self::Auto }
+    fn default() -> Self {
+        Self::Auto
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
