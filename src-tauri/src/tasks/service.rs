@@ -1839,3 +1839,149 @@ mod failed_task_retry_tests {
         assert!(service.retry_failed_task("retry-not-failed").is_err());
     }
 }
+
+
+#[cfg(test)]
+mod ceo_plan_tests {
+    use crate::tasks::{
+        domain::{
+            AgentPlan, PlannedWorkItem, RequiredCapability, RuntimePreference, TaskPriority,
+            TaskStatus,
+        },
+        service::{TaskEventKind, TaskService},
+        sqlite::SqliteTaskRepository,
+    };
+
+    fn plan() -> AgentPlan {
+        AgentPlan {
+            title: "Báo cáo vận hành".to_owned(),
+            summary: "Chia việc cho các Agent theo năng lực thực tế.".to_owned(),
+            tasks: vec![
+                PlannedWorkItem {
+                    title: "Phân tích dữ liệu".to_owned(),
+                    description: "Phân tích bảng dữ liệu đầu vào và nêu xu hướng.".to_owned(),
+                    agent_id: "research-data".to_owned(),
+                    reason: "Cần phân tích số liệu và tìm xu hướng.".to_owned(),
+                    required_capability: RequiredCapability::TextOnly,
+                },
+                PlannedWorkItem {
+                    title: "Tạo workbook".to_owned(),
+                    description: "Tạo workbook Excel trong workspace đã cấp.".to_owned(),
+                    agent_id: "technology".to_owned(),
+                    reason: "Cần thao tác với workspace file.".to_owned(),
+                    required_capability: RequiredCapability::CodeWorkspace,
+                },
+                PlannedWorkItem {
+                    title: "Kiểm tra workbook".to_owned(),
+                    description: "Mở workbook trong Excel và kiểm tra giao diện.".to_owned(),
+                    agent_id: "research".to_owned(),
+                    reason: "Cần kiểm thử trong ứng dụng Windows.".to_owned(),
+                    required_capability: RequiredCapability::WindowsGui,
+                },
+            ],
+        }
+    }
+
+    #[test]
+    fn ceo_plan_is_persisted_as_owner_reviewable_task_before_dispatch() {
+        let service = TaskService::new(SqliteTaskRepository::open_in_memory().unwrap());
+        let task = service
+            .create_ceo_plan_task(
+                "ceo-plan-1",
+                "Tạo báo cáo vận hành",
+                plan(),
+                TaskPriority::High,
+                RuntimePreference::OpenAiApi,
+                "plan-attempt-1",
+            )
+            .unwrap();
+
+        assert_eq!(task.agent_id, "ceo");
+        assert_eq!(task.status, TaskStatus::AwaitingReview);
+        assert_eq!(task.plan_id.as_deref(), Some("ceo-plan-1"));
+        assert_eq!(task.plan_step, Some(0));
+        assert_eq!(task.plan_total, Some(3));
+        assert!(task.execution_output.as_deref().unwrap().contains("Báo cáo vận hành"));
+        let events = service.list_events("ceo-plan-1").unwrap();
+        assert!(matches!(events[0].kind, TaskEventKind::Created));
+        assert!(matches!(events[1].kind, TaskEventKind::AttemptStarted { .. }));
+        assert!(matches!(events[2].kind, TaskEventKind::ExecutionSucceeded { .. }));
+    }
+
+    #[test]
+    fn owner_approval_creates_specialist_tasks_and_blocks_unsupported_capabilities() {
+        let service = TaskService::new(SqliteTaskRepository::open_in_memory().unwrap());
+        service
+            .create_ceo_plan_task(
+                "ceo-plan-2",
+                "Tạo báo cáo vận hành",
+                plan(),
+                TaskPriority::High,
+                RuntimePreference::OpenAiApi,
+                "plan-attempt-2",
+            )
+            .unwrap();
+
+        let created = service
+            .approve_ceo_plan("ceo-plan-2", vec![
+                "planned-task-1".to_owned(),
+                "planned-task-2".to_owned(),
+                "planned-task-3".to_owned(),
+            ])
+            .unwrap();
+
+        assert_eq!(created.len(), 3);
+        assert_eq!(created[0].agent_id, "research-data");
+        assert_eq!(created[0].runtime_preference, RuntimePreference::OpenAiApi);
+        assert_eq!(created[0].plan_id.as_deref(), Some("ceo-plan-2"));
+        assert_eq!(created[0].plan_step, Some(1));
+        assert_eq!(created[1].runtime_preference, RuntimePreference::CodexLocal);
+        assert!(created[1].blocked_reason.as_deref().unwrap().contains("Codex Local"));
+        assert_eq!(created[2].runtime_preference, RuntimePreference::Auto);
+        assert!(created[2].requires_gui);
+        assert!(created[2].blocked_reason.as_deref().unwrap().contains("GUI Automation"));
+
+        let plan_task = service.list_tasks().unwrap().into_iter()
+            .find(|task| task.id == "ceo-plan-2").unwrap();
+        assert_eq!(plan_task.status, TaskStatus::Accepted);
+        let events = service.list_events("ceo-plan-2").unwrap();
+        assert!(matches!(events.last().unwrap().kind, TaskEventKind::AgentPlanApproved { .. }));
+    }
+
+    #[test]
+    fn invalid_plan_or_capacity_failure_never_partially_creates_child_tasks() {
+        let service = TaskService::new(SqliteTaskRepository::open_in_memory().unwrap());
+        service
+            .create_ceo_plan_task(
+                "ceo-plan-3",
+                "Tạo báo cáo vận hành",
+                plan(),
+                TaskPriority::Normal,
+                RuntimePreference::OpenAiApi,
+                "plan-attempt-3",
+            )
+            .unwrap();
+        service
+            .create_task("active-1", "Existing task 1", "content", TaskPriority::Normal, false)
+            .unwrap();
+        service
+            .create_task("active-2", "Existing task 2", "content", TaskPriority::Normal, false)
+            .unwrap();
+        service
+            .create_task("active-3", "Existing task 3", "content", TaskPriority::Normal, false)
+            .unwrap();
+
+        let result = service.approve_ceo_plan("ceo-plan-3", vec![
+            "planned-task-1".to_owned(),
+            "planned-task-2".to_owned(),
+            "planned-task-3".to_owned(),
+        ]);
+        assert!(result.is_err());
+        let tasks = service.list_tasks().unwrap();
+        assert!(!tasks.iter().any(|task| task.id.starts_with("planned-task-")));
+        assert_eq!(
+            tasks.into_iter().find(|task| task.id == "ceo-plan-3").unwrap().status,
+            TaskStatus::AwaitingReview,
+        );
+    }
+}
