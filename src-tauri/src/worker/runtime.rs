@@ -458,11 +458,7 @@ mod windows_runtime {
             };
             let attempt_id = new_attempt_id();
             let started = if task.status == crate::tasks::domain::TaskStatus::RevisionRequested {
-                task_service.start_revision_attempt(
-                    &task.id,
-                    attempt_id,
-                    RuntimeKind::OpenAiApi,
-                )
+                task_service.start_revision_attempt(&task.id, attempt_id, RuntimeKind::OpenAiApi)
             } else {
                 task_service.start_attempt(&task.id, attempt_id, RuntimeKind::OpenAiApi)
             }
