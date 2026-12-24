@@ -1,0 +1,94 @@
+import { useCallback, useEffect, useState } from "react";
+import { invoke, isTauri } from "@tauri-apps/api/core";
+
+type AvailableUpdate = {
+  version: string;
+  currentVersion: string;
+  notes: string | null;
+  date: string | null;
+};
+
+export default function DesktopUpdateControl() {
+  const desktop = isTauri();
+  const [available, setAvailable] = useState<AvailableUpdate | null>(null);
+  const [checking, setChecking] = useState(false);
+  const [installing, setInstalling] = useState(false);
+  const [error, setError] = useState("");
+
+  const check = useCallback(async () => {
+    if (!desktop || checking || installing) return;
+
+    setChecking(true);
+    setError("");
+    try {
+      const next = await invoke<AvailableUpdate | null>("check_app_update");
+      setAvailable(next);
+    } catch (reason) {
+      setAvailable(null);
+      setError(reason instanceof Error ? reason.message : String(reason));
+    } finally {
+      setChecking(false);
+    }
+  }, [desktop, checking, installing]);
+
+  useEffect(() => {
+    if (!desktop) return;
+
+    const initialCheck = window.setTimeout(() => void check(), 1500);
+    const interval = window.setInterval(() => void check(), 10 * 60 * 1000);
+    const handleFocus = () => void check();
+    window.addEventListener("focus", handleFocus);
+
+    return () => {
+      window.clearTimeout(initialCheck);
+      window.clearInterval(interval);
+      window.removeEventListener("focus", handleFocus);
+    };
+  }, [desktop, check]);
+
+  const install = async () => {
+    if (!available || installing) return;
+
+    setInstalling(true);
+    setError("");
+    try {
+      await invoke<void>("install_app_update");
+      // On Windows, the signed NSIS installer closes this process as it starts.
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : String(reason));
+      setInstalling(false);
+    }
+  };
+
+  if (!desktop) return null;
+
+  const hasUpdate = available !== null;
+  const label = installing
+    ? "ĐANG CÀI ĐẶT…"
+    : checking
+      ? "ĐANG KIỂM TRA…"
+      : hasUpdate
+        ? `CẬP NHẬT ${available.version}`
+        : error
+          ? "UPDATER LỖI"
+          : "KIỂM TRA CẬP NHẬT";
+  const title = hasUpdate
+    ? `Có bản AVP AI OFFICE ${available.version}. Bấm để tải và thay bản hiện tại. ${available.notes ?? ""}`
+    : error || "Kiểm tra bản phát hành mới trên GitHub.";
+
+  return (
+    <div className="desktop-update-control">
+      <button
+        type="button"
+        className={`desktop-update-button ${hasUpdate ? "has-update" : ""} ${error ? "has-error" : ""}`}
+        onClick={() => (hasUpdate ? void install() : void check())}
+        disabled={checking || installing}
+        title={title}
+        aria-label={hasUpdate ? `Cài bản cập nhật ${available.version}` : "Kiểm tra cập nhật AVP AI OFFICE"}
+      >
+        <i className="desktop-update-dot" aria-hidden="true" />
+        <span>{label}</span>
+      </button>
+    </div>
+  );
+}
