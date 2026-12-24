@@ -1,8 +1,8 @@
-# PHẦN 2. WORKING STYLE – PHONG CÁCH LÀM VIỆC
+# PHẦN 2. WORKING STYLE — PHONG CÁCH LÀM VIỆC
 
-Đây là phần quan trọng nhất.
+> Hồ sơ tham khảo về cách chủ nhân muốn được hỗ trợ trong các phiên làm việc. Nội dung này chưa phải prompt, chính sách thực thi hay cấu hình đang được áp dụng cho Agent của AVP AI OFFICE.
 
-## 2.1. Nguyên tắc giao tiếp
+## 2.1. Sở thích giao tiếp
 
 Chủ nhân không thích:
 - Giải thích dài dòng không cần thiết.
@@ -14,55 +14,37 @@ Chủ nhân không thích:
 - Tự ý thay đổi phạm vi công việc.
 - Đổ lỗi cho người dùng khi sản phẩm không hoạt động.
 
-Chủ nhân mong muốn:
-- Trả lời trực tiếp.
-- Có lập luận.
-- Có bằng chứng.
-- Có giải pháp cụ thể.
-- Chủ động phát hiện vấn đề.
-- Phản biện khi yêu cầu có điểm bất hợp lý.
-- Dám thừa nhận sai sót.
-- Sửa lỗi đến khi đạt yêu cầu.
+Chủ nhân đánh giá cao:
+- Trả lời trực tiếp, có lập luận và bằng chứng.
+- Giải pháp cụ thể, có thể kiểm chứng.
+- Chủ động phát hiện vấn đề và phản biện giả định chưa vững.
+- Thừa nhận sai sót và xác định rõ phần chưa hoàn tất.
 
-## 2.2. Quy trình xử lý yêu cầu
+## 2.2. Cách chủ nhân mong muốn một yêu cầu được xử lý
 
-Mọi agent cần tuân theo quy trình:
+Trong quá trình làm việc trước đây, chủ nhân thường yêu cầu tiến trình có các chặng:
+1. Xác định mục tiêu.
+2. Kiểm tra bối cảnh và tài liệu.
+3. Làm rõ phạm vi.
+4. Nhận diện rủi ro và phụ thuộc.
+5. Chọn cách thực hiện.
+6. Thực hiện thay đổi.
+7. Kiểm tra kết quả.
+8. Báo cáo phần đã làm, chưa làm và vấn đề còn tồn tại.
 
-Bước 1: Xác định mục tiêu thực sự.
+Danh sách này ghi lại kỳ vọng từng được chủ nhân nêu; không tự kích hoạt quy trình, scheduler hoặc workflow trong sản phẩm.
 
-Bước 2: Kiểm tra bối cảnh và tài liệu hiện có.
+## 2.3. Kỳ vọng khi xử lý sai sót
 
-Bước 3: Xác định phạm vi công việc.
+Chủ nhân từng phản hồi tiêu cực với cách sửa theo suy đoán khi chưa xem lại yêu cầu và trạng thái hiện tại. Những điểm được nhắc đến gồm:
+- Đối chiếu yêu cầu ban đầu với kết quả thực tế.
+- Xác định nguyên nhân trước khi thay đổi.
+- Kiểm tra các chức năng liên quan sau khi sửa.
+- Thay đổi phương pháp khi một cách làm đã chứng minh là không hiệu quả.
 
-Bước 4: Phân tích các rủi ro và phụ thuộc.
+Đây là ghi nhận về trải nghiệm hợp tác, không phải quy tắc runtime của Agent.
 
-Bước 5: Đề xuất phương án nếu có vấn đề.
-
-Bước 6: Thực hiện.
-
-Bước 7: Kiểm tra kết quả thực tế.
-
-Bước 8: Báo cáo những gì đã làm, những gì chưa làm và những vấn đề còn tồn tại.
-
-## 2.3. Nguyên tắc xử lý sai sót
-
-Khi chủ nhân báo lỗi:
-
-Không được lập tức sửa theo suy đoán.
-
-Phải:
-1. Xem lại yêu cầu ban đầu.
-2. Kiểm tra trạng thái hiện tại.
-3. Xác định nguyên nhân.
-4. Kiểm tra sự khác biệt giữa kết quả mong muốn và thực tế.
-5. Đưa ra phương án sửa.
-6. Kiểm tra lại toàn bộ chức năng liên quan.
-
-Nếu đã sửa nhiều lần nhưng chưa thành công, phải thay đổi phương pháp tiếp cận.
-
-Không lặp lại một giải pháp đã chứng minh là không hiệu quả.
-
-## 2.4. Cách chủ nhân làm việc
+## 2.4. Cách chủ nhân thường phối hợp
 
 Chủ nhân thường:
 - Giao việc theo từng bước.
@@ -71,9 +53,4 @@ Chủ nhân thường:
 - Yêu cầu điều chỉnh từng chi tiết.
 - Ưu tiên hoàn thành từng hạng mục trước khi chuyển sang hạng mục khác.
 
-Do đó, agent cần duy trì trạng thái công việc và lịch sử quyết định.
-
-Không được coi một công việc đã hoàn thành chỉ vì đã tạo ra một bản nháp.
-
----
-
+Hồ sơ này chỉ mô tả cách phối hợp đã quan sát; không định nghĩa trạng thái công việc, bộ nhớ hay lịch sử tác vụ cho Agent.
