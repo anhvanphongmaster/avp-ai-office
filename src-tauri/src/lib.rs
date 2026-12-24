@@ -318,7 +318,8 @@ async fn revise_ceo_plan(
         .into_iter()
         .find(|task| task.id == task_id)
         .ok_or_else(|| format!("Không tìm thấy kế hoạch {task_id}"))?;
-    if parent.agent_id != "ceo" || parent.status != crate::tasks::domain::TaskStatus::AwaitingReview {
+    if parent.agent_id != "ceo" || parent.status != crate::tasks::domain::TaskStatus::AwaitingReview
+    {
         return Err("Chỉ kế hoạch CEO đang chờ Owner duyệt mới được sửa.".to_owned());
     }
     let previous_plan = parent
@@ -331,11 +332,10 @@ async fn revise_ceo_plan(
         previous_plan,
         feedback
     );
-    let plan = tauri::async_runtime::spawn_blocking(move || {
-        openai::plan_owner_request(&planner_input)
-    })
-    .await
-    .map_err(|error| format!("Không khởi chạy được CEO revision: {error}"))??;
+    let plan =
+        tauri::async_runtime::spawn_blocking(move || openai::plan_owner_request(&planner_input))
+            .await
+            .map_err(|error| format!("Không khởi chạy được CEO revision: {error}"))??;
 
     service
         .revise_ceo_plan_task(&task_id, plan, new_plan_attempt_id())
