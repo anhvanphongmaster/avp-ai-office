@@ -1237,7 +1237,11 @@ mod owner_task_routing_migration_tests {
             )
             .unwrap();
         service
-            .start_attempt("already-running", "attempt-running", crate::tasks::domain::RuntimeKind::Simulation)
+            .start_attempt(
+                "already-running",
+                "attempt-running",
+                crate::tasks::domain::RuntimeKind::Simulation,
+            )
             .unwrap();
 
         assert_eq!(service.route_pending_owner_tasks().unwrap(), 1);
@@ -1246,7 +1250,10 @@ mod owner_task_routing_migration_tests {
         let legacy = tasks.iter().find(|task| task.id == "legacy-task").unwrap();
         assert_eq!(legacy.agent_id, "technology");
         assert_eq!(legacy.status, TaskStatus::Queued);
-        let running = tasks.iter().find(|task| task.id == "already-running").unwrap();
+        let running = tasks
+            .iter()
+            .find(|task| task.id == "already-running")
+            .unwrap();
         assert_eq!(running.agent_id, "ceo");
         assert_eq!(running.status, TaskStatus::Running);
 
