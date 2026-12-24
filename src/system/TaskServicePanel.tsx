@@ -130,7 +130,7 @@ export default function TaskServicePanel() {
         <label>MÔ TẢ NHIỆM VỤ</label>
         <textarea value={description} onChange={(event) => setDescription(event.target.value)} maxLength={20000} placeholder="Nhập yêu cầu giao cho CEO..." required />
         <div className="task-create-controls">
-          <div className="task-routing-note"><b>OWNER → CEO / AI DIRECTOR</b><small>CEO tự phân tuyến đến Agent chuyên trách bằng bộ quy tắc chuyên môn. Người gửi không phải chọn Agent.</small></div>
+          <div className="task-routing-note"><b>OWNER → CEO / AI DIRECTOR</b><small>Core Task Router gán Agent theo bộ quy tắc từ khóa; đây chưa phải suy luận LLM của CEO. Người gửi không phải chọn Agent.</small></div>
           <label>RUNTIME
             <select value={runtimePreference} onChange={(event) => { const next = event.target.value as Task["runtime_preference"]; setRuntimePreference(next); if (next === "open_ai_api") setRequiresGui(false); }}>
               <option value="open_ai_api">OpenAI API · Worker text-only</option>
