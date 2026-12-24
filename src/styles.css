@@ -686,3 +686,41 @@
 .task-route-target>small{color:#91a9b4;font-size:8px;line-height:1.45}
 @media(max-width:760px){.terminal-cockpit-agents{gap:5px}.terminal-cockpit-agent{padding:7px;gap:5px}.terminal-agent-station{font-size:6px;letter-spacing:.3px}.terminal-cockpit-agent>strong{font-size:8px}.terminal-cockpit-agent>span{font-size:7px}.terminal-cockpit-agent>small{font-size:6px}}
 
+
+/* Cockpit monitor workspaces: distinct operational role panels */
+.cockpit-ceo-profile{display:flex;flex-direction:column;gap:9px;margin-top:12px}
+.cockpit-ceo-profile>p{margin:0;color:#9eb3ad;font-size:10px;line-height:1.6}
+.cockpit-workspace{display:flex;flex:1;min-height:0;flex-direction:column;gap:9px;padding:10px 12px;overflow:auto;background:radial-gradient(ellipse at 20% 0%,#142a42,#0b1421 60%,#080e1a);color:#e6edf7}
+.cockpit-workspace-hero{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;padding:9px 11px;border:1px solid #3a5270;border-left:3px solid #43d5d1;background:linear-gradient(100deg,#14283b,#0b1727)}
+.cockpit-workspace-hero small{color:#7ee6df;font-size:8px;font-weight:900;letter-spacing:1.2px}
+.cockpit-workspace-hero h1{margin:5px 0;color:#f0f6fc;font-size:clamp(15px,1.5vw,22px);letter-spacing:1px}
+.cockpit-workspace-hero b{color:#9bb4d4;font-size:9px;letter-spacing:.8px}
+.cockpit-workspace-hero p{max-width:900px;margin:6px 0 0;color:#aab8cc;font-size:9px;line-height:1.5}
+.cockpit-workspace-hero button{flex:none;padding:9px 12px;border:1px solid #427e8c;background:#102e3b;color:#a5f4e9;font-size:9px;font-weight:900;cursor:pointer}
+.cockpit-workspace-hero button:disabled{opacity:.4;cursor:not-allowed}
+.cockpit-web-notice,.cockpit-limitation{padding:8px 10px;border:1px solid #755f3e;background:#2c2519;color:#d7c39b;font-size:8px;line-height:1.5}
+.cockpit-error,.cockpit-notice{padding:7px 9px;font-size:9px}.cockpit-error{background:#382029;color:#ffc2ca}.cockpit-notice{background:#143229;color:#a8e9c7}
+.cockpit-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;flex:none}
+.cockpit-metrics article{min-width:0;padding:8px 10px;border:1px solid #34465f;border-top:2px solid #40c8cb;background:linear-gradient(110deg,#152238,#101a2b)}
+.cockpit-metrics small{display:block;color:#91a6c3;font-size:8px;font-weight:850;letter-spacing:.6px}.cockpit-metrics b{display:block;margin-top:4px;color:#ecf5ff;font-size:20px}
+.cockpit-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:9px;align-items:start}
+.cockpit-card{min-width:0;padding:10px;border:1px solid #31435c;border-radius:6px;background:linear-gradient(145deg,#121f33,#0b1422)}
+.cockpit-card>header{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:9px;padding-bottom:7px;border-bottom:1px solid #35445d}
+.cockpit-card>header b{color:#e0e8f4;font-size:9px;letter-spacing:.6px}.cockpit-card>header span{color:#8b9cb6;font-size:8px}
+.cockpit-card>button{display:flex;align-items:center;gap:7px;width:100%;padding:8px;margin-top:4px;border:1px solid transparent;border-bottom-color:#263650;background:#111c2d;color:#dce6f5;text-align:left;cursor:pointer}
+.cockpit-card>button.selected{border-color:#3da9a9;background:#123141}
+.cockpit-card>button>b{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:9px}
+.cockpit-card>button small{color:#8d9db6;font-size:7px}.cockpit-card>button i{font-style:normal;color:#9ab8c6;font-size:7px}
+.cockpit-card>p{color:#dce6f5;font-size:10px;line-height:1.55;overflow-wrap:anywhere}
+.cockpit-card dl{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:8px 0}.cockpit-card dt{color:#8fa2bc;font-size:8px}.cockpit-card dd{margin:0;color:#d9e7f5;font-size:8px;text-align:right}
+.cockpit-empty{min-height:95px;display:grid;place-items:center;padding:12px;color:#9badc2;font-size:9px;text-align:center}
+.cockpit-assign{display:grid;grid-template-columns:1fr auto;gap:6px;margin-top:9px;padding:8px;border:1px solid #396b78;background:#102735}
+.cockpit-assign label{grid-column:1/-1;color:#7fe5de;font-size:8px;font-weight:900}.cockpit-assign select{min-width:0;padding:7px;border:1px solid #3b556d;background:#0b1929;color:#edf5fc;font-size:8px}.cockpit-assign button,.cockpit-actions button{padding:7px 9px;border:1px solid #388b87;background:#133c40;color:#b5fff0;font-size:8px;font-weight:900;cursor:pointer}
+.cockpit-assign button:disabled,.cockpit-actions button:disabled{opacity:.4;cursor:not-allowed}
+.cockpit-actions{display:flex;gap:6px;margin-top:8px}.cockpit-actions button:last-child{border-color:#80515a;background:#38232b;color:#ffc3c5}
+.cockpit-events{display:flex;flex-direction:column;gap:5px;margin-top:10px;padding-top:8px;border-top:1px solid #35445d;color:#8ca6c4;font-size:8px}.cockpit-events>div{padding:5px;background:#111d2e;color:#d5e2f1}.cockpit-events small{float:right;color:#8399b5}
+.cockpit-agent-load{display:flex;justify-content:space-between;padding:5px 0;border-bottom:1px solid #293951;color:#bdcadd;font-size:8px}.cockpit-agent-load b{color:#f2f7ff}
+.cockpit-explain{margin:8px 0 0;color:#8195af;font-size:8px!important}
+.cockpit-research-steps{display:grid;grid-template-columns:1fr 1fr;gap:7px;padding:0;margin:0;list-style:none}.cockpit-research-steps li{display:flex;flex-direction:column;gap:4px;padding:8px;border:1px solid #35455f;background:#111e30}.cockpit-research-steps b{color:#8ce2ed;font-size:8px}.cockpit-research-steps span{color:#a8b6ca;font-size:8px;line-height:1.5}
+.cockpit-execution-guard{padding:7px 9px;border:1px solid #755f3e;background:#2c2519;color:#d2bf99;font-size:8px}
+@media(max-width:760px){.cockpit-workspace{padding:7px;gap:7px}.cockpit-workspace-hero{padding:7px;gap:6px}.cockpit-workspace-hero h1{font-size:14px}.cockpit-workspace-hero b{font-size:7px}.cockpit-workspace-hero p{font-size:8px}.cockpit-metrics{gap:4px}.cockpit-metrics article{padding:6px}.cockpit-metrics small{font-size:6px;letter-spacing:.1px}.cockpit-metrics b{font-size:16px}.cockpit-grid{grid-template-columns:1fr}.cockpit-card{padding:7px}.cockpit-card>button>b{font-size:8px}.cockpit-card>button i{font-size:6px}.cockpit-research-steps{grid-template-columns:1fr 1fr}}
