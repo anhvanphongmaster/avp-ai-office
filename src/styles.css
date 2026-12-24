@@ -199,8 +199,10 @@
 .office-app .compact-dashboard,
 .office-app .statusbar { display:none !important; }
 
-/* Re-enable the Boss console inside the office view. */
+/* Re-enable Agent and Boss detail panels inside the office view. */
+.office-app .detail-panel.detail-open:has(.agent-control) { display:flex !important; flex-direction:column !important; }
 .office-app .detail-panel.detail-open:has(.boss-console) { display:flex !important; flex-direction:column !important; }
+
 .office-app .top-actions { display:none !important; }
 .office-app .topbar { grid-template-columns:1fr auto 1fr; }
 .office-app .office-menu-button { display:flex !important; }
@@ -614,3 +616,8 @@
 .desktop-health-blocker{display:flex;flex-direction:column;gap:5px;padding:10px;border:1px solid #d5aa6a55;border-radius:8px;background:#30271966}
 .desktop-health-blocker b{font-size:8px;letter-spacing:.65px;color:#f0cf8b}
 .desktop-health-blocker span{font-size:8px;line-height:1.55;color:#cbbd9e}
+
+
+/* Explicit close control for Agent and CEO detail panels. */
+.detail-panel-close{position:absolute;top:9px;right:10px;z-index:2;width:25px;height:25px;display:grid;place-items:center;border:1px solid #6edcc455;border-radius:7px;background:#102b35;color:#bceee3;font-size:17px;line-height:1;cursor:pointer}
+.detail-panel-close:hover,.detail-panel-close:focus-visible{border-color:#7ce6cc;background:#17483f;color:#effff8;outline:none}
