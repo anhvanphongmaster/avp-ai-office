@@ -21,10 +21,20 @@ AVP AI OFFICE là giao diện không gian làm việc Web/Desktop với văn ph�
 ## Trạng thái thực tế
 
 - Đây là **UI-only workspace**. Agent là hồ sơ/đại diện trực quan, chưa được đào tạo, chưa có prompt vận hành và không có tiến trình tự chủ.
-- Avatar có chuyển động trang trí nhẹ. Không còn điều phối, lập lịch, phân công, tuần tra, di chuyển theo nhiệm vụ, nghỉ, vệ sinh, bàn giao hoặc mô phỏng công việc.
+- Avatar chỉ có chuyển động trang trí rất nhẹ tại vị trí gốc. Không còn state machine công việc, điều phối, lập lịch, phân công, tuần tra, di chuyển theo nhiệm vụ, nghỉ, handoff hoặc mô phỏng công việc.
 - Mọi số liệu nhiệm vụ, log, kết quả và báo cáo chưa có nguồn đều hiển thị rỗng/“—”; không dùng dữ liệu mẫu để giả làm hoạt động thật.
 - Native Tauri shell không còn Codex Bridge, Task Store hoặc command handler cho tạo/chạy/ưu tiên/hủy nhiệm vụ. Task Store source đã được gỡ; dữ liệu snapshot cũ trên máy người dùng không bị xóa tự động.
 - Chưa kết nối runtime AI, Codex, Supabase hay nguồn dữ liệu nghiệp vụ. Sự hiện diện của Agent, nhãn hoặc phòng ban không chứng minh có runtime đang hoạt động.
+
+
+## Ranh giới chuẩn bị kết nối runtime
+
+- `agentCatalog.ts` chỉ là danh mục hồ sơ hiển thị; không phải Agent registry/runtime.
+- `AgentSystem.tsx` chỉ render avatar và hiệu ứng idle trang trí.
+- CEO composer giữ bản nháp cùng Agent/priority dự kiến trong React state; không lưu bền vững, không gửi đi. Nút gửi bị khóa cho tới khi Task Service thật được triển khai.
+- Hồ sơ quyền trong `agentPermissions.ts` chỉ dùng để hiển thị. Runtime tin cậy phải tự xác thực và thực thi chính sách; không tin dữ liệu quyền từ trình duyệt.
+- CI và GitHub Pages dùng `pnpm install --frozen-lockfile` theo lockfile đã commit.
+- Báo cáo kiểm tra: `docs/audits/2026-12-24-pre-runtime-cleanup.md`.
 
 ## Hướng phát triển tiếp
 
