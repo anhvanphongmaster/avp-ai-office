@@ -538,3 +538,39 @@
 .task-queue-row b{font-size:9px;line-height:1.4;color:#d8eee8}
 .task-queue-row small{font-size:7px;color:#86a4a8;margin-top:4px}
 @media(max-width:600px){.task-routing-row{grid-template-columns:1fr}.boss-task-list article{grid-template-columns:minmax(0,1fr) 26px 26px}}
+
+/* Agent directory: selectable rows and split 3D model / access-control detail. */
+.admin-agent-select{width:100%;display:grid;grid-template-columns:7px minmax(0,1fr) auto 12px;align-items:center;gap:10px;padding:13px 12px;text-align:left;border:1px solid #7bc9bd20;border-radius:9px;background:#0d2633a8;color:inherit;cursor:pointer;transition:border-color .18s,background .18s}
+.admin-agent-select:hover,.admin-agent-select:focus-visible{border-color:#70d8c5a0;background:#123541;outline:none}
+.admin-agent-select>i{width:7px;height:7px;border-radius:50%;background:#72d9bd;box-shadow:0 0 8px #72d9bd77}
+.admin-agent-select>div{min-width:0}
+.admin-agent-select b,.admin-agent-select span{display:block}
+.admin-agent-select b{font-size:clamp(10px,1vw,13px);color:#d8eee8}
+.admin-agent-select span{font-size:clamp(9px,.9vw,11px);color:#86a4a8;margin-top:4px}
+.admin-agent-select>small{font-size:8px;color:#7cd8c5;letter-spacing:.5px}
+.admin-agent-select>strong{font-size:20px;color:#75cbbb;font-weight:400}
+.agent-detail-view{display:flex;flex-direction:column;gap:12px;min-height:0}
+.agent-detail-back{align-self:flex-start;border:1px solid #5c9c9870;background:#102c38;color:#a9e6d8;border-radius:7px;padding:8px 11px;font-size:9px;font-weight:800;letter-spacing:.7px;cursor:pointer}
+.agent-detail-grid{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);gap:14px;min-height:0}
+.agent-preview-column,.agent-permissions-column{min-width:0;border:1px solid #6bc6b52b;border-radius:11px;background:#091b28;padding:12px}
+.agent-detail-overline{font-size:8px;letter-spacing:1.2px;color:#70cdbd;font-weight:800}
+.agent-preview-canvas{position:relative;height:clamp(230px,34vh,340px);margin-top:9px;overflow:hidden;border:1px solid #68c8bb32;border-radius:9px;background:#07141e}
+.agent-preview-canvas canvas{display:block;width:100%;height:100%;touch-action:pan-y}
+.agent-preview-hint{position:absolute;left:10px;bottom:9px;padding:5px 7px;border:1px solid #6bc6b54a;border-radius:5px;background:#07141ed9;color:#9edbd0;font-size:7px;letter-spacing:.8px;pointer-events:none}
+.agent-preview-column h3{font-size:clamp(13px,1.25vw,17px);color:#e0f4ef;margin:12px 0 5px}
+.agent-preview-column p{font-size:10px;line-height:1.5;color:#8ba9ae;margin:0}
+.agent-detail-kind{display:inline-block;margin-top:10px;padding:5px 7px;border:1px solid #67cdbb40;border-radius:5px;color:#7bd9c8;font-size:7px;letter-spacing:.8px}
+.agent-permissions-column h3{font-size:15px;color:#e0f4ef;margin:7px 0 5px}
+.agent-permission-intro{font-size:9px;line-height:1.5;color:#8ba9ae;margin:0 0 10px}
+.agent-permission-group{margin-top:9px;padding:9px;border-radius:8px;border:1px solid #ffffff12;background:#0e2330}
+.agent-permission-group header{display:flex;align-items:center;gap:7px;font-size:8px;font-weight:900;letter-spacing:.55px}
+.agent-permission-group header i{width:6px;height:6px;border-radius:50%;background:currentColor;box-shadow:0 0 8px currentColor}
+.agent-permission-group.allowed header{color:#75d9b7}
+.agent-permission-group.approval header{color:#e8c27d}
+.agent-permission-group.denied header{color:#ef858b}
+.agent-permission-group ul{list-style:none;margin:7px 0 0;padding:0;display:flex;flex-direction:column;gap:5px}
+.agent-permission-group li{position:relative;padding-left:11px;color:#c0d4d5;font-size:9px;line-height:1.4}
+.agent-permission-group li:before{content:"";position:absolute;left:0;top:5px;width:4px;height:4px;border-radius:50%;background:#6f9e9e}
+.agent-policy-note{margin-top:10px;padding:9px;border-left:2px solid #d6ad65;background:#332b1b55;color:#c9bd9e;font-size:8px;line-height:1.55}
+.agent-policy-note b{color:#f0d69c}
+@media(max-width:720px){.agent-detail-grid{grid-template-columns:1fr}.agent-preview-canvas{height:245px}.agent-permissions-column{padding:10px}.admin-dialog{max-height:88vh}.admin-content-body{overflow-y:auto}}
