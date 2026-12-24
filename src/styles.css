@@ -567,3 +567,22 @@
 .fps-setting-current{display:flex;align-items:center;justify-content:space-between;padding:10px 11px;border:1px solid #75cdb32a;border-radius:8px;background:#0b222d}
 .fps-setting-current span{font-size:8px;letter-spacing:1.2px;color:#78cbbb}.fps-setting-current strong{font-size:11px;color:#caffec}
 .fps-setting-note{font-size:9px;line-height:1.6;color:#8da9ad;margin:12px 1px 0}
+
+
+/* Always-on, low-profile live FPS monitor */
+.live-fps-monitor{position:absolute;right:max(12px,env(safe-area-inset-right));bottom:max(12px,env(safe-area-inset-bottom));z-index:90;display:flex;flex-direction:column;align-items:flex-end;gap:7px;font-variant-numeric:tabular-nums;transition:opacity .35s ease,transform .25s ease;opacity:1}
+.live-fps-monitor.dimmed{opacity:.28}
+.live-fps-trigger{height:30px;min-width:76px;padding:0 10px;border:1px solid #65d9c35c;border-radius:18px;background:#061922d9;color:#d8fff4;display:flex;align-items:center;justify-content:center;gap:6px;cursor:pointer;backdrop-filter:blur(10px);box-shadow:0 4px 18px #0006}
+.live-fps-trigger strong{font-size:13px;line-height:1}.live-fps-trigger small{font-size:8px;letter-spacing:1.1px;color:#85cfc0}
+.live-fps-dot{width:6px;height:6px;border-radius:50%;background:#5fe0b8;box-shadow:0 0 8px #5fe0b8}
+.live-fps-dot.warning{background:#f2b75e;box-shadow:0 0 8px #f2b75e}
+.live-fps-details{width:194px;padding:10px 11px;border:1px solid #66d9c34d;border-radius:10px;background:#061922ed;backdrop-filter:blur(14px);box-shadow:0 8px 28px #0008;color:#d7eee9;animation:fps-monitor-in .18s ease-out}
+.live-fps-heading{display:flex;justify-content:space-between;align-items:center;margin-bottom:9px;font-size:8px;letter-spacing:1.1px;color:#9bc8bf}
+.live-fps-heading span{font-size:7px;color:#65e0bd;letter-spacing:1.4px}
+.live-fps-metrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px 12px}
+.live-fps-metrics>div{display:flex;flex-direction:column;gap:2px}
+.live-fps-metrics strong{font-size:15px;line-height:1.15;color:#e4fff7}
+.live-fps-metrics strong i{font-size:9px;font-style:normal;color:#88b8ae;margin-left:2px}
+.live-fps-metrics small{font-size:7px;letter-spacing:.9px;color:#83aaa5}
+@keyframes fps-monitor-in{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
+@media(max-width:600px){.live-fps-monitor{right:max(8px,env(safe-area-inset-right));bottom:max(8px,env(safe-area-inset-bottom))}.live-fps-details{width:180px}}
