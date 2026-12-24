@@ -298,8 +298,9 @@ impl TaskRepositoryTransaction for SqliteTransaction<'_, '_> {
 }
 
 fn to_i64(value: u64) -> Result<i64, TaskRepositoryError> {
-    i64::try_from(value)
-        .map_err(|_| TaskRepositoryError::Storage("numeric value exceeds SQLite integer range".to_owned()))
+    i64::try_from(value).map_err(|_| {
+        TaskRepositoryError::Storage("numeric value exceeds SQLite integer range".to_owned())
+    })
 }
 
 fn storage_error(error: impl std::fmt::Display) -> TaskRepositoryError {
@@ -339,7 +340,13 @@ mod tests {
             let repository = SqliteTaskRepository::open(&path).unwrap();
             let service = TaskService::new(repository);
             service
-                .create_task("task-1", "Create a lesson", "content", TaskPriority::Normal, false)
+                .create_task(
+                    "task-1",
+                    "Create a lesson",
+                    "content",
+                    TaskPriority::Normal,
+                    false,
+                )
                 .unwrap();
             service
                 .start_attempt("task-1", "attempt-1", RuntimeKind::CodexLocal)
@@ -370,7 +377,13 @@ mod tests {
         let repository = SqliteTaskRepository::open_in_memory().unwrap();
         let service = TaskService::new(repository);
         service
-            .create_task("task-rollback", "Create a lesson", "content", TaskPriority::Normal, false)
+            .create_task(
+                "task-rollback",
+                "Create a lesson",
+                "content",
+                TaskPriority::Normal,
+                false,
+            )
             .unwrap();
 
         // A domain transition failure must not partially mutate the aggregate or append an event.
