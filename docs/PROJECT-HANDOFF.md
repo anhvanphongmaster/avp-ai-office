@@ -17,7 +17,7 @@ Giữ AVP AI OFFICE ở trạng thái **UI-only**. Dọn toàn bộ runtime, đi
 ## Những gì không còn được phép chạy
 
 - Không có Agent runtime, scheduler, dispatcher hoặc task worker.
-- Không có Random/Idle/patrol, di chuyển theo nhiệm vụ, nghỉ, vệ sinh, handoff hay mô phỏng công việc.
+- Không có state machine Random/Idle/patrol, di chuyển theo nhiệm vụ, nghỉ, vệ sinh, handoff hay mô phỏng công việc. Avatar chỉ có chuyển động trang trí nhẹ tại vị trí gốc.
 - Không có hàng đợi nhiệm vụ thực thi, ghi trạng thái tiến độ hoặc báo cáo giả.
 - Không có Codex Bridge, Codex app-server process, native task API hay Task Store trong Tauri.
 - Không có lệnh native để tạo, nạp, ưu tiên, hủy, patch hoặc import task.
@@ -59,3 +59,14 @@ Không lấy các quyết định PC1/PC2, NORMAL/CODEX, task capacity, schedule
 - Nhánh: feature/ui-only-agent-reset-20261224
 - Cập nhật source UI, native shell, quy trình kiểm tra và tài liệu handoff theo phạm vi UI-only.
 - Xác minh CI trên đúng commit đầu nhánh PR trước khi merge hoặc công bố deploy.
+
+
+## Audit cleanup baseline — 2026-12-24
+
+- Removed frontend Agent movement/work/break state machine; kept all avatar geometry, location, labels and subtle decorative idle animation.
+- Removed the five-slot React-only task queue; CEO composer is a temporary draft with proposed Agent/priority fields and disabled submit.
+- Task admin now shows a real disconnected/empty state instead of an in-memory queue.
+- Agent permission profiles are display-only; trusted runtime enforcement is not present.
+- CI uses pnpm v10 with `pnpm install --frozen-lockfile`.
+- Detailed audit: `docs/audits/2026-12-24-pre-runtime-cleanup.md`.
+
