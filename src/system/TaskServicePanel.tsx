@@ -90,7 +90,7 @@ export default function TaskServicePanel() {
         requiresGui,
         runtimePreference,
       }),
-      "Task đã được lưu vào SQLite; Task Router đã gán Agent theo quy tắc từ khóa và ghi event.",
+      runtimePreference === "open_ai_api" ? "Task đã lưu vào SQLite và được đưa đến OpenAI Worker." : "Task đã lưu vào SQLite; runtime chưa có Worker tương ứng sẽ tiếp tục chờ.",
       "",
     );
     setDescription("");
@@ -147,7 +147,7 @@ export default function TaskServicePanel() {
         </div>
         <label className="task-gui-option"><input type="checkbox" checked={requiresGui} disabled={runtimePreference === "open_ai_api"} onChange={(event) => setRequiresGui(event.target.checked)} /> Nhiệm vụ cần quyền điều khiển GUI độc quyền</label>
           <p className="task-runtime-help">{runtimePreference === "open_ai_api" ? "OpenAI API thực thi nội dung dạng văn bản qua Worker. Cần API Key ở Kết nối hệ thống. Chưa có công cụ đọc/ghi file, trình duyệt hoặc điều khiển Windows." : runtimePreference === "auto" ? "Task được lưu và phân tuyến theo từ khóa nhưng sẽ ở hàng đợi cho tới khi chọn runtime cụ thể." : "Simulation chỉ kiểm tra trạng thái Task Service; không gọi AI provider."}</p>
-        <button type="submit" disabled={busy || !description.trim()}>{busy ? "ĐANG LƯU…" : "TẠO TASK VÀ LƯU SQLITE"}</button>
+        <button type="submit" disabled={busy || !description.trim()}>{busy ? "ĐANG GỬI…" : runtimePreference === "open_ai_api" ? "GỬI TASK TỚI OPENAI WORKER" : "TẠO TASK / LƯU HÀNG ĐỢI"}</button>
       </form>
       {error && <p className="task-service-error" role="alert">{error}</p>}
       {notice && <p className="task-service-notice" role="status">{notice}</p>}
@@ -169,6 +169,9 @@ export default function TaskServicePanel() {
             <p>Execution attempts: {current.attempts.length}</p>
             {current.attempts.map((attempt) => <div className="task-attempt" key={attempt.id}><b>{attempt.id}</b><small>{attempt.runtime} · {attempt.status}</small>{attempt.error_message && <p>{attempt.error_message}</p>}</div>)}
             {current.execution_output && <section className="task-execution-output"><b>KẾT QUẢ AGENT · OWNER REVIEW</b><pre>{current.execution_output}</pre></section>}
+            {current.status === "failed" && <div className="task-actions">
+              <button disabled={busy || current.runtime_preference !== "open_ai_api"} onClick={() => void run(() => invoke("retry_failed_task", { taskId: current.id }), "Đã đưa task trở lại hàng đợi. Kiểm tra API Key/Worker trước khi thử lại.")}>THỬ LẠI TASK</button>
+            </div>}
             {current.status === "queued" && <div className="task-actions">
               <button disabled={busy} onClick={() => void run(() => invoke("change_task_priority", { taskId: current.id, priority: current.priority === "high" ? "normal" : "high" }), "Đã cập nhật ưu tiên.")}>ĐỔI ƯU TIÊN</button>
               <button disabled={busy} onClick={() => void run(() => invoke("cancel_queued_task", { taskId: current.id }), "Đã hủy task đang chờ.")}>HỦY TASK</button>
