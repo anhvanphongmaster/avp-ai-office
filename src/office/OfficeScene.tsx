@@ -816,6 +816,42 @@ function OfficeFloor() {
 
 function FrameRateLimiter({ fps }: { fps: number }) {
   const invalidate = useThree((state) => state.invalidate);
+  const gl = useThree((state) => state.gl);
+  const frameCount = useRef(0);
+  const lastSampleAt = useRef(0);
+  const lastFrameAt = useRef(0);
+  const smoothedFps = useRef(0);
+
+  useFrame(() => {
+    const now = performance.now();
+    frameCount.current += 1;
+    if (!lastSampleAt.current) {
+      lastSampleAt.current = now;
+      lastFrameAt.current = now;
+      return;
+    }
+    if (now - lastSampleAt.current >= 500) {
+      const elapsed = now - lastSampleAt.current;
+      const measured = frameCount.current * 1000 / elapsed;
+      smoothedFps.current = smoothedFps.current
+        ? smoothedFps.current * 0.65 + measured * 0.35
+        : measured;
+      const frameTime = lastFrameAt.current ? elapsed / Math.max(1, frameCount.current) : 0;
+      const renderInfo = gl.info.render;
+      window.dispatchEvent(new CustomEvent("avp:fps-sample", { detail: {
+        fps: measured,
+        average: smoothedFps.current,
+        frameTime,
+        drawCalls: renderInfo.calls,
+        triangles: renderInfo.triangles,
+        target: fps,
+      }}));
+      frameCount.current = 0;
+      lastSampleAt.current = now;
+    }
+    lastFrameAt.current = now;
+  });
+
   useEffect(() => {
     const timer = window.setInterval(invalidate, 1000 / fps);
     return () => window.clearInterval(timer);
