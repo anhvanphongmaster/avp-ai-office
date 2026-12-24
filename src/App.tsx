@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
-import OfficeScene, { departments, type AreaId, type RoomId } from "./office/OfficeScene";
+import OfficeScene, { CLEANING_ZONE_COUNT, departments, type AreaId, type CleaningEvent, type CleaningJob, type NavigationEvent, type RoomId } from "./office/OfficeScene";
 import ReportsWorkspace from "./ReportsWorkspace";
 
 type TaskMode = "simulation" | "codex" | "archived";
@@ -37,6 +37,7 @@ const extractSection = (text:string, heading:string) => {
   return (next<0?tail:tail.slice(0,next)).trim();
 };
 const agentNames = ["Content & Education","Media Production","Social & Communications","Web & Technology","Client & Projects","Quality Assurance"];
+const CLEANING_ORDER:RoomId[]=["research","content","media","customer","technology","social"];
 const agentsMentioned = (text:string) => agentNames.filter((name)=>text.toLocaleLowerCase().includes(name.toLocaleLowerCase()));
 
 
@@ -147,6 +148,16 @@ export default function App() {
     return () => document.removeEventListener("pointerdown", dismissOnOutside);
   }, [selected]);
 
+
+
+
+
+
+
+
+
+
+
   const [agentBrain, setAgentBrain] = useState<AgentBrain>(() => { try { return JSON.parse(window.localStorage.getItem("avp-agent-brain-v1") || "{}") as AgentBrain; } catch { return {} as AgentBrain; } });
   const [codexThread, setCodexThread] = useState<string | null>(null);
   const [codexBusy, setCodexBusy] = useState(false);
@@ -180,7 +191,7 @@ export default function App() {
   useEffect(() => { window.localStorage.setItem("avp-agent-brain-v1", JSON.stringify(agentBrain)); }, [agentBrain]);
   const activeTasks=tasks.filter((task)=>task.status==="queued"||task.status==="running").sort((x,y)=>Number(y.priority)-Number(x.priority)||x.createdAt.localeCompare(y.createdAt));
   const codexActiveCount=activeTasks.filter(task=>task.mode==="codex").length;
-  // Agent execution, automatic cleaning and dispatch schedulers are intentionally removed.
+  // Agent execution and automatic cleaning are disabled while the interface is being rebuilt.
   const todayTasks=tasks.filter((task)=>(task.status==="completed"||task.status==="cancelled")&&localDayKey(task.completedAt??task.createdAt)===localDayKey(new Date().toISOString())).sort((x,y)=>(y.completedAt||"").localeCompare(x.completedAt||""));
   const addBossTask = async () => {
     const prompt=taskDraft.trim();
@@ -189,7 +200,7 @@ export default function App() {
     const task:BossTask={id:`draft-${Date.now()}`,title:taskTitleFromPrompt(prompt),prompt,mode:"archived",status:"queued",priority:false,createdAt:new Date().toISOString(),progress:0,summary:taskSummaryFromPrompt(prompt)};
     setTasks(current=>[...current,task]);
     setTaskDraft("");setTaskError("");setModePickerOpen(false);setSelected(null);
-    setLastCodexEvent("Đã lưu yêu cầu dưới dạng bản nháp. Runtime Agent chưa được kích hoạt.");
+    setLastCodexEvent("Đã lưu yêu cầu dưới dạng bản nháp. Agent chưa được kích hoạt.");
   };
   const cancelTask = (id:string) => {
     const target=tasks.find(task=>task.id===id);
@@ -202,17 +213,10 @@ export default function App() {
     setCancelConfirmTaskId(null);
   };
   const prioritizeTask = (id:string) => {
-    const target = tasks.find((task) => task.id === id);
-    if (!target) return;
-    const running = tasks.find((task) => task.status === "running" && task.id !== id);
-    const now = new Date().toISOString();
-    if (running) {
-      const checkpoint = { progress:running.progress, stage:["Tiếp nhận và phân tích","Nghiên cứu đầu vào","Lập kế hoạch","Thực hiện chuyên môn","Kiểm tra chất lượng","Tổng hợp kết quả"][Math.min(5,running.progress)] ?? "Đang xử lý", nextStep:"Tiếp tục từ tiến độ đã lưu sau khi nhiệm vụ ưu tiên hoàn tất.", filePaths:[] as string[], notes:"Chưa nhận được đường dẫn file từ runtime." };
-      setAgentBrain((brain) => Object.fromEntries(departments.map((room) => [room.id,[...(brain[room.id]??[]  const prioritizeTask = (id:string) => {
     setTasks(current=>current.map(task=>({...task,priority:task.id===id})));
   };
 
-  const [computer, setComputer] = useState<number | null>(null);
+  const [computer, setComputer]  const [computer, setComputer] = useState<number | null>(null);
   const [computerStage, setComputerStage] = useState<"zooming" | "screen" | "returning" | null>(null);
   const [aiViewStage, setAiViewStage] = useState<AiViewStage>("off");
   useEffect(() => {
@@ -238,7 +242,7 @@ export default function App() {
     }, 4000);
     return () => window.clearTimeout(fallback);
   }, [computer, computerStage]);
-  const testPrompt = "";
+
   const [bossReportPeriod, setBossReportPeriod] = useState<"day" | "week" | "month">("day");
   useEffect(() => {
     if (!isTauri()) return;
