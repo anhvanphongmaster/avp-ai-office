@@ -127,6 +127,15 @@ impl PipeConnection {
         Ok(MessageEnvelope::parse(&payload)?)
     }
 
+    /// Duplicates the connected pipe handle. One clone may read while another
+    /// writes; each direction must still have a single owner.
+    pub fn try_clone(&self) -> Result<Self, PipeError> {
+        Ok(Self {
+            file: self.file.try_clone()?,
+            peer_process_id: self.peer_process_id,
+        })
+    }
+
     /// Waits for one complete frame without allowing a silent peer to block
     /// the Core/Worker control thread indefinitely.
     pub fn read_message_timeout(
