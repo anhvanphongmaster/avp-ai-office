@@ -1,6 +1,6 @@
 # Execution Worker — Process & Named Pipe Protocol v1
 
-- Status: Design baseline for implementation
+- Status: Partial implementation — bounded frame codec and JSON envelope validation are implemented with unit tests; Windows transport and authentication are not implemented
 - Scope: Core-owned Worker process on Windows PC2
 - Related decisions: ADR-001, ADR-005, ADR-006, ADR-007
 - Non-goal: task execution, runtime adapters, database access, or UI changes
@@ -74,14 +74,15 @@ Every execution request includes an immutable attempt ID, selected runtime, Agen
 - Shutdown is graceful; forced termination is bounded and logged.
 - No task is dispatched before the full handshake and health check complete.
 
-## 8. Implementation order
+## 8. Implementation order and code status
 
-1. Implement pipe ACL, instance-scoped endpoint, child launch, and OS PID verification.
-2. Implement versioned handshake using a reviewed cryptographic primitive.
-3. Implement framed protocol parser with strict size and sequence validation.
-4. Implement Worker Supervisor state machine and health/heartbeat.
-5. Implement graceful shutdown and bounded crash recovery.
-6. Add Windows integration tests and fault-injection tests.
-7. Only then connect Tool Gateway and runtime execution.
+1. **Framing codec — implemented, not yet connected to a pipe.** `src-tauri/src/protocol/framing.rs` reads/writes a 4-byte little-endian length followed by the payload, rejects empty payloads, and caps allocation at 1 MiB. Unit tests cover round-trip, boundaries, truncation, and consecutive frames.
+2. **Message envelope validation — implemented, not yet connected to a transport.** `src-tauri/src/protocol/message.rs` validates protocol version 1, exact envelope fields, identifier shape, allowlisted message kinds, object payloads, and strict per-direction sequence order. Unit tests cover valid/invalid messages and replay/gap rejection.
+3. Implement pipe ACL, instance-scoped endpoint, child launch, and OS PID verification.
+4. Implement the authenticated versioned handshake using a reviewed cryptographic primitive and a protected secret establishment method.
+5. Connect the framing and envelope layers to the duplex Named Pipe transport.
+6. Implement Worker Supervisor state machine, heartbeat, graceful shutdown, and bounded crash recovery.
+7. Add Windows integration and fault-injection tests for all acceptance cases.
+8. Only then connect Tool Gateway and runtime execution.
 
-Until all acceptance tests pass on Windows, this protocol is a design contract only; no Worker execution capability is claimed operational.
+**Current security boundary:** No Windows Named Pipe is created. No Worker executable or supervisor is present. The protocol codec does not authenticate a peer and does not authorize a task. No task may be dispatched until all Windows acceptance tests pass. No Worker execution capability is claimed operational.
