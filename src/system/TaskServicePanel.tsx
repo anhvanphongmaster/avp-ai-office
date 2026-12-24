@@ -20,17 +20,6 @@ type TaskEvent = {
   sequence: number;
   kind: { type: string; [key: string]: unknown };
 };
-const AGENTS = [
-  ["executive", "Executive & Planning"],
-  ["ceo", "CEO / AI Director"],
-  ["research-data", "Research & Data"],
-  ["research", "Quality Assurance"],
-  ["content", "Content & Education"],
-  ["media", "Media Production"],
-  ["customer", "Client & Projects"],
-  ["technology", "Web & Technology"],
-  ["social", "Social & Communications"],
-] as const;
 const STATUS: Record<string, string> = {
   queued: "ĐANG CHỜ",
   running: "ĐANG CHẠY",
@@ -48,7 +37,6 @@ export default function TaskServicePanel() {
   const [events, setEvents] = useState<TaskEvent[]>([]);
   const [selected, setSelected] = useState("");
   const [description, setDescription] = useState("");
-  const [agentId, setAgentId] = useState<string>("content");
   const [priority, setPriority] = useState<Priority>("normal");
   const [requiresGui, setRequiresGui] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -90,11 +78,10 @@ export default function TaskServicePanel() {
     await run(
       () => invoke<Task>("create_task", {
         description,
-        agentId,
         priority,
         requiresGui,
       }),
-      "Task đã được lưu vào SQLite.",
+      "Task đã được lưu vào SQLite và đưa vào luồng CEO tiếp nhận.",
       "",
     );
     setDescription("");
@@ -125,11 +112,7 @@ export default function TaskServicePanel() {
         <label>MÔ TẢ NHIỆM VỤ</label>
         <textarea value={description} onChange={(event) => setDescription(event.target.value)} maxLength={20000} placeholder="Nhập yêu cầu giao cho CEO..." required />
         <div className="task-create-controls">
-          <label>ĐẦU MỐI TIẾP NHẬN
-            <select value={agentId} onChange={(event) => setAgentId(event.target.value)}>
-              {AGENTS.map(([id, name]) => <option value={id} key={id}>{name}</option>)}
-            </select>
-          </label>
+          <div className="task-routing-note"><b>OWNER → CEO / AI DIRECTOR</b><small>CEO tiếp nhận trước, phân tích yêu cầu và điều phối đến Agent chuyên trách. Người gửi không chọn Agent thực thi.</small></div>
           <label>ƯU TIÊN
             <select value={priority} onChange={(event) => setPriority(event.target.value as Priority)}>
               <option value="normal">Bình thường</option><option value="high">Cao</option>
