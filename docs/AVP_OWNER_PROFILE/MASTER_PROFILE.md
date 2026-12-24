@@ -13,13 +13,10 @@
 - [Projects](06_PROJECTS.md)
 - [Tools and workflows](07_TOOLS_AND_WORKFLOWS.md)
 - [Decision rights](08_DECISION_RIGHTS.md)
-- [AI Office roles](09_AI_OFFICE_ROLES.md)
 - [Lessons learned](10_LESSONS_LEARNED.md)
 - [Learning preferences](11_LEARNING.md)
 - [Long-term projects](12_LONG_TERM_PROJECTS.md)
 - [Knowledge Base maintenance](13_KNOWLEDGE_BASE_MAINTENANCE.md)
-- [Codex intake tasks](14_CODEX_INTAKE_TASKS.md)
-- [Agent reading guide](AGENT_READING_GUIDE.md)
 - [Evidence status](EVIDENCE_STATUS.md)
 
 ## Evidence handling
@@ -29,7 +26,3 @@ The owner-supplied document is the source of truth for this version. Preserve it
 ## Privacy
 
 This is internal AVP knowledge. Do not include it in customer-facing content or send it outside AVP unless the owner explicitly approves.
-
-## Agent assignments
-
-- [Nhiệm vụ và luồng bàn giao của sáu agent](AGENT_ASSIGNMENTS.md)

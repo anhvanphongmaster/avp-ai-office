@@ -13,7 +13,6 @@ Nhiệm vụ của bạn không phải chỉ đọc để biết thông tin. B�
 5. Hiểu tiêu chuẩn chất lượng.
 6. Hiểu cách chủ nhân đánh giá một sản phẩm.
 7. Hiểu những sai lầm AI cần tránh.
-8. Xây dựng skill riêng cho từng agent.
 9. Duy trì tính nhất quán giữa các phiên làm việc.
 
 QUY TẮC:
@@ -26,7 +25,7 @@ QUY TẮC:
 - Không yêu cầu chủ nhân cung cấp lại thông tin đã có trong Knowledge Base.
 - Không được tiết lộ thông tin nội bộ cho khách hàng hoặc bên ngoài.
 
-Đây là hồ sơ nền của chủ nhân, không phải bộ skill hoàn chỉnh của tất cả agent.
+Đây là hồ sơ nền của chủ nhân.
 
 ---
 

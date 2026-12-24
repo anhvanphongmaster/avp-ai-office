@@ -133,7 +133,7 @@
 - Updated Phase 2 contract, Mobile/Desktop bridge contract, AI runtime architecture and security review.
 - User-confirmed admission limits: Normal 5 + Codex 3 = 8 theoretical admitted active tasks. Current execution slots remain Normal 0 (runtime unavailable), Codex 1 (serialized app-server).
 - Over-capacity tasks are held in bounded `waiting_capacity`, not admitted/running, and never silently auto-start.
-- Scheduler design: one global priority task; checkpoint-and-park rather than assumed process freeze; dependency-aware subtasks; per-agent locks; durable/idempotent handoffs; ETA range/confidence from measured data.
+- Scheduler design: one global priority task; checkpoint-and-park rather than assumed process freeze; dependency-aware subtasks; durable/idempotent handoffs; ETA range/confidence from measured data.
 - Web Codex: remote typed task intent through authenticated paired Desktop bridge; process and credentials remain Desktop-local. Pairing/bridge not implemented.
 - Native per-task create/update operations added; admission checks execute under the store mutex, overflow becomes `waiting_capacity`, React Desktop now diffs individual tasks, and full-snapshot save IPC is no longer registered. Update still accepts a complete task record; further hardening remains.
 - Rust + React code changed in `src-tauri/src/task_store.rs`, `src-tauri/src/lib.rs`, and `src/App.tsx`. CI run `51056571426` targets predecessor `5b5ec140...`, not latest HEAD. No deployment.
@@ -199,7 +199,6 @@
 - Production web: https://anhvanphongmaster.github.io/avp-ai-office/
 - Default branch: `main`
 - Repository remains public by user decision. Do not propose making it private as a prerequisite.
-- Preserve the existing 3D office layout, room geometry, camera, agent positions/scales and movement unless the user explicitly requests a change.
 
 ## Operating rules
 1. Before any code change, fetch this file, inspect the target branch HEAD and commit history where available, and check relevant CI.
@@ -290,39 +289,3 @@
 - Added formal ADR-001 record at docs/architecture-v0.2/ADR-001-shared-platform-isolated-agents-pluggable-runtimes.md.
 - Added the ADR link to the package index and clarified that personal accounts may be used when terms/access permit; enterprise account is not a default prerequisite.
 - Review package remains documentation-only and OWNER REVIEW REQUIRED; no application code or deployment changes.
-
-## Main — temporary Agent movement hold and direct avatar selection (2026-12-24)
-- Target branch: `main`.
-- Implementation commits: `5351e86ca4d7ba649f4ceb248054d8a2fcb32560` and `60eb6f7e72bb0b748a29665dc8b188095374e4e7`.
-- All six department Agents are held at the former chair positions, nudged toward their workstations; the Desk chair assembly is removed.
-- Quality Assurance, Content & Education, and Media Production face 180 degrees toward their workstations.
-- Room-level click selection removed. Agent avatars own selection, with a larger invisible head hit target. This interaction model remains attached to the Agent itself if it is moved later.
-- Menu mode hides all Agent labels and omits the Boss globe/Hub.
-- Movement frame logic is suspended by a temporary hold. Visual handoffs, roaming, cleaning routes, and movement-driven simulation progression are paused until new movement rules are approved.
-- CI exact-head: Windows run `51479886426` in progress; Pages deployment run `51479886443` queued at time of recording. Verify both before claiming validation/deployment success.
-- Rollback: revert `60eb6f7e72bb0b748a29665dc8b188095374e4e7` then `5351e86ca4d7ba649f4ceb248054d8a2fcb32560`.
-
-## Main — north-wing Agent facing transform correction (2026-12-24)
-- Correction commit: `0ac574d2f74e74343421452de3d0a83646efcae8`.
-- Removed duplicate parent-group rotation during the stationary hold. The nested Robot now applies the 180-degree north-wing facing exactly once.
-- Exact correction-HEAD CI runs: Windows `51479970633` and Pages `51479970327`, queued when recorded. Verify current run state; do not claim deployment/validation until successful.
-
-## Main — stationary Agent UI Pages deployment verified (2026-12-24)
-- GitHub Pages deployment run `51480002209`: SUCCESS; build, artifact upload, and deploy completed.
-- Deployment source main commit: `7f4d95709afab9dc5ff189210653f4c258772559`.
-- Production URL: https://anhvanphongmaster.github.io/avp-ai-office/
-- Windows validation run `51479970633` on code commit `0ac574d2f74e74343421452de3d0a83646efcae8`: frontend build, Rust setup and Rust formatting passed; Windows Desktop Task Store tests were still running at checkpoint time.
-- Visual browser QA remains pending; verify the deployed scene in a hard refresh before considering the UI visually accepted.
-
-## Main — refine six Agent positions to former chair centres (2026-12-24)
-- Code commit: `7efd8d497297583a3d2e322dabc99c175b528855`.
-- Refined north/south workstation offsets to +0.31 / -0.41 so each Agent stands at the former chair footprint, only slightly closer to the desk.
-- The prior Pages run `51480002209` succeeded for the previous position revision; this small position refinement needs its own Pages deployment before the final live position can be claimed.
-- Windows validation for the earlier corrected facing commit remains in progress; check the latest exact-code run after this position change.
-
-## Main — remove cockpit brand title (2026-12-24)
-- Code commit: `0f638fb27f4ca87b67a65c9dd6425afcf1d55011`.
-- Removed only the visible `AVP · DEEP SPACE OPERATIONS` text from the cockpit. Preserved the empty hidden Drei `Html` node to avoid regressing Robot HTML labels.
-- Agent names, labels, role names, Robot components, and click handlers were not edited.
-- Exact-commit CI and Pages deployment are pending verification; do not claim live deployment until Pages succeeds. Visual QA remains pending.
-- Rollback: revert `0f638fb27f4ca87b67a65c9dd6425afcf1d55011`; previous main HEAD `fbf07e732df26c0264a1f42db0685bced6f11bdc`.
