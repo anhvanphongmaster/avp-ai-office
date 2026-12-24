@@ -1,6 +1,7 @@
 use super::domain::{
-    compare_queue_order, validate_admission, OwnerDecision, RuntimeKind, RuntimePreference, Task,
-    TaskDomainError, TaskPriority, TaskStatus,
+    compare_queue_order, validate_admission, AgentPlan, OwnerDecision, PlannedWorkItem,
+    RequiredCapability, RuntimeKind, RuntimePreference, Task, TaskDomainError, TaskPriority,
+    TaskStatus, MAX_ACTIVE_TASKS, MAX_PLAN_TASKS,
 };
 use super::routing::route_owner_task;
 use serde::{Deserialize, Serialize};
@@ -52,6 +53,9 @@ pub enum TaskEventKind {
     OwnerDecisionApplied {
         decision: OwnerDecision,
     },
+    AgentPlanApproved {
+        created_task_ids: Vec<String>,
+    },
     Cancelled,
 }
 
@@ -73,6 +77,7 @@ pub enum TaskServiceError {
     UnsupportedRuntimeRequirements,
     InvalidRepositorySequence,
     RevisionExhausted,
+    InvalidAgentPlan(String),
 }
 
 impl fmt::Display for TaskServiceError {
@@ -94,6 +99,7 @@ impl fmt::Display for TaskServiceError {
                 formatter.write_str("task repository returned an invalid event sequence")
             }
             Self::RevisionExhausted => formatter.write_str("task revision counter is exhausted"),
+            Self::InvalidAgentPlan(message) => write!(formatter, "CEO Agent plan is invalid: {message}"),
         }
     }
 }
@@ -261,6 +267,199 @@ impl<R: TaskRepository> TaskService<R> {
                 },
             )?;
             Ok(task)
+        })
+    }
+
+    /// Persists a completed CEO planning turn as a normal, auditable Task
+    /// awaiting Owner review. Planning is performed by the OpenAI adapter in
+    /// Core; no child work is dispatched before the Owner approves this record.
+    pub fn create_ceo_plan_task(
+        &self,
+        task_id: impl Into<String>,
+        description: impl Into<String>,
+        plan: AgentPlan,
+        priority: TaskPriority,
+        runtime_preference: RuntimePreference,
+        attempt_id: impl Into<String>,
+    ) -> Result<Task, TaskServiceError> {
+        let task_id = task_id.into();
+        let description = description.into();
+        let attempt_id = attempt_id.into();
+        validate_agent_plan(&plan)?;
+        let plan_json = serde_json::to_string(&plan).map_err(|error| {
+            TaskServiceError::Repository(TaskRepositoryError::Storage(error.to_string()))
+        })?;
+
+        self.repository.transaction(|transaction| {
+            let existing = transaction
+                .list_tasks()
+                .map_err(TaskServiceError::Repository)?;
+            let active_count = existing.iter().filter(|task| task.status.is_active()).count();
+            validate_admission(active_count)?;
+
+            let created_order = transaction
+                .next_created_order()
+                .map_err(TaskServiceError::Repository)?;
+            let mut task = Task::queue(
+                task_id,
+                description,
+                "ceo",
+                priority,
+                created_order,
+                false,
+            )?;
+            task.runtime_preference = runtime_preference;
+            task.plan_id = Some(task.id.clone());
+            task.plan_title = Some(plan.title.clone());
+            task.plan_summary = Some(plan.summary.clone());
+            task.plan_step = Some(0);
+            task.plan_total = Some(plan.tasks.len() as u8);
+
+            transaction
+                .insert_task(task.clone())
+                .map_err(TaskServiceError::Repository)?;
+            append_event(transaction, &task, TaskEventKind::Created)?;
+
+            task.start_attempt(attempt_id.clone(), RuntimeKind::OpenAiApi, 0)?;
+            append_event(
+                transaction,
+                &task,
+                TaskEventKind::AttemptStarted {
+                    attempt_id: attempt_id.clone(),
+                    runtime: RuntimeKind::OpenAiApi,
+                },
+            )?;
+            task.mark_execution_succeeded()?;
+            task.execution_output = Some(plan_json);
+            let task = persist_updated_task(transaction, task)?;
+            append_event(
+                transaction,
+                &task,
+                TaskEventKind::ExecutionSucceeded { attempt_id },
+            )?;
+            Ok(task)
+        })
+    }
+
+    /// Converts an Owner-approved CEO plan into specialist tasks in one SQLite
+    /// transaction. Unsupported capabilities remain queued with an explicit
+    /// blocker; they are never silently run by a weaker runtime.
+    pub fn approve_ceo_plan(
+        &self,
+        plan_task_id: &str,
+        child_task_ids: Vec<String>,
+    ) -> Result<Vec<Task>, TaskServiceError> {
+        self.repository.transaction(|transaction| {
+            let mut plan_task = transaction
+                .find_task(plan_task_id)
+                .map_err(TaskServiceError::Repository)?
+                .ok_or_else(|| TaskServiceError::TaskNotFound(plan_task_id.to_owned()))?;
+            if plan_task.agent_id != "ceo" || plan_task.status != TaskStatus::AwaitingReview {
+                return Err(TaskServiceError::InvalidAgentPlan(
+                    "chỉ kế hoạch CEO đang chờ Owner duyệt mới được phân công".to_owned(),
+                ));
+            }
+            let plan_json = plan_task.execution_output.as_deref().ok_or_else(|| {
+                TaskServiceError::InvalidAgentPlan("bản ghi kế hoạch không có nội dung".to_owned())
+            })?;
+            let plan: AgentPlan = serde_json::from_str(plan_json).map_err(|error| {
+                TaskServiceError::InvalidAgentPlan(format!("không đọc được JSON kế hoạch: {error}"))
+            })?;
+            validate_agent_plan(&plan)?;
+            if child_task_ids.len() != plan.tasks.len() {
+                return Err(TaskServiceError::InvalidAgentPlan(
+                    "số ID task con không khớp với số bước trong kế hoạch".to_owned(),
+                ));
+            }
+
+            let plan_id = plan_task.plan_id.clone().unwrap_or_else(|| plan_task.id.clone());
+            let mut unique_ids = std::collections::HashSet::new();
+            if child_task_ids.iter().any(|id| !unique_ids.insert(id.clone()) || id == plan_task_id) {
+                return Err(TaskServiceError::InvalidAgentPlan(
+                    "ID task con bị trùng hoặc trùng ID kế hoạch".to_owned(),
+                ));
+            }
+
+            plan_task.apply_owner_decision(OwnerDecision::Accept)?;
+            let plan_task = persist_updated_task(transaction, plan_task)?;
+            append_event(
+                transaction,
+                &plan_task,
+                TaskEventKind::OwnerDecisionApplied {
+                    decision: OwnerDecision::Accept,
+                },
+            )?;
+
+            // The accepted plan is terminal now, so only live execution tasks
+            // consume the five-task capacity.
+            let existing = transaction
+                .list_tasks()
+                .map_err(TaskServiceError::Repository)?;
+            let mut active_count = existing.iter().filter(|task| task.status.is_active()).count();
+            if active_count + plan.tasks.len() > MAX_ACTIVE_TASKS {
+                return Err(TaskServiceError::Domain(
+                    TaskDomainError::ActiveTaskCapacityReached { maximum: MAX_ACTIVE_TASKS },
+                ));
+            }
+
+            let mut created = Vec::with_capacity(plan.tasks.len());
+            for (index, (item, task_id)) in plan.tasks.iter().zip(child_task_ids.into_iter()).enumerate() {
+                validate_planned_work_item(item)?;
+                validate_admission(active_count)?;
+                let created_order = transaction
+                    .next_created_order()
+                    .map_err(TaskServiceError::Repository)?;
+                let requires_gui = item.required_capability == RequiredCapability::WindowsGui;
+                let runtime_preference = match item.required_capability {
+                    RequiredCapability::TextOnly => plan_task.runtime_preference,
+                    RequiredCapability::LocalFiles | RequiredCapability::WindowsGui => RuntimePreference::Auto,
+                    RequiredCapability::CodeWorkspace => RuntimePreference::CodexLocal,
+                };
+                validate_runtime_requirements(runtime_preference, requires_gui)?;
+
+                let mut task = Task::queue(
+                    task_id,
+                    item.description.clone(),
+                    item.agent_id.clone(),
+                    plan_task.priority,
+                    created_order,
+                    requires_gui,
+                )?;
+                task.runtime_preference = runtime_preference;
+                task.title = Some(item.title.clone());
+                task.routing_reason = Some(format!("CEO AI Planner: {}", item.reason));
+                task.plan_id = Some(plan_id.clone());
+                task.plan_title = Some(plan.title.clone());
+                task.plan_summary = Some(plan.summary.clone());
+                task.plan_step = Some((index + 1) as u8);
+                task.plan_total = Some(plan.tasks.len() as u8);
+                task.required_capability = Some(item.required_capability);
+                task.blocked_reason = capability_blocker(item.required_capability).map(str::to_owned);
+
+                transaction
+                    .insert_task(task.clone())
+                    .map_err(TaskServiceError::Repository)?;
+                append_event(transaction, &task, TaskEventKind::Created)?;
+                append_event(
+                    transaction,
+                    &task,
+                    TaskEventKind::AgentAssigned {
+                        from_agent_id: "ceo".to_owned(),
+                        to_agent_id: item.agent_id.clone(),
+                    },
+                )?;
+                created.push(task);
+                active_count += 1;
+            }
+
+            append_event(
+                transaction,
+                &plan_task,
+                TaskEventKind::AgentPlanApproved {
+                    created_task_ids: created.iter().map(|task| task.id.clone()).collect(),
+                },
+            )?;
+            Ok(created)
         })
     }
 
@@ -703,6 +902,56 @@ impl<R: TaskRepository> TaskService<R> {
             append_event(transaction, &task, TaskEventKind::Cancelled)?;
             Ok(task)
         })
+    }
+}
+
+fn validate_agent_plan(plan: &AgentPlan) -> Result<(), TaskServiceError> {
+    if plan.title.trim().is_empty()
+        || plan.title.chars().count() > 160
+        || plan.summary.trim().is_empty()
+        || plan.summary.chars().count() > 4_000
+        || plan.tasks.is_empty()
+        || plan.tasks.len() > MAX_PLAN_TASKS
+    {
+        return Err(TaskServiceError::InvalidAgentPlan(
+            "cần tiêu đề, tóm tắt và từ 1 đến 5 task".to_owned(),
+        ));
+    }
+    for item in &plan.tasks {
+        validate_planned_work_item(item)?;
+    }
+    Ok(())
+}
+
+fn validate_planned_work_item(item: &PlannedWorkItem) -> Result<(), TaskServiceError> {
+    if item.title.trim().is_empty()
+        || item.title.chars().count() > 160
+        || item.description.trim().is_empty()
+        || item.description.chars().count() > 6_000
+        || item.reason.trim().is_empty()
+        || item.reason.chars().count() > 1_000
+        || item.agent_id == "ceo"
+        || item.agent_id == "executive"
+    {
+        return Err(TaskServiceError::InvalidAgentPlan(
+            "một bước có tiêu đề, mô tả, lý do hoặc Agent không hợp lệ".to_owned(),
+        ));
+    }
+    Ok(())
+}
+
+fn capability_blocker(capability: RequiredCapability) -> Option<&'static str> {
+    match capability {
+        RequiredCapability::TextOnly => None,
+        RequiredCapability::LocalFiles => Some(
+            "Cần Tool Gateway / quyền workspace file; chưa được phép chạy bằng OpenAI text-only.",
+        ),
+        RequiredCapability::CodeWorkspace => Some(
+            "Cần Codex Local Adapter; task được giữ trong hàng đợi cho tới khi Codex được kết nối.",
+        ),
+        RequiredCapability::WindowsGui => Some(
+            "Cần Windows GUI Automation và phiên desktop tương tác; chưa có adapter khả dụng.",
+        ),
     }
 }
 
