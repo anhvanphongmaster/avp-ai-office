@@ -318,13 +318,16 @@ mod windows_runtime {
                 )
                 .map_err(|error| error.to_string())?;
 
+            // Report the Worker as ready only after the first authenticated
+            // process heartbeat has been validated by the Core.
+            set_health("ready");
+
             if !supervisor.can_dispatch_at(Instant::now()) {
                 return Err("Worker heartbeat expired; dispatch gate closed".to_owned());
             }
             if !first_heartbeat_confirmed {
                 first_heartbeat_confirmed = true;
-                set_health("ready");
-            }
+                    }
 
             // The first functional slice deliberately keeps task execution
             // disabled; this loop proves process ownership and liveness only.
