@@ -310,7 +310,7 @@ impl HandshakeClient {
         validate_common(message, "SESSION_ACCEPTED", session_id, 2)?;
         require_exact_payload_fields(&message.payload, &["heartbeat_interval_ms"])?;
 
-        let heartbeat_interval = message
+        message
             .payload
             .get("heartbeat_interval_ms")
             .and_then(Value::as_u64)
@@ -326,8 +326,7 @@ impl HandshakeClient {
             kind: "WORKER_READY".to_owned(),
             payload: json!({
                 "process_id": self.process_id,
-                "ready": true,
-                "heartbeat_interval_ms": heartbeat_interval
+                "ready": true
             }),
         })
     }
