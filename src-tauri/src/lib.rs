@@ -111,7 +111,7 @@ fn acquire_single_instance() -> Result<bool, String> {
 /// Only a successful invocation proves that the frontend can reach the Tauri Core.
 fn desktop_health_snapshot(
     task_service_healthy: bool,
-    codex_cli_available: bool,
+    codex_health: &'static str,
 ) -> [&'static str; 5] {
     [
         "ready",
@@ -121,13 +121,7 @@ fn desktop_health_snapshot(
         } else {
             "partial"
         },
-        if codex_cli_available {
-            // CLI presence is verified; interactive account authentication is
-            // intentionally not inferred from the version probe.
-            "partial"
-        } else {
-            "not_configured"
-        },
+        codex_health,
         if openai::has_saved_api_key() {
             "partial"
         } else {
@@ -142,7 +136,7 @@ fn get_desktop_health(
 ) -> Vec<&'static str> {
     // A live SQLite read verifies the database and TaskService query path;
     // do not report ready merely because setup previously opened the file.
-    desktop_health_snapshot(service.list_tasks().is_ok(), codex::is_available()).to_vec()
+    desktop_health_snapshot(service.list_tasks().is_ok(), codex::health_code()).to_vec()
 }
 
 /// Restarts the Core-owned Worker and reconnects it to the persistent task service.
@@ -483,12 +477,12 @@ mod tests {
 
     #[test]
     fn reports_sqlite_task_service_ready_only_after_a_successful_query() {
-        let healthy = desktop_health_snapshot(true, true);
+        let healthy = desktop_health_snapshot(true, "ready");
         assert_eq!(healthy[0], "ready");
         assert_eq!(healthy[2], "ready");
-        assert_eq!(healthy[3], "partial");
+        assert_eq!(healthy[3], "ready");
 
-        let unhealthy = desktop_health_snapshot(false, false);
+        let unhealthy = desktop_health_snapshot(false, "not_configured");
         assert_eq!(unhealthy[2], "partial");
         assert_eq!(unhealthy[3], "not_configured");
     }
