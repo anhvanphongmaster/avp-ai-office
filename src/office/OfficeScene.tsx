@@ -1640,9 +1640,9 @@ function CockpitAgents({ onComputerSelect }: { onComputerSelect: (station: numbe
   // The three command agents stay seated at the existing left, centre and right consoles.
   // Positions are aligned to the pilot chairs; no cockpit geometry or camera values change.
   return <>
-    <Robot position={[-11.55, 0, -5.55]} color="#62d9bc" label="EXECUTIVE & PLANNING" facing={-Math.PI / 2} onClick={() => onComputerSelect(0)} />
-    <Robot position={[-11.55, 0, 0]} color="#f0c778" label="CEO" ceo facing={-Math.PI / 2} onClick={() => onComputerSelect(1)} />
-    <Robot position={[-11.55, 0, 5.55]} color="#82a8ff" label="RESEARCH & DATA" facing={-Math.PI / 2} onClick={() => onComputerSelect(2)} />
+    <Robot position={[-12.0, 0, -5.55]} color="#62d9bc" label="EXECUTIVE & PLANNING" facing={-Math.PI / 2} onClick={() => onComputerSelect(0)} />
+    <Robot position={[-12.0, 0, 0]} color="#f0c778" label="CEO" ceo facing={-Math.PI / 2} onClick={() => onComputerSelect(1)} />
+    <Robot position={[-12.0, 0, 5.55]} color="#82a8ff" label="RESEARCH & DATA" facing={-Math.PI / 2} onClick={() => onComputerSelect(2)} />
   </>;
 }
 
