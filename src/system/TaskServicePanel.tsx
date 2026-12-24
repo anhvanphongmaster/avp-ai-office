@@ -37,6 +37,7 @@ type AgentPlanPreview = {
     requiredCapability: "text_only" | "local_files" | "code_workspace" | "windows_gui";
   }[];
 };
+type CodexStatus = { installed: boolean; authenticated: boolean; version: string | null; workspacePath: string; error: string | null };
 type TaskEvent = {
   task_id: string;
   task_revision: number;
@@ -66,6 +67,7 @@ export default function TaskServicePanel() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [codexStatus, setCodexStatus] = useState<CodexStatus | null>(null);
 
   const refresh = useCallback(async (taskId = selected) => {
     if (!desktop) return;
@@ -79,6 +81,9 @@ export default function TaskServicePanel() {
   useEffect(() => {
     if (!desktop) return;
     void refresh().catch((reason) => setError(String(reason)));
+    void invoke<CodexStatus>("get_codex_local_status")
+      .then(setCodexStatus)
+      .catch((reason) => setError(String(reason)));
   }, [desktop, refresh]);
 
   const run = async (operation: () => Promise<unknown>, success: string, taskId = selected): Promise<boolean> => {
@@ -164,7 +169,7 @@ export default function TaskServicePanel() {
             <select value={runtimePreference} onChange={(event) => { const next = event.target.value as Task["runtime_preference"]; setRuntimePreference(next); if (next === "open_ai_api") setRequiresGui(false); }}>
               <option value="open_ai_api">OpenAI API · Worker text-only</option>
               <option value="auto">Auto · chưa có chính sách chọn runtime</option>
-              <option value="codex_local" disabled>Codex Local · chưa triển khai</option>
+              <option value="codex_local" disabled={!codexStatus?.installed || !codexStatus?.authenticated}>Codex Local · {codexStatus?.authenticated ? codexStatus.version : codexStatus?.installed ? "chưa đăng nhập" : "chưa cài"}</option>
               <option value="simulation">Simulation / Test · không gọi AI</option>
             </select>
           </label>
@@ -224,7 +229,6 @@ export default function TaskServicePanel() {
             </div>}
             {current.status === "awaiting_review" && current.agent_id === "ceo" && currentPlan && <div className="task-actions">
               <button disabled={busy} onClick={() => void run(() => invoke<Task[]>("approve_ceo_plan", { taskId: current.id }), "Owner đã duyệt kế hoạch. Core đã tạo các task con và phân công Agent.")}>DUYỆT KẾ HOẠCH & TẠO {currentPlan.tasks.length} TASK</button>
-              <button disabled={busy} onClick={() => void run(() => invoke("apply_task_owner_decision", { taskId: current.id, decision: "request_revision" }), "Đã yêu cầu CEO lập lại kế hoạch.")}>YÊU CẦU SỬA KẾ HOẠCH</button>
               <button disabled={busy} onClick={() => void run(() => invoke("apply_task_owner_decision", { taskId: current.id, decision: "reject" }), "Đã từ chối kế hoạch CEO.")}>TỪ CHỐI</button>
             </div>}
             {current.status === "awaiting_review" && !(current.agent_id === "ceo" && currentPlan) && <div className="task-actions">

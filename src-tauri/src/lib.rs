@@ -14,6 +14,7 @@ pub(crate) mod protocol;
 pub mod worker;
 
 // Core-owned task lifecycle, SQLite persistence, and append-only event history.
+mod codex;
 mod openai;
 mod permissions;
 mod tasks;
@@ -108,7 +109,11 @@ fn acquire_single_instance() -> Result<bool, String> {
 
 /// Returns the actual integration boundary currently available in this desktop build.
 /// Only a successful invocation proves that the frontend can reach the Tauri Core.
-fn desktop_health_snapshot(task_service_healthy: bool) -> [&'static str; 5] {
+fn desktop_health_snapshot(
+    task_service_healthy: bool,
+    codex_installed: bool,
+    codex_authenticated: bool,
+) -> [&'static str; 5] {
     [
         "ready",
         worker::runtime::health_code(),
@@ -117,7 +122,13 @@ fn desktop_health_snapshot(task_service_healthy: bool) -> [&'static str; 5] {
         } else {
             "partial"
         },
-        "not_implemented",
+        if codex_authenticated {
+            "ready"
+        } else if codex_installed {
+            "partial"
+        } else {
+            "not_configured"
+        },
         if openai::has_saved_api_key() {
             "partial"
         } else {
@@ -132,7 +143,38 @@ fn get_desktop_health(
 ) -> Vec<&'static str> {
     // A live SQLite read verifies the database and TaskService query path;
     // do not report ready merely because setup previously opened the file.
-    desktop_health_snapshot(service.list_tasks().is_ok()).to_vec()
+    let codex_status = codex::connection_status();
+    desktop_health_snapshot(
+        service.list_tasks().is_ok(),
+        codex_status.installed,
+        codex_status.authenticated,
+    )
+    .to_vec()
+}
+
+#[tauri::command]
+fn get_codex_local_status() -> codex::ConnectionStatus {
+    codex::connection_status()
+}
+
+#[tauri::command]
+fn open_codex_workspace() -> Result<(), String> {
+    let path = codex::ensure_workspace()?;
+    let executable = if cfg!(windows) {
+        "explorer.exe"
+    } else {
+        "xdg-open"
+    };
+    std::process::Command::new(executable)
+        .arg(&path)
+        .spawn()
+        .map(|_| ())
+        .map_err(|error| {
+            format!(
+                "Không mở được Codex workspace '{}': {error}",
+                path.display()
+            )
+        })
 }
 
 /// Restarts the Core-owned Worker and reconnects it to the persistent task service.
@@ -428,12 +470,17 @@ mod tests {
 
     #[test]
     fn reports_sqlite_task_service_ready_only_after_a_successful_query() {
-        let healthy = desktop_health_snapshot(true);
+        let healthy = desktop_health_snapshot(true, true, true);
         assert_eq!(healthy[0], "ready");
         assert_eq!(healthy[2], "ready");
-        assert_eq!(healthy[3], "not_implemented");
+        assert_eq!(healthy[3], "ready");
 
-        let unhealthy = desktop_health_snapshot(false);
+        let codex_not_logged_in = desktop_health_snapshot(true, true, false);
+        assert_eq!(codex_not_logged_in[3], "partial");
+        let codex_missing = desktop_health_snapshot(true, false, false);
+        assert_eq!(codex_missing[3], "not_configured");
+
+        let unhealthy = desktop_health_snapshot(false, false, false);
         assert_eq!(unhealthy[2], "partial");
     }
 
@@ -494,6 +541,8 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             get_desktop_health,
+            get_codex_local_status,
+            open_codex_workspace,
             get_runtime_snapshot,
             list_tasks,
             list_task_events,

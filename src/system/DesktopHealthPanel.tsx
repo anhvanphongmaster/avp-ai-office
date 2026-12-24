@@ -1,6 +1,7 @@
 import { useState } from "react";
 import TaskServicePanel from "./TaskServicePanel";
 import OpenAiConnectionPanel from "./OpenAiConnectionPanel";
+import CodexConnectionPanel from "./CodexConnectionPanel";
 import { invoke, isTauri } from "@tauri-apps/api/core";
 
 type HealthCode = "ready" | "partial" | "not_implemented" | "not_configured";
@@ -29,7 +30,7 @@ const SERVICE_ROWS = [
   {
     index: 3,
     title: "Codex Local Adapter",
-    description: "Adapter chưa triển khai; chưa dò bản cài, xác thực hoặc khởi chạy Codex. Task dispatch vẫn khóa.",
+    description: "Core kiểm tra Codex CLI và trạng thái đăng nhập trên PC2. Chỉ Agent Technology được dispatch Codex trong workspace-write sandbox; chưa điều khiển GUI.",
   },
   {
     index: 4,
@@ -222,6 +223,8 @@ export default function DesktopHealthPanel() {
       )}
 
       <OpenAiConnectionPanel />
+
+      <CodexConnectionPanel />
 
       <TaskServicePanel />
 

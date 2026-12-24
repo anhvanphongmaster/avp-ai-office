@@ -257,25 +257,33 @@ fn run_control_loop(
                     .filter(|value| value.chars().count() <= 100_000)
                     .filter(|value| !value.trim().is_empty());
 
-                let (kind, result_payload) =
-                    match crate::openai::execute_task(agent_id, description, previous_output) {
-                        Ok(output) => (
-                            "ATTEMPT_RESULT",
-                            json!({
-                                "task_id": task_id,
-                                "attempt_id": attempt_id,
-                                "output": output
-                            }),
-                        ),
-                        Err(error) => (
-                            "ATTEMPT_FAILED",
-                            json!({
-                                "task_id": task_id,
-                                "attempt_id": attempt_id,
-                                "error_message": error.chars().take(8_000).collect::<String>()
-                            }),
-                        ),
-                    };
+                let execution = match runtime {
+                    "open_ai_api" => {
+                        crate::openai::execute_task(agent_id, description, previous_output)
+                    }
+                    "codex_local" => {
+                        crate::codex::execute_task(agent_id, description, previous_output)
+                    }
+                    other => Err(format!("Worker does not support runtime: {other}")),
+                };
+                let (kind, result_payload) = match execution {
+                    Ok(output) => (
+                        "ATTEMPT_RESULT",
+                        json!({
+                            "task_id": task_id,
+                            "attempt_id": attempt_id,
+                            "output": output
+                        }),
+                    ),
+                    Err(error) => (
+                        "ATTEMPT_FAILED",
+                        json!({
+                            "task_id": task_id,
+                            "attempt_id": attempt_id,
+                            "error_message": error.chars().take(8_000).collect::<String>()
+                        }),
+                    ),
+                };
 
                 let response = message(
                     &format!(
