@@ -36,6 +36,7 @@ mod windows_runtime {
         windows_pipe::{create_instance, current_process_id, PipeConnection},
     };
     use crate::{
+        permissions::policy::{evaluate as evaluate_permission, Operation, PolicyDecision},
         tasks::{
             domain::{RuntimeKind, RuntimePreference},
             service::TaskService,
@@ -441,6 +442,36 @@ mod windows_runtime {
         let Some(task) = task else {
             return Ok(false);
         };
+
+        // Enforce the role policy at the Core dispatch boundary. Frontend
+        // profile labels are informational only and cannot authorize execution.
+        let permission = evaluate_permission(&task.agent_id, Operation::CreateDraft);
+        if permission != PolicyDecision::AllowedByRole {
+            let reason = match permission {
+                PolicyDecision::RequiresOwnerApproval => {
+                    "OpenAI text execution requires an Owner approval ticket that is not available in this runtime.".to_owned()
+                }
+                PolicyDecision::Denied => {
+                    format!("Core Permission Policy denied text execution for Agent '{}'.", task.agent_id)
+                }
+                PolicyDecision::AllowedByRole => unreachable!(),
+            };
+            let attempt_id = new_attempt_id();
+            let started = if task.status == crate::tasks::domain::TaskStatus::RevisionRequested {
+                task_service.start_revision_attempt(
+                    &task.id,
+                    attempt_id,
+                    RuntimeKind::OpenAiApi,
+                )
+            } else {
+                task_service.start_attempt(&task.id, attempt_id, RuntimeKind::OpenAiApi)
+            }
+            .map_err(|error| error.to_string())?;
+            task_service
+                .mark_execution_failed_with_error(&started.id, reason)
+                .map_err(|error| error.to_string())?;
+            return Ok(true);
+        }
 
         let attempt_id = new_attempt_id();
         let started = if task.status == crate::tasks::domain::TaskStatus::RevisionRequested {
