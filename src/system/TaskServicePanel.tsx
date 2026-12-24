@@ -26,6 +26,14 @@ type Task = {
   status: string;
   attempts: { id: string; runtime: string; status: string; error_message?: string | null }[];
 };
+type CodexStatus = {
+  installed: boolean;
+  authenticated: boolean;
+  workspaceReady: boolean;
+  version: string | null;
+  workspacePath: string;
+  error: string | null;
+};
 type AgentPlanPreview = {
   title: string;
   summary: string;
@@ -67,6 +75,7 @@ export default function TaskServicePanel() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [codexStatus, setCodexStatus] = useState<CodexStatus | null>(null);
 
   const refresh = useCallback(async (taskId = selected) => {
     if (!desktop) return;
@@ -81,6 +90,13 @@ export default function TaskServicePanel() {
     if (!desktop) return;
     void refresh().catch((reason) => setError(String(reason)));
   }, [desktop, refresh]);
+
+  useEffect(() => {
+    if (!desktop) return;
+    void invoke<CodexStatus>("get_codex_connection_status")
+      .then(setCodexStatus)
+      .catch(() => setCodexStatus(null));
+  }, [desktop]);
 
   const run = async (operation: () => Promise<unknown>, success: string, taskId = selected): Promise<boolean> => {
     setBusy(true);
@@ -198,7 +214,8 @@ export default function TaskServicePanel() {
             <p>Trạng thái: <strong>{STATUS[current.status] ?? current.status}</strong></p>{current.routing_reason && <p>Lý do phân tuyến: {current.routing_reason}</p>}
             <p>Execution attempts: {current.attempts.length}</p>
             {current.attempts.map((attempt) => <div className="task-attempt" key={attempt.id}><b>{attempt.id}</b><small>{attempt.runtime} · {attempt.status}</small>{attempt.error_message && <p>{attempt.error_message}</p>}</div>)}
-            {current.blocked_reason && <div className="task-service-error"><b>ĐANG CHỜ ADAPTER</b><p>{current.blocked_reason}</p></div>}
+            {current.blocked_reason && !(current.runtime_preference === "codex_local" && codexStatus?.workspaceReady) && <div className="task-service-error"><b>ĐANG CHỜ ADAPTER</b><p>{current.blocked_reason}</p></div>}
+            {current.runtime_preference === "codex_local" && codexStatus?.workspaceReady && <div className="task-service-notice"><b>CODEX LOCAL SẴN SÀNG</b><p>CLI đã đăng nhập; Core sẽ gửi task Web & Technology vào workspace-write sandbox: {codexStatus.workspacePath}</p></div>}
             {currentPlan && <section className="task-plan-preview">
               <b>CEO AI PLAN · {currentPlan.title}</b>
               <p>{currentPlan.summary}</p>
@@ -244,7 +261,7 @@ export default function TaskServicePanel() {
           </> : <p className="task-service-empty">Chọn một task để xem lịch sử.</p>}
         </div>
       </div>
-      <div className="task-dispatch-guard"><b>OPENAI TEXT-ONLY DISPATCH: ENABLED</b><span>Task chọn OpenAI API được gửi qua Worker đã xác thực, gọi Responses API và lưu kết quả vào SQLite để Owner duyệt. Codex Local, điều khiển GUI, công cụ file/app và Auto runtime policy chưa được bật.</span></div>
+      <div className="task-dispatch-guard"><b>RUNTIME BOUNDARIES</b><span>OpenAI API chạy task text-only. Codex Local chỉ chạy task Code Workspace của Agent Web & Technology trong workspace-write sandbox. File ngoài workspace, Tool Gateway dùng chung và Windows GUI Automation chưa được cấp.</span></div>
     </section>
   );
 }
