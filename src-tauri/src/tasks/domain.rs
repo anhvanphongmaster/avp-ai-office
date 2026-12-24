@@ -496,7 +496,8 @@ mod tests {
             item.assign_agent("unknown-agent"),
             Err(TaskDomainError::UnknownAgent("unknown-agent".to_owned()))
         );
-        item.start_attempt("attempt-1", RuntimeKind::CodexLocal, 0).unwrap();
+        item.start_attempt("attempt-1", RuntimeKind::CodexLocal, 0)
+            .unwrap();
         assert!(matches!(
             item.assign_agent("executive"),
             Err(TaskDomainError::InvalidTransition { .. })
