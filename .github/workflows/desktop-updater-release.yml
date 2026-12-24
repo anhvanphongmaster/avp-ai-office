@@ -85,7 +85,7 @@ jobs:
 
       - name: Build and publish signed NSIS release + updater manifest
         if: steps.signing.outputs.configured == 'true'
-        uses: tauri-apps/tauri-action@v0
+        uses: tauri-apps/tauri-action@v1
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
@@ -99,5 +99,6 @@ jobs:
             Install over the previous desktop version or use the in-app signed updater.
           releaseDraft: false
           prerelease: false
-          includeDebug: false
+          uploadUpdaterJson: true
+          updaterJsonPreferNsis: true
           args: "--bundles nsis"
