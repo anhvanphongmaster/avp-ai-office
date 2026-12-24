@@ -86,6 +86,42 @@ fn acquire_single_instance() -> Result<bool, String> {
     Ok(true)
 }
 
+/// Returns the actual integration boundary currently available in this desktop build.
+/// Only a successful invocation proves that the frontend can reach the Tauri Core.
+fn desktop_health_snapshot() -> [&'static str; 5] {
+    [
+        "ready",
+        "not_implemented",
+        "not_implemented",
+        "not_configured",
+        "not_configured",
+    ]
+}
+
+#[tauri::command]
+fn get_desktop_health() -> Vec<&'static str> {
+    desktop_health_snapshot().to_vec()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::desktop_health_snapshot;
+
+    #[test]
+    fn reports_only_the_native_core_as_ready() {
+        assert_eq!(
+            desktop_health_snapshot(),
+            [
+                "ready",
+                "not_implemented",
+                "not_implemented",
+                "not_configured",
+                "not_configured",
+            ]
+        );
+    }
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     match acquire_single_instance() {
@@ -98,6 +134,7 @@ pub fn run() {
     }
 
     tauri::Builder::default()
+        .invoke_handler(tauri::generate_handler![get_desktop_health])
         .run(tauri::generate_context!())
         .expect("error while running AVP AI OFFICE");
 }
