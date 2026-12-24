@@ -161,6 +161,7 @@ fn run_control_loop(
         let expected_kind = match incoming.kind.as_str() {
             "PING" => "PING",
             "SHUTDOWN" => "SHUTDOWN",
+            "EXECUTE_ATTEMPT" => "EXECUTE_ATTEMPT",
             _ => {
                 return Err(format!(
                     "Core sent an unsupported message kind: {}",
@@ -212,6 +213,76 @@ fn run_control_loop(
                     return Err("Core SHUTDOWN payload is invalid".to_owned());
                 }
                 return Ok(());
+            }
+            "EXECUTE_ATTEMPT" => {
+                let payload = incoming
+                    .payload
+                    .as_object()
+                    .ok_or_else(|| "Core execution payload is not an object".to_owned())?;
+                if payload.len() != 5 {
+                    return Err("Core execution payload contains missing or unexpected fields".to_owned());
+                }
+
+                let task_id = payload
+                    .get("task_id")
+                    .and_then(Value::as_str)
+                    .filter(|value| valid_identifier(value))
+                    .ok_or_else(|| "Core execution task ID is invalid".to_owned())?;
+                let attempt_id = payload
+                    .get("attempt_id")
+                    .and_then(Value::as_str)
+                    .filter(|value| valid_identifier(value))
+                    .ok_or_else(|| "Core execution attempt ID is invalid".to_owned())?;
+                let runtime = payload
+                    .get("runtime")
+                    .and_then(Value::as_str)
+                    .ok_or_else(|| "Core execution runtime is missing".to_owned())?;
+                if runtime != "open_ai_api" {
+                    return Err(format!("Worker does not support runtime: {runtime}"));
+                }
+                let agent_id = payload
+                    .get("agent_id")
+                    .and_then(Value::as_str)
+                    .ok_or_else(|| "Core execution Agent ID is missing".to_owned())?;
+                let description = payload
+                    .get("description")
+                    .and_then(Value::as_str)
+                    .filter(|value| !value.trim().is_empty() && value.chars().count() <= 20_000)
+                    .ok_or_else(|| "Core execution description is invalid".to_owned())?;
+
+                let (kind, result_payload) =
+                    match crate::openai::execute_task(agent_id, description) {
+                        Ok(output) => (
+                            "ATTEMPT_RESULT",
+                            json!({
+                                "task_id": task_id,
+                                "attempt_id": attempt_id,
+                                "output": output
+                            }),
+                        ),
+                        Err(error) => (
+                            "ATTEMPT_FAILED",
+                            json!({
+                                "task_id": task_id,
+                                "attempt_id": attempt_id,
+                                "error_message": error.chars().take(8_000).collect::<String>()
+                            }),
+                        ),
+                    };
+
+                let response = message(
+                    &format!("worker-{kind.to_ascii_lowercase()}-{next_worker_sequence}"),
+                    session_id,
+                    next_worker_sequence,
+                    kind,
+                    result_payload,
+                );
+                connection
+                    .write_message(&response)
+                    .map_err(format_pipe_error)?;
+                next_worker_sequence = next_worker_sequence
+                    .checked_add(1)
+                    .ok_or_else(|| "Worker message sequence is exhausted".to_owned())?;
             }
             _ => unreachable!("message kinds were validated before dispatch"),
         }
