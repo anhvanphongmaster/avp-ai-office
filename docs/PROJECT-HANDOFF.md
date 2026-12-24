@@ -1,4 +1,4 @@
-> **Documentation cleanup — 2026-12-24:** At the owner's request, the detailed architecture/specification documents were removed from the current `main` tree. Historical checkpoint files and the project handoff are intentionally retained. References below to removed documents describe past work only; do not recreate or treat them as active specifications. No application code, runtime, database, or production deployment was changed by this cleanup.
+> **Repository cleanup — 2026-12-24:** At the owner's request, the detailed architecture/specification documents and the entire `docs/checkpoints/` directory were removed from the current `main` tree. Do not recreate checkpoint files or large specification packages unless the owner explicitly asks. The handoff is the single maintained project summary; Git commit history remains available for historical recovery. No application code, runtime, database, or production deployment was changed by the documentation cleanup.
 
 ## Main — cockpit leadership agents and six specialist roles (2026-12-24)
 - Target branch: `main`.
@@ -214,7 +214,7 @@
 
 # AVP AI OFFICE — Project Handoff
 
-> **Mandatory entry point for every new ChatGPT/Codex session.** Read this file, then inspect the latest checkpoint and verify the live GitHub branch/CI state before editing code. This file is a pointer and summary; GitHub history and checkpoint files are the audit record.
+> **Entry point for every new ChatGPT/Codex session.** Read this file and verify the live GitHub branch/CI state before editing code. Git commit history is the historical record; do not expect a checkpoint archive.
 
 ## Project identity
 - Repository: https://github.com/anhvanphongmaster/avp-ai-office
@@ -224,10 +224,10 @@
 - Preserve the existing 3D office layout, room geometry, camera, agent positions/scales and movement unless the user explicitly requests a change.
 
 ## Operating rules
-1. Before any code change, fetch this file, list/read the newest `docs/checkpoints/` entries, inspect the target branch HEAD and working tree/commit history where available, and check relevant CI.
+1. Before any code change, fetch this file, inspect the target branch HEAD and commit history where available, and check relevant CI.
 2. Do not infer that a prior chat's branch, commit or CI status is still current. Verify it live.
-3. Every implementation milestone gets a **new immutable file** under `docs/checkpoints/` using `YYYY-MM-DD-short-description.md`. Never overwrite or delete old checkpoints.
-4. After creating a checkpoint, update this handoff file with the latest checkpoint pointer, current branch/commit, CI state and next action.
+3. Do not create checkpoint files or separate specification documents unless the owner explicitly requests them.
+4. Keep this handoff concise and update it only when verified project state or the next action materially changes.
 5. Record only verified facts. Distinguish implemented, built, tested, deployed and manually verified. Never call a change deployed just because it was committed.
 6. Keep risky implementation on a feature branch. Do not merge to `main` until required CI checks pass and the change has been reviewed.
 7. Before a commit, preserve a rollback reference (last known-good commit). Do not modify the production web or 3D scene outside the requested scope.
@@ -283,14 +283,9 @@
 - No CI run/build/manual verification or deployment for this branch. Pages workflow currently triggers on main pushes only.
 - Rollback: `main` baseline `d8b6d1362637e87fa216165eebb3a31885d4face`.
 
-## Latest checkpoint
-- Boss AI Core Normal Runtime: `docs/checkpoints/2026-12-22-boss-ai-core-normal-runtime.md`
-- Phone Control UI PR: `docs/checkpoints/2026-12-22-phone-control-ui-pr.md`
-- Phone Control UI initial checkpoint: `docs/checkpoints/2026-12-22-phone-control-ui.md`
-- Task Service Phase 2 contract: `docs/checkpoints/2026-12-22-task-service-phase2-contract.md`
-- Task Store Phase 1 CI pass: `docs/checkpoints/2026-12-22-task-store-phase1-ci-pass.md`
-- Handoff protocol checkpoint: `docs/checkpoints/2026-12-22-handoff-protocol.md`
-- Checkpoint template: `docs/checkpoints/CHECKPOINT-TEMPLATE.md`
+## Historical record
+- The checkpoint archive was deleted at the owner's request on 2026-12-24.
+- Historical implementation and validation details below are retained as handoff notes; references to deleted checkpoint paths are historical only and must not be recreated automatically.
 
 
 ## Windows Desktop installer pipeline — 2026-12-23
