@@ -663,3 +663,8 @@
 .task-dispatch-guard b{font-size:9px;color:#efc576;letter-spacing:.7px}
 .task-dispatch-guard span,.task-service-panel>p{font-size:10px;line-height:1.5;color:#b6c2cc}
 @media(max-width:760px){.task-service-columns{grid-template-columns:1fr}.task-create-controls{grid-template-columns:1fr 1fr}.task-service-panel{padding:11px}.task-service-heading h3{font-size:13px}}
+
+
+.task-routing-note{display:grid;align-content:center;gap:5px;padding:8px 10px;border:1px solid #438f8870;background:#102c32;border-radius:6px}
+.task-routing-note b{font-size:9px;letter-spacing:.6px;color:#9de4d8}
+.task-routing-note small{font-size:9px;line-height:1.45;color:#b7c8cf}
