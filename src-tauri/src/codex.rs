@@ -194,8 +194,7 @@ pub fn execute_task(
 
     let mut stdin = child.stdin.take().ok_or_else(|| "Codex stdin không khả dụng.".to_owned())?;
     if let Err(error) = stdin.write_all(prompt.as_bytes()) {
-        let _ = child.kill();
-        let _ = child.wait();
+        terminate_child_tree(&mut child);
         return Err(format!("Không gửi được prompt cho Codex: {error}"));
     }
     drop(stdin);
@@ -211,13 +210,11 @@ pub fn execute_task(
             Ok(Some(status)) => break status,
             Ok(None) if started.elapsed() < CODEX_TIMEOUT => thread::sleep(Duration::from_millis(250)),
             Ok(None) => {
-                let _ = child.kill();
-                let _ = child.wait();
+                terminate_child_tree(&mut child);
                 return Err("Codex Local vượt quá thời hạn 10 phút và đã bị dừng.".to_owned());
             }
             Err(error) => {
-                let _ = child.kill();
-                let _ = child.wait();
+                terminate_child_tree(&mut child);
                 return Err(format!("Không theo dõi được tiến trình Codex: {error}"));
             }
         }
@@ -243,6 +240,21 @@ pub fn execute_task(
         return Err("Codex CLI hoàn tất nhưng không trả về agent_message cuối cùng.".to_owned());
     }
     Ok(final_text.chars().take(100_000).collect())
+}
+
+fn terminate_child_tree(child: &mut std::process::Child) {
+    #[cfg(windows)]
+    {
+        let pid = child.id().to_string();
+        let _ = Command::new("taskkill.exe")
+            .args(["/PID", &pid, "/T", "/F"])
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .status();
+    }
+    let _ = child.kill();
+    let _ = child.wait();
 }
 
 fn read_bounded<R: Read>(mut reader: R, limit: usize) -> Result<Vec<u8>, String> {
