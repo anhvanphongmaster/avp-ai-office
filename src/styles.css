@@ -625,3 +625,41 @@
 /* Explicit close control for Agent and CEO detail panels. */
 .detail-panel-close{position:absolute;top:9px;right:10px;z-index:2;width:25px;height:25px;display:grid;place-items:center;border:1px solid #6edcc455;border-radius:7px;background:#102b35;color:#bceee3;font-size:17px;line-height:1;cursor:pointer}
 .detail-panel-close:hover,.detail-panel-close:focus-visible{border-color:#7ce6cc;background:#17483f;color:#effff8;outline:none}
+
+
+/* PC2 SQLite Task Service */
+.task-service-panel{margin:18px 0;padding:16px;border:1px solid #34445b;border-radius:12px;background:linear-gradient(145deg,#101d2c,#0a1421);color:#dce8ee}
+.task-service-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px}
+.task-service-heading small{font-size:9px;letter-spacing:1.2px;color:#65d7c5}
+.task-service-heading h3{margin:5px 0 0;font-size:15px;letter-spacing:1.2px}
+.task-service-heading>button,.task-create-form>button,.task-actions button{border:1px solid #3d918b;background:#123b40;color:#b8f1e9;padding:9px 12px;font-size:10px;font-weight:800;letter-spacing:.6px;cursor:pointer}
+.task-create-form{display:grid;gap:9px;padding:12px;border:1px solid #34465a;background:#0b1725;border-radius:8px}
+.task-create-form>label,.task-create-controls label{display:grid;gap:5px;color:#8fb8b4;font-size:9px;font-weight:800;letter-spacing:.6px}
+.task-create-form textarea,.task-create-controls select{width:100%;border:1px solid #3b4b5e;background:#111f30;color:#dce8ee;border-radius:6px;padding:9px;font:inherit;font-size:12px}
+.task-create-form textarea{min-height:76px;resize:vertical}
+.task-create-controls{display:grid;grid-template-columns:2fr 1fr;gap:10px}
+.task-gui-option{display:flex!important;align-items:center;gap:8px!important;color:#bdcbd2!important;font-size:10px!important;letter-spacing:0!important}
+.task-gui-option input{accent-color:#48c9b4}
+.task-create-form>button{justify-self:start;border-radius:5px}
+.task-service-columns{display:grid;grid-template-columns:minmax(220px,.9fr) minmax(0,1.4fr);gap:12px;margin-top:14px}
+.task-service-list,.task-service-detail{min-width:0;padding:10px;border:1px solid #2d3e52;border-radius:7px;background:#0b1725}
+.task-service-subhead{display:flex;justify-content:space-between;align-items:center;margin-bottom:9px;color:#8fb8b4;font-size:9px;font-weight:900;letter-spacing:.8px}
+.task-service-subhead span{color:#e7c16e}
+.task-service-list>button{display:grid;width:100%;gap:5px;margin:5px 0;padding:9px;text-align:left;border:1px solid #293b50;background:#111e2d;color:#dce8ee;cursor:pointer}
+.task-service-list>button.selected{border-color:#49c7b7;background:#123039}
+.task-service-list>button b,.task-detail-title{font-size:11px;line-height:1.4;overflow-wrap:anywhere}
+.task-service-list>button small,.task-attempt small,.task-event small{font-size:9px;color:#93aab8}
+.task-service-empty{font-size:11px;color:#8da1b0;line-height:1.5}
+.task-service-detail>p{font-size:10px;color:#aabdc8;line-height:1.45;overflow-wrap:anywhere}
+.task-detail-title{display:block;color:#e4eeee}
+.task-attempt,.task-event{display:grid;gap:3px;padding:7px;margin:6px 0;border-left:2px solid #48b9a8;background:#101f2e}
+.task-attempt b,.task-event b{font-size:10px;overflow-wrap:anywhere}
+.task-actions{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+.task-actions button{font-size:8px;padding:7px}
+.task-service-error,.task-service-notice{padding:8px;border-radius:5px;font-size:10px;line-height:1.5}
+.task-service-error{border:1px solid #a84d58;background:#321a25;color:#ffc5c9}
+.task-service-notice{border:1px solid #388e7f;background:#102f31;color:#b7f2df}
+.task-dispatch-guard{display:grid;gap:5px;margin-top:12px;padding:10px;border:1px solid #9b733b;background:#2b241a55}
+.task-dispatch-guard b{font-size:9px;color:#efc576;letter-spacing:.7px}
+.task-dispatch-guard span,.task-service-panel>p{font-size:10px;line-height:1.5;color:#b6c2cc}
+@media(max-width:760px){.task-service-columns{grid-template-columns:1fr}.task-create-controls{grid-template-columns:1fr 1fr}.task-service-panel{padding:11px}.task-service-heading h3{font-size:13px}}
