@@ -114,7 +114,6 @@ enum PipePeerKind {
 
 pub struct PipeConnection {
     file: File,
-    peer_process_id: u32,
     peer_kind: PipePeerKind,
 }
 
@@ -159,7 +158,6 @@ impl PipeConnection {
     pub fn try_clone(&self) -> Result<Self, PipeError> {
         Ok(Self {
             file: self.file.try_clone()?,
-            peer_process_id: self.peer_process_id,
             peer_kind: self.peer_kind,
         })
     }
@@ -314,7 +312,6 @@ impl PipeServer {
         let file = unsafe { File::from_raw_handle(owned.into_raw_handle()) };
         Ok(PipeConnection {
             file,
-            peer_process_id: actual_pid,
             peer_kind: PipePeerKind::Client,
         })
     }
@@ -441,7 +438,6 @@ pub fn connect_worker(
     let file = unsafe { File::from_raw_handle(owned.into_raw_handle()) };
     Ok(PipeConnection {
         file,
-        peer_process_id: actual_pid,
         peer_kind: PipePeerKind::Server,
     })
 }
@@ -620,8 +616,8 @@ mod tests {
         let core = server.accept(expected_pid, Duration::from_secs(5)).unwrap();
         let client = worker.join().unwrap();
 
-        assert_eq!(core.peer_process_id(), expected_pid);
-        assert_eq!(client.peer_process_id(), expected_pid);
+        assert_eq!(core.verify_peer_process_id(expected_pid).unwrap(), expected_pid);
+        assert_eq!(client.verify_peer_process_id(expected_pid).unwrap(), expected_pid);
     }
 
     #[test]
