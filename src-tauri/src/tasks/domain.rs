@@ -505,10 +505,10 @@ mod tests {
 
         assert_eq!(item.status, TaskStatus::Failed);
         assert_eq!(
-            item.attempt.as_ref().unwrap().runtime,
+            item.latest_attempt().unwrap().runtime,
             RuntimeKind::OpenAiApi
         );
-        assert_eq!(item.attempt.as_ref().unwrap().status, AttemptStatus::Failed);
+        assert_eq!(item.latest_attempt().unwrap().status, AttemptStatus::Failed);
         assert!(matches!(
             item.start_attempt("attempt-2", RuntimeKind::CodexLocal, 0),
             Err(TaskDomainError::InvalidTransition {
