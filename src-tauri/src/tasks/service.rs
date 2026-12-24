@@ -1,6 +1,6 @@
 use super::domain::{
-    compare_queue_order, validate_admission, OwnerDecision, RuntimeKind, Task,
-    TaskDomainError, TaskPriority, TaskStatus,
+    compare_queue_order, validate_admission, OwnerDecision, RuntimeKind, Task, TaskDomainError,
+    TaskPriority, TaskStatus,
 };
 use std::fmt;
 
@@ -381,8 +381,8 @@ fn append_event(
 #[cfg(test)]
 mod tests {
     use super::{
-        TaskEvent, TaskRepository, TaskRepositoryError, TaskRepositoryTransaction,
-        TaskService, TaskServiceError,
+        TaskEvent, TaskRepository, TaskRepositoryError, TaskRepositoryTransaction, TaskService,
+        TaskServiceError,
     };
     use crate::tasks::domain::{
         OwnerDecision, RuntimeKind, Task, TaskDomainError, TaskPriority, TaskStatus,
