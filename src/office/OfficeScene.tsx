@@ -73,15 +73,14 @@ function Robot({ position, color, label, ceo = false, selected = false, onClick,
         <meshStandardMaterial color={body} roughness={0.32} metalness={0.16} />
       </mesh>
 
-      {/* Rebuilt chest armor: solid black breastplate and lower abdominal plate.
-          Rendered after the torso shell so the shell cannot cover the armor. */}
+      {/* Rebuilt black chest armor positioned on the torso cylinder, below the head/visor. */}
       <group>
-        <mesh position={[0, 0.49, 0.315]} castShadow receiveShadow>
-          <RoundedBox args={[0.47, 0.275, 0.075]} radius={0.085} smoothness={8} />
+        <mesh position={[0, 0.205, 0.285]} castShadow receiveShadow>
+          <RoundedBox args={[0.47, 0.285, 0.055]} radius={0.075} smoothness={8} />
           <meshBasicMaterial color="#000000" toneMapped={false} />
         </mesh>
-        <mesh position={[0, 0.265, 0.285]} castShadow receiveShadow>
-          <RoundedBox args={[0.34, 0.115, 0.055]} radius={0.035} smoothness={6} />
+        <mesh position={[0, -0.035, 0.285]} castShadow receiveShadow>
+          <RoundedBox args={[0.34, 0.105, 0.05]} radius={0.03} smoothness={6} />
           <meshBasicMaterial color="#000000" toneMapped={false} />
         </mesh>
       </group>
