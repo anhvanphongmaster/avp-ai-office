@@ -720,7 +720,7 @@ function findOfficePath(from:THREE.Vector3,to:THREE.Vector3){
 }
 // Agent stands at the former chair position, nudged slightly toward the workstation.
 const roomHome=(room:(typeof departments)[number])=>new THREE.Vector3(
-  room.position[0]-.45,.16,room.position[2]+(room.side==="north"?.15:-.25)
+  room.position[0]-.45,.16,room.position[2]+(room.side==="north"?.31:-.41)
 );
 const roomVisitPoint=(room:(typeof departments)[number],variant:number)=>new THREE.Vector3(
   room.position[0]+[-1.45,-.25,1.15,.75,-1.0,.2][variant%6],.16,
