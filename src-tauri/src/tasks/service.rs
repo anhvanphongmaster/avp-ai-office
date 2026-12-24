@@ -54,6 +54,7 @@ pub enum TaskServiceError {
     TaskNotFound(String),
     DuplicateAttemptId,
     InvalidRepositorySequence,
+    RevisionExhausted,
 }
 
 impl fmt::Display for TaskServiceError {
@@ -67,6 +68,9 @@ impl fmt::Display for TaskServiceError {
             }
             Self::InvalidRepositorySequence => {
                 formatter.write_str("task repository returned an invalid event sequence")
+            }
+            Self::RevisionExhausted => {
+                formatter.write_str("task revision counter is exhausted")
             }
         }
     }
@@ -136,7 +140,7 @@ impl<R: TaskRepository> TaskService<R> {
             let created_order = transaction
                 .next_created_order()
                 .map_err(TaskServiceError::Repository)?;
-            let task = Task::queue(
+            let mut task = Task::queue(
                 task_id,
                 description,
                 agent_id,
@@ -144,6 +148,7 @@ impl<R: TaskRepository> TaskService<R> {
                 created_order,
                 requires_gui,
             )?;
+            task.revision = 1;
 
             transaction
                 .insert_task(task.clone())
@@ -248,6 +253,7 @@ impl<R: TaskRepository> TaskService<R> {
             } else {
                 task.start_attempt(attempt_id.clone(), runtime, active_gui_leases)?;
             }
+            advance_revision(&mut task)?;
 
             transaction
                 .update_task(task.clone())
@@ -301,6 +307,7 @@ impl<R: TaskRepository> TaskService<R> {
                 )?;
             }
 
+            advance_revision(&mut task)?;
             transaction
                 .update_task(task.clone())
                 .map_err(TaskServiceError::Repository)?;
@@ -319,6 +326,7 @@ impl<R: TaskRepository> TaskService<R> {
                 .map_err(TaskServiceError::Repository)?
                 .ok_or_else(|| TaskServiceError::TaskNotFound(task_id.to_owned()))?;
             task.apply_owner_decision(decision)?;
+            advance_revision(&mut task)?;
             transaction
                 .update_task(task.clone())
                 .map_err(TaskServiceError::Repository)?;
@@ -338,6 +346,7 @@ impl<R: TaskRepository> TaskService<R> {
                 .map_err(TaskServiceError::Repository)?
                 .ok_or_else(|| TaskServiceError::TaskNotFound(task_id.to_owned()))?;
             task.cancel_queued()?;
+            advance_revision(&mut task)?;
             transaction
                 .update_task(task.clone())
                 .map_err(TaskServiceError::Repository)?;
@@ -345,6 +354,14 @@ impl<R: TaskRepository> TaskService<R> {
             Ok(task)
         })
     }
+}
+
+fn advance_revision(task: &mut Task) -> Result<(), TaskServiceError> {
+    task.revision = task
+        .revision
+        .checked_add(1)
+        .ok_or(TaskServiceError::RevisionExhausted)?;
+    Ok(())
 }
 
 fn append_event(
