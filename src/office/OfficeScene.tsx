@@ -1032,7 +1032,11 @@ function CameraRig({ selected, compact, aiViewStage, aiActorPosition, aiActorYaw
 
     controls.enabled = true;
     if (camera instanceof THREE.PerspectiveCamera && camera.fov !== 38) { camera.fov = 38; camera.updateProjectionMatrix(); }
-    camera.position.lerp(destination.current, blend);
+    // In menu mode, first settle at the overview camera position, then let
+    // OrbitControls own the camera so its auto-rotation is not cancelled by
+    // repeatedly lerping back to the same fixed position every frame.
+    const overviewSettled = compact && camera.position.distanceTo(destination.current) < 0.22;
+    if (!overviewSettled) camera.position.lerp(destination.current, blend);
     controls.target.lerp(target.current, blend);
     controls.update();
     if (computerFocus !== null && !focusArrived.current && camera.position.distanceTo(destination.current) < 0.18) {
@@ -1044,7 +1048,7 @@ function CameraRig({ selected, compact, aiViewStage, aiActorPosition, aiActorYaw
       onComputerReturnComplete();
     }
   });
-  return <OrbitControls ref={orbit} makeDefault enableDamping dampingFactor={0.08} minDistance={computerFocus !== null ? 1.1 : 9.5} maxDistance={90} minPolarAngle={0.25} maxPolarAngle={Math.PI / 2.08} enabled={aiViewStage === "off" || aiViewStage === "revealing" || aiViewStage === "settling"} autoRotate={compact || (selected === null && computerFocus === null && aiViewStage === "off")} autoRotateSpeed={0.18} />;
+  return <OrbitControls ref={orbit} makeDefault enableDamping dampingFactor={0.08} minDistance={computerFocus !== null ? 1.1 : 9.5} maxDistance={90} minPolarAngle={0.25} maxPolarAngle={Math.PI / 2.08} enabled={aiViewStage === "off" || aiViewStage === "revealing" || aiViewStage === "settling"} autoRotate={compact || (selected === null && computerFocus === null && aiViewStage === "off")} autoRotateSpeed={0.55} />;
 }
 
 
