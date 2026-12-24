@@ -32,12 +32,19 @@ AVP AI OFFICE là ứng dụng Web/Desktop với không gian văn phòng 3D, cá
 - API key connection is separate from Codex CLI sign-in and separate from Task execution. OpenAI model execution through the Task Worker remains disabled until the Responses API runtime adapter and execution dispatch are implemented.
 - Never paste API keys into Browser Test Mode, GitHub issues, source files, or chat messages.
 
+## Cập nhật ứng dụng Desktop
+
+- Desktop updater dùng Tauri updater để kiểm tra GitHub Release `latest.json`, xác minh chữ ký và cài NSIS update thay phiên bản hiện tại.
+- Cần tạo một cặp khóa ký số riêng. Public key đặt trong `src-tauri/tauri.conf.json`; private key và mật khẩu chỉ lưu trong GitHub Actions Secrets. Không commit hoặc gửi private key.
+- Installer `0.1.0` đang có trên GitHub không chứa updater; cần cài thủ công một lần bản bootstrap mới có updater. Từ các bản có updater trở đi, nút trên thanh trên cùng sẽ báo chấm đỏ khi có bản mới.
+- Workflow phát hành tự động chỉ tạo release khi đã cấu hình đủ khóa ký số; nếu chưa cấu hình thì bỏ qua phát hành, không phát hành EXE không có chữ ký.
+
 ## Ranh giới chưa triển khai
 
 - Bộ phân tuyến hiện tại là deterministic keyword rules, **không phải CEO LLM reasoning**; các yêu cầu mơ hồ được chuyển tới Executive & Planning để phân loại.
 - Worker chưa nhận và thực thi EXECUTE_ATTEMPT.
 - Chưa có Codex Local runtime adapter.
-- Chưa có OpenAI Responses API runtime adapter cho Task Worker; phần lưu API Key và xác thực /v1/models đã có riêng.
+- Hàm gọi OpenAI Responses API dạng text-only đã có, nhưng chưa được nối vào Worker/Task Dispatcher; chưa có streaming, tools hoặc giao kết quả thực thi.
 - Chưa có công cụ/Tool Gateway, sandbox thực thi, tạo deliverables hoặc connector nguồn dữ liệu nghiệp vụ.
 - Các permission policy hiện là hợp đồng kiểm tra ở Core; chưa được nối đầy đủ vào đường thực thi vì execution dispatch chưa bật.
 - Website không thể truy cập SQLite PC2. Muốn dùng dữ liệu bền vững trên PC2 phải chạy bản Windows Desktop. Task test tạo trên website không được ghi vào GitHub repository.
