@@ -332,8 +332,6 @@ pub fn execute_task(
     let stderr = stderr_reader
         .join()
         .map_err(|_| "Codex stderr reader bị lỗi.".to_owned())??;
-    let stdout_text = String::from_utf8_lossy(&stdout);
-    let final_text = extract_final_message(&stdout_text)?;
     if !status.success() {
         let detail = String::from_utf8_lossy(&stderr);
         return Err(format!(
@@ -342,6 +340,8 @@ pub fn execute_task(
             detail.trim().chars().take(4000).collect::<String>()
         ));
     }
+    let stdout_text = String::from_utf8_lossy(&stdout);
+    let final_text = extract_final_message(&stdout_text)?;
     if final_text.trim().is_empty() {
         return Err("Codex CLI hoàn tất nhưng không trả về agent_message cuối cùng.".to_owned());
     }
