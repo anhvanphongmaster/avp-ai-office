@@ -118,7 +118,7 @@ pub fn test_connection() -> Result<ConnectionTest, String> {
 
 /// Executes one text-only Agent turn through the Responses API.
 /// No tools are enabled here: this adapter cannot publish, send messages, or change files.
-pub fn execute_task(agent_id: &str, task_description: &str) -> Result<String, String> {
+pub fn execute_task(agent_id: &str, task_description: &str, previous_output: Option<&str>) -> Result<String, String> {
     const RESPONSES_ENDPOINT: &str = "https://api.openai.com/v1/responses";
     const MODEL: &str = "gpt-6.3-astra";
     const EXECUTION_TIMEOUT: Duration = Duration::from_secs(120);
@@ -143,7 +143,10 @@ pub fn execute_task(agent_id: &str, task_description: &str) -> Result<String, St
     let instructions = format!(
         "You are the {role} Agent in AVP AI OFFICE. Work only within this Agent's role.          Produce a useful, structured result for the Owner. Be precise, state assumptions,          distinguish verified facts from proposals, and list any missing inputs.          You do not have tools in this execution mode. Do not claim to have edited files,          accessed external systems, sent messages, or completed actions outside this response.          Sensitive actions must be proposed for Owner approval, never claimed as executed."
     );
-    let input = format!("Task ID: AVP Agent Work\nTask: {task_description}");
+    let input = match previous_output.filter(|output| !output.trim().is_empty()) {
+        Some(previous) => format!("Task ID: AVP Agent Work\nTask: {task_description}\n\nPrevious Agent output to revise and improve:\n{previous}\n\nOwner requested a revision. Address the previous output gaps and provide the improved result."),
+        None => format!("Task ID: AVP Agent Work\nTask: {task_description}"),
+    };
     let body = serde_json::json!({
         "model": MODEL,
         "instructions": instructions,
