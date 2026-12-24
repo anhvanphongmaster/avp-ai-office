@@ -60,6 +60,7 @@ export default function TaskServicePanel() {
   const [events, setEvents] = useState<TaskEvent[]>([]);
   const [selected, setSelected] = useState("");
   const [description, setDescription] = useState("");
+  const [revisionFeedback, setRevisionFeedback] = useState("");
   const [priority, setPriority] = useState<Priority>("normal");
   const [runtimePreference, setRuntimePreference] = useState<Task["runtime_preference"]>("open_ai_api");
   const [requiresGui, setRequiresGui] = useState(false);
@@ -222,11 +223,19 @@ export default function TaskServicePanel() {
               <button disabled={busy} onClick={() => void run(() => invoke("change_task_priority", { taskId: current.id, priority: current.priority === "high" ? "normal" : "high" }), "Đã cập nhật ưu tiên.")}>ĐỔI ƯU TIÊN</button>
               <button disabled={busy} onClick={() => void run(() => invoke("cancel_queued_task", { taskId: current.id }), "Đã hủy task đang chờ.")}>HỦY TASK</button>
             </div>}
-            {current.status === "awaiting_review" && current.agent_id === "ceo" && currentPlan && <div className="task-actions">
-              <button disabled={busy} onClick={() => void run(() => invoke<Task[]>("approve_ceo_plan", { taskId: current.id }), "Owner đã duyệt kế hoạch. Core đã tạo các task con và phân công Agent.")}>DUYỆT KẾ HOẠCH & TẠO {currentPlan.tasks.length} TASK</button>
-              <button disabled={busy} onClick={() => void run(() => invoke("apply_task_owner_decision", { taskId: current.id, decision: "request_revision" }), "Đã yêu cầu CEO lập lại kế hoạch.")}>YÊU CẦU SỬA KẾ HOẠCH</button>
-              <button disabled={busy} onClick={() => void run(() => invoke("apply_task_owner_decision", { taskId: current.id, decision: "reject" }), "Đã từ chối kế hoạch CEO.")}>TỪ CHỐI</button>
-            </div>}
+            {current.status === "awaiting_review" && current.agent_id === "ceo" && currentPlan && <>
+              <label className="task-plan-feedback-label">PHẢN HỒI / YÊU CẦU CEO SỬA KẾ HOẠCH
+                <textarea value={revisionFeedback} onChange={(event) => setRevisionFeedback(event.target.value)} maxLength={4000} placeholder="Ví dụ: Thiếu bước đối chiếu dữ liệu nguồn; giao QA kiểm tra trước khi tạo báo cáo..." />
+              </label>
+              <div className="task-actions">
+                <button disabled={busy} onClick={() => void run(() => invoke<Task[]>("approve_ceo_plan", { taskId: current.id }), "Owner đã duyệt kế hoạch. Core đã tạo các task con và phân công Agent.")}>DUYỆT KẾ HOẠCH & TẠO {currentPlan.tasks.length} TASK</button>
+                <button disabled={busy || !revisionFeedback.trim()} onClick={async () => {
+                  const ok = await run(() => invoke<Task>("revise_ceo_plan", { taskId: current.id, feedback: revisionFeedback }), "CEO đã lập lại kế hoạch theo phản hồi của Owner.");
+                  if (ok) setRevisionFeedback("");
+                }}>GỬI CEO SỬA KẾ HOẠCH</button>
+                <button disabled={busy} onClick={() => void run(() => invoke("apply_task_owner_decision", { taskId: current.id, decision: "reject" }), "Đã từ chối kế hoạch CEO.")}>TỪ CHỐI</button>
+              </div>
+            </>}
             {current.status === "awaiting_review" && !(current.agent_id === "ceo" && currentPlan) && <div className="task-actions">
               {(["accept", "request_revision", "reject"] as Decision[]).map((decision) => <button key={decision} disabled={busy} onClick={() => void run(() => invoke("apply_task_owner_decision", { taskId: current.id, decision }), "Đã lưu quyết định Owner.")}>{decision === "accept" ? "CHẤP NHẬN" : decision === "request_revision" ? "YÊU CẦU SỬA" : "TỪ CHỐI"}</button>)}
             </div>}
