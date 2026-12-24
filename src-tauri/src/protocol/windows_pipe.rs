@@ -634,11 +634,14 @@ mod tests {
         });
 
         let started = Instant::now();
-        let error = server
-            .accept_with_cancel(current_process_id() + 1, Duration::from_secs(10), || {
-                cancelled.load(Ordering::Acquire)
-            })
-            .unwrap_err();
+        let error = match server.accept_with_cancel(
+            current_process_id() + 1,
+            Duration::from_secs(10),
+            || cancelled.load(Ordering::Acquire),
+        ) {
+            Ok(_connection) => panic!("cancelled accept unexpectedly returned a connection"),
+            Err(error) => error,
+        };
         canceller.join().unwrap();
 
         assert!(matches!(
