@@ -217,6 +217,7 @@ export default function App() {
   const [compact, setCompact] = useState(false);
   const [adminSection, setAdminSection] = useState<"training" | "agents" | "workflow" | "tasks" | "reports" | "knowledge" | "history" | "performance" | null>(null);
   const [selectedAdminAgentId, setSelectedAdminAgentId] = useState<string | null>(null);
+  const [expandedLiveAgentId, setExpandedLiveAgentId] = useState<string | null>(null);
   const selectedAdminAgent = AGENT_DEFINITIONS.find(agent => agent.id === selectedAdminAgentId) ?? null;
   const [taskDraft, setTaskDraft] = useState("");
   const [taskPriority, setTaskPriority] = useState<"normal" | "high">("normal");
@@ -333,12 +334,56 @@ export default function App() {
           </div>}<footer className="admin-content-footer">AVP AI OFFICE <span>ADMIN WORKSPACE</span></footer>
         </section></div>}
       </aside>}
-      {page === "office" && compact && <aside className="live-operations-panel" aria-label="Trạng thái kết nối">
-        <header className="live-operations-header"><div><span className="live-operations-kicker">AVP · WORKSPACE STATUS</span><h2>TRẠNG THÁI HỆ THỐNG</h2></div><span className="live-mode-indicator"><i/> OFFLINE</span></header>
-        <section className="primary-task"><div className="terminal-section-label"><i/> WORKSPACE MODE</div><strong>UI ONLY · OFFLINE</strong><p>Văn phòng 3D, avatar, nhãn, camera và hiệu ứng giao diện đang hoạt động. Agent chưa chạy nhiệm vụ, chưa có bộ điều phối hoặc runtime AI được kết nối.</p></section>
-        <section className="live-activity-section"><div className="terminal-section-label"><i/> NHẬT KÝ HỆ THỐNG <span>NO DATA</span></div><div className="live-code-log" role="log"><div className="log-line system"><time>—</time><b>[SYSTEM]</b><span>▸ Đang chờ cấu hình runtime và nguồn sự kiện.</span></div></div></section>
-        <section className="live-agent-status"><div className="terminal-section-label"><i/> DANH SÁCH AGENT <span>{AGENT_DEFINITIONS.length.toString().padStart(2,"0")} UNITS</span></div><div className="live-agent-list">{AGENT_DEFINITIONS.map(agent=><div className="live-agent-row" key={agent.id}><i/><b>{agent.role}</b><span>{agent.kind==="cockpit"?"COCKPIT":"PROFILE"}</span></div>)}</div></section>
-        <footer className="live-operations-footer"><span>● UI ONLY</span><span>EXTERNAL RUNTIME OFFLINE</span></footer>
+      {page === "office" && compact && <aside className="live-operations-panel agent-operations-center" aria-label="Trung tâm giám sát hoạt động Agent">
+        <header className="live-operations-header">
+          <div><span className="live-operations-kicker">AVP · AGENT OPERATIONS CENTER</span><h2>GIÁM SÁT 9 AGENT</h2><small className="agent-center-subtitle">Công việc · Lỗi · Bàn giao · Làm lại</small></div>
+          <span className="live-mode-indicator offline"><i/> RUNTIME OFFLINE</span>
+        </header>
+        <section className="agent-center-summary">
+          <article><strong>{String(AGENT_DEFINITIONS.length).padStart(2,"0")}</strong><small>AGENT ĐÃ KHAI BÁO</small></article>
+          <article><strong>—</strong><small>ĐANG THỰC THI</small></article>
+          <article><strong>—</strong><small>CÓ LỖI</small></article>
+          <article><strong>—</strong><small>CHỜ LÀM LẠI</small></article>
+        </section>
+        <section className="agent-center-notice">
+          <b><i/> CHƯA CÓ NGUỒN TRẠNG THÁI THỰC THI</b>
+          <p>Danh mục 9 Agent đã được nạp. Task Service và runtime chưa kết nối nên hệ thống chưa thể xác nhận Agent đang làm gì, lỗi nào phát sinh hoặc kết quả làm lại.</p>
+        </section>
+        <section className="agent-center-list">
+          <div className="terminal-section-label"><i/> COCKPIT · 03 AGENT <span>OWNER / CEO CONTROL</span></div>
+          {AGENT_DEFINITIONS.filter(agent=>agent.kind==="cockpit").map(agent=><article className={`agent-monitor-card ${expandedLiveAgentId===agent.id?"expanded":""}`} key={agent.id} style={{"--agent-accent":agent.color} as React.CSSProperties}>
+            <button className="agent-monitor-main" onClick={()=>setExpandedLiveAgentId(current=>current===agent.id?null:agent.id)} aria-expanded={expandedLiveAgentId===agent.id}>
+              <i className="agent-monitor-dot"/><span className="agent-monitor-name"><b>{agent.role}</b><small>{agent.summary}</small></span><span className="agent-monitor-state">OFFLINE</span><span className="agent-monitor-chevron">{expandedLiveAgentId===agent.id?"−":"+"}</span>
+            </button>
+            {expandedLiveAgentId===agent.id && <div className="agent-monitor-detail">
+              <div><small>CÔNG VIỆC HIỆN TẠI</small><b>Chưa có task được ghi nhận</b></div>
+              <div><small>BƯỚC ĐANG THỰC HIỆN</small><b>Chưa có runtime event</b></div>
+              <div><small>LỖI GẦN NHẤT</small><b>Chưa có dữ liệu lỗi</b></div>
+              <div><small>TRẠNG THÁI BÀN GIAO / LÀM LẠI</small><b>Chưa có task để bàn giao hoặc chạy lại</b></div>
+              <div className="agent-monitor-actions"><button disabled title="Cần Task Service và runtime kết nối">TRẢ VỀ CEO</button><button disabled title="Cần task thất bại và runtime kết nối">CHẠY LẠI</button></div>
+            </div>}
+          </article>)}
+          <div className="terminal-section-label department-agent-heading"><i/> DEPARTMENT · 06 AGENT <span>EXECUTION TEAMS</span></div>
+          {AGENT_DEFINITIONS.filter(agent=>agent.kind==="department").map(agent=><article className={`agent-monitor-card ${expandedLiveAgentId===agent.id?"expanded":""}`} key={agent.id} style={{"--agent-accent":agent.color} as React.CSSProperties}>
+            <button className="agent-monitor-main" onClick={()=>setExpandedLiveAgentId(current=>current===agent.id?null:agent.id)} aria-expanded={expandedLiveAgentId===agent.id}>
+              <i className="agent-monitor-dot"/><span className="agent-monitor-name"><b>{agent.role}</b><small>{agent.summary}</small></span><span className="agent-monitor-state">OFFLINE</span><span className="agent-monitor-chevron">{expandedLiveAgentId===agent.id?"−":"+"}</span>
+            </button>
+            {expandedLiveAgentId===agent.id && <div className="agent-monitor-detail">
+              <div><small>CÔNG VIỆC HIỆN TẠI</small><b>Chưa có task được CEO phân công</b></div>
+              <div><small>BƯỚC ĐANG THỰC HIỆN</small><b>Chưa có runtime event</b></div>
+              <div><small>LỖI GẦN NHẤT</small><b>Chưa có dữ liệu lỗi</b></div>
+              <div><small>TRẠNG THÁI BÀN GIAO / LÀM LẠI</small><b>Chưa có task để trả về CEO hoặc chạy lại</b></div>
+              <div className="agent-monitor-actions"><button disabled title="Cần Task Service và runtime kết nối">TRẢ VỀ CEO</button><button disabled title="Cần task thất bại và runtime kết nối">CHẠY LẠI</button></div>
+            </div>
+          </article>)}
+        </section>
+        <section className="agent-recovery-guide">
+          <div className="terminal-section-label"><i/> QUY TRÌNH XỬ LÝ LỖI</div>
+          <p><b>1 · Phát hiện lỗi</b> — ghi nhận Agent, task, bước lỗi và log.</p>
+          <p><b>2 · Trả về CEO</b> — CEO xem xét, phân công Agent sửa hoặc chuyển Agent khác theo quyền.</p>
+          <p><b>3 · Làm lại</b> — tạo attempt mới, giữ lịch sử attempt cũ và đối chiếu kết quả.</p>
+        </section>
+        <footer className="live-operations-footer"><span>9 AGENT PROFILES · CATALOG</span><span>NO LIVE TASK DATA</span></footer>
       </aside>}
       {page === "office" && <><div className="view-caption"><span className="caption-orbit">◌</span><div><strong>{selected ? "ĐANG XEM KHU VỰC" : "TOÀN CẢNH VĂN PHÒNG"}</strong><small>Kéo để xoay · Lăn chuột để thu phóng</small></div></div>
       <div className="workflow-path"><small>AVP AI OFFICE</small><span className="signal-led" /><b>WORKSPACE · GIAO DIỆN</b></div>
