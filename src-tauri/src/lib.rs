@@ -325,6 +325,16 @@ fn change_task_priority(
 }
 
 #[tauri::command]
+fn retry_failed_task(
+    task_id: String,
+    service: State<'_, Arc<TaskService<SqliteTaskRepository>>>,
+) -> Result<Task, String> {
+    service
+        .retry_failed_task(&task_id)
+        .map_err(|error| error.to_string())
+}
+
+#[tauri::command]
 fn cancel_queued_task(
     task_id: String,
     service: State<'_, Arc<TaskService<SqliteTaskRepository>>>,
@@ -423,6 +433,7 @@ pub fn run() {
             assign_queued_task,
             change_task_priority,
             cancel_queued_task,
+            retry_failed_task,
             apply_task_owner_decision,
             restart_execution_worker,
             get_openai_connection_status,
