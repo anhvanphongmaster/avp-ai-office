@@ -284,10 +284,9 @@ mod windows_runtime {
                 .checked_add(1)
                 .ok_or_else(|| "Core protocol sequence exhausted".to_owned())?;
 
-            let pong = match pipe.read_message_timeout_with_cancel(
-                HEARTBEAT_READ_TIMEOUT,
-                || SHUTDOWN_REQUESTED.load(Ordering::Acquire),
-            ) {
+            let pong = match pipe.read_message_timeout_with_cancel(HEARTBEAT_READ_TIMEOUT, || {
+                SHUTDOWN_REQUESTED.load(Ordering::Acquire)
+            }) {
                 Ok(message) => message,
                 Err(_) if SHUTDOWN_REQUESTED.load(Ordering::Acquire) => {
                     shutdown_worker(
@@ -328,9 +327,7 @@ mod windows_runtime {
             // Keep heartbeat cadence without making application shutdown
             // wait for an uninterruptible sleep.
             let next_heartbeat = Instant::now() + HEARTBEAT_INTERVAL;
-            while !SHUTDOWN_REQUESTED.load(Ordering::Acquire)
-                && Instant::now() < next_heartbeat
-            {
+            while !SHUTDOWN_REQUESTED.load(Ordering::Acquire) && Instant::now() < next_heartbeat {
                 thread::sleep(Duration::from_millis(100));
             }
         }
