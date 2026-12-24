@@ -72,11 +72,11 @@ function Robot({ position, color, label, ceo = false, selected = false, onClick,
       </mesh>
       <mesh position={[.285,.34,0]}>
         <sphereGeometry args={[.105,20,16]}/>
-        <meshPhysicalMaterial color="#080B10" metalness={.65} roughness={.26}/>
+        <meshPhysicalMaterial color={body} metalness={.65} roughness={.26}/>
       </mesh>
       <mesh position={[-.11,-.285,.035]}>
         <RoundedBox args={[.19,.09,.29]} radius={.035} smoothness={4}/>
-        <meshStandardMaterial color="#263d48" metalness={.58} roughness={.28}/>
+        <meshStandardMaterial color={body} metalness={.58} roughness={.28}/>
       </mesh>
       <mesh position={[.11,-.285,.035]}>
         <RoundedBox args={[.19,.09,.29]} radius={.035} smoothness={4}/>
@@ -88,7 +88,7 @@ function Robot({ position, color, label, ceo = false, selected = false, onClick,
       </mesh>
       <mesh position={[0, 0.18, 0.015]}>
         <boxGeometry args={[0.2, 0.14, 0.235]} />
-        <meshStandardMaterial color="#030609" metalness={0.48} roughness={0.2} />
+        <meshStandardMaterial color={body} metalness={0.48} roughness={0.2} />
       </mesh>
       <mesh position={[-0.055, 0.2, 0.139]}><sphereGeometry args={[0.023, 16, 12]} /><meshBasicMaterial color={color} /></mesh>
       <mesh position={[0.055, 0.2, 0.139]}><sphereGeometry args={[0.023, 16, 12]} /><meshBasicMaterial color={color} /></mesh>
@@ -102,7 +102,7 @@ function Robot({ position, color, label, ceo = false, selected = false, onClick,
       </group>
       <group ref={head} position={[0, 0.49, 0]}>
         {/* Wraparound black optical visor: visible from either camera-facing side. */}
-        {[0].map((side) => (
+        {[0, Math.PI].map((side) => (
           <group key={side} rotation={[0, side, 0]}>
             <mesh position={[0, -0.025, 0.326]}>
               <RoundedBox args={[0.43, 0.205, 0.055]} radius={0.082} smoothness={6} />
@@ -130,7 +130,7 @@ function Robot({ position, color, label, ceo = false, selected = false, onClick,
         <mesh position={[0.04, -0.27, 0]}><sphereGeometry args={[0.075, 16, 12]} /><meshStandardMaterial color={body} /></mesh>
       </group>
       <mesh position={[-0.105, -0.11, 0]}><capsuleGeometry args={[0.09, 0.18, 5, 10]} /><meshStandardMaterial color={body} /></mesh>
-      <mesh position={[0.105, -0.11, 0]}><capsuleGeometry args={[0.09, 0.18, 5, 10]} /><meshStandardMaterial color="#080B10" /></mesh>
+      <mesh position={[0.105, -0.11, 0]}><capsuleGeometry args={[0.09, 0.18, 5, 10]} /><meshStandardMaterial color={body} /></mesh>
       {/* Generous invisible head hit-area: selection follows the Agent, not its room or desk. */}
       <mesh position={[0, 0.57, 0.08]}>
         <sphereGeometry args={[0.43, 20, 16]} />
