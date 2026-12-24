@@ -257,7 +257,6 @@ mod windows_runtime {
             if SHUTDOWN_REQUESTED.load(Ordering::Acquire) {
                 shutdown_worker(
                     supervisor,
-                    generation,
                     &mut child,
                     &mut pipe,
                     &session_id,
@@ -290,10 +289,9 @@ mod windows_runtime {
                 || SHUTDOWN_REQUESTED.load(Ordering::Acquire),
             ) {
                 Ok(message) => message,
-                Err(error) if SHUTDOWN_REQUESTED.load(Ordering::Acquire) => {
+                Err(_) if SHUTDOWN_REQUESTED.load(Ordering::Acquire) => {
                     shutdown_worker(
                         supervisor,
-                        generation,
                         &mut child,
                         &mut pipe,
                         &session_id,
@@ -340,7 +338,6 @@ mod windows_runtime {
 
     fn shutdown_worker(
         supervisor: &mut WorkerSupervisor,
-        generation: u64,
         child: &mut ChildGuard,
         pipe: &mut PipeConnection,
         session_id: &str,
