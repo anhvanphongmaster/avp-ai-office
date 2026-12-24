@@ -160,7 +160,6 @@ export default function App() {
   const simulationLogs: {time:string;agent:string;action:string}[] = [];
   useEffect(() => { window.localStorage.setItem("avp-boss-tasks-v1", JSON.stringify(tasks)); }, [tasks]);
   const activeTasks=tasks.filter((task)=>task.status==="queued"||task.status==="running").sort((x,y)=>Number(y.priority)-Number(x.priority)||x.createdAt.localeCompare(y.createdAt));
-  const codexActiveCount=activeTasks.filter(task=>task.mode==="codex").length;
   // Agent execution and automatic cleaning are disabled while the interface is being rebuilt.
   const todayTasks=tasks.filter((task)=>(task.status==="completed"||task.status==="cancelled")&&localDayKey(task.completedAt??task.createdAt)===localDayKey(new Date().toISOString())).sort((x,y)=>(y.completedAt||"").localeCompare(x.completedAt||""));
   const addBossTask = async () => {
@@ -169,7 +168,7 @@ export default function App() {
     if(activeTasks.length>=5){setTaskError("Danh sách đã đủ 5 mục.");return;}
     const task:BossTask={id:`draft-${Date.now()}`,title:taskTitleFromPrompt(prompt),prompt,mode:"archived",status:"queued",priority:false,createdAt:new Date().toISOString(),progress:0,summary:taskSummaryFromPrompt(prompt)};
     setTasks(current=>[...current,task]);
-    setTaskDraft("");setTaskError("");setModePickerOpen(false);setSelected(null);
+    setTaskDraft("");setTaskError("");setSelected(null);
     setLastCodexEvent("Đã lưu yêu cầu dưới dạng bản nháp. Agent chưa được kích hoạt.");
   };
   const cancelTask = (id:string) => {
