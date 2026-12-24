@@ -40,7 +40,7 @@ function Robot({ position, color, label, ceo = false, selected = false, onClick,
       {/* Refined service-robot shell: layered chest armor, identity light and precision joints. */}
       <mesh position={[0,.245,.255]}>
         <RoundedBox args={[.29,.23,.035]} radius={.055} smoothness={5}/>
-        <meshStandardMaterial color="#030609" metalness={.82} roughness={.12}/>
+        <meshStandardMaterial color="#000000" metalness={.82} roughness={.12}/>
       </mesh>
       <mesh position={[0,.25,.278]}>
         <boxGeometry args={[.17,.018,.008]}/>
@@ -48,11 +48,11 @@ function Robot({ position, color, label, ceo = false, selected = false, onClick,
       </mesh>
       <mesh position={[0,.055,.245]}>
         <RoundedBox args={[.24,.055,.035]} radius={.018} smoothness={3}/>
-        <meshStandardMaterial color="#536a70" metalness={.78} roughness={.24}/>
+        <meshStandardMaterial color="#05070A" metalness={.78} roughness={.24}/>
       </mesh>
       <mesh position={[0,.405,0]}>
         <torusGeometry args={[.105,.025,10,28]}/>
-        <meshStandardMaterial color="#9fb4b3" metalness={.82} roughness={.22}/>
+        <meshStandardMaterial color="#05070A" metalness={.82} roughness={.22}/>
       </mesh>
       <mesh position={[0,.49,.275]}>
         <RoundedBox args={[.39,.19,.045]} radius={.075} smoothness={6}/>
@@ -72,7 +72,7 @@ function Robot({ position, color, label, ceo = false, selected = false, onClick,
       </mesh>
       <mesh position={[.285,.34,0]}>
         <sphereGeometry args={[.105,20,16]}/>
-        <meshPhysicalMaterial color="#8fa5a5" metalness={.65} roughness={.26}/>
+        <meshPhysicalMaterial color="#080B10" metalness={.65} roughness={.26}/>
       </mesh>
       <mesh position={[-.11,-.285,.035]}>
         <RoundedBox args={[.19,.09,.29]} radius={.035} smoothness={4}/>
@@ -88,7 +88,7 @@ function Robot({ position, color, label, ceo = false, selected = false, onClick,
       </mesh>
       <mesh position={[0, 0.18, 0.015]}>
         <boxGeometry args={[0.2, 0.14, 0.235]} />
-        <meshStandardMaterial color="#14303a" metalness={0.48} roughness={0.2} />
+        <meshStandardMaterial color="#030609" metalness={0.48} roughness={0.2} />
       </mesh>
       <mesh position={[-0.055, 0.2, 0.139]}><sphereGeometry args={[0.023, 16, 12]} /><meshBasicMaterial color={color} /></mesh>
       <mesh position={[0.055, 0.2, 0.139]}><sphereGeometry args={[0.023, 16, 12]} /><meshBasicMaterial color={color} /></mesh>
@@ -106,7 +106,7 @@ function Robot({ position, color, label, ceo = false, selected = false, onClick,
           <group key={side} rotation={[0, side, 0]}>
             <mesh position={[0, -0.025, 0.326]}>
               <RoundedBox args={[0.43, 0.205, 0.055]} radius={0.082} smoothness={6} />
-              <meshPhysicalMaterial color="#010306" metalness={0.72} roughness={0.16} clearcoat={1} clearcoatRoughness={0.08} />
+              <meshPhysicalMaterial color="#000000" metalness={0.72} roughness={0.16} clearcoat={1} clearcoatRoughness={0.08} />
             </mesh>
             <mesh position={[-0.082, -0.02, 0.359]}>
               <sphereGeometry args={[0.032, 20, 16]} />
@@ -130,7 +130,7 @@ function Robot({ position, color, label, ceo = false, selected = false, onClick,
         <mesh position={[0.04, -0.27, 0]}><sphereGeometry args={[0.075, 16, 12]} /><meshStandardMaterial color={body} /></mesh>
       </group>
       <mesh position={[-0.105, -0.11, 0]}><capsuleGeometry args={[0.09, 0.18, 5, 10]} /><meshStandardMaterial color={body} /></mesh>
-      <mesh position={[0.105, -0.11, 0]}><capsuleGeometry args={[0.09, 0.18, 5, 10]} /><meshStandardMaterial color="#b8c7c1" /></mesh>
+      <mesh position={[0.105, -0.11, 0]}><capsuleGeometry args={[0.09, 0.18, 5, 10]} /><meshStandardMaterial color="#080B10" /></mesh>
       {/* Generous invisible head hit-area: selection follows the Agent, not its room or desk. */}
       <mesh position={[0, 0.57, 0.08]}>
         <sphereGeometry args={[0.43, 20, 16]} />
