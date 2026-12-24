@@ -6,15 +6,25 @@ pub const DEFAULT_HEARTBEAT_TIMEOUT: Duration = Duration::from_secs(15);
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum WorkerState {
     Dormant,
-    Starting { generation: u64 },
-    AwaitingHandshake { generation: u64, process_id: u32 },
+    Starting {
+        generation: u64,
+    },
+    AwaitingHandshake {
+        generation: u64,
+        process_id: u32,
+    },
     Ready {
         generation: u64,
         process_id: u32,
         session_id: String,
     },
-    Degraded { generation: u64, reason: String },
-    Stopping { generation: u64 },
+    Degraded {
+        generation: u64,
+        reason: String,
+    },
+    Stopping {
+        generation: u64,
+    },
     Stopped,
 }
 
@@ -34,13 +44,24 @@ impl WorkerState {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum SupervisorError {
-    InvalidTransition { operation: &'static str, state: &'static str },
-    StaleGeneration { expected: u64, actual: u64 },
+    InvalidTransition {
+        operation: &'static str,
+        state: &'static str,
+    },
+    StaleGeneration {
+        expected: u64,
+        actual: u64,
+    },
     InvalidProcessId,
-    ProcessIdMismatch { expected: u32, actual: u32 },
+    ProcessIdMismatch {
+        expected: u32,
+        actual: u32,
+    },
     InvalidSessionId,
     SessionIdMismatch,
-    RestartLimitReached { maximum: u8 },
+    RestartLimitReached {
+        maximum: u8,
+    },
     GenerationExhausted,
 }
 
@@ -62,7 +83,10 @@ impl std::fmt::Display for SupervisorError {
             Self::InvalidSessionId => formatter.write_str("Worker session ID is invalid"),
             Self::SessionIdMismatch => formatter.write_str("Worker session ID does not match"),
             Self::RestartLimitReached { maximum } => {
-                write!(formatter, "Worker restart limit ({maximum}) has been reached")
+                write!(
+                    formatter,
+                    "Worker restart limit ({maximum}) has been reached"
+                )
             }
             Self::GenerationExhausted => formatter.write_str("Worker generation counter exhausted"),
         }
@@ -234,9 +258,9 @@ impl WorkerSupervisor {
             return false;
         }
 
-        let stale = self
-            .last_heartbeat
-            .map_or(true, |last| now.saturating_duration_since(last) > self.heartbeat_timeout);
+        let stale = self.last_heartbeat.map_or(true, |last| {
+            now.saturating_duration_since(last) > self.heartbeat_timeout
+        });
 
         if stale {
             let generation = self.generation;
@@ -402,8 +426,7 @@ mod tests {
     #[test]
     fn heartbeat_timeout_degrades_worker_and_closes_dispatch_gate() {
         let started = Instant::now();
-        let mut supervisor =
-            WorkerSupervisor::new(Duration::from_secs(5));
+        let mut supervisor = WorkerSupervisor::new(Duration::from_secs(5));
         let (generation, process_id) = start_waiting_for_handshake(&mut supervisor);
         supervisor
             .handshake_accepted(generation, process_id, "session-01".to_owned(), started)
@@ -452,12 +475,7 @@ mod tests {
         let new_generation = supervisor.begin_start().unwrap();
         assert_ne!(old_generation, new_generation);
         assert_eq!(
-            supervisor.handshake_accepted(
-                old_generation,
-                4200,
-                "old-session".to_owned(),
-                now
-            ),
+            supervisor.handshake_accepted(old_generation, 4200, "old-session".to_owned(), now),
             Err(SupervisorError::StaleGeneration {
                 expected: new_generation,
                 actual: old_generation,
