@@ -1,5 +1,6 @@
 import { useState } from "react";
 import TaskServicePanel from "./TaskServicePanel";
+import OpenAiConnectionPanel from "./OpenAiConnectionPanel";
 import { invoke, isTauri } from "@tauri-apps/api/core";
 
 type HealthCode = "ready" | "partial" | "not_implemented" | "not_configured";
@@ -33,7 +34,7 @@ const SERVICE_ROWS = [
   {
     index: 4,
     title: "OpenAI API Adapter",
-    description: "Adapter chưa triển khai; chưa có cấu hình endpoint hoặc quản lý API key an toàn. Task dispatch vẫn khóa.",
+    description: "API Key có thể lưu trong Windows Credential Manager và kiểm tra quyền truy cập /v1/models. Gọi model từ Task Worker chưa triển khai.",
   },
 ] as const;
 
@@ -219,6 +220,8 @@ export default function DesktopHealthPanel() {
           Lần kiểm tra gần nhất: {checkState.checkedAt}. Core IPC phản hồi thành công không đồng nghĩa với việc Agent đã có thể nhận hoặc thực thi nhiệm vụ.
         </div>
       )}
+
+      <OpenAiConnectionPanel />
 
       <TaskServicePanel />
 

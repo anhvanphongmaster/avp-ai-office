@@ -23,12 +23,21 @@ AVP AI OFFICE là ứng dụng Web/Desktop với không gian văn phòng 3D, cá
 - Browser Test Mode dùng localStorage riêng trên trình duyệt để thử giao diện và state transitions. Dữ liệu này không phải SQLite PC2 và không đồng bộ giữa thiết bị.
 - Windows Core khởi chạy và giám sát Worker child qua Named Pipe; Worker hiện hỗ trợ handshake, heartbeat và shutdown.
 
+## OpenAI API Key connection
+
+- Available only in the Windows Desktop app on PC2, under Menu → Kết nối hệ thống → OpenAI API Key.
+- Saves the secret in the current Windows user's Credential Manager under `AVP_AI_OFFICE\\OpenAI_API_KEY`; the webview receives only a masked suffix and configured/not-configured status.
+- The Core verifies the saved key with an authenticated HTTPS `GET https://api.openai.com/v1/models` request, with a 20-second timeout. This does not create a billable model response.
+- The returned model IDs are shown as evidence that the key can access the Project's model list.
+- API key connection is separate from Codex CLI sign-in and separate from Task execution. OpenAI model execution through the Task Worker remains disabled until the Responses API runtime adapter and execution dispatch are implemented.
+- Never paste API keys into Browser Test Mode, GitHub issues, source files, or chat messages.
+
 ## Ranh giới chưa triển khai
 
 - Bộ phân tuyến hiện tại là deterministic keyword rules, **không phải CEO LLM reasoning**; các yêu cầu mơ hồ được chuyển tới Executive & Planning để phân loại.
 - Worker chưa nhận và thực thi EXECUTE_ATTEMPT.
 - Chưa có Codex Local runtime adapter.
-- Chưa có OpenAI API runtime adapter hoặc cấu hình khóa API an toàn.
+- Chưa có OpenAI Responses API runtime adapter cho Task Worker; phần lưu API Key và xác thực /v1/models đã có riêng.
 - Chưa có công cụ/Tool Gateway, sandbox thực thi, tạo deliverables hoặc connector nguồn dữ liệu nghiệp vụ.
 - Các permission policy hiện là hợp đồng kiểm tra ở Core; chưa được nối đầy đủ vào đường thực thi vì execution dispatch chưa bật.
 - Website không thể truy cập SQLite PC2. Muốn dùng dữ liệu bền vững trên PC2 phải chạy bản Windows Desktop. Task test tạo trên website không được ghi vào GitHub repository.

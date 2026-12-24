@@ -747,3 +747,37 @@
 .cockpit-runtime-blocker>small{color:#e5b96c}
 .cockpit-web-notice{padding:8px 10px;border:1px solid #80643e;background:#2b2418;color:#d7c39b;font-size:8px;line-height:1.5}
 @media(max-width:760px){.boss-runtime-picker{padding:8px}.boss-runtime-picker>select{font-size:10px}.cockpit-simulation-action>button{width:100%;align-self:stretch}}
+
+
+/* OpenAI API key connection — native Core + Windows Credential Manager. */
+.openai-connection-panel{display:flex;flex-direction:column;gap:9px;margin:8px 0;padding:13px;border:1px solid #397b79;border-radius:9px;background:linear-gradient(145deg,#102a34,#0b1828);color:#dcebe9}
+.openai-connection-heading{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.openai-connection-heading>div{display:flex;flex-direction:column;gap:4px}
+.openai-connection-heading small{font-size:7px;letter-spacing:1px;color:#78cfc2}
+.openai-connection-heading h3{margin:0;font-size:12px;letter-spacing:.7px}
+.openai-connection-heading>span{padding:4px 6px;border:1px solid #8d785044;border-radius:5px;background:#30291d;color:#e5c78d;font-size:6px;font-weight:900;letter-spacing:.45px}
+.openai-connection-heading>span.is-configured{border-color:#b28b4b77;background:#30291d;color:#f0cf8b}
+.openai-connection-heading>span.is-connected{border-color:#4ac89b77;background:#12382f;color:#9ceac8}
+.openai-connection-intro{margin:0;color:#9eb8ba;font-size:8px;line-height:1.55}
+.openai-key-saved{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 9px;border:1px solid #3b5961;border-radius:6px;background:#0b1d2b}
+.openai-key-saved span{font-size:8px;color:#94adb0}.openai-key-saved b{font-size:9px;letter-spacing:1px;color:#d3eee7}
+.openai-key-form{display:grid;gap:6px}
+.openai-key-form>label{font-size:8px;font-weight:900;letter-spacing:.7px;color:#8fcac0}
+.openai-key-form>input{width:100%;min-width:0;padding:10px;border:1px solid #3d5f68;border-radius:6px;background:#071724;color:#eaf5f3;font:inherit;font-size:11px}
+.openai-key-actions{display:flex;flex-wrap:wrap;gap:6px}
+.openai-key-actions button{padding:8px 9px;border:1px solid #4bafa0;border-radius:5px;background:#16413f;color:#c9fff0;font-size:7px;font-weight:900;letter-spacing:.3px;cursor:pointer}
+.openai-key-actions button:nth-child(2){border-color:#60788b;background:#1a2d3c;color:#d3e5ef}
+.openai-key-actions button.danger{border-color:#87545b;background:#3b222b;color:#ffd4d8}
+.openai-key-actions button:disabled{opacity:.45;cursor:not-allowed}
+.openai-connection-notice,.openai-connection-feedback,.openai-models-result,.openai-connection-limitation{display:flex;flex-direction:column;gap:5px;padding:9px;border-radius:6px;font-size:8px;line-height:1.5}
+.openai-connection-notice{border:1px solid #8a7045;background:#2e271b;color:#e2cda2}
+.openai-connection-feedback.error{border:1px solid #9d5b65;background:#351f28;color:#ffd7dc;overflow-wrap:anywhere}
+.openai-connection-feedback.success{border:1px solid #3c987d;background:#123329;color:#baf4dc}
+.openai-models-result{border:1px solid #438f79;background:#112e2a;color:#c8eee0}
+.openai-models-result b{color:#91e8bf;font-size:8px;letter-spacing:.5px}
+.openai-models-result small{color:#a9c7c3;overflow-wrap:anywhere}
+.openai-connection-links{display:flex;flex-wrap:wrap;gap:8px}
+.openai-connection-links a{color:#84d8cb;font-size:8px;text-decoration:underline;text-underline-offset:2px}
+.openai-connection-limitation{border:1px solid #8c7549;background:#2b251a;color:#cfc09c}
+.openai-connection-limitation b{font-size:7px;letter-spacing:.6px;color:#edce8d}
+.openai-connection-limitation span{font-size:8px}

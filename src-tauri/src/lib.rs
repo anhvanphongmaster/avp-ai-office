@@ -13,6 +13,7 @@ pub(crate) mod protocol;
 pub mod worker;
 
 // Core-owned task lifecycle, SQLite persistence, and append-only event history.
+mod openai;
 mod permissions;
 mod tasks;
 
@@ -112,7 +113,7 @@ fn desktop_health_snapshot() -> [&'static str; 5] {
         worker::runtime::health_code(),
         "partial",
         "not_implemented",
-        "not_implemented",
+        if openai::has_saved_api_key() { "partial" } else { "not_configured" },
     ]
 }
 
@@ -126,6 +127,29 @@ fn get_desktop_health() -> Vec<&'static str> {
 #[tauri::command]
 fn restart_execution_worker() -> Result<(), String> {
     worker::runtime::restart_core_worker_supervisor()
+}
+
+
+#[tauri::command]
+fn get_openai_connection_status() -> Result<openai::ConnectionStatus, String> {
+    openai::connection_status()
+}
+
+#[tauri::command]
+fn save_openai_api_key(api_key: String) -> Result<(), String> {
+    openai::save_api_key(api_key)
+}
+
+#[tauri::command]
+async fn test_openai_connection() -> Result<openai::ConnectionTest, String> {
+    tauri::async_runtime::spawn_blocking(openai::test_connection)
+        .await
+        .map_err(|error| format!("Không chạy được tác vụ kiểm tra OpenAI: {error}"))?
+}
+
+#[tauri::command]
+fn delete_openai_api_key() -> Result<(), String> {
+    openai::delete_api_key()
 }
 
 static TASK_ID_COUNTER: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
@@ -333,7 +357,11 @@ pub fn run() {
             change_task_priority,
             cancel_queued_task,
             apply_task_owner_decision,
-            restart_execution_worker
+            restart_execution_worker,
+            get_openai_connection_status,
+            save_openai_api_key,
+            test_openai_connection,
+            delete_openai_api_key
         ])
         .run(tauri::generate_context!())
         .expect("error while running AVP AI OFFICE");
