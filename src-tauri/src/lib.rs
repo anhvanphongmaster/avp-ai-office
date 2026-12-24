@@ -130,8 +130,10 @@ fn get_desktop_health() -> Vec<&'static str> {
 /// Restarts only the Core-owned Worker control process. This does not enable
 /// task dispatch or change runtime/permission policy.
 #[tauri::command]
-fn restart_execution_worker() -> Result<(), String> {
-    worker::runtime::restart_core_worker_supervisor()
+fn restart_execution_worker(
+    service: State<'_, Arc<TaskService<SqliteTaskRepository>>>,
+) -> Result<(), String> {
+    worker::runtime::restart_core_worker_supervisor(Arc::clone(&service))
 }
 
 #[tauri::command]
@@ -382,10 +384,13 @@ pub fn run() {
                 SqliteTaskRepository::open(&database_path).map_err(std::io::Error::other)?;
             let task_service = Arc::new(TaskService::new(repository));
             task_service
+                .recover_interrupted_attempts()
+                .map_err(std::io::Error::other)?;
+            task_service
                 .route_pending_owner_tasks()
                 .map_err(std::io::Error::other)?;
+            worker::runtime::start_core_worker_supervisor(Arc::clone(&task_service));
             app.manage(task_service);
-            worker::runtime::start_core_worker_supervisor();
             Ok(())
         })
         .on_window_event(|window, event| {
