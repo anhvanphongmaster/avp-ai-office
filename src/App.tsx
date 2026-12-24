@@ -186,7 +186,7 @@ export default function App() {
     setTasks(current=>current.map(task=>({...task,priority:task.id===id})));
   };
 
-  const [computer, setComputer]  const [computer, setComputer] = useState<number | null>(null);
+  const [computer, setComputer] = useState<number | null>(null);
   const [computerStage, setComputerStage] = useState<"zooming" | "screen" | "returning" | null>(null);
   const [aiViewStage, setAiViewStage] = useState<AiViewStage>("off");
   useEffect(() => {
