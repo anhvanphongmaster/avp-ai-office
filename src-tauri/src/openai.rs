@@ -44,7 +44,9 @@ pub fn save_api_key(api_key: String) -> Result<(), String> {
     if trimmed.len() < 20
         || trimmed.len() > 2_500
         || !trimmed.is_ascii()
-        || trimmed.bytes().any(|byte| byte.is_ascii_whitespace() || byte.is_ascii_control())
+        || trimmed
+            .bytes()
+            .any(|byte| byte.is_ascii_whitespace() || byte.is_ascii_control())
     {
         return Err("API Key không hợp lệ về định dạng. Hãy dán nguyên khóa, không có khoảng trắng hoặc xuống dòng.".to_owned());
     }
@@ -82,7 +84,9 @@ pub fn test_connection() -> Result<ConnectionTest, String> {
     let data = payload
         .get("data")
         .and_then(Value::as_array)
-        .ok_or_else(|| "API Key được chấp nhận nhưng phản hồi /v1/models thiếu danh sách data.".to_owned())?;
+        .ok_or_else(|| {
+            "API Key được chấp nhận nhưng phản hồi /v1/models thiếu danh sách data.".to_owned()
+        })?;
 
     let mut models: Vec<String> = data
         .iter()
@@ -93,7 +97,9 @@ pub fn test_connection() -> Result<ConnectionTest, String> {
     models.dedup();
 
     if models.is_empty() {
-        return Err("API Key đã xác thực, nhưng Project hiện không trả về model nào khả dụng.".to_owned());
+        return Err(
+            "API Key đã xác thực, nhưng Project hiện không trả về model nào khả dụng.".to_owned(),
+        );
     }
 
     let sample_models = models.iter().take(12).cloned().collect();
@@ -111,7 +117,14 @@ pub fn test_connection() -> Result<ConnectionTest, String> {
 }
 
 fn mask_key(api_key: &str) -> String {
-    let suffix = api_key.chars().rev().take(4).collect::<String>().chars().rev().collect::<String>();
+    let suffix = api_key
+        .chars()
+        .rev()
+        .take(4)
+        .collect::<String>()
+        .chars()
+        .rev()
+        .collect::<String>();
     format!("••••••••{suffix}")
 }
 
@@ -139,8 +152,8 @@ mod credential_store {
     use windows_sys::Win32::{
         Foundation::FILETIME,
         Security::Credentials::{
-            CredDeleteW, CredFree, CredReadW, CredWriteW, CREDENTIALW,
-            CRED_PERSIST_LOCAL_MACHINE, CRED_TYPE_GENERIC,
+            CredDeleteW, CredFree, CredReadW, CredWriteW, CREDENTIALW, CRED_PERSIST_LOCAL_MACHINE,
+            CRED_TYPE_GENERIC,
         },
     };
 
@@ -195,7 +208,9 @@ mod credential_store {
             if error.raw_os_error() == Some(1168) {
                 return Ok(None);
             }
-            return Err(format!("Không đọc được Windows Credential Manager: {error}"));
+            return Err(format!(
+                "Không đọc được Windows Credential Manager: {error}"
+            ));
         }
 
         if raw.is_null() {
@@ -212,8 +227,9 @@ mod credential_store {
                     credential.CredentialBlob,
                     credential.CredentialBlobSize as usize,
                 );
-                String::from_utf8(bytes.to_vec())
-                    .map_err(|_| "OpenAI API Key trong Credential Manager không phải UTF-8.".to_owned())
+                String::from_utf8(bytes.to_vec()).map_err(|_| {
+                    "OpenAI API Key trong Credential Manager không phải UTF-8.".to_owned()
+                })
             }
         };
 
@@ -231,7 +247,9 @@ mod credential_store {
             if error.raw_os_error() == Some(1168) {
                 return Ok(());
             }
-            return Err(format!("Không xóa được API Key khỏi Windows Credential Manager: {error}"));
+            return Err(format!(
+                "Không xóa được API Key khỏi Windows Credential Manager: {error}"
+            ));
         }
         Ok(())
     }

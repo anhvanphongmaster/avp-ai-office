@@ -113,7 +113,11 @@ fn desktop_health_snapshot() -> [&'static str; 5] {
         worker::runtime::health_code(),
         "partial",
         "not_implemented",
-        if openai::has_saved_api_key() { "partial" } else { "not_configured" },
+        if openai::has_saved_api_key() {
+            "partial"
+        } else {
+            "not_configured"
+        },
     ]
 }
 
