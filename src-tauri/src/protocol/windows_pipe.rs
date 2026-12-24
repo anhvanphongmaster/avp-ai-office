@@ -618,6 +618,21 @@ mod tests {
 
         assert_eq!(core.verify_peer_process_id(expected_pid).unwrap(), expected_pid);
         assert_eq!(client.verify_peer_process_id(expected_pid).unwrap(), expected_pid);
+
+        assert!(matches!(
+            core.verify_peer_process_id(expected_pid + 1),
+            Err(super::PipeError::ProcessIdMismatch {
+                expected,
+                actual
+            }) if expected == expected_pid + 1 && actual == expected_pid
+        ));
+        assert!(matches!(
+            client.verify_peer_process_id(expected_pid + 1),
+            Err(super::PipeError::ProcessIdMismatch {
+                expected,
+                actual
+            }) if expected == expected_pid + 1 && actual == expected_pid
+        ));
     }
 
     #[test]
