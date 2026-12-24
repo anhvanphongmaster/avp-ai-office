@@ -96,3 +96,12 @@ Phiên bản web trên GitHub Pages không có quyền điều khiển PC2 và k
 - Không làm lộ API key, token, recovery phrase hoặc secrets trong frontend/log.
 - Không tự chọn database engine khi quyết định đó chưa được Owner duyệt.
 - Không ưu tiên đóng gói Setup.exe trước khi các luồng vận hành quan trọng được triển khai và kiểm thử.
+
+
+## Owner intake routing update — 2026-12-24
+
+- Boss / Owner submits requests directly to CEO / AI Director.
+- The Owner Workspace no longer exposes an Agent selector. CEO is the fixed recipient and decides how to coordinate the other 8 Agents.
+- Priority remains an Owner-provided task attribute; it does not select or reassign an Agent.
+- Current UI remains UI-only/offline: draft content is not persisted or dispatched, and the submit button remains disabled until an authoritative Task Service and runtime connection exist.
+- The 9-Agent catalog is unchanged: CEO, Executive & Planning, Research & Data, Content & Education, Media Production, Social & Communications, Web & Technology, Client & Projects, and Quality Assurance.

@@ -668,3 +668,21 @@
 .task-routing-note{display:grid;align-content:center;gap:5px;padding:8px 10px;border:1px solid #438f8870;background:#102c32;border-radius:6px}
 .task-routing-note b{font-size:9px;letter-spacing:.6px;color:#9de4d8}
 .task-routing-note small{font-size:9px;line-height:1.45;color:#b7c8cf}
+
+
+/* Merge main: CEO routing and three declared cockpit agents */
+.terminal-head-right>i.offline{background:#f0bd61;box-shadow:0 0 9px #f0bd61}
+.terminal-metrics strong.metric-offline{font-size:12px;letter-spacing:.5px;color:#f0bd61}
+.terminal-cockpit-agents{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+.terminal-cockpit-agent{min-width:0;display:flex;flex-direction:column;gap:6px;padding:9px;border:1px solid color-mix(in srgb,var(--agent-accent) 48%,#2e3a55);border-top:2px solid var(--agent-accent);background:linear-gradient(145deg,#172338,#0d1727)}
+.terminal-agent-station{color:var(--agent-accent);font-size:7px;font-weight:900;letter-spacing:.8px}
+.terminal-cockpit-agent>strong{color:#e5edf8;font-size:10px;line-height:1.35;overflow-wrap:anywhere}
+.terminal-cockpit-agent>span{flex:1;color:#9eacc2;font-size:8px;line-height:1.4}
+.terminal-cockpit-agent>small{display:flex;align-items:center;gap:5px;color:#b9c3d4;font-size:7px;letter-spacing:.35px}
+.terminal-cockpit-agent>small i{width:6px;height:6px;border-radius:50%;background:#8b98aa;display:inline-block;flex:none}
+.task-route-target{display:flex;flex-direction:column;justify-content:center;gap:5px;min-width:0;padding:9px 11px;border:1px solid #4d9f9470;border-radius:6px;background:linear-gradient(120deg,#0e2e35,#0a1a29)}
+.task-route-target>span{color:#8eb6bc;font-size:8px;font-weight:800;letter-spacing:.7px}
+.task-route-target>strong{color:#d6f5ec;font-size:11px;letter-spacing:.25px}
+.task-route-target>small{color:#91a9b4;font-size:8px;line-height:1.45}
+@media(max-width:760px){.terminal-cockpit-agents{gap:5px}.terminal-cockpit-agent{padding:7px;gap:5px}.terminal-agent-station{font-size:6px;letter-spacing:.3px}.terminal-cockpit-agent>strong{font-size:8px}.terminal-cockpit-agent>span{font-size:7px}.terminal-cockpit-agent>small{font-size:6px}}
+
