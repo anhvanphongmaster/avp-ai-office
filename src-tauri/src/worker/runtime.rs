@@ -312,12 +312,7 @@ mod windows_runtime {
                 .ok_or_else(|| "Worker protocol sequence exhausted".to_owned())?;
 
             supervisor
-                .record_heartbeat(
-                    generation,
-                    worker_pid,
-                    &session_id,
-                    Instant::now(),
-                )
+                .record_heartbeat(generation, worker_pid, &session_id, Instant::now())
                 .map_err(|error| error.to_string())?;
 
             if !supervisor.can_dispatch_at(Instant::now()) {
