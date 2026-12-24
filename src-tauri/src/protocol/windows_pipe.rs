@@ -620,11 +620,7 @@ mod tests {
     fn accept_wait_can_be_cancelled_before_worker_connects() {
         let (server, _pipe_name, _nonce) = create_instance().unwrap();
         let error = server
-            .accept_with_cancel(
-                current_process_id() + 1,
-                Duration::from_secs(10),
-                || true,
-            )
+            .accept_with_cancel(current_process_id() + 1, Duration::from_secs(10), || true)
             .unwrap_err();
 
         assert!(matches!(
@@ -641,12 +637,7 @@ mod tests {
         let expected_pid = current_process_id();
 
         let worker = thread::spawn(move || {
-            connect_worker(
-                &worker_pipe_name,
-                expected_pid,
-                Duration::from_secs(5),
-            )
-            .unwrap()
+            connect_worker(&worker_pipe_name, expected_pid, Duration::from_secs(5)).unwrap()
         });
 
         let mut core = server.accept(expected_pid, Duration::from_secs(5)).unwrap();
