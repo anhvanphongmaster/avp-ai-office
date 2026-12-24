@@ -94,10 +94,10 @@ fn acquire_single_instance() -> Result<bool, String> {
 fn desktop_health_snapshot() -> [&'static str; 5] {
     [
         "ready",
+        "partial",
+        "partial",
         "not_implemented",
         "not_implemented",
-        "not_configured",
-        "not_configured",
     ]
 }
 
@@ -116,10 +116,10 @@ mod tests {
             desktop_health_snapshot(),
             [
                 "ready",
+                "partial",
+                "partial",
                 "not_implemented",
                 "not_implemented",
-                "not_configured",
-                "not_configured",
             ]
         );
     }
