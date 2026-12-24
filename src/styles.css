@@ -846,3 +846,18 @@
 .desktop-update-button.has-error{border-color:#b88a4e;color:#f0d4a3}
 @keyframes avp-update-pulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.45;transform:scale(.78)}}
 @media(max-width:700px){.desktop-update-button{min-height:30px;padding:0 9px;font-size:8px}.desktop-update-button span{max-width:125px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}}
+
+
+/* CEO plan review and multi-agent task breakdown */
+.task-plan-preview{margin:12px 0;padding:12px;border:1px solid #65d5b355;border-radius:10px;background:linear-gradient(145deg,#102c35,#0b1d2b)}
+.task-plan-preview>b{display:block;color:#a9f1d8;font-size:10px;letter-spacing:.7px}
+.task-plan-preview>p{margin:8px 0 12px;color:#c4d8dc;font-size:10px;line-height:1.55}
+.task-plan-steps{display:flex;flex-direction:column;gap:8px}
+.task-plan-steps article{padding:9px;border:1px solid #79c8bd2a;border-radius:8px;background:#071923a8}
+.task-plan-steps article header{display:flex;align-items:flex-start;justify-content:space-between;gap:8px}
+.task-plan-steps article header strong{font-size:9px;color:#e1f7ee;line-height:1.4}
+.task-plan-steps article header span{flex:none;padding:3px 5px;border-radius:5px;background:#16453f;color:#95ead1;font-size:7px}
+.task-plan-steps article p{margin:6px 0;color:#a9c2c7;font-size:9px;line-height:1.5}
+.task-plan-steps article small{display:block;color:#87a7ad;font-size:8px;line-height:1.45}
+.task-plan-steps article em{display:inline-block;margin-top:6px;padding:3px 5px;border-radius:4px;background:#24313f;color:#d4c48f;font-size:7px;font-style:normal;letter-spacing:.5px}
+.task-plan-preview>small{display:block;margin-top:10px;color:#8ca9ae;font-size:8px;line-height:1.5}
