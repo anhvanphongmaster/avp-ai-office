@@ -325,6 +325,25 @@ impl<R: TaskRepository> TaskService<R> {
         })
     }
 
+    /// Returns queued tasks and explicit Owner revision requests in priority order.
+    pub fn list_execution_candidates(&self) -> Result<Vec<Task>, TaskServiceError> {
+        self.repository.transaction(|transaction| {
+            let mut candidates: Vec<Task> = transaction
+                .list_tasks()
+                .map_err(TaskServiceError::Repository)?
+                .into_iter()
+                .filter(|task| {
+                    matches!(
+                        task.status,
+                        TaskStatus::Queued | TaskStatus::RevisionRequested
+                    )
+                })
+                .collect();
+            candidates.sort_by(compare_queue_order);
+            Ok(candidates)
+        })
+    }
+
     /// Marks in-flight attempts as failed after an unclean Core/Worker exit.
     /// A completed provider response cannot be assumed when the IPC result was lost.
     pub fn recover_interrupted_attempts(&self) -> Result<usize, TaskServiceError> {
