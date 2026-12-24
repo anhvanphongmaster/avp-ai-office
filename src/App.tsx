@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { isTauri } from "@tauri-apps/api/core";
 import OfficeScene, { type AreaId } from "./office/OfficeScene";
 import { AGENT_DEFINITIONS, departments } from "./agents/agentCatalog";
@@ -163,6 +163,21 @@ export default function App() {
   }, [computer, computerStage]);
 
 
+  // Keep the expensive WebGL scene isolated from unrelated UI state updates
+  // such as typing into the CEO draft or switching report periods.
+  const handleSceneBackground = useCallback(() => setSelected(null), []);
+  const handleComputerSelect = useCallback((station: number) => {
+    setComputer(station);
+    setComputerStage("zooming");
+  }, []);
+  const handleComputerFocusComplete = useCallback(() => {
+    setComputerStage(stage => stage === "zooming" ? "screen" : stage);
+  }, []);
+  const handleComputerReturnComplete = useCallback(() => {
+    setComputer(null);
+    setComputerStage(null);
+  }, []);
+
   const selectedRoom = departments.find((room) => room.id === selected);
   const title = selectedRoom?.title ?? (selected === "ceo" ? "CEO · AI Director" : "Văn phòng AVP");
   const subtitle = selectedRoom?.locked
@@ -178,13 +193,13 @@ export default function App() {
       <OfficeScene
         selected={selected}
         onSelect={setSelected}
-        onBackground={() => setSelected(null)}
+        onBackground={handleSceneBackground}
         compact={compact}
-        onComputerSelect={(station) => {setComputer(station);setComputerStage("zooming");}}
+        onComputerSelect={handleComputerSelect}
         aiViewStage={aiViewStage}
         computerFocus={computerStage==="zooming"||computerStage==="screen"?computer:null}
-        onComputerFocusComplete={()=>setComputerStage(stage=>stage==="zooming"?"screen":stage)}
-        onComputerReturnComplete={()=>{setComputer(null);setComputerStage(null);}}
+        onComputerFocusComplete={handleComputerFocusComplete}
+        onComputerReturnComplete={handleComputerReturnComplete}
       />
       <button className={`office-menu-button ${compact ? "menu-open" : ""} ${selected ? "detail-active" : ""}`} onClick={() => { if (aiViewStage !== "off") setAiViewStage("despawning"); setCompact((value) => !value); setSelected(null); setPage("office"); }} aria-pressed={compact} aria-label={compact ? "Đóng menu, trở về văn phòng" : "Mở menu văn phòng"}><span className="menu-button-icon">{compact ? "×" : "☰"}</span><span>{compact ? "ĐÓNG MENU" : "MENU"}</span></button>
       {!compact && <button className={`ai-view-toggle ${aiViewStage !== "off" ? "is-active" : ""}`} onClick={() => { if (aiViewStage === "off") { setSelected(null); setComputer(null); setComputerStage(null); setPage("office"); setCompact(false); setAiViewStage("revealing"); } else if (aiViewStage !== "despawning") { setAiViewStage("despawning"); } }} aria-label={aiViewStage === "off" ? "Triệu hồi AI và vào góc nhìn thứ nhất" : "Giải tán AI và trở về góc nhìn văn phòng"} title={aiViewStage === "off" ? "Góc nhìn AI" : "Thoát góc nhìn AI"}><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 5.5c-8.2 0-14 5.9-14 14.1v7.1c0 2.1 1.1 4.1 2.9 5.2l3.3 2.1 1.4 6.1h13l1.4-6.1 3.3-2.1c1.8-1.1 2.9-3.1 2.9-5.2v-7.1C38 11.4 32.2 5.5 24 5.5Z" fill="#05080d" stroke="currentColor" strokeWidth="1.8"/><path d="M16 21.5h5m6 0h5M20 29h8M24 2v4" fill="none" stroke="#ff4358" strokeWidth="2.5" strokeLinecap="round"/><path d="m12 16-4 2m28-2 4 2M14 35l-3 3m23-3 3 3" stroke="#ff4358" strokeWidth="1.8" strokeLinecap="round"/></svg></button>}
