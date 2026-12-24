@@ -108,11 +108,15 @@ fn acquire_single_instance() -> Result<bool, String> {
 
 /// Returns the actual integration boundary currently available in this desktop build.
 /// Only a successful invocation proves that the frontend can reach the Tauri Core.
-fn desktop_health_snapshot() -> [&'static str; 5] {
+fn desktop_health_snapshot(task_service_healthy: bool) -> [&'static str; 5] {
     [
         "ready",
         worker::runtime::health_code(),
-        "partial",
+        if task_service_healthy {
+            "ready"
+        } else {
+            "partial"
+        },
         "not_implemented",
         if openai::has_saved_api_key() {
             "partial"
@@ -123,8 +127,12 @@ fn desktop_health_snapshot() -> [&'static str; 5] {
 }
 
 #[tauri::command]
-fn get_desktop_health() -> Vec<&'static str> {
-    desktop_health_snapshot().to_vec()
+fn get_desktop_health(
+    service: State<'_, Arc<TaskService<SqliteTaskRepository>>>,
+) -> Vec<&'static str> {
+    // A live SQLite read verifies the database and TaskService query path;
+    // do not report ready merely because setup previously opened the file.
+    desktop_health_snapshot(service.list_tasks().is_ok()).to_vec()
 }
 
 /// Restarts the Core-owned Worker and reconnects it to the persistent task service.
@@ -359,17 +367,19 @@ mod tests {
     use super::desktop_health_snapshot;
 
     #[test]
-    fn reports_only_the_native_core_as_ready() {
-        let snapshot = desktop_health_snapshot();
-        assert_eq!(
-            &snapshot[..4],
-            &[
-                "ready",
-                crate::worker::runtime::health_code(),
-                "partial",
-                "not_implemented",
-            ]
-        );
+    fn reports_sqlite_task_service_ready_only_after_a_successful_query() {
+        let healthy = desktop_health_snapshot(true);
+        assert_eq!(healthy[0], "ready");
+        assert_eq!(healthy[2], "ready");
+        assert_eq!(healthy[3], "not_implemented");
+
+        let unhealthy = desktop_health_snapshot(false);
+        assert_eq!(unhealthy[2], "partial");
+    }
+
+    #[test]
+    fn openai_status_reflects_whether_a_key_is_saved() {
+        let snapshot = desktop_health_snapshot(true);
         assert!(
             snapshot[4] == "partial" || snapshot[4] == "not_configured",
             "OpenAI status must reflect whether a key is saved"
