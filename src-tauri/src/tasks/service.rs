@@ -2008,6 +2008,48 @@ mod ceo_plan_tests {
     }
 
     #[test]
+    fn owner_feedback_creates_a_new_ceo_plan_revision_and_preserves_attempt_history() {
+        let service = TaskService::new(SqliteTaskRepository::open_in_memory().unwrap());
+        service
+            .create_ceo_plan_task(
+                "ceo-revision-1",
+                "Tạo báo cáo vận hành",
+                plan(),
+                TaskPriority::High,
+                RuntimePreference::OpenAiApi,
+                "plan-attempt-initial",
+            )
+            .unwrap();
+
+        let mut revised = plan();
+        revised.title = "Báo cáo vận hành đã bổ sung QA".to_owned();
+        revised.summary = "Đã bổ sung bước kiểm tra chất lượng trước khi hoàn tất.".to_owned();
+        let task = service
+            .revise_ceo_plan_task("ceo-revision-1", revised, "plan-attempt-revision")
+            .unwrap();
+
+        assert_eq!(task.agent_id, "ceo");
+        assert_eq!(task.status, TaskStatus::AwaitingReview);
+        assert_eq!(task.plan_title.as_deref(), Some("Báo cáo vận hành đã bổ sung QA"));
+        assert_eq!(task.attempts.len(), 2);
+        let output: AgentPlan =
+            serde_json::from_str(task.execution_output.as_deref().unwrap()).unwrap();
+        assert_eq!(output.title, "Báo cáo vận hành đã bổ sung QA");
+
+        let events = service.list_events("ceo-revision-1").unwrap();
+        assert!(events.iter().any(|event| matches!(
+            event.kind,
+            TaskEventKind::OwnerDecisionApplied {
+                decision: OwnerDecision::RequestRevision
+            }
+        )));
+        assert!(matches!(
+            events.last().unwrap().kind,
+            TaskEventKind::ExecutionSucceeded { .. }
+        ));
+    }
+
+    #[test]
     fn owner_approval_creates_specialist_tasks_and_blocks_unsupported_capabilities() {
         let service = TaskService::new(SqliteTaskRepository::open_in_memory().unwrap());
         service
