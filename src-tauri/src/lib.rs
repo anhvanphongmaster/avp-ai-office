@@ -1,10 +1,10 @@
+use serde::Serialize;
+use std::sync::Arc;
 use std::sync::{
     atomic::{AtomicBool, Ordering},
     OnceLock,
 };
 use tauri::{Manager, State};
-use serde::Serialize;
-use std::sync::Arc;
 
 static SHUTDOWN_IN_PROGRESS: AtomicBool = AtomicBool::new(false);
 
@@ -128,8 +128,7 @@ fn restart_execution_worker() -> Result<(), String> {
     worker::runtime::restart_core_worker_supervisor()
 }
 
-static TASK_ID_COUNTER: std::sync::atomic::AtomicU64 =
-    std::sync::atomic::AtomicU64::new(1);
+static TASK_ID_COUNTER: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
 
 fn new_task_id() -> String {
     let timestamp = std::time::SystemTime::now()
@@ -174,7 +173,9 @@ fn list_task_events(
     task_id: String,
     service: State<'_, Arc<TaskService<SqliteTaskRepository>>>,
 ) -> Result<Vec<TaskEvent>, String> {
-    service.list_events(&task_id).map_err(|error| error.to_string())
+    service
+        .list_events(&task_id)
+        .map_err(|error| error.to_string())
 }
 
 #[tauri::command]
@@ -205,7 +206,9 @@ fn cancel_queued_task(
     task_id: String,
     service: State<'_, Arc<TaskService<SqliteTaskRepository>>>,
 ) -> Result<Task, String> {
-    service.cancel_queued(&task_id).map_err(|error| error.to_string())
+    service
+        .cancel_queued(&task_id)
+        .map_err(|error| error.to_string())
 }
 
 #[tauri::command]
@@ -254,8 +257,8 @@ pub fn run() {
             let data_dir = app.path().app_data_dir()?;
             std::fs::create_dir_all(&data_dir)?;
             let database_path = data_dir.join("avp-ai-office.sqlite3");
-            let repository = SqliteTaskRepository::open(&database_path)
-                .map_err(std::io::Error::other)?;
+            let repository =
+                SqliteTaskRepository::open(&database_path).map_err(std::io::Error::other)?;
             app.manage(Arc::new(TaskService::new(repository)));
             worker::runtime::start_core_worker_supervisor();
             Ok(())
