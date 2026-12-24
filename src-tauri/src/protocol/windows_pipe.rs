@@ -13,7 +13,10 @@ use std::{
 };
 
 use windows_sys::Win32::{
-    Foundation::{GetLastError, LocalFree, ERROR_PIPE_CONNECTED, INVALID_HANDLE_VALUE},
+    Foundation::{
+        GetLastError, LocalFree, ERROR_PIPE_CONNECTED, ERROR_PIPE_LISTENING,
+        INVALID_HANDLE_VALUE,
+    },
     Security::{
         Authorization::{
             ConvertSidToStringSidW, ConvertStringSecurityDescriptorToSecurityDescriptorW,
@@ -29,9 +32,9 @@ use windows_sys::Win32::{
     System::{
         Pipes::{
             ConnectNamedPipe, CreateNamedPipeW, GetNamedPipeClientProcessId,
-            GetNamedPipeServerProcessId,
-            WaitNamedPipeW, PIPE_READMODE_BYTE, PIPE_REJECT_REMOTE_CLIENTS, PIPE_TYPE_BYTE,
-            PIPE_WAIT,
+            GetNamedPipeServerProcessId, SetNamedPipeHandleState,
+            WaitNamedPipeW, PIPE_NOWAIT, PIPE_READMODE_BYTE, PIPE_REJECT_REMOTE_CLIENTS,
+            PIPE_TYPE_BYTE, PIPE_WAIT,
         },
         Threading::{GetCurrentProcess, GetCurrentProcessId, OpenProcessToken},
     },
@@ -142,7 +145,11 @@ impl PipeServer {
 
     /// Synchronous accept. The caller must run this on a dedicated Core
     /// worker thread, never on the Tauri UI thread.
-    pub fn accept(mut self, expected_worker_pid: u32) -> Result<PipeConnection, PipeError> {
+    pub fn accept(
+        mut self,
+        expected_worker_pid: u32,
+        timeout: Duration,
+    ) -> Result<PipeConnection, PipeError> {
         if expected_worker_pid == 0 {
             return Err(PipeError::InvalidToken);
         }
@@ -150,12 +157,32 @@ impl PipeServer {
         let handle = self.handle.as_ref().ok_or(PipeError::InvalidToken)?;
         let raw = handle.as_raw_handle() as windows_sys::Win32::Foundation::HANDLE;
 
-        let connected = unsafe { ConnectNamedPipe(raw, null_mut()) };
-        if connected == 0 {
+        let deadline = std::time::Instant::now() + timeout;
+        loop {
+            let connected = unsafe { ConnectNamedPipe(raw, null_mut()) };
+            if connected != 0 {
+                break;
+            }
             let error = unsafe { GetLastError() };
-            if error != ERROR_PIPE_CONNECTED {
+            if error == ERROR_PIPE_CONNECTED {
+                break;
+            }
+            if error != ERROR_PIPE_LISTENING {
                 return Err(PipeError::Io(io::Error::from_raw_os_error(error as i32)));
             }
+            if std::time::Instant::now() >= deadline {
+                return Err(PipeError::Io(io::Error::new(
+                    io::ErrorKind::TimedOut,
+                    "Worker did not connect before the pipe deadline",
+                )));
+            }
+            std::thread::sleep(Duration::from_millis(10));
+        }
+
+        // Restore blocking byte-mode I/O after the nonblocking accept loop.
+        let mut mode = PIPE_READMODE_BYTE | PIPE_WAIT;
+        if unsafe { SetNamedPipeHandleState(raw, &mut mode, null(), null()) } == 0 {
+            return Err(PipeError::Io(io::Error::last_os_error()));
         }
 
         let mut actual_pid = 0_u32;
@@ -219,7 +246,7 @@ fn create_server(pipe_name: &str) -> Result<PipeServer, PipeError> {
         CreateNamedPipeW(
             wide_name.as_ptr(),
             PIPE_ACCESS_DUPLEX | FILE_FLAG_FIRST_PIPE_INSTANCE,
-            PIPE_TYPE_BYTE | PIPE_READMODE_BYTE | PIPE_WAIT | PIPE_REJECT_REMOTE_CLIENTS,
+            PIPE_TYPE_BYTE | PIPE_READMODE_BYTE | PIPE_NOWAIT | PIPE_REJECT_REMOTE_CLIENTS,
             1,
             PIPE_BUFFER_SIZE,
             PIPE_BUFFER_SIZE,
@@ -446,7 +473,7 @@ mod tests {
             connect_worker(&worker_name, expected_pid, Duration::from_secs(5)).unwrap()
         });
 
-        let core = server.accept(expected_pid).unwrap();
+        let core = server.accept(expected_pid, Duration::from_secs(5)).unwrap();
         let client = worker.join().unwrap();
 
         assert_eq!(core.peer_process_id(), expected_pid);
