@@ -34,7 +34,7 @@ impl std::fmt::Display for HandshakeError {
                 "Worker handshake PID mismatch: expected {expected}, received {actual}"
             ),
             Self::InvalidNonce => formatter.write_str("Worker handshake nonce is invalid"),
-            Self::NonceMismatch => formatter.write_str("Worker did not prove possession of the challenge nonce"),
+            Self::NonceMismatch => formatter.write_str("Worker challenge echo did not match"),
         }
     }
 }
@@ -103,11 +103,7 @@ impl HandshakeServer {
         self.validate_process_id(process_id)?;
 
         self.state = HandshakeState::AwaitingProof;
-        self.response(
-            "CORE_CHALLENGE",
-            1,
-            json!({ "nonce": self.nonce_hex }),
-        )
+        self.response("CORE_CHALLENGE", 1, json!({ "nonce": self.nonce_hex }))
     }
 
     /// Validates the challenge echo on the PID-checked pipe. The caller must
@@ -234,9 +230,7 @@ fn require_exact_payload_fields(
     payload: &Value,
     expected_fields: &[&str],
 ) -> Result<(), HandshakeError> {
-    let object = payload
-        .as_object()
-        .ok_or(HandshakeError::InvalidPayload)?;
+    let object = payload.as_object().ok_or(HandshakeError::InvalidPayload)?;
     if object.len() != expected_fields.len()
         || expected_fields
             .iter()
@@ -316,12 +310,7 @@ mod tests {
     }
 
     fn hello(pid: u32) -> MessageEnvelope {
-        message(
-            "bootstrap",
-            1,
-            "WORKER_HELLO",
-            json!({ "process_id": pid }),
-        )
+        message("bootstrap", 1, "WORKER_HELLO", json!({ "process_id": pid }))
     }
 
     fn proof(pid: u32, nonce: &str) -> MessageEnvelope {
@@ -347,7 +336,9 @@ mod tests {
         assert_eq!(challenge.session_id, SESSION_ID);
         assert_eq!(challenge.payload["nonce"], nonce_hex());
 
-        let accepted = server.accept_proof(&proof(WORKER_PID, &nonce_hex()), WORKER_PID).unwrap();
+        let accepted = server
+            .accept_proof(&proof(WORKER_PID, &nonce_hex()), WORKER_PID)
+            .unwrap();
         assert_eq!(accepted.kind, "SESSION_ACCEPTED");
         assert_eq!(accepted.sequence, 2);
         assert_eq!(accepted.payload["heartbeat_interval_ms"], 5_000);
@@ -418,10 +409,10 @@ mod tests {
     #[test]
     fn rejects_replayed_or_out_of_order_handshake_messages() {
         let mut server = server();
-        server.accept_hello(&hello(WORKER_PID)).unwrap();
+        server.accept_hello(&hello(WORKER_PID), WORKER_PID).unwrap();
 
         assert_eq!(
-            server.accept_hello(&hello(WORKER_PID)),
+            server.accept_hello(&hello(WORKER_PID), WORKER_PID),
             Err(HandshakeError::InvalidPhase)
         );
     }
