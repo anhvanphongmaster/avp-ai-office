@@ -5,6 +5,7 @@ mod protocol;
 pub mod worker;
 
 // Task lifecycle and admission rules; persistence is supplied by the future Task Service.
+mod permissions;
 mod tasks;
 
 #[cfg(windows)]
