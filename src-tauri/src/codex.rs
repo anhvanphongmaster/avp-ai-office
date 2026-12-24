@@ -23,6 +23,7 @@ const MAX_STDERR_BYTES: usize = 1024 * 1024;
 #[serde(rename_all = "camelCase")]
 pub struct ConnectionStatus {
     pub installed: bool,
+    pub authenticated: bool,
     pub version: Option<String>,
     pub workspace_path: String,
     pub authenticated_hint: &'static str,
@@ -77,15 +78,27 @@ pub fn connection_status() -> ConnectionStatus {
         .map(|path| path.display().to_string())
         .unwrap_or_else(|_| "(không xác định)".to_owned());
     match probe_version() {
-        Ok(version) => ConnectionStatus {
-            installed: true,
-            version: Some(version),
-            workspace_path: workspace,
-            authenticated_hint: "CLI_FOUND_AUTH_NOT_VERIFIED",
-            error: None,
+        Ok(version) => match probe_authentication() {
+            Ok(()) => ConnectionStatus {
+                installed: true,
+                authenticated: true,
+                version: Some(version),
+                workspace_path: workspace,
+                authenticated_hint: "AUTHENTICATED",
+                error: None,
+            },
+            Err(error) => ConnectionStatus {
+                installed: true,
+                authenticated: false,
+                version: Some(version),
+                workspace_path: workspace,
+                authenticated_hint: "LOGIN_REQUIRED",
+                error: Some(error),
+            },
         },
         Err(error) => ConnectionStatus {
             installed: false,
+            authenticated: false,
             version: None,
             workspace_path: workspace,
             authenticated_hint: "CLI_NOT_AVAILABLE",
@@ -95,7 +108,33 @@ pub fn connection_status() -> ConnectionStatus {
 }
 
 pub fn is_available() -> bool {
-    probe_version().is_ok()
+    probe_version().is_ok() && probe_authentication().is_ok()
+}
+
+fn probe_authentication() -> Result<(), String> {
+    #[cfg(windows)]
+    let mut command = Command::new("cmd.exe");
+    #[cfg(windows)]
+    command.args(["/D", "/S", "/C", "codex login status"]);
+    #[cfg(not(windows))]
+    let mut command = Command::new("codex");
+    #[cfg(not(windows))]
+    command.args(["login", "status"]);
+
+    let output = command
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .output()
+        .map_err(|error| format!("Không kiểm tra được Codex login status: {error}"))?;
+    if !output.status.success() {
+        let detail = String::from_utf8_lossy(&output.stderr);
+        return Err(format!(
+            "Codex CLI đã cài nhưng chưa đăng nhập. Chạy 'codex login' trên PC2. {}",
+            detail.trim().chars().take(600).collect::<String>()
+        ));
+    }
+    Ok(())
 }
 
 fn probe_version() -> Result<String, String> {
