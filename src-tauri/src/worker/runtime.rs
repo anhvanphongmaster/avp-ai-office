@@ -480,8 +480,7 @@ mod windows_runtime {
         let response = match pipe
             .read_message_timeout_with_cancel(EXECUTION_RESPONSE_TIMEOUT, || {
                 SHUTDOWN_REQUESTED.load(Ordering::Acquire)
-            })
-        {
+            }) {
             Ok(response) => response,
             Err(error) => {
                 let reason = if SHUTDOWN_REQUESTED.load(Ordering::Acquire) {
