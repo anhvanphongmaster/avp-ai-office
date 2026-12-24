@@ -374,7 +374,7 @@ export default function App() {
               <div><small>LỖI GẦN NHẤT</small><b>Chưa có dữ liệu lỗi</b></div>
               <div><small>TRẠNG THÁI BÀN GIAO / LÀM LẠI</small><b>Chưa có task để trả về CEO hoặc chạy lại</b></div>
               <div className="agent-monitor-actions"><button disabled title="Cần Task Service và runtime kết nối">TRẢ VỀ CEO</button><button disabled title="Cần task thất bại và runtime kết nối">CHẠY LẠI</button></div>
-            </div>
+            </div>}
           </article>)}
         </section>
         <section className="agent-recovery-guide">
