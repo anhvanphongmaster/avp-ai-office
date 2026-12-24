@@ -67,6 +67,7 @@ pub enum TaskServiceError {
     TaskNotFound(String),
     DuplicateAttemptId,
     SimulationNotSelected,
+    UnsupportedRuntimeRequirements,
     InvalidRepositorySequence,
     RevisionExhausted,
 }
@@ -82,6 +83,9 @@ impl fmt::Display for TaskServiceError {
             }
             Self::SimulationNotSelected => {
                 formatter.write_str("simulation execution is allowed only for tasks explicitly created in Simulation/Test mode")
+            }
+            Self::UnsupportedRuntimeRequirements => {
+                formatter.write_str("the selected runtime cannot satisfy this task's GUI-control requirement")
             }
             Self::InvalidRepositorySequence => {
                 formatter.write_str("task repository returned an invalid event sequence")
@@ -167,6 +171,7 @@ impl<R: TaskRepository> TaskService<R> {
         let task_id = task_id.into();
         let description = description.into();
         let agent_id = agent_id.into();
+        validate_runtime_requirements(runtime_preference, requires_gui)?;
 
         self.repository.transaction(|transaction| {
             let existing = transaction
@@ -209,6 +214,7 @@ impl<R: TaskRepository> TaskService<R> {
     ) -> Result<Task, TaskServiceError> {
         let task_id = task_id.into();
         let description = description.into();
+        validate_runtime_requirements(runtime_preference, requires_gui)?;
         let route = route_owner_task(&description);
 
         self.repository.transaction(|transaction| {
@@ -316,6 +322,51 @@ impl<R: TaskRepository> TaskService<R> {
                 .collect();
             queue.sort_by(compare_queue_order);
             Ok(queue)
+        })
+    }
+
+    /// Marks in-flight attempts as failed after an unclean Core/Worker exit.
+    /// A completed provider response cannot be assumed when the IPC result was lost.
+    pub fn recover_interrupted_attempts(&self) -> Result<usize, TaskServiceError> {
+        const RECOVERY_ERROR: &str =
+            "Execution was interrupted by application shutdown or Worker failure. Review the task and explicitly retry it.";
+
+        self.repository.transaction(|transaction| {
+            let tasks = transaction
+                .list_tasks()
+                .map_err(TaskServiceError::Repository)?;
+            let mut recovered = 0_usize;
+
+            for mut task in tasks {
+                if task.status != TaskStatus::Running {
+                    continue;
+                }
+
+                let attempt_id = task
+                    .latest_attempt()
+                    .map(|attempt| attempt.id.clone())
+                    .ok_or(TaskServiceError::Domain(
+                        TaskDomainError::MissingExecutionAttempt,
+                    ))?;
+
+                task.mark_execution_failed()?;
+                if let Some(attempt) = task.attempts.last_mut() {
+                    attempt.error_message = Some(RECOVERY_ERROR.to_owned());
+                }
+
+                let task = persist_updated_task(transaction, task)?;
+                append_event(
+                    transaction,
+                    &task,
+                    TaskEventKind::ExecutionFailed {
+                        attempt_id,
+                        error_message: Some(RECOVERY_ERROR.to_owned()),
+                    },
+                )?;
+                recovered = recovered.saturating_add(1);
+            }
+
+            Ok(recovered)
         })
     }
 
@@ -605,6 +656,16 @@ impl<R: TaskRepository> TaskService<R> {
             Ok(task)
         })
     }
+}
+
+fn validate_runtime_requirements(
+    runtime_preference: RuntimePreference,
+    requires_gui: bool,
+) -> Result<(), TaskServiceError> {
+    if requires_gui && runtime_preference == RuntimePreference::OpenAiApi {
+        return Err(TaskServiceError::UnsupportedRuntimeRequirements);
+    }
+    Ok(())
 }
 
 fn persist_updated_task(
@@ -1360,3 +1421,67 @@ mod execution_output_tests {
         );
     }
 }
+
+#[cfg(test)]
+mod interrupted_attempt_recovery_tests {
+    use crate::tasks::{
+        domain::{RuntimeKind, RuntimePreference, TaskPriority, TaskStatus},
+        service::{TaskEventKind, TaskService, TaskServiceError},
+        sqlite::SqliteTaskRepository,
+    };
+
+    #[test]
+    fn startup_recovery_fails_running_attempts_and_records_the_reason() {
+        let service = TaskService::new(SqliteTaskRepository::open_in_memory().unwrap());
+        service
+            .create_task_with_runtime(
+                "recovery-task",
+                "Prepare a quality report",
+                "research",
+                TaskPriority::High,
+                false,
+                RuntimePreference::OpenAiApi,
+            )
+            .unwrap();
+        service
+            .start_attempt("recovery-task", "recovery-attempt", RuntimeKind::OpenAiApi)
+            .unwrap();
+
+        assert_eq!(service.recover_interrupted_attempts().unwrap(), 1);
+        assert_eq!(service.recover_interrupted_attempts().unwrap(), 0);
+
+        let task = service.list_tasks().unwrap().remove(0);
+        assert_eq!(task.status, TaskStatus::Failed);
+        assert!(task.attempts[0]
+            .error_message
+            .as_deref()
+            .unwrap()
+            .contains("interrupted"));
+        let events = service.list_events("recovery-task").unwrap();
+        assert!(matches!(
+            &events.last().unwrap().kind,
+            TaskEventKind::ExecutionFailed { attempt_id, error_message }
+                if attempt_id == "recovery-attempt"
+                    && error_message.as_deref().unwrap().contains("interrupted")
+        ));
+    }
+
+    #[test]
+    fn openai_text_runtime_rejects_tasks_that_require_gui_control() {
+        let service = TaskService::new(SqliteTaskRepository::open_in_memory().unwrap());
+        let result = service.create_owner_task(
+            "gui-openai-task",
+            "Operate a Windows application",
+            TaskPriority::Normal,
+            true,
+            RuntimePreference::OpenAiApi,
+        );
+
+        assert!(matches!(
+            result,
+            Err(TaskServiceError::UnsupportedRuntimeRequirements)
+        ));
+        assert!(service.list_tasks().unwrap().is_empty());
+    }
+}
+
