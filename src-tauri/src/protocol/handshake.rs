@@ -420,7 +420,7 @@ mod tests {
     #[test]
     fn rejects_a_wrong_nonce_without_accepting_the_session() {
         let mut server = server();
-        server.accept_hello(&hello(WORKER_PID)).unwrap();
+        server.accept_hello(&hello(WORKER_PID), WORKER_PID).unwrap();
 
         assert_eq!(
             server.accept_proof(&proof(WORKER_PID, &"00".repeat(32)), WORKER_PID),
@@ -432,7 +432,7 @@ mod tests {
     #[test]
     fn rejects_a_nonce_with_the_wrong_length() {
         let mut server = server();
-        server.accept_hello(&hello(WORKER_PID)).unwrap();
+        server.accept_hello(&hello(WORKER_PID), WORKER_PID).unwrap();
 
         assert_eq!(
             server.accept_proof(&proof(WORKER_PID, "5a"), WORKER_PID),
