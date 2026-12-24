@@ -8,12 +8,12 @@ use std::{
 use serde_json::{json, Value};
 
 use crate::protocol::{
+    handshake::HandshakeClient,
     message::{MessageEnvelope, PROTOCOL_VERSION},
     windows_pipe::{connect_worker, PipeConnection, PipeError},
 };
 
 const BOOTSTRAP_SESSION_ID: &str = "bootstrap";
-const MAX_HANDSHAKE_NONCE_LENGTH: usize = 64;
 
 #[derive(Debug)]
 struct WorkerLaunchArgs {
@@ -96,66 +96,39 @@ fn run_worker(args: &[OsString]) -> Result<(), String> {
     .map_err(|error| format!("could not connect to Core: {error}"))?;
 
     let worker_pid = crate::protocol::windows_pipe::current_process_id();
-    let hello = message(
-        "worker-hello",
-        BOOTSTRAP_SESSION_ID,
-        1,
-        "WORKER_HELLO",
-        json!({ "process_id": worker_pid }),
-    );
+    let mut handshake =
+        HandshakeClient::new(worker_pid).map_err(|error| error.to_string())?;
+
+    let hello = handshake.hello().map_err(|error| error.to_string())?;
     connection
         .write_message(&hello)
         .map_err(format_pipe_error)?;
 
-    let challenge = connection.read_message().map_err(format_pipe_error)?;
-    validate_message(&challenge, "CORE_CHALLENGE", &launch.session_id, 1)?;
-    let nonce = challenge
-        .payload
-        .get("nonce")
-        .and_then(Value::as_str)
-        .ok_or_else(|| "Core challenge nonce is missing".to_owned())?;
-    if !is_hex_nonce(nonce) {
-        return Err("Core challenge nonce is malformed".to_owned());
+    let challenge = connection
+        .read_message_timeout(Duration::from_secs(8))
+        .map_err(format_pipe_error)?;
+    let proof = handshake
+        .accept_challenge(&challenge)
+        .map_err(|error| format!("Core challenge rejected: {error}"))?;
+    if handshake.session_id() != Some(launch.session_id.as_str()) {
+        return Err("Core challenge session ID does not match Worker launch context".to_owned());
     }
-
-    let proof = message(
-        "worker-proof",
-        &launch.session_id,
-        2,
-        "WORKER_PROOF",
-        json!({
-            "nonce": nonce,
-            "process_id": worker_pid
-        }),
-    );
     connection
         .write_message(&proof)
         .map_err(format_pipe_error)?;
 
-    let accepted = connection.read_message().map_err(format_pipe_error)?;
-    validate_message(&accepted, "SESSION_ACCEPTED", &launch.session_id, 2)?;
-    if accepted
-        .payload
-        .get("heartbeat_interval_ms")
-        .and_then(Value::as_u64)
-        != Some(5_000)
-    {
-        return Err("Core returned an unsupported heartbeat interval".to_owned());
-    }
-
-    let ready = message(
-        "worker-ready",
-        &launch.session_id,
-        3,
-        "WORKER_READY",
-        json!({
-            "process_id": worker_pid,
-            "ready": true
-        }),
-    );
+    let accepted = connection
+        .read_message_timeout(Duration::from_secs(8))
+        .map_err(format_pipe_error)?;
+    let ready = handshake
+        .accept_session_accepted(&accepted)
+        .map_err(|error| format!("Core session acceptance rejected: {error}"))?;
     connection
         .write_message(&ready)
         .map_err(format_pipe_error)?;
+    handshake
+        .mark_ready_sent()
+        .map_err(|error| error.to_string())?;
 
     run_control_loop(connection, &launch.session_id, worker_pid)
 }
@@ -169,14 +142,22 @@ fn run_control_loop(
     let mut next_worker_sequence = 4_u64;
 
     loop {
-        let incoming = connection.read_message().map_err(format_pipe_error)?;
+        let incoming = connection
+            .read_message_timeout(Duration::from_secs(15))
+            .map_err(format_pipe_error)?;
+        let expected_kind = match incoming.kind.as_str() {
+            "PING" => "PING",
+            "SHUTDOWN" => "SHUTDOWN",
+            _ => {
+                return Err(format!(
+                    "Core sent an unsupported message kind: {}",
+                    incoming.kind
+                ))
+            }
+        };
         validate_message(
             &incoming,
-            match incoming.kind.as_str() {
-                "PING" => "PING",
-                "SHUTDOWN" => "SHUTDOWN",
-                _ => return Err(format!("Core sent an unsupported message kind: {}", incoming.kind)),
-            },
+            expected_kind,
             session_id,
             expected_core_sequence,
         )?;
@@ -186,14 +167,25 @@ fn run_control_loop(
 
         match incoming.kind.as_str() {
             "PING" => {
+                let payload = incoming
+                    .payload
+                    .as_object()
+                    .ok_or_else(|| "Core PING payload is not an object".to_owned())?;
+                if payload.len() != 1
+                    || payload.get("ping_sequence").and_then(Value::as_u64)
+                        != Some(incoming.sequence)
+                {
+                    return Err("Core PING payload did not match its sequence".to_owned());
+                }
+
                 let response = message(
                     &format!("worker-pong-{next_worker_sequence}"),
                     session_id,
                     next_worker_sequence,
                     "PONG",
                     json!({
-                        "process_id": worker_pid,
-                        "healthy": true
+                        "ping_sequence": incoming.sequence,
+                        "process_id": worker_pid
                     }),
                 );
                 connection
@@ -204,19 +196,13 @@ fn run_control_loop(
                     .ok_or_else(|| "Worker message sequence is exhausted".to_owned())?;
             }
             "SHUTDOWN" => {
-                let response = message(
-                    &format!("worker-stopped-{next_worker_sequence}"),
-                    session_id,
-                    next_worker_sequence,
-                    "WORKER_STATUS",
-                    json!({
-                        "process_id": worker_pid,
-                        "status": "stopped"
-                    }),
-                );
-                connection
-                    .write_message(&response)
-                    .map_err(format_pipe_error)?;
+                if incoming
+                    .payload
+                    .as_object()
+                    .is_none_or(|payload| !payload.is_empty())
+                {
+                    return Err("Core SHUTDOWN payload is invalid".to_owned());
+                }
                 return Ok(());
             }
             _ => unreachable!("message kinds were validated before dispatch"),
@@ -276,12 +262,6 @@ fn valid_identifier(value: &str) -> bool {
             .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-' || byte == b'_')
 }
 
-fn is_hex_nonce(value: &str) -> bool {
-    value.len() == MAX_HANDSHAKE_NONCE_LENGTH
-        && value
-            .bytes()
-            .all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte))
-}
 
 fn format_pipe_error(error: PipeError) -> String {
     error.to_string()
@@ -289,7 +269,7 @@ fn format_pipe_error(error: PipeError) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::{is_hex_nonce, valid_identifier, WorkerLaunchArgs, BOOTSTRAP_SESSION_ID};
+    use super::{valid_identifier, WorkerLaunchArgs, BOOTSTRAP_SESSION_ID};
     use std::ffi::OsString;
 
     #[test]
