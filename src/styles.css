@@ -586,3 +586,31 @@
 .live-fps-metrics small{font-size:7px;letter-spacing:.9px;color:#83aaa5}
 @keyframes fps-monitor-in{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
 @media(max-width:600px){.live-fps-monitor{right:max(8px,env(safe-area-inset-right));bottom:max(8px,env(safe-area-inset-bottom))}.live-fps-details{width:180px}}
+
+
+/* Desktop health diagnostics: real Core IPC response, explicit disconnected services. */
+.desktop-health-panel{display:flex;flex-direction:column;gap:8px}
+.desktop-health-notice{display:flex;flex-direction:column;gap:5px;padding:11px;border:1px solid #caa86655;border-radius:9px;background:#30291c66}
+.desktop-health-notice b{font-size:8px;letter-spacing:.8px;color:#f0d69c}
+.desktop-health-notice span{font-size:9px;line-height:1.55;color:#c6bd9f}
+.desktop-health-summary{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:11px;border:1px solid #6edcc44a;border-radius:9px;background:linear-gradient(120deg,#12382f,#102735)}
+.desktop-health-summary>div{display:flex;flex-direction:column;gap:5px;min-width:0}
+.desktop-health-summary small{font-size:7px;letter-spacing:1px;color:#8bbab0}
+.desktop-health-summary strong{font-size:12px;letter-spacing:.7px;color:#e2fff4}
+.desktop-health-summary button{flex:none;border:1px solid #83e5c6;border-radius:7px;background:#65d8b6;color:#06221c;padding:9px 10px;font-size:8px;font-weight:900;letter-spacing:.5px;cursor:pointer}
+.desktop-health-summary button:disabled{opacity:.5;cursor:wait}
+.desktop-health-row{padding:10px;border:1px solid #6b9e9c2b;border-radius:8px;background:#0c202c}
+.desktop-health-row-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:8px}
+.desktop-health-row-heading>b{font-size:9px;color:#e0f3ef;line-height:1.4}
+.desktop-health-status{flex:none;padding:4px 6px;border:1px solid #b99a5b55;border-radius:5px;background:#342b1c;color:#e2c789;font-size:6px;font-weight:900;letter-spacing:.5px}
+.desktop-health-status.ready{border-color:#64dcb055;background:#12382f;color:#91edc6}
+.desktop-health-status.pending{border-color:#7d94a355;background:#1b2b3a;color:#a7c6df}
+.desktop-health-row p{margin:6px 0 0;color:#92abb1;font-size:8px;line-height:1.5}
+.desktop-health-error{display:flex;flex-direction:column;gap:5px;padding:10px;border:1px solid #d66c7b66;border-radius:8px;background:#3a1d28;color:#ffdce2}
+.desktop-health-error b{font-size:9px}
+.desktop-health-error span,.desktop-health-error small{font-size:8px;line-height:1.5;overflow-wrap:anywhere}
+.desktop-health-error small{color:#d9a9af}
+.desktop-health-footnote{padding:8px 9px;border-left:2px solid #6edcc4;background:#102a2e;color:#9fc3bd;font-size:8px;line-height:1.55}
+.desktop-health-blocker{display:flex;flex-direction:column;gap:5px;padding:10px;border:1px solid #d5aa6a55;border-radius:8px;background:#30271966}
+.desktop-health-blocker b{font-size:8px;letter-spacing:.65px;color:#f0cf8b}
+.desktop-health-blocker span{font-size:8px;line-height:1.55;color:#cbbd9e}
