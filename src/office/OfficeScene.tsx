@@ -37,31 +37,7 @@ function Robot({ position, color, label, ceo = false, selected = false, onClick,
   const body = color;
   return (
     <group ref={root} position={position} rotation={[0, facing, 0]} scale={ceo ? 1.42 : 1.12} onClick={(event) => { event.stopPropagation(); if (interactive) onClick?.(); }}>
-      {/* Refined service-robot shell: layered chest armor, identity light and precision joints. */}
-      <mesh position={[0,.245,.255]}>
-        <RoundedBox args={[.29,.23,.035]} radius={.055} smoothness={5}/>
-        <meshBasicMaterial color="#000000" toneMapped={false}/>
-      </mesh>
-      <mesh position={[0,.25,.278]}>
-        <boxGeometry args={[.17,.018,.008]}/>
-        <meshBasicMaterial color={color}/>
-      </mesh>
-      <mesh position={[0,.055,.245]}>
-        <RoundedBox args={[.24,.055,.035]} radius={.018} smoothness={3}/>
-        <meshBasicMaterial color="#050505" toneMapped={false}/>
-      </mesh>
-      <mesh position={[0,.405,0]}>
-        <torusGeometry args={[.105,.025,10,28]}/>
-        <meshBasicMaterial color="#050505" toneMapped={false}/>
-      </mesh>
-      <mesh position={[0,.49,.275]}>
-        <RoundedBox args={[.39,.19,.045]} radius={.075} smoothness={6}/>
-        <meshBasicMaterial color="#000000" toneMapped={false}/>
-      </mesh>
-      <mesh position={[0,.49,.302]}>
-        <boxGeometry args={[.25,.012,.008]}/>
-        <meshBasicMaterial color={color}/>
-      </mesh>
+      {/* Base neck and shoulder joints; chest armor is rebuilt below the torso shell. */}
       <mesh position={[0,.79,0]}>
         <cylinderGeometry args={[.075,.09,.1,24]}/>
         <meshStandardMaterial color={body} metalness={.78} roughness={.22}/>
@@ -96,6 +72,19 @@ function Robot({ position, color, label, ceo = false, selected = false, onClick,
         <sphereGeometry args={[0.29, 24, 16]} />
         <meshStandardMaterial color={body} roughness={0.32} metalness={0.16} />
       </mesh>
+
+      {/* Rebuilt chest armor: solid black breastplate and lower abdominal plate.
+          Rendered after the torso shell so the shell cannot cover the armor. */}
+      <group>
+        <mesh position={[0, 0.49, 0.315]} castShadow receiveShadow>
+          <RoundedBox args={[0.47, 0.275, 0.075]} radius={0.085} smoothness={8} />
+          <meshBasicMaterial color="#000000" toneMapped={false} />
+        </mesh>
+        <mesh position={[0, 0.265, 0.285]} castShadow receiveShadow>
+          <RoundedBox args={[0.34, 0.115, 0.055]} radius={0.035} smoothness={6} />
+          <meshBasicMaterial color="#000000" toneMapped={false} />
+        </mesh>
+      </group>
       <group position={[0, 1.015, 0]}>
         <mesh><sphereGeometry args={[0.075, 20, 16]} /><meshBasicMaterial color={color} toneMapped={false} /></mesh>
         <mesh><sphereGeometry args={[0.125, 20, 16]} /><meshBasicMaterial color={color} transparent opacity={0.08} toneMapped={false} depthWrite={false} /></mesh>
