@@ -8,12 +8,12 @@ export type AreaId = RoomId | "ceo" | null;
 export type AiViewStage = "off" | "revealing" | "settling" | "entering" | "active" | "despawning";
 
 export const departments = [
-  { id: "research" as const, title: "Quality Assurance", color: "#85aeb9", locked: false, position: [-6.6, 0, -5.15] as [number, number, number], side: "north" as const },
-  { id: "content" as const, title: "Content & Education", color: "#62d9bc", locked: false, position: [0, 0, -5.15] as [number, number, number], side: "north" as const },
-  { id: "media" as const, title: "Media Production", color: "#82a8ff", locked: false, position: [6.6, 0, -5.15] as [number, number, number], side: "north" as const },
-  { id: "customer" as const, title: "Client & Projects", color: "#c4a0f0", locked: false, position: [-6.6, 0, 5.15] as [number, number, number], side: "south" as const },
-  { id: "technology" as const, title: "Web & Technology", color: "#9a9db6", locked: false, position: [0, 0, 5.15] as [number, number, number], side: "south" as const },
-  { id: "social" as const, title: "Social & Communications", color: "#f0b76f", locked: false, position: [6.6, 0, 5.15] as [number, number, number], side: "south" as const },
+  { id: "research" as const, title: "Quality Assurance", color: "#8BEA42", locked: false, position: [-6.6, 0, -5.15] as [number, number, number], side: "north" as const },
+  { id: "content" as const, title: "Content & Education", color: "#F044A5", locked: false, position: [0, 0, -5.15] as [number, number, number], side: "north" as const },
+  { id: "media" as const, title: "Media Production", color: "#00CFFF", locked: false, position: [6.6, 0, -5.15] as [number, number, number], side: "north" as const },
+  { id: "customer" as const, title: "Client & Projects", color: "#A855F7", locked: false, position: [-6.6, 0, 5.15] as [number, number, number], side: "south" as const },
+  { id: "technology" as const, title: "Web & Technology", color: "#AEB9D0", locked: false, position: [0, 0, 5.15] as [number, number, number], side: "south" as const },
+  { id: "social" as const, title: "Social & Communications", color: "#FF922E", locked: false, position: [6.6, 0, 5.15] as [number, number, number], side: "south" as const },
 ];
 
 const ROOM_W = 6.05;
@@ -922,9 +922,9 @@ function CockpitAgents({ onComputerSelect, compact }: { onComputerSelect: (stati
   // Align each avatar to the centre of its pilot chair; lift the feet onto the seat cushion.
   // The CEO is larger, so its root sits slightly higher. Cockpit geometry and camera remain unchanged.
   return <>
-    <Robot position={[-10.89, 1.22, -5.55]} color="#62d9bc" label="EXECUTIVE & PLANNING" facing={-Math.PI / 2} showLabel={!compact} onClick={() => onComputerSelect(0)} />
-    <Robot position={[-10.89, 1.32, 0]} color="#f0c778" label="CEO" ceo facing={-Math.PI / 2} showLabel={!compact} onClick={() => onComputerSelect(1)} />
-    <Robot position={[-10.89, 1.22, 5.55]} color="#82a8ff" label="RESEARCH & DATA" facing={-Math.PI / 2} showLabel={!compact} onClick={() => onComputerSelect(2)} />
+    <Robot position={[-10.89, 1.22, -5.55]} color="#00D6B2" label="EXECUTIVE & PLANNING" facing={-Math.PI / 2} showLabel={!compact} onClick={() => onComputerSelect(0)} />
+    <Robot position={[-10.89, 1.32, 0]} color="#FFC928" label="CEO" ceo facing={-Math.PI / 2} showLabel={!compact} onClick={() => onComputerSelect(1)} />
+    <Robot position={[-10.89, 1.22, 5.55]} color="#318BFF" label="RESEARCH & DATA" facing={-Math.PI / 2} showLabel={!compact} onClick={() => onComputerSelect(2)} />
   </>;
 }
 
