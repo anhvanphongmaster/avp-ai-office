@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { isTauri } from "@tauri-apps/api/core";
-import OfficeScene, { CLEANING_ZONE_COUNT, departments, type AreaId, type CleaningEvent, type CleaningJob, type NavigationEvent, type RoomId } from "./office/OfficeScene";
+import OfficeScene, { departments, type AreaId, type RoomId } from "./office/OfficeScene";
 import ReportsWorkspace from "./ReportsWorkspace";
 
 type TaskMode = "simulation" | "codex" | "archived";
@@ -28,14 +28,6 @@ const taskSummaryFromPrompt = (prompt:string) => {
   return clean.length>180 ? clean.slice(0,177).trimEnd()+"…" : clean;
 };
 const localDayKey = (date:string) => { const d=new Date(date); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`; };
-const extractSection = (text:string, heading:string) => {
-  const start=text.toLocaleUpperCase().indexOf(heading.toLocaleUpperCase());
-  if(start<0) return "";
-  const tail=text.slice(start+heading.length).replace(/^\s*[:：-]?\s*/,"");
-  const next=tail.search(/\n\s*[A-ZÀ-ỸĐ][A-ZÀ-ỸĐ /+&_-]{3,}\s*[:：]?\s*\n/);
-  return (next<0?tail:tail.slice(0,next)).trim();
-};
-const agentNames = ["Content & Education","Media Production","Social & Communications","Web & Technology","Client & Projects","Quality Assurance"];
 const CLEANING_ORDER:RoomId[]=["research","content","media","customer","technology","social"];
 const agentsMentioned = (text:string) => agentNames.filter((name)=>text.toLocaleLowerCase().includes(name.toLocaleLowerCase()));
 
@@ -160,7 +152,6 @@ export default function App() {
   const agentBrain = {} as AgentBrain;
   const codexThread: string | null = null;
   const codexBusy = false;
-  const codexTurnActive = false;
   const [codexError, setCodexError] = useState("");
   const [lastCodexEvent, setLastCodexEvent] = useState("");
   const [page, setPage] = useState<"office" | "reports" | "knowledge">("office");
@@ -175,15 +166,6 @@ export default function App() {
     try { return normalizeStoredTasks(JSON.parse(window.localStorage.getItem("avp-boss-tasks-v1") || "[]")); } catch { return []; }
   });
   const simulationEnabled = false;
-  const simulationStep = 0;
-  const simulationStages = [
-    { agent: "CEO", action: "Tiếp nhận yêu cầu và quyết định hướng xử lý", task: "CEO đang phân tích mục tiêu và chuẩn bị điều phối." },
-    { agent: "EXECUTIVE & PLANNING", action: "Lập kế hoạch và phân công", task: "Executive & Planning đang chia đầu việc và xác định ưu tiên." },
-    { agent: "RESEARCH & DATA", action: "Nghiên cứu và phân tích", task: "Research & Data đang thu thập và kiểm chứng dữ liệu." },
-    { agent: "CONTENT & EDUCATION", action: "Biên soạn giáo trình và kiến thức Excel", task: "Content & Education đang xây dựng nội dung đào tạo." },
-    { agent: "MEDIA PRODUCTION", action: "Sản xuất voice và video", task: "Media Production đang thu voice, quay màn hình và dựng video." },
-    { agent: "QUALITY ASSURANCE", action: "Kiểm tra và nghiệm thu", task: "Quality Assurance đang đối chiếu yêu cầu và kiểm tra đầu ra." }
-  ];
   const simulationLogs: {time:string;agent:string;action:string}[] = [];
   useEffect(() => { window.localStorage.setItem("avp-boss-tasks-v1", JSON.stringify(tasks)); }, [tasks]);
   const activeTasks=tasks.filter((task)=>task.status==="queued"||task.status==="running").sort((x,y)=>Number(y.priority)-Number(x.priority)||x.createdAt.localeCompare(y.createdAt));
@@ -307,13 +289,13 @@ export default function App() {
         </header>
         <section className="primary-task">
           <div className="terminal-section-label"><i/> ĐANG THỰC HIỆN · NHIỆM VỤ CHÍNH</div>
-          <strong>{activeTasks.find((task)=>task.status==="running")?.title || (simulationEnabled ? `${simulationStages[simulationStep].agent} · ĐANG THỰC HIỆN` : lastCodexEvent ? "CODEX / BOSS ĐANG XỬ LÝ" : "CHƯA CÓ NHIỆM VỤ CHÍNH")}</strong>
-          <p>{activeTasks.find((task)=>task.status==="running")?.summary || (lastCodexEvent || "Hệ thống đang chờ Chủ nhân giao nhiệm vụ. Khi có nhiệm vụ, nội dung điều phối trọng tâm sẽ hiển thị tại đây.")}</p>
+          <strong>{activeTasks.find((task)=>task.status==="running")?.title || (lastCodexEvent ? "CHƯA CÓ RUNTIME ĐANG HOẠT ĐỘNG" : "CHƯA CÓ NHIỆM VỤ ĐƯỢC THỰC THI")}</strong>
+          <p>{activeTasks.find((task)=>task.status==="running")?.summary || (lastCodexEvent || "Đây là khu vực giao diện. Runtime Agent chưa được kích hoạt.")}</p>
         </section>
         <section className="live-activity-section">
           <div className="terminal-section-label"><i/> HOẠT ĐỘNG TRỰC TIẾP <span>LIVE LOG</span></div>
           <div className="live-code-log" role="log" aria-live="polite">
-            <div className="log-line system"><time>--:--:--</time><b>[SYSTEM]</b><span>▸ Đang chờ sự kiện từ Workflow Engine…</span></div>
+            <div className="log-line system"><time>--:--:--</time><b>[SYSTEM]</b><span>▸ Runtime đang tạm ngừng · giao diện hiển thị tĩnh</span></div>
             {simulationEnabled && simulationLogs.map((item,index)=><div className="log-line" key={`sim-${index}`}><time>{item.time}</time><b>[{item.agent}]</b><span>▸ {item.action}</span></div>)}
             {lastCodexEvent && <div className="log-line"><time>{new Date().toLocaleTimeString("vi-VN",{hour12:false})}</time><b>[CODEX]</b><span>▸ {lastCodexEvent}</span></div>}
             {dispatches.map((item)=><div className="log-line" key={item.key}><time>{new Date().toLocaleTimeString("vi-VN",{hour12:false})}</time><b>[{departments.find(x=>x.id===item.from)?.title ?? item.from}]</b><span>▸ Đang bàn giao tài liệu tới {departments.find(x=>x.id===item.to)?.title ?? item.to}</span></div>)}
@@ -400,7 +382,7 @@ export default function App() {
         <div className="panel-divider" />
         <div className="panel-foot"><span className="foot-spark">✦</span> AVP AI OFFICE <small>· 3D OFFICE</small></div>
       </aside>
-      <footer className="statusbar"><span><i /> {departments.length+3} AGENT ĐƯỢC KHAI BÁO</span><b /> <span>BOSS ĐIỀU PHỐI</span><b /> <span>{isTauri() ? (codexThread ? "DESKTOP · CODEX ĐÃ KẾT NỐI" : "DESKTOP · CODEX CHƯA KẾT NỐI") : "WEB · ĐIỀU KHIỂN DESKTOP"}</span><small>AVP · WORKSPACE</small></footer>
+      <footer className="statusbar"><span><i /> {departments.length+3} AGENT ĐƯỢC KHAI BÁO</span><b /> <span>AGENT RUNTIME · TẠM NGỪNG</span><b /> <span>{isTauri() ? (codexThread ? "DESKTOP · CODEX ĐÃ KẾT NỐI" : "DESKTOP · CODEX CHƯA KẾT NỐI") : "WEB · ĐIỀU KHIỂN DESKTOP"}</span><small>AVP · WORKSPACE</small></footer>
       </>}
       {compact && page === "office" && <section className="compact-dashboard" aria-label="Dashboard quản trị"><div className="compact-dashboard-heading"><span>AVP · OPERATIONS</span><strong>Dashboard văn phòng</strong><small>Không gian quản trị · Agent vẫn hoạt động nền</small></div><article><small>AGENT</small><b>{(departments.length+3).toString().padStart(2, "0")}</b><span>Được khai báo trong hệ thống</span></article><article><small>ĐIỀU PHỐI</small><b>01</b><span>BOSS trung tâm</span></article><article><small>KHU VỰC</small><b>06</b><span>Phòng chuyên môn</span></article><article><small>KẾT NỐI</small><b>{codexThread ? "ON" : "LOCAL"}</b><span>{codexThread ? "Codex đã kết nối" : "Chưa kết nối Codex"}</span></article></section>}
       {page !== "office" && <div className="avp-dialog-backdrop workspace-dialog-backdrop" onMouseDown={(event)=>{if(event.target===event.currentTarget)setPage("office");}}><div className="avp-dialog workspace-dialog"><ReportsWorkspace page={page} /></div></div>}
