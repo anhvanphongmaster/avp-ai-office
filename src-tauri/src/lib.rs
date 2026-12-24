@@ -133,7 +133,6 @@ fn restart_execution_worker() -> Result<(), String> {
     worker::runtime::restart_core_worker_supervisor()
 }
 
-
 #[tauri::command]
 fn get_openai_connection_status() -> Result<openai::ConnectionStatus, String> {
     openai::connection_status()
