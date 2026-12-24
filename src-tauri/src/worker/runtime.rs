@@ -144,7 +144,7 @@ mod windows_runtime {
         // The pipe name is random and per-launch. The PID argument is only an
         // expected value; the Worker independently verifies the actual server PID.
         let child = Command::new(executable)
-            .arg("--avp-execution-worker")
+            .arg("--avp-worker")
             .arg("--pipe")
             .arg(pipe_name)
             .arg("--core-pid")
