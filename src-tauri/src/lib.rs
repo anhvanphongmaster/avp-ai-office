@@ -5,6 +5,7 @@ use std::sync::{
     OnceLock,
 };
 use tauri::{Manager, State};
+use tauri_plugin_updater::UpdaterExt;
 
 static SHUTDOWN_IN_PROGRESS: AtomicBool = AtomicBool::new(false);
 
@@ -126,11 +127,12 @@ fn get_desktop_health() -> Vec<&'static str> {
     desktop_health_snapshot().to_vec()
 }
 
-/// Restarts only the Core-owned Worker control process. This does not enable
-/// task dispatch or change runtime/permission policy.
+/// Restarts the Core-owned Worker and reconnects it to the persistent task service.
 #[tauri::command]
-fn restart_execution_worker() -> Result<(), String> {
-    worker::runtime::restart_core_worker_supervisor()
+fn restart_execution_worker(
+    service: State<'_, Arc<TaskService<SqliteTaskRepository>>>,
+) -> Result<(), String> {
+    worker::runtime::restart_core_worker_supervisor(Arc::clone(&service))
 }
 
 #[tauri::command]
@@ -153,6 +155,53 @@ async fn test_openai_connection() -> Result<openai::ConnectionTest, String> {
 #[tauri::command]
 fn delete_openai_api_key() -> Result<(), String> {
     openai::delete_api_key()
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct AppUpdateInfo {
+    version: String,
+    current_version: String,
+    notes: Option<String>,
+    date: Option<String>,
+}
+
+/// Checks the signed GitHub release feed. A missing or invalid public key is
+/// reported as an error; the application never falls back to an unsigned EXE.
+#[tauri::command]
+async fn check_app_update(app: tauri::AppHandle) -> Result<Option<AppUpdateInfo>, String> {
+    let update = app
+        .updater()
+        .map_err(|error| format!("Updater chưa sẵn sàng: {error}"))?
+        .check()
+        .await
+        .map_err(|error| format!("Không kiểm tra được bản cập nhật: {error}"))?;
+
+    Ok(update.map(|update| AppUpdateInfo {
+        version: update.version,
+        current_version: update.current_version,
+        notes: update.body,
+        date: update.date.map(|date| date.to_string()),
+    }))
+}
+
+/// Re-checks the feed before downloading, verifies its Tauri signature, then
+/// launches the Windows installer to replace the current installation.
+#[tauri::command]
+async fn install_app_update(app: tauri::AppHandle) -> Result<(), String> {
+    let update = app
+        .updater()
+        .map_err(|error| format!("Updater chưa sẵn sàng: {error}"))?
+        .check()
+        .await
+        .map_err(|error| format!("Không kiểm tra được bản cập nhật: {error}"))?
+        .ok_or_else(|| "Không còn bản cập nhật mới để cài đặt.".to_owned())?;
+
+    update
+        .download_and_install(|_, _| {}, || {})
+        .await
+        .map_err(|error| format!("Cài đặt bản cập nhật thất bại: {error}"))?;
+    app.restart();
 }
 
 static TASK_ID_COUNTER: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
@@ -183,8 +232,14 @@ fn get_runtime_snapshot() -> RuntimeSnapshot {
         core: "ready",
         worker_control: worker,
         task_storage: "sqlite_ready",
-        task_execution: "disabled",
-        task_execution_reason: "Worker currently authenticates and monitors its control channel only; EXECUTE_ATTEMPT dispatch and runtime adapters are not yet implemented.",
+        task_execution: if worker == "ready" && openai::has_saved_api_key() {
+            "openai_text_only_ready"
+        } else if worker == "ready" {
+            "openai_key_not_configured"
+        } else {
+            "worker_not_ready"
+        },
+        task_execution_reason: "OpenAI text-only tasks are dispatched through the isolated Worker when the API key and Worker are ready. Codex Local, tools, file/app control and GUI execution are not implemented.",
     }
 }
 
@@ -269,6 +324,16 @@ fn change_task_priority(
 }
 
 #[tauri::command]
+fn retry_failed_task(
+    task_id: String,
+    service: State<'_, Arc<TaskService<SqliteTaskRepository>>>,
+) -> Result<Task, String> {
+    service
+        .retry_failed_task(&task_id)
+        .map_err(|error| error.to_string())
+}
+
+#[tauri::command]
 fn cancel_queued_task(
     task_id: String,
     service: State<'_, Arc<TaskService<SqliteTaskRepository>>>,
@@ -324,6 +389,7 @@ pub fn run() {
     }
 
     tauri::Builder::default()
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .setup(|app| {
             let data_dir = app.path().app_data_dir()?;
             std::fs::create_dir_all(&data_dir)?;
@@ -332,10 +398,13 @@ pub fn run() {
                 SqliteTaskRepository::open(&database_path).map_err(std::io::Error::other)?;
             let task_service = Arc::new(TaskService::new(repository));
             task_service
+                .recover_interrupted_attempts()
+                .map_err(std::io::Error::other)?;
+            task_service
                 .route_pending_owner_tasks()
                 .map_err(std::io::Error::other)?;
+            worker::runtime::start_core_worker_supervisor(Arc::clone(&task_service));
             app.manage(task_service);
-            worker::runtime::start_core_worker_supervisor();
             Ok(())
         })
         .on_window_event(|window, event| {
@@ -363,12 +432,15 @@ pub fn run() {
             assign_queued_task,
             change_task_priority,
             cancel_queued_task,
+            retry_failed_task,
             apply_task_owner_decision,
             restart_execution_worker,
             get_openai_connection_status,
             save_openai_api_key,
             test_openai_connection,
-            delete_openai_api_key
+            delete_openai_api_key,
+            check_app_update,
+            install_app_update
         ])
         .run(tauri::generate_context!())
         .expect("error while running AVP AI OFFICE");
