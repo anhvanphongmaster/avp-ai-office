@@ -188,7 +188,7 @@ impl WorkerSupervisor {
     }
 
     /// Marks the Worker Ready only after the caller has independently
-    /// validated the connected client PID and the cryptographic handshake.
+    /// validated the connected client PID and completed the one-time session handshake.
     pub fn handshake_accepted(
         &mut self,
         generation: u64,
