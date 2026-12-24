@@ -275,9 +275,7 @@ fn format_pipe_error(error: PipeError) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::{
-        run_control_loop, valid_identifier, WorkerLaunchArgs, BOOTSTRAP_SESSION_ID,
-    };
+    use super::{run_control_loop, valid_identifier, WorkerLaunchArgs, BOOTSTRAP_SESSION_ID};
     use crate::protocol::{
         message::{MessageEnvelope, PROTOCOL_VERSION},
         windows_pipe::{connect_worker, create_instance, current_process_id},
@@ -327,20 +325,13 @@ mod tests {
         let worker_pipe_name = pipe_name.clone();
 
         let worker = thread::spawn(move || {
-            let connection = connect_worker(
-                &worker_pipe_name,
-                process_id,
-                Duration::from_secs(5),
-            )
-            .unwrap();
+            let connection =
+                connect_worker(&worker_pipe_name, process_id, Duration::from_secs(5)).unwrap();
             run_control_loop(connection, "session-control-test", process_id, process_id)
         });
 
         let mut core = server.accept(process_id, Duration::from_secs(5)).unwrap();
-        assert_eq!(
-            core.verify_peer_process_id(process_id).unwrap(),
-            process_id
-        );
+        assert_eq!(core.verify_peer_process_id(process_id).unwrap(), process_id);
 
         let ping = MessageEnvelope {
             protocol_version: PROTOCOL_VERSION,
