@@ -168,6 +168,8 @@ pub fn plan_owner_request(description: &str) -> Result<AgentPlan, String> {
         "You are the CEO / AI Director of AVP AI OFFICE.",
         "Analyze the Owner request and create a concise execution plan with between 1 and 5 work items.",
         "Assign each item to exactly one specialist Agent using only the allowed agent_id enum.",
+        "All source-code, software-repository, Git, automation-script and code-workspace tasks must be assigned to technology with required_capability code_workspace. Do not assign these tasks to research, content, media or another Agent.",
+        "For Excel workbook creation that needs writing local files, choose required_capability local_files unless the task specifically requires source-code changes. For opening or operating Excel's visible UI, choose windows_gui.",
         "Use research for Quality Assurance / IPQC / defects / SOP; research-data for analysis and research; content for Excel education and written learning content; media for video/image/audio production; customer for client and project coordination; technology for software, code and automation; social for marketing and social channels.",
         "Split work only when distinct specialist contributions are genuinely useful. Keep a simple request as one work item.",
         "Order items in a sensible execution sequence. Each description must be independently actionable and state expected deliverables.",
