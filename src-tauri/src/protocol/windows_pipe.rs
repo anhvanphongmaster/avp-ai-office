@@ -174,9 +174,8 @@ impl PipeConnection {
 
         while offset < output.len() {
             let mut available = 0_u32;
-            if unsafe {
-                PeekNamedPipe(raw, null_mut(), 0, null_mut(), &mut available, null_mut())
-            } == 0
+            if unsafe { PeekNamedPipe(raw, null_mut(), 0, null_mut(), &mut available, null_mut()) }
+                == 0
             {
                 return Err(PipeError::Io(io::Error::last_os_error()));
             }
