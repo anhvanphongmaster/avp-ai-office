@@ -106,14 +106,41 @@ impl From<MessageError> for PipeError {
 
 /// One endpoint of the Core-to-Worker transport. The peer PID comes only from
 /// the corresponding GetNamedPipe*ProcessId Windows API.
+#[derive(Debug, Clone, Copy)]
+enum PipePeerKind {
+    Client,
+    Server,
+}
+
 pub struct PipeConnection {
     file: File,
     peer_process_id: u32,
+    peer_kind: PipePeerKind,
 }
 
 impl PipeConnection {
-    pub fn peer_process_id(&self) -> u32 {
-        self.peer_process_id
+    /// Re-queries the live OS pipe handle instead of trusting a PID copied
+    /// from a protocol payload or an earlier connection event.
+    pub fn verify_peer_process_id(&self, expected: u32) -> Result<u32, PipeError> {
+        if expected == 0 {
+            return Err(PipeError::InvalidToken);
+        }
+
+        let raw = self.file.as_raw_handle() as windows_sys::Win32::Foundation::HANDLE;
+        let mut actual = 0_u32;
+        let result = unsafe {
+            match self.peer_kind {
+                PipePeerKind::Client => GetNamedPipeClientProcessId(raw, &mut actual),
+                PipePeerKind::Server => GetNamedPipeServerProcessId(raw, &mut actual),
+            }
+        };
+        if result == 0 {
+            return Err(PipeError::Io(io::Error::last_os_error()));
+        }
+        if actual != expected {
+            return Err(PipeError::ProcessIdMismatch { expected, actual });
+        }
+        Ok(actual)
     }
 
     pub fn write_message(&mut self, message: &MessageEnvelope) -> Result<(), PipeError> {
@@ -133,6 +160,7 @@ impl PipeConnection {
         Ok(Self {
             file: self.file.try_clone()?,
             peer_process_id: self.peer_process_id,
+            peer_kind: self.peer_kind,
         })
     }
 
@@ -287,6 +315,7 @@ impl PipeServer {
         Ok(PipeConnection {
             file,
             peer_process_id: actual_pid,
+            peer_kind: PipePeerKind::Client,
         })
     }
 }
@@ -413,6 +442,7 @@ pub fn connect_worker(
     Ok(PipeConnection {
         file,
         peer_process_id: actual_pid,
+        peer_kind: PipePeerKind::Server,
     })
 }
 
