@@ -105,6 +105,9 @@ fn run_worker(args: &[OsString]) -> Result<(), String> {
     let challenge = connection
         .read_message_timeout(Duration::from_secs(8))
         .map_err(format_pipe_error)?;
+    connection
+        .verify_peer_process_id(launch.core_process_id)
+        .map_err(format_pipe_error)?;
     let proof = handshake
         .accept_challenge(&challenge)
         .map_err(|error| format!("Core challenge rejected: {error}"))?;
@@ -118,6 +121,9 @@ fn run_worker(args: &[OsString]) -> Result<(), String> {
     let accepted = connection
         .read_message_timeout(Duration::from_secs(8))
         .map_err(format_pipe_error)?;
+    connection
+        .verify_peer_process_id(launch.core_process_id)
+        .map_err(format_pipe_error)?;
     let ready = handshake
         .accept_session_accepted(&accepted)
         .map_err(|error| format!("Core session acceptance rejected: {error}"))?;
@@ -128,13 +134,19 @@ fn run_worker(args: &[OsString]) -> Result<(), String> {
         .mark_ready_sent()
         .map_err(|error| error.to_string())?;
 
-    run_control_loop(connection, &launch.session_id, worker_pid)
+    run_control_loop(
+        connection,
+        &launch.session_id,
+        worker_pid,
+        launch.core_process_id,
+    )
 }
 
 fn run_control_loop(
     mut connection: PipeConnection,
     session_id: &str,
     worker_pid: u32,
+    expected_core_pid: u32,
 ) -> Result<(), String> {
     let mut expected_core_sequence = 3_u64;
     let mut next_worker_sequence = 4_u64;
@@ -142,6 +154,9 @@ fn run_control_loop(
     loop {
         let incoming = connection
             .read_message_timeout(Duration::from_secs(15))
+            .map_err(format_pipe_error)?;
+        connection
+            .verify_peer_process_id(expected_core_pid)
             .map_err(format_pipe_error)?;
         let expected_kind = match incoming.kind.as_str() {
             "PING" => "PING",
