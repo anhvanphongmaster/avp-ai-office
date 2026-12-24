@@ -7,6 +7,7 @@ type Task = {
   id: string;
   description: string;
   agent_id: string;
+  routing_reason?: string | null;
   priority: Priority;
   runtime_preference: "auto" | "open_ai_api" | "codex_local" | "simulation";
   created_order: number;
@@ -115,10 +116,10 @@ export default function TaskServicePanel() {
         <label>MÔ TẢ NHIỆM VỤ</label>
         <textarea value={description} onChange={(event) => setDescription(event.target.value)} maxLength={20000} placeholder="Nhập yêu cầu giao cho CEO..." required />
         <div className="task-create-controls">
-          <div className="task-routing-note"><b>OWNER → CEO / AI DIRECTOR</b><small>CEO tiếp nhận trước, phân tích yêu cầu và điều phối đến Agent chuyên trách. Người gửi không chọn Agent thực thi.</small></div>
+          <div className="task-routing-note"><b>OWNER → CEO / AI DIRECTOR</b><small>CEO tự phân tuyến đến Agent chuyên trách bằng bộ quy tắc chuyên môn. Người gửi không phải chọn Agent.</small></div>
           <label>RUNTIME
             <select value={runtimePreference} onChange={(event) => setRuntimePreference(event.target.value as Task["runtime_preference"])}>
-              <option value="auto">Auto · Router chưa triển khai</option>
+              <option value="auto">Auto · CEO phân tuyến Agent; runtime chưa dispatch</option>
               <option value="open_ai_api">OpenAI API · chưa kết nối</option>
               <option value="codex_local">Codex Local · chưa kết nối</option>
               <option value="simulation">Simulation / Test</option>
@@ -148,8 +149,8 @@ export default function TaskServicePanel() {
           {current ? <>
             <b className="task-detail-title">{current.description}</b>
             <p>{current.id} · revision {current.revision}</p>
-            <p>Agent: {current.agent_id} · Runtime: {current.runtime_preference} · Ưu tiên: {current.priority === "high" ? "Cao" : "Bình thường"}</p>
-            <p>Trạng thái: <strong>{STATUS[current.status] ?? current.status}</strong></p>
+            <p>Agent tự phân công: {current.agent_id} · Runtime: {current.runtime_preference} · Ưu tiên: {current.priority === "high" ? "Cao" : "Bình thường"}</p>
+            <p>Trạng thái: <strong>{STATUS[current.status] ?? current.status}</strong></p>{current.routing_reason && <p>Lý do phân tuyến: {current.routing_reason}</p>}
             <p>Execution attempts: {current.attempts.length}</p>
             {current.attempts.map((attempt) => <div className="task-attempt" key={attempt.id}><b>{attempt.id}</b><small>{attempt.runtime} · {attempt.status}</small></div>)}
             {current.status === "queued" && <div className="task-actions">

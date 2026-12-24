@@ -3,6 +3,7 @@ use super::domain::{
     TaskDomainError, TaskPriority, TaskStatus,
 };
 use serde::{Deserialize, Serialize};
+use super::routing::route_owner_task;
 use std::fmt;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -193,6 +194,64 @@ impl<R: TaskRepository> TaskService<R> {
                 .insert_task(task.clone())
                 .map_err(TaskServiceError::Repository)?;
             append_event(transaction, &task, TaskEventKind::Created)?;
+            Ok(task)
+        })
+    }
+
+    /// Creates an Owner task, records its arrival, then automatically routes it
+    /// to a specialist using the transparent first-pass routing rules.
+    pub fn create_owner_task(
+        &self,
+        task_id: impl Into<String>,
+        description: impl Into<String>,
+        priority: TaskPriority,
+        requires_gui: bool,
+        runtime_preference: RuntimePreference,
+    ) -> Result<Task, TaskServiceError> {
+        let task_id = task_id.into();
+        let description = description.into();
+        let route = route_owner_task(&description);
+
+        self.repository.transaction(|transaction| {
+            let existing = transaction
+                .list_tasks()
+                .map_err(TaskServiceError::Repository)?;
+            let active_count = existing
+                .iter()
+                .filter(|task| task.status.is_active())
+                .count();
+            validate_admission(active_count)?;
+
+            let created_order = transaction
+                .next_created_order()
+                .map_err(TaskServiceError::Repository)?;
+            let mut task = Task::queue(
+                task_id,
+                description,
+                "ceo",
+                priority,
+                created_order,
+                requires_gui,
+            )?;
+            task.runtime_preference = runtime_preference;
+
+            transaction
+                .insert_task(task.clone())
+                .map_err(TaskServiceError::Repository)?;
+            append_event(transaction, &task, TaskEventKind::Created)?;
+
+            let from_agent_id = task.agent_id.clone();
+            task.assign_agent(route.agent_id)?;
+            task.routing_reason = Some(route.reason);
+            let task = persist_updated_task(transaction, task)?;
+            append_event(
+                transaction,
+                &task,
+                TaskEventKind::AgentAssigned {
+                    from_agent_id,
+                    to_agent_id: task.agent_id.clone(),
+                },
+            )?;
             Ok(task)
         })
     }

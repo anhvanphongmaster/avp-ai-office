@@ -1,54 +1,45 @@
 # AVP AI OFFICE
 
-AVP AI OFFICE là giao diện không gian làm việc Web/Desktop với văn phòng 3D, các khu vực chức năng và bảng điều khiển quản trị.
+AVP AI OFFICE là ứng dụng Web/Desktop với không gian văn phòng 3D, các Agent theo vai trò và bảng điều khiển điều phối.
 
 ## Nền tảng
 
 - Frontend: React + TypeScript
 - 3D: React Three Fiber
-- Desktop: Tauri (vỏ ứng dụng; không đăng ký lệnh thực thi Agent)
-- Web: GitHub Pages
-- Repository: https://github.com/anhvanphongmaster/avp-ai-office
-- Web: https://anhvanphongmaster.github.io/avp-ai-office/
+- Desktop: Tauri 2 trên Windows
+- Task Store Desktop: SQLite cục bộ trên PC2, do Core sở hữu
+- Worker: tiến trình con Windows riêng, giao tiếp Named Pipe được giới hạn theo PID và ACL
+- Web: GitHub Pages ở chế độ Browser Test Mode
 
-## Phạm vi đang giữ
+## Chức năng đã có trong mã nguồn
 
-- Không gian văn phòng 3D, buồng lái, phòng ban, avatar và nhãn Agent.
-- Điều khiển camera, chọn Agent/phòng, workstation và các màn hình máy tính.
-- Giao diện Boss, danh sách Agent, menu đào tạo, quy trình, quản lý nhiệm vụ, báo cáo và kho tri thức.
-- Ô nhập yêu cầu chỉ là bản nháp tạm trong giao diện; không lưu bền vững, không gửi tới Agent và không có nút thực thi đang hoạt động.
+- Không gian văn phòng 3D, cockpit, phòng ban và 9 hồ sơ Agent.
+- Boss AI Core tạo Task và lưu lựa chọn Runtime.
+- Desktop Core lưu Task và event history vào SQLite; giao dịch dùng WAL, khóa ghi và revision check.
+- Task lifecycle có trạng thái chờ, đang chạy, chờ Owner duyệt, chấp nhận, từ chối, yêu cầu sửa, hủy và thất bại.
+- Giới hạn tối đa 5 Task active, ưu tiên High trước Normal và một GUI lease độc quyền.
+- Owner có các quyết định accept, reject và request revision.
+- Task do Owner tạo được tự động phân tuyến bước đầu đến một trong 8 Agent chuyên trách bằng bộ quy tắc từ khóa; lý do phân tuyến được lưu trên Task và sự kiện AgentAssigned được ghi vào event history.
+- Browser Test Mode dùng localStorage riêng trên trình duyệt để thử giao diện và state transitions. Dữ liệu này không phải SQLite PC2 và không đồng bộ giữa thiết bị.
+- Windows Core khởi chạy và giám sát Worker child qua Named Pipe; Worker hiện hỗ trợ handshake, heartbeat và shutdown.
 
-## Trạng thái thực tế
+## Ranh giới chưa triển khai
 
-- Đây là **UI-only workspace**. Agent là hồ sơ/đại diện trực quan, chưa được đào tạo, chưa có prompt vận hành và không có tiến trình tự chủ.
-- Avatar chỉ có chuyển động trang trí rất nhẹ tại vị trí gốc. Không còn state machine công việc, điều phối, lập lịch, phân công, tuần tra, di chuyển theo nhiệm vụ, nghỉ, handoff hoặc mô phỏng công việc.
-- Mọi số liệu nhiệm vụ, log, kết quả và báo cáo chưa có nguồn đều hiển thị rỗng/“—”; không dùng dữ liệu mẫu để giả làm hoạt động thật.
-- Native Tauri shell không còn Codex Bridge, Task Store hoặc command handler cho tạo/chạy/ưu tiên/hủy nhiệm vụ. Task Store source đã được gỡ; dữ liệu snapshot cũ trên máy người dùng không bị xóa tự động.
-- Chưa kết nối runtime AI, Codex, Supabase hay nguồn dữ liệu nghiệp vụ. Sự hiện diện của Agent, nhãn hoặc phòng ban không chứng minh có runtime đang hoạt động.
+- Bộ phân tuyến hiện tại là deterministic keyword rules, **không phải CEO LLM reasoning**; các yêu cầu mơ hồ được chuyển tới Executive & Planning để phân loại.
+- Worker chưa nhận và thực thi EXECUTE_ATTEMPT.
+- Chưa có Codex Local runtime adapter.
+- Chưa có OpenAI API runtime adapter hoặc cấu hình khóa API an toàn.
+- Chưa có công cụ/Tool Gateway, sandbox thực thi, tạo deliverables hoặc connector nguồn dữ liệu nghiệp vụ.
+- Các permission policy hiện là hợp đồng kiểm tra ở Core; chưa được nối đầy đủ vào đường thực thi vì execution dispatch chưa bật.
+- Website không thể truy cập SQLite PC2. Muốn dùng dữ liệu bền vững trên PC2 phải chạy bản Windows Desktop. Task test tạo trên website không được ghi vào GitHub repository.
 
+## Kiểm chứng
 
-## Ranh giới chuẩn bị kết nối runtime
+CI kiểm tra frontend build, Rust formatting, Windows Tauri shell, Rust tests và đóng gói NSIS. CI xanh không thay thế acceptance test thực tế trên PC2. Trước khi bật thực thi AI cần kiểm thử process isolation, quyền, queue concurrency, GUI lease, lỗi Worker, restart, credential handling và Owner approval.
 
-- `agentCatalog.ts` chỉ là danh mục hồ sơ hiển thị; không phải Agent registry/runtime.
-- `AgentSystem.tsx` chỉ render avatar và hiệu ứng idle trang trí.
-- CEO composer giữ bản nháp cùng Agent/priority dự kiến trong React state; không lưu bền vững, không gửi đi. Nút gửi bị khóa cho tới khi Task Service thật được triển khai.
-- Hồ sơ quyền trong `agentPermissions.ts` chỉ dùng để hiển thị. Runtime tin cậy phải tự xác thực và thực thi chính sách; không tin dữ liệu quyền từ trình duyệt.
-- CI và GitHub Pages dùng `pnpm install --frozen-lockfile` theo lockfile đã commit.
-- Báo cáo kiểm tra: `docs/audits/2026-12-24-pre-runtime-cleanup.md`.
+## Nguyên tắc phát triển
 
-## Hướng phát triển tiếp
-
-Đào tạo lại Agent là giai đoạn riêng. Trước khi triển khai, cần chốt vai trò, phạm vi nhiệm vụ, prompt, công cụ, quyền hạn, cơ chế phê duyệt và runtime cho từng Agent. Không tái sử dụng quy tắc vận hành cũ hoặc bật thực thi chỉ từ giao diện hiện tại.
-
-## Chất lượng và phát triển
-
-- Kiểm chứng nguyên nhân trước khi sửa.
-- Không tuyên bố build, test hoặc deploy nếu chưa có kết quả tương ứng.
-- Không hiển thị trạng thái “Connected”, “Running” hay kết quả hoàn thành khi chưa có nguồn xác nhận.
-- Giữ thay đổi trong đúng phạm vi yêu cầu; không tự tạo checkpoint hoặc tài liệu kiến trúc mới.
-
-## Backlog giao diện
-
-- Xem xét mở rộng Dashboard, Báo cáo và Kho tri thức trên cùng không gian 3D.
-- Hoàn thiện chuyển cảnh camera và trạng thái rỗng của các màn hình.
-- Các mục trên là backlog thiết kế, chưa mặc định đã triển khai.
+- Không hiển thị trạng thái Connected/Running/Completed khi chưa có xác nhận từ nguồn thực thi.
+- Không tự động đổi Runtime khi Runtime đã chọn lỗi.
+- Sensitive operations cần Owner approval; CEO không được tự nâng quyền, sửa root policy hoặc tự phê duyệt yêu cầu của mình.
+- Phân biệt rõ Browser Test Mode, Desktop SQLite và AI Runtime thực.

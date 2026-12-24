@@ -187,10 +187,9 @@ fn create_task(
     service: State<'_, Arc<TaskService<SqliteTaskRepository>>>,
 ) -> Result<Task, String> {
     service
-        .create_task_with_runtime(
+        .create_owner_task(
             new_task_id(),
             description,
-            "ceo",
             priority,
             requires_gui,
             runtime_preference.unwrap_or_default(),

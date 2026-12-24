@@ -108,6 +108,9 @@ pub struct Task {
     pub id: String,
     pub description: String,
     pub agent_id: String,
+    /// Transparent explanation for the initial deterministic CEO routing decision.
+    #[serde(default)]
+    pub routing_reason: Option<String>,
     pub priority: TaskPriority,
     /// Owner-selected runtime preference. Old SQLite task payloads default to Auto.
     #[serde(default)]
@@ -206,6 +209,7 @@ impl Task {
             id,
             description,
             agent_id,
+            routing_reason: None,
             priority,
             runtime_preference: RuntimePreference::Auto,
             created_order,
