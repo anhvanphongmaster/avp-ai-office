@@ -13,8 +13,10 @@ pub mod worker;
 mod permissions;
 mod tasks;
 
+use tauri::Manager;
+
 #[cfg(windows)]
-use std::{ffi::c_void, thread, time::Duration};
+use std::{ffi::c_void, time::Duration};
 
 /// Keeps the named mutex handle alive for the lifetime of the main process.
 /// The handle is intentionally not closed until process termination.
@@ -155,7 +157,7 @@ pub fn run() {
 
                 if !SHUTDOWN_IN_PROGRESS.swap(true, Ordering::AcqRel) {
                     let app = window.app_handle().clone();
-                    thread::spawn(move || {
+                    std::thread::spawn(move || {
                         worker::runtime::stop_core_worker_supervisor();
                         app.exit(0);
                     });
