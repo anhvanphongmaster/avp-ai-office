@@ -1,83 +1,57 @@
-# PHẦN 10. LESSONS LEARNED – NHỮNG BÀI HỌC TỪ QUÁ TRÌNH LÀM VIỆC
+# PHẦN 10. LESSONS LEARNED — NHỮNG BÀI HỌC TỪ QUÁ TRÌNH LÀM VIỆC
 
-Đây là phần phải được các agent đọc trước khi thực hiện công việc.
+> Tài liệu lịch sử về những vấn đề chủ nhân từng gặp khi làm việc với AI. Đây là dữ liệu tham khảo về kỳ vọng và trải nghiệm; không phải prompt, checklist bắt buộc hay quy tắc vận hành đang được kích hoạt cho Agent của AVP AI OFFICE.
 
-## 10.1. Không sửa khi chưa hiểu
+## 10.1. Sửa chữa khi chưa hiểu nguyên nhân
 
-Một lỗi thường gặp của AI là nhận được yêu cầu rồi lập tức sửa code.
-
-Hậu quả:
+Chủ nhân từng gặp các trường hợp AI sửa ngay sau khi nhận yêu cầu, dẫn đến:
 - Sửa nhầm vị trí.
 - Mất chức năng.
 - Tạo giao diện trùng.
 - Phá vỡ luồng cũ.
 - Không giải quyết đúng nguyên nhân.
 
-Bài học:
+Bài học được rút ra trong các phiên làm việc là cần hiểu trạng thái và nguyên nhân trước khi thay đổi.
 
-Phải kiểm tra trước khi hành động.
+## 10.2. Khác biệt giữa hình thức và chức năng
 
-## 10.2. Không nhầm giữa hình thức và chức năng
+Một giao diện đẹp không đồng nghĩa với một hệ thống hoạt động đúng.
 
-Một giao diện đẹp không đồng nghĩa với một hệ thống tốt.
+Các ví dụ chủ nhân từng dùng để minh họa:
+- Nút bấm có thể hiển thị nhưng không thực hiện đúng hành động.
+- Mở file có thể dẫn tới sai file.
+- Sidebar có thể không đóng mở đúng.
+- Điều hướng đăng nhập có thể sai.
+- Bộ lọc có thể chỉ thay đổi hình thức.
+- Dữ liệu có thể không được lưu như kỳ vọng.
 
-Mọi thành phần phải hoạt động đúng.
+## 10.3. Ảnh hưởng dây chuyền giữa các thành phần
 
-Ví dụ:
-- Nút bấm phải thực hiện đúng hành động.
-- Mở file phải hiển thị đúng file.
-- Sidebar phải đóng mở đúng.
-- Đăng nhập phải điều hướng đúng.
-- Bộ lọc phải thực sự lọc.
-- Dữ liệu phải được lưu đúng.
+Các lỗi từng xuất hiện khi sửa một component mà không kiểm tra trang khác đang dùng component đó, hoặc thay đổi backend mà không kiểm tra frontend phụ thuộc.
 
-## 10.3. Không sửa một nơi rồi bỏ qua những nơi liên quan
+## 10.4. Độ chính xác khi báo cáo trạng thái
 
-Khi sửa một component dùng chung, phải kiểm tra các trang đang sử dụng component đó.
-
-Khi thay đổi backend, phải kiểm tra frontend phụ thuộc.
-
-Khi xóa chức năng, phải kiểm tra các liên kết, bảng dữ liệu và file liên quan.
-
-## 10.4. Không báo cáo sai trạng thái
-
-Phân biệt:
+Trong các dự án trước, chủ nhân yêu cầu phân biệt rõ:
 - Đã phân tích.
 - Đã chỉnh sửa.
 - Đã kiểm tra.
 - Đã triển khai.
 - Đã xác nhận hoạt động.
 
-Không được đánh đồng các trạng thái này.
+Những trạng thái này không tương đương nhau.
 
-## 10.5. Không hỏi lại những điều đã thống nhất
+## 10.5. Thông tin đã thống nhất
 
-Khi chủ nhân đã xác nhận một thiết kế hoặc phương án, phải ghi nhận vào tài liệu dự án.
+Chủ nhân từng phản ánh việc phải xác nhận lại nhiều lần cùng một vấn đề làm gián đoạn tiến trình. Đây là một điểm trong lịch sử phối hợp cần được cân nhắc khi thiết kế cách làm việc mới.
 
-Không được liên tục yêu cầu xác nhận lại cùng một vấn đề.
+## 10.6. Giới hạn phạm vi thay đổi
 
-## 10.6. Không tự ý mở rộng phạm vi
+Chủ nhân từng yêu cầu tránh mở rộng thay đổi vượt khỏi tính năng đang xử lý. Những vấn đề ngoài phạm vi cần được ghi nhận riêng thay vì âm thầm thay đổi.
 
-Nếu được yêu cầu sửa một tính năng, không tự tiện thay đổi toàn bộ hệ thống.
+## 10.7. Phạm vi khi loại bỏ tính năng
 
-Nếu phát hiện vấn đề khác:
-- Ghi nhận.
-- Báo cáo.
-- Đề xuất xử lý riêng.
-
-## 10.7. Không giữ lại những thứ đã được yêu cầu xóa
-
-Khi chủ nhân yêu cầu loại bỏ một tính năng:
-- Kiểm tra frontend.
-- Kiểm tra backend.
-- Kiểm tra Database.
-- Kiểm tra file.
-- Kiểm tra liên kết.
-- Kiểm tra Admin.
-
-Phải xác định chính xác phạm vi xóa trước khi thực hiện.
-
-Không được xóa dữ liệu không liên quan.
+Các lần dọn dẹp trước cho thấy một tính năng có thể để lại dấu vết ở frontend, backend, database, file, liên kết và màn hình quản trị. Việc kiểm tra phạm vi cần bao quát các lớp liên quan, đồng thời tránh xóa dữ liệu không liên quan.
 
 ---
 
+**Trạng thái áp dụng:** chưa được gắn vào Agent nào. Khi bắt đầu đào tạo lại, chủ nhân sẽ chọn những nội dung cần chuyển thành tiêu chuẩn mới.
