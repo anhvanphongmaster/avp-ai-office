@@ -1,7 +1,10 @@
 use std::sync::OnceLock;
 
-// Bounded framing codec used by the upcoming authenticated Worker transport.
+// Bounded framing codec and strict envelope validation for Worker transport.
 mod protocol;
+
+// Task lifecycle and admission rules; persistence is supplied by the future Task Service.
+mod tasks;
 
 #[cfg(windows)]
 use std::{ffi::c_void, thread, time::Duration};
