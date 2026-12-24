@@ -258,8 +258,12 @@ fn run_control_loop(
                     .filter(|value| !value.trim().is_empty());
 
                 let execution_result = match runtime {
-                    "open_ai_api" => crate::openai::execute_task(agent_id, description, previous_output),
-                    "codex_local" => crate::codex::execute_task(agent_id, description, previous_output),
+                    "open_ai_api" => {
+                        crate::openai::execute_task(agent_id, description, previous_output)
+                    }
+                    "codex_local" => {
+                        crate::codex::execute_task(agent_id, description, previous_output)
+                    }
                     _ => Err(format!("Worker does not support runtime: {runtime}")),
                 };
                 let (kind, result_payload) = match execution_result {
