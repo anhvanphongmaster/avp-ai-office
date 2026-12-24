@@ -1,0 +1,339 @@
+#![cfg(windows)]
+
+use std::{
+    ffi::OsString,
+    time::Duration,
+};
+
+use serde_json::{json, Value};
+
+use crate::protocol::{
+    message::{MessageEnvelope, PROTOCOL_VERSION},
+    windows_pipe::{connect_worker, PipeConnection, PipeError},
+};
+
+const BOOTSTRAP_SESSION_ID: &str = "bootstrap";
+const MAX_HANDSHAKE_NONCE_LENGTH: usize = 64;
+
+#[derive(Debug)]
+struct WorkerLaunchArgs {
+    pipe_name: String,
+    core_process_id: u32,
+    session_id: String,
+}
+
+impl WorkerLaunchArgs {
+    fn parse(args: &[OsString]) -> Result<Self, String> {
+        let mut pipe_name = None;
+        let mut core_process_id = None;
+        let mut session_id = None;
+
+        let mut index = 0;
+        while index < args.len() {
+            let key = args[index]
+                .to_str()
+                .ok_or_else(|| "Worker argument key is not valid UTF-8".to_owned())?;
+            let value = args
+                .get(index + 1)
+                .and_then(|value| value.to_str())
+                .ok_or_else(|| format!("Worker argument {key} has no value"))?;
+
+            match key {
+                "--pipe" if pipe_name.is_none() => pipe_name = Some(value.to_owned()),
+                "--core-pid" if core_process_id.is_none() => {
+                    let parsed = value
+                        .parse::<u32>()
+                        .map_err(|_| "Worker Core PID is invalid".to_owned())?;
+                    if parsed == 0 {
+                        return Err("Worker Core PID must be nonzero".to_owned());
+                    }
+                    core_process_id = Some(parsed);
+                }
+                "--session-id" if session_id.is_none() => {
+                    if !valid_identifier(value) || value == BOOTSTRAP_SESSION_ID {
+                        return Err("Worker session ID is invalid".to_owned());
+                    }
+                    session_id = Some(value.to_owned());
+                }
+                _ => return Err(format!("Worker argument {key} is unknown or duplicated")),
+            }
+            index += 2;
+        }
+
+        if args.len() != 6 {
+            return Err("Worker launch requires exactly --pipe, --core-pid and --session-id".to_owned());
+        }
+
+        Ok(Self {
+            pipe_name: pipe_name.ok_or_else(|| "Worker pipe name is missing".to_owned())?,
+            core_process_id: core_process_id
+                .ok_or_else(|| "Worker Core PID is missing".to_owned())?,
+            session_id: session_id.ok_or_else(|| "Worker session ID is missing".to_owned())?,
+        })
+    }
+}
+
+/// Entry point used by the desktop executable's private Worker mode.
+/// The Worker has no task execution handler in this slice; it only authenticates
+/// the Core control channel and answers health/shutdown messages.
+pub fn run_worker_process(args: &[OsString]) -> i32 {
+    match run_worker(args) {
+        Ok(()) => 0,
+        Err(error) => {
+            eprintln!("AVP AI OFFICE Worker stopped: {error}");
+            1
+        }
+    }
+}
+
+fn run_worker(args: &[OsString]) -> Result<(), String> {
+    let launch = WorkerLaunchArgs::parse(args)?;
+    let mut connection = connect_worker(
+        &launch.pipe_name,
+        launch.core_process_id,
+        Duration::from_secs(10),
+    )
+    .map_err(|error| format!("could not connect to Core: {error}"))?;
+
+    let worker_pid = crate::protocol::windows_pipe::current_process_id();
+    let hello = message(
+        "worker-hello",
+        BOOTSTRAP_SESSION_ID,
+        1,
+        "WORKER_HELLO",
+        json!({ "process_id": worker_pid }),
+    );
+    connection
+        .write_message(&hello)
+        .map_err(format_pipe_error)?;
+
+    let challenge = connection.read_message().map_err(format_pipe_error)?;
+    validate_message(&challenge, "CORE_CHALLENGE", &launch.session_id, 1)?;
+    let nonce = challenge
+        .payload
+        .get("nonce")
+        .and_then(Value::as_str)
+        .ok_or_else(|| "Core challenge nonce is missing".to_owned())?;
+    if !is_hex_nonce(nonce) {
+        return Err("Core challenge nonce is malformed".to_owned());
+    }
+
+    let proof = message(
+        "worker-proof",
+        &launch.session_id,
+        2,
+        "WORKER_PROOF",
+        json!({
+            "nonce": nonce,
+            "process_id": worker_pid
+        }),
+    );
+    connection
+        .write_message(&proof)
+        .map_err(format_pipe_error)?;
+
+    let accepted = connection.read_message().map_err(format_pipe_error)?;
+    validate_message(&accepted, "SESSION_ACCEPTED", &launch.session_id, 2)?;
+    if accepted
+        .payload
+        .get("heartbeat_interval_ms")
+        .and_then(Value::as_u64)
+        != Some(5_000)
+    {
+        return Err("Core returned an unsupported heartbeat interval".to_owned());
+    }
+
+    let ready = message(
+        "worker-ready",
+        &launch.session_id,
+        3,
+        "WORKER_READY",
+        json!({
+            "process_id": worker_pid,
+            "ready": true
+        }),
+    );
+    connection
+        .write_message(&ready)
+        .map_err(format_pipe_error)?;
+
+    run_control_loop(connection, &launch.session_id, worker_pid)
+}
+
+fn run_control_loop(
+    mut connection: PipeConnection,
+    session_id: &str,
+    worker_pid: u32,
+) -> Result<(), String> {
+    let mut expected_core_sequence = 3_u64;
+    let mut next_worker_sequence = 4_u64;
+
+    loop {
+        let incoming = connection.read_message().map_err(format_pipe_error)?;
+        validate_message(
+            &incoming,
+            match incoming.kind.as_str() {
+                "PING" => "PING",
+                "SHUTDOWN" => "SHUTDOWN",
+                _ => return Err(format!("Core sent an unsupported message kind: {}", incoming.kind)),
+            },
+            session_id,
+            expected_core_sequence,
+        )?;
+        expected_core_sequence = expected_core_sequence
+            .checked_add(1)
+            .ok_or_else(|| "Core message sequence is exhausted".to_owned())?;
+
+        match incoming.kind.as_str() {
+            "PING" => {
+                let response = message(
+                    &format!("worker-pong-{next_worker_sequence}"),
+                    session_id,
+                    next_worker_sequence,
+                    "PONG",
+                    json!({
+                        "process_id": worker_pid,
+                        "healthy": true
+                    }),
+                );
+                connection
+                    .write_message(&response)
+                    .map_err(format_pipe_error)?;
+                next_worker_sequence = next_worker_sequence
+                    .checked_add(1)
+                    .ok_or_else(|| "Worker message sequence is exhausted".to_owned())?;
+            }
+            "SHUTDOWN" => {
+                let response = message(
+                    &format!("worker-stopped-{next_worker_sequence}"),
+                    session_id,
+                    next_worker_sequence,
+                    "WORKER_STATUS",
+                    json!({
+                        "process_id": worker_pid,
+                        "status": "stopped"
+                    }),
+                );
+                connection
+                    .write_message(&response)
+                    .map_err(format_pipe_error)?;
+                return Ok(());
+            }
+            _ => unreachable!("message kinds were validated before dispatch"),
+        }
+    }
+}
+
+fn message(
+    message_id: &str,
+    session_id: &str,
+    sequence: u64,
+    kind: &str,
+    payload: Value,
+) -> MessageEnvelope {
+    MessageEnvelope {
+        protocol_version: PROTOCOL_VERSION,
+        message_id: message_id.to_owned(),
+        session_id: session_id.to_owned(),
+        sequence,
+        kind: kind.to_owned(),
+        payload,
+    }
+}
+
+fn validate_message(
+    message: &MessageEnvelope,
+    expected_kind: &str,
+    expected_session_id: &str,
+    expected_sequence: u64,
+) -> Result<(), String> {
+    if message.protocol_version != PROTOCOL_VERSION {
+        return Err("Core protocol version is unsupported".to_owned());
+    }
+    if message.kind != expected_kind {
+        return Err(format!(
+            "expected message {expected_kind}, received {}",
+            message.kind
+        ));
+    }
+    if message.session_id != expected_session_id {
+        return Err("Core message session ID does not match this Worker instance".to_owned());
+    }
+    if message.sequence != expected_sequence {
+        return Err(format!(
+            "Core message sequence mismatch: expected {expected_sequence}, received {}",
+            message.sequence
+        ));
+    }
+    Ok(())
+}
+
+fn valid_identifier(value: &str) -> bool {
+    !value.is_empty()
+        && value.len() <= 128
+        && value
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-' || byte == b'_')
+}
+
+fn is_hex_nonce(value: &str) -> bool {
+    value.len() == MAX_HANDSHAKE_NONCE_LENGTH
+        && value
+            .bytes()
+            .all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte))
+}
+
+fn format_pipe_error(error: PipeError) -> String {
+    error.to_string()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{is_hex_nonce, valid_identifier, WorkerLaunchArgs, BOOTSTRAP_SESSION_ID};
+    use std::ffi::OsString;
+
+    #[test]
+    fn parses_only_the_expected_worker_arguments() {
+        let args = [
+            OsString::from("--pipe"),
+            OsString::from(r"\\.\pipe\AVP_AI_OFFICE_0123456789abcdef"),
+            OsString::from("--core-pid"),
+            OsString::from("1234"),
+            OsString::from("--session-id"),
+            OsString::from("0123456789abcdef0123456789abcdef"),
+        ];
+        let parsed = WorkerLaunchArgs::parse(&args).unwrap();
+        assert_eq!(parsed.core_process_id, 1234);
+        assert_eq!(
+            parsed.session_id,
+            "0123456789abcdef0123456789abcdef"
+        );
+    }
+
+    #[test]
+    fn rejects_duplicate_or_unknown_worker_arguments() {
+        let args = [
+            OsString::from("--pipe"),
+            OsString::from("pipe"),
+            OsString::from("--pipe"),
+            OsString::from("other"),
+            OsString::from("--core-pid"),
+            OsString::from("1234"),
+        ];
+        assert!(WorkerLaunchArgs::parse(&args).is_err());
+    }
+
+    #[test]
+    fn rejects_bootstrap_as_a_worker_session_identifier() {
+        assert!(!valid_identifier(""));
+        assert!(valid_identifier("session-01"));
+        assert!(!valid_identifier(BOOTSTRAP_SESSION_ID));
+    }
+
+    #[test]
+    fn validates_nonce_shape_without_treating_it_as_a_shared_secret() {
+        assert!(is_hex_nonce(&"ab".repeat(32)));
+        assert!(!is_hex_nonce(&"zz".repeat(32)));
+        assert!(!is_hex_nonce("short"));
+    }
+}
