@@ -77,9 +77,7 @@ mod windows_runtime {
         SHUTDOWN_REQUESTED.store(true, Ordering::Release);
     }
 
-    pub fn start_core_worker_supervisor(
-        task_service: Arc<TaskService<SqliteTaskRepository>>,
-    ) {
+    pub fn start_core_worker_supervisor(task_service: Arc<TaskService<SqliteTaskRepository>>) {
         let _guard = supervisor_control_lock()
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner());
@@ -192,7 +190,9 @@ mod windows_runtime {
                 }
                 Err(error) => {
                     if let Err(recovery_error) = task_service.recover_interrupted_attempts() {
-                        eprintln!("AVP task recovery after Worker failure failed: {recovery_error}");
+                        eprintln!(
+                            "AVP task recovery after Worker failure failed: {recovery_error}"
+                        );
                     }
                     let _ = supervisor.record_failure(generation, error.clone());
                     set_health("partial");
@@ -405,7 +405,6 @@ mod windows_runtime {
         }
     }
 
-
     fn new_attempt_id() -> String {
         let timestamp = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
@@ -427,8 +426,12 @@ mod windows_runtime {
         core_sequence: &mut u64,
         worker_sequence: &mut u64,
     ) -> Result<bool, String> {
+        if !crate::openai::has_saved_api_key() {
+            return Ok(false);
+        }
+
         let task = task_service
-            .list_queue()
+            .list_execution_candidates()
             .map_err(|error| error.to_string())?
             .into_iter()
             .find(|task| {
@@ -440,9 +443,16 @@ mod windows_runtime {
         };
 
         let attempt_id = new_attempt_id();
-        let started = task_service
-            .start_attempt(&task.id, attempt_id.clone(), RuntimeKind::OpenAiApi)
-            .map_err(|error| error.to_string())?;
+        let started = if task.status == crate::tasks::domain::TaskStatus::RevisionRequested {
+            task_service.start_revision_attempt(
+                &task.id,
+                attempt_id.clone(),
+                RuntimeKind::OpenAiApi,
+            )
+        } else {
+            task_service.start_attempt(&task.id, attempt_id.clone(), RuntimeKind::OpenAiApi)
+        }
+        .map_err(|error| error.to_string())?;
 
         let request_sequence = *core_sequence;
         let request = envelope(
@@ -454,7 +464,8 @@ mod windows_runtime {
                 "attempt_id": attempt_id,
                 "runtime": "open_ai_api",
                 "agent_id": started.agent_id,
-                "description": started.description
+                "description": started.description,
+                "previous_output": started.execution_output.as_deref().unwrap_or("")
             }),
         );
         if let Err(error) = pipe.write_message(&request) {
@@ -466,10 +477,10 @@ mod windows_runtime {
             .checked_add(1)
             .ok_or_else(|| "Core protocol sequence exhausted".to_owned())?;
 
-        let response = match pipe.read_message_timeout_with_cancel(
-            EXECUTION_RESPONSE_TIMEOUT,
-            || SHUTDOWN_REQUESTED.load(Ordering::Acquire),
-        ) {
+        let response = match pipe
+            .read_message_timeout_with_cancel(EXECUTION_RESPONSE_TIMEOUT, || {
+                SHUTDOWN_REQUESTED.load(Ordering::Acquire)
+            }) {
             Ok(response) => response,
             Err(error) => {
                 let reason = if SHUTDOWN_REQUESTED.load(Ordering::Acquire) {
@@ -541,7 +552,9 @@ mod windows_runtime {
         if payload.get("task_id").and_then(Value::as_str) != Some(expected_task_id)
             || payload.get("attempt_id").and_then(Value::as_str) != Some(expected_attempt_id)
         {
-            return Err("Worker task result does not match the dispatched task and attempt".to_owned());
+            return Err(
+                "Worker task result does not match the dispatched task and attempt".to_owned(),
+            );
         }
 
         match message.kind.as_str() {
@@ -567,7 +580,9 @@ mod windows_runtime {
                     .ok_or_else(|| "Worker returned an invalid error detail".to_owned())?;
                 Ok(Err(error.to_owned()))
             }
-            other => Err(format!("Worker returned unsupported task result kind: {other}")),
+            other => Err(format!(
+                "Worker returned unsupported task result kind: {other}"
+            )),
         }
     }
 
@@ -799,12 +814,21 @@ mod windows_runtime {
 }
 
 #[cfg(windows)]
-pub fn start_core_worker_supervisor() {
-    windows_runtime::start_core_worker_supervisor()
+pub fn start_core_worker_supervisor(
+    task_service: std::sync::Arc<
+        crate::tasks::service::TaskService<crate::tasks::sqlite::SqliteTaskRepository>,
+    >,
+) {
+    windows_runtime::start_core_worker_supervisor(task_service)
 }
 
 #[cfg(not(windows))]
-pub fn start_core_worker_supervisor() {}
+pub fn start_core_worker_supervisor(
+    _task_service: std::sync::Arc<
+        crate::tasks::service::TaskService<crate::tasks::sqlite::SqliteTaskRepository>,
+    >,
+) {
+}
 
 #[cfg(windows)]
 pub fn request_shutdown() {
@@ -823,12 +847,20 @@ pub fn stop_core_worker_supervisor() {
 pub fn stop_core_worker_supervisor() {}
 
 #[cfg(windows)]
-pub fn restart_core_worker_supervisor() -> Result<(), String> {
-    windows_runtime::restart_core_worker_supervisor()
+pub fn restart_core_worker_supervisor(
+    task_service: std::sync::Arc<
+        crate::tasks::service::TaskService<crate::tasks::sqlite::SqliteTaskRepository>,
+    >,
+) -> Result<(), String> {
+    windows_runtime::restart_core_worker_supervisor(task_service)
 }
 
 #[cfg(not(windows))]
-pub fn restart_core_worker_supervisor() -> Result<(), String> {
+pub fn restart_core_worker_supervisor(
+    _task_service: std::sync::Arc<
+        crate::tasks::service::TaskService<crate::tasks::sqlite::SqliteTaskRepository>,
+    >,
+) -> Result<(), String> {
     Err("Execution Worker restart is available only in the Windows desktop app".to_owned())
 }
 

@@ -46,6 +46,9 @@ pub enum TaskEventKind {
         #[serde(default)]
         error_message: Option<String>,
     },
+    ExecutionRetryRequested {
+        previous_attempt_id: String,
+    },
     OwnerDecisionApplied {
         decision: OwnerDecision,
     },
@@ -67,6 +70,7 @@ pub enum TaskServiceError {
     TaskNotFound(String),
     DuplicateAttemptId,
     SimulationNotSelected,
+    UnsupportedRuntimeRequirements,
     InvalidRepositorySequence,
     RevisionExhausted,
 }
@@ -82,6 +86,9 @@ impl fmt::Display for TaskServiceError {
             }
             Self::SimulationNotSelected => {
                 formatter.write_str("simulation execution is allowed only for tasks explicitly created in Simulation/Test mode")
+            }
+            Self::UnsupportedRuntimeRequirements => {
+                formatter.write_str("the selected runtime cannot satisfy this task's GUI-control requirement")
             }
             Self::InvalidRepositorySequence => {
                 formatter.write_str("task repository returned an invalid event sequence")
@@ -167,6 +174,7 @@ impl<R: TaskRepository> TaskService<R> {
         let task_id = task_id.into();
         let description = description.into();
         let agent_id = agent_id.into();
+        validate_runtime_requirements(runtime_preference, requires_gui)?;
 
         self.repository.transaction(|transaction| {
             let existing = transaction
@@ -209,6 +217,7 @@ impl<R: TaskRepository> TaskService<R> {
     ) -> Result<Task, TaskServiceError> {
         let task_id = task_id.into();
         let description = description.into();
+        validate_runtime_requirements(runtime_preference, requires_gui)?;
         let route = route_owner_task(&description);
 
         self.repository.transaction(|transaction| {
@@ -316,6 +325,70 @@ impl<R: TaskRepository> TaskService<R> {
                 .collect();
             queue.sort_by(compare_queue_order);
             Ok(queue)
+        })
+    }
+
+    /// Returns queued tasks and explicit Owner revision requests in priority order.
+    pub fn list_execution_candidates(&self) -> Result<Vec<Task>, TaskServiceError> {
+        self.repository.transaction(|transaction| {
+            let mut candidates: Vec<Task> = transaction
+                .list_tasks()
+                .map_err(TaskServiceError::Repository)?
+                .into_iter()
+                .filter(|task| {
+                    matches!(
+                        task.status,
+                        TaskStatus::Queued | TaskStatus::RevisionRequested
+                    )
+                })
+                .collect();
+            candidates.sort_by(compare_queue_order);
+            Ok(candidates)
+        })
+    }
+
+    /// Marks in-flight attempts as failed after an unclean Core/Worker exit.
+    /// A completed provider response cannot be assumed when the IPC result was lost.
+    pub fn recover_interrupted_attempts(&self) -> Result<usize, TaskServiceError> {
+        const RECOVERY_ERROR: &str =
+            "Execution was interrupted by application shutdown or Worker failure. Review the task and explicitly retry it.";
+
+        self.repository.transaction(|transaction| {
+            let tasks = transaction
+                .list_tasks()
+                .map_err(TaskServiceError::Repository)?;
+            let mut recovered = 0_usize;
+
+            for mut task in tasks {
+                if task.status != TaskStatus::Running {
+                    continue;
+                }
+
+                let attempt_id = task
+                    .latest_attempt()
+                    .map(|attempt| attempt.id.clone())
+                    .ok_or(TaskServiceError::Domain(
+                        TaskDomainError::MissingExecutionAttempt,
+                    ))?;
+
+                task.mark_execution_failed()?;
+                if let Some(attempt) = task.attempts.last_mut() {
+                    attempt.error_message = Some(RECOVERY_ERROR.to_owned());
+                }
+
+                let task = persist_updated_task(transaction, task)?;
+                append_event(
+                    transaction,
+                    &task,
+                    TaskEventKind::ExecutionFailed {
+                        attempt_id,
+                        error_message: Some(RECOVERY_ERROR.to_owned()),
+                    },
+                )?;
+                recovered = recovered.saturating_add(1);
+            }
+
+            Ok(recovered)
         })
     }
 
@@ -593,6 +666,32 @@ impl<R: TaskRepository> TaskService<R> {
         })
     }
 
+    /// Records an Owner-approved retry of a failed task. Prior attempts are retained.
+    pub fn retry_failed_task(&self, task_id: &str) -> Result<Task, TaskServiceError> {
+        self.repository.transaction(|transaction| {
+            let mut task = transaction
+                .find_task(task_id)
+                .map_err(TaskServiceError::Repository)?
+                .ok_or_else(|| TaskServiceError::TaskNotFound(task_id.to_owned()))?;
+            let previous_attempt_id = task
+                .latest_attempt()
+                .map(|attempt| attempt.id.clone())
+                .ok_or(TaskServiceError::Domain(
+                    TaskDomainError::MissingExecutionAttempt,
+                ))?;
+            task.retry_failed()?;
+            let task = persist_updated_task(transaction, task)?;
+            append_event(
+                transaction,
+                &task,
+                TaskEventKind::ExecutionRetryRequested {
+                    previous_attempt_id,
+                },
+            )?;
+            Ok(task)
+        })
+    }
+
     pub fn cancel_queued(&self, task_id: &str) -> Result<Task, TaskServiceError> {
         self.repository.transaction(|transaction| {
             let mut task = transaction
@@ -605,6 +704,16 @@ impl<R: TaskRepository> TaskService<R> {
             Ok(task)
         })
     }
+}
+
+fn validate_runtime_requirements(
+    runtime_preference: RuntimePreference,
+    requires_gui: bool,
+) -> Result<(), TaskServiceError> {
+    if requires_gui && runtime_preference == RuntimePreference::OpenAiApi {
+        return Err(TaskServiceError::UnsupportedRuntimeRequirements);
+    }
+    Ok(())
 }
 
 fn persist_updated_task(
@@ -1358,5 +1467,126 @@ mod execution_output_tests {
             service.list_tasks().unwrap()[0].status,
             crate::tasks::domain::TaskStatus::Running
         );
+    }
+}
+
+#[cfg(test)]
+mod interrupted_attempt_recovery_tests {
+    use crate::tasks::{
+        domain::{RuntimeKind, RuntimePreference, TaskPriority, TaskStatus},
+        service::{TaskEventKind, TaskService, TaskServiceError},
+        sqlite::SqliteTaskRepository,
+    };
+
+    #[test]
+    fn startup_recovery_fails_running_attempts_and_records_the_reason() {
+        let service = TaskService::new(SqliteTaskRepository::open_in_memory().unwrap());
+        service
+            .create_task_with_runtime(
+                "recovery-task",
+                "Prepare a quality report",
+                "research",
+                TaskPriority::High,
+                false,
+                RuntimePreference::OpenAiApi,
+            )
+            .unwrap();
+        service
+            .start_attempt("recovery-task", "recovery-attempt", RuntimeKind::OpenAiApi)
+            .unwrap();
+
+        assert_eq!(service.recover_interrupted_attempts().unwrap(), 1);
+        assert_eq!(service.recover_interrupted_attempts().unwrap(), 0);
+
+        let task = service.list_tasks().unwrap().remove(0);
+        assert_eq!(task.status, TaskStatus::Failed);
+        assert!(task.attempts[0]
+            .error_message
+            .as_deref()
+            .unwrap()
+            .contains("interrupted"));
+        let events = service.list_events("recovery-task").unwrap();
+        assert!(matches!(
+            &events.last().unwrap().kind,
+            TaskEventKind::ExecutionFailed { attempt_id, error_message }
+                if attempt_id == "recovery-attempt"
+                    && error_message.as_deref().unwrap().contains("interrupted")
+        ));
+    }
+
+    #[test]
+    fn openai_text_runtime_rejects_tasks_that_require_gui_control() {
+        let service = TaskService::new(SqliteTaskRepository::open_in_memory().unwrap());
+        let result = service.create_owner_task(
+            "gui-openai-task",
+            "Operate a Windows application",
+            TaskPriority::Normal,
+            true,
+            RuntimePreference::OpenAiApi,
+        );
+
+        assert!(matches!(
+            result,
+            Err(TaskServiceError::UnsupportedRuntimeRequirements)
+        ));
+        assert!(service.list_tasks().unwrap().is_empty());
+    }
+}
+
+#[cfg(test)]
+mod failed_task_retry_tests {
+    use crate::tasks::{
+        domain::{RuntimeKind, RuntimePreference, TaskPriority, TaskStatus},
+        service::{TaskEventKind, TaskService},
+        sqlite::SqliteTaskRepository,
+    };
+
+    #[test]
+    fn owner_can_explicitly_retry_failed_openai_attempt_without_losing_history() {
+        let service = TaskService::new(SqliteTaskRepository::open_in_memory().unwrap());
+        service
+            .create_task_with_runtime(
+                "retry-task",
+                "Prepare an inspection report",
+                "research",
+                TaskPriority::Normal,
+                false,
+                RuntimePreference::OpenAiApi,
+            )
+            .unwrap();
+        service
+            .start_attempt("retry-task", "retry-attempt-1", RuntimeKind::OpenAiApi)
+            .unwrap();
+        service
+            .mark_execution_failed_with_error("retry-task", "API key is not configured.")
+            .unwrap();
+
+        let queued = service.retry_failed_task("retry-task").unwrap();
+        assert_eq!(queued.status, TaskStatus::Queued);
+        assert_eq!(queued.attempts.len(), 1);
+        assert_eq!(service.list_execution_candidates().unwrap().len(), 1);
+
+        let events = service.list_events("retry-task").unwrap();
+        assert!(matches!(
+            &events.last().unwrap().kind,
+            TaskEventKind::ExecutionRetryRequested { previous_attempt_id }
+                if previous_attempt_id == "retry-attempt-1"
+        ));
+    }
+
+    #[test]
+    fn owner_cannot_retry_a_task_that_is_not_failed() {
+        let service = TaskService::new(SqliteTaskRepository::open_in_memory().unwrap());
+        service
+            .create_task_with_runtime(
+                "retry-not-failed",
+                "Prepare an inspection report",
+                "research",
+                TaskPriority::Normal,
+                false,
+                RuntimePreference::OpenAiApi,
+            )
+            .unwrap();
+        assert!(service.retry_failed_task("retry-not-failed").is_err());
     }
 }
