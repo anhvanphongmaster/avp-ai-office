@@ -146,6 +146,11 @@ function Robot({ position, color, label, ceo = false, selected = false, onClick,
         <mesh position={[.13,.65,-.08]} rotation={[0,0,-.22]}><cylinderGeometry args={[.022,.022,.22,10]}/><meshStandardMaterial color="#738a8c" metalness={.7}/></mesh>
         <mesh position={[.13,.76,-.08]} rotation={[0,0,Math.PI/2]}><boxGeometry args={[.28,.045,.065]}/><meshStandardMaterial color="#263e49" metalness={.68}/></mesh>
       </group>}
+      {/* Generous invisible head hit-area: selection follows the Agent, not its room or desk. */}
+      <mesh position={[0, 0.57, 0.08]}>
+        <sphereGeometry args={[0.43, 20, 16]} />
+        <meshBasicMaterial transparent opacity={0} depthWrite={false} />
+      </mesh>
       {selected && <pointLight position={[0, 0.7, 0.5]} color={color} intensity={1.4} distance={2.8} />}
       {showLabel && <Html position={[0, 1.12, 0]} center zIndexRange={[30, 0]}>
         <div className={`bot-label ${ceo ? "bot-ceo" : ""}`} style={{ "--bot-color": color } as React.CSSProperties}>
@@ -171,7 +176,7 @@ function Desk({ position, color = "#c58d58", facing = 0 }: { position: [number, 
     <RoundedBox args={[.48,.025,.16]} radius={.025} smoothness={3} position={[.02,.765,.16]}><meshStandardMaterial color="#17232b" roughness={.5}/></RoundedBox>
     {Array.from({length:4},(_,r)=><mesh key={r} position={[.02,.78,.105+r*.035]}><boxGeometry args={[.4,.004,.004]}/><meshBasicMaterial color="#7b9298"/></mesh>)}
     <mesh position={[.42,.78,.12]}><sphereGeometry args={[.045,16,12]}/><meshStandardMaterial color="#263943" roughness={.35}/></mesh>
-    <group position={[0,0,.88]}><mesh position={[0,.35,0]}><cylinderGeometry args={[.055,.065,.7,20]}/><meshStandardMaterial color="#596d75" metalness={.72} roughness={.26}/></mesh><RoundedBox args={[.52,.1,.5]} radius={.08} smoothness={4} position={[0,.72,.1]}><meshStandardMaterial color="#34464e" roughness={.4}/></RoundedBox><mesh position={[0,.49,-.17]}><boxGeometry args={[.48,.12,.12]}/><meshStandardMaterial color="#34464e"/></mesh></group>
+    
   </group>;
 }
 
@@ -302,13 +307,13 @@ function makeTileTexture(grout: string, tile: string) {
   const t=new THREE.CanvasTexture(canvas);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(3,2);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=8;return t;
 }
 
-function Room({ room, onSelect }: { room: (typeof departments)[number]; onSelect: () => void }) {
+function Room({ room }: { room: (typeof departments)[number] }) {
   const frontZ = room.side === "north" ? ROOM_D / 2 : -ROOM_D / 2;
   const backZ = -frontZ;
   const tileTexture = useMemo(() => makeTileTexture("#263944", room.color), [room.color]);
   const glassMaterial = <meshPhysicalMaterial color="#a8d8e2" transparent opacity={0.2} roughness={0.12} metalness={0.16} clearcoat={1} clearcoatRoughness={0.06} side={THREE.DoubleSide} depthWrite={false} />;
   return (
-    <group position={room.position} onClick={(event) => { event.stopPropagation(); onSelect(); }}>
+    <group position={room.position}>
       <RoundedBox args={[ROOM_W+0.18,.24,ROOM_D+.18]} radius={.16} smoothness={4} position={[0,-.015,0]} receiveShadow castShadow><meshStandardMaterial color="#172b37" roughness={.34} metalness={.66}/></RoundedBox>
       <mesh position={[0,.112,0]} rotation={[-Math.PI/2,0,0]} receiveShadow><planeGeometry args={[ROOM_W-.22,ROOM_D-.22]}/><meshPhysicalMaterial map={tileTexture} roughness={.29} metalness={.12} clearcoat={.55} clearcoatRoughness={.2}/></mesh>
       {/* Transparent architectural glass walls with slim alloy mullions. */}
@@ -713,8 +718,9 @@ function findOfficePath(from:THREE.Vector3,to:THREE.Vector3){
   }
   return points.length>1?points:(start.distanceTo(end)<=.08?[start,end]:[]);
 }
+// Agent stands at the former chair position, nudged slightly toward the workstation.
 const roomHome=(room:(typeof departments)[number])=>new THREE.Vector3(
-  room.position[0]-.45,.16,room.position[2]+(room.side==="north"?1.55:-1.55)
+  room.position[0]-.45,.16,room.position[2]+(room.side==="north"?.55:-.65)
 );
 const roomVisitPoint=(room:(typeof departments)[number],variant:number)=>new THREE.Vector3(
   room.position[0]+[-1.45,-.25,1.15,.75,-1.0,.2][variant%6],.16,
@@ -746,7 +752,7 @@ const CLEANING_ZONES:THREE.Vector3[]=[
 ];
 export const CLEANING_ZONE_COUNT=CLEANING_ZONES.length;
 
-function HallCourier({ index, color, label, task, workTask, commandSignalKey, cleaningJob, onCleaningEvent, onNavigationError, onCommandReady, onWorkComplete, warningCount, onComplete }: { index: number; color: string; label: string; task?: { to: RoomId; key: number }; workTask?: { agent: RoomId; key: number; taskId: string }; commandSignalKey: number | null; cleaningJob:CleaningJob|null; onCleaningEvent:(event:CleaningEvent)=>void; onNavigationError:(event:NavigationEvent)=>void; onCommandReady: (agent:RoomId)=>void; onWorkComplete: (key: number, taskId: string) => void; warningCount: number; onComplete: (key: number) => void }) {
+function HallCourier({ index, color, label, task, workTask, commandSignalKey, cleaningJob, onCleaningEvent, onNavigationError, onCommandReady, onWorkComplete, warningCount, onComplete, onSelect, selected, compact }: { index: number; color: string; label: string; task?: { to: RoomId; key: number }; workTask?: { agent: RoomId; key: number; taskId: string }; commandSignalKey: number | null; cleaningJob:CleaningJob|null; onCleaningEvent:(event:CleaningEvent)=>void; onNavigationError:(event:NavigationEvent)=>void; onCommandReady: (agent:RoomId)=>void; onWorkComplete: (key: number, taskId: string) => void; warningCount: number; onComplete: (key: number) => void; onSelect: (agent:RoomId)=>void; selected: boolean; compact: boolean }) {
   const root=useRef<THREE.Group>(null);
   const position=useRef(new THREE.Vector3());
   const route=useRef<THREE.Vector3[]>([]);
@@ -950,8 +956,13 @@ function HallCourier({ index, color, label, task, workTask, commandSignalKey, cl
     }
   },[task?.key,task?.to,workTask?.key,commandSignalKey,cleaningJob?.cycleKey,cleaningJob?.agent,cleaningJob?.phase,cleaningJob?.zoneIndex,carryingVacuum,index,home,desk]);
 
-  useFrame(({clock},delta)=>{
+  useFrame(({clock})=>{
     if(!root.current)return;
+    // TEMPORARY HOLD: suspend every autonomous route, handoff walk and leisure loop.
+    // Keep each Agent anchored at its workstation until movement rules are reintroduced.
+    root.current.position.set(home.x, home.y + Math.abs(Math.sin(clock.getElapsedTime()*1.7+index))*.018, home.z);
+    root.current.rotation.y = room.side === "north" ? Math.PI : 0;
+    return;
     const now=clock.getElapsedTime();
     const advanceCleaningRoute=(arrivalState:"pickupWait"|"zoneWait"|"dropWait"|"interruptedDropWait")=>{
       const target=route.current[routeIndex.current];
@@ -1249,7 +1260,7 @@ function HallCourier({ index, color, label, task, workTask, commandSignalKey, cl
     root.current.position.y+=Math.abs(Math.sin(now*3.1+index*1.7))*.018;
   });
   const isWorking=Boolean(task)||(!idleWalking&&idleMode.current==="working");
-  return <group ref={root} position={[home.x,home.y,home.z]}><Robot position={[0,0,0]} color={color} label={label} walking={Boolean(task)||idleWalking||Boolean(workTask)||returningForCommand.current||cleaningState.current!=="idle"} working={Boolean(task)||isWorking} cleaning={carryingVacuum} showLabel warningCount={warningCount} gesture={gesture}/></group>;
+  return <group ref={root} position={[home.x,home.y,home.z]}><Robot position={[0,0,0]} color={color} label={label} facing={room.side === "north" ? Math.PI : 0} selected={selected} onClick={()=>onSelect(activeRobots[index])} walking={false} working={Boolean(task)||isWorking} cleaning={false} showLabel={!compact} warningCount={warningCount} gesture={gesture}/></group>;
 }
 
 function makeGlobeTexture() {
@@ -1710,13 +1721,13 @@ function ShipCabin({ onComputerSelect }: { onComputerSelect: (station: number) =
 }
 
 
-function CockpitAgents({ onComputerSelect }: { onComputerSelect: (station: number) => void }) {
+function CockpitAgents({ onComputerSelect, compact }: { onComputerSelect: (station: number) => void; compact: boolean }) {
   // Keep the three role avatars at the existing left, centre and right cockpit workstations.
   // Console geometry, room layout and camera remain unchanged.
   return <>
-    <Robot position={[-11.72, 0, -5.55]} color="#62d9bc" label="EXECUTIVE & PLANNING" facing={-Math.PI / 2} onClick={() => onComputerSelect(0)} />
-    <Robot position={[-11.72, 0, 0]} color="#f0c778" label="CEO" ceo facing={-Math.PI / 2} onClick={() => onComputerSelect(1)} />
-    <Robot position={[-11.72, 0, 5.55]} color="#82a8ff" label="RESEARCH & DATA" facing={-Math.PI / 2} onClick={() => onComputerSelect(2)} />
+    <Robot position={[-11.72, 0, -5.55]} color="#62d9bc" label="EXECUTIVE & PLANNING" facing={-Math.PI / 2} showLabel={!compact} onClick={() => onComputerSelect(0)} />
+    <Robot position={[-11.72, 0, 0]} color="#f0c778" label="CEO" ceo facing={-Math.PI / 2} showLabel={!compact} onClick={() => onComputerSelect(1)} />
+    <Robot position={[-11.72, 0, 5.55]} color="#82a8ff" label="RESEARCH & DATA" facing={-Math.PI / 2} showLabel={!compact} onClick={() => onComputerSelect(2)} />
   </>;
 }
 
@@ -1770,13 +1781,13 @@ function Scene({ selected, onSelect, onBackground, dispatches, onDispatchComplet
     <hemisphereLight args={["#d3f5ff", "#1b2930", 1.1]} />
     <directionalLight position={[10, 19, 10]} intensity={2.1} />
     <ShipCabin onComputerSelect={onComputerSelect} />
-    <CockpitAgents onComputerSelect={onComputerSelect} />
+    <CockpitAgents onComputerSelect={onComputerSelect} compact={compact} />
     <OfficeFloor />
-    {departments.map((room) => <Room key={room.id} room={room} onSelect={() => onSelect(room.id)} />)}
-    {agentQueues.map((tasks,index) => <HallCourier key={activeRobots[index]} index={index} color={departments[index].color} label={departments[index].title} commandSignalKey={broadcastKey} cleaningJob={cleaningJob} onCleaningEvent={onCleaningEvent} onNavigationError={onNavigationError} warningCount={tasks.length} task={tasks[0] ? {to:tasks[0].to,key:tasks[0].key} : undefined} workTask={simulationJobs.find(job=>job.agent===activeRobots[index])} onCommandReady={onCommandReady} onWorkComplete={onSimulationJobComplete} onComplete={(key) => onDispatchComplete([key])} />)}
+    {departments.map((room) => <Room key={room.id} room={room} />)}
+    {agentQueues.map((tasks,index) => <HallCourier key={activeRobots[index]} index={index} color={departments[index].color} label={departments[index].title} commandSignalKey={broadcastKey} cleaningJob={cleaningJob} onCleaningEvent={onCleaningEvent} onNavigationError={onNavigationError} warningCount={tasks.length} task={tasks[0] ? {to:tasks[0].to,key:tasks[0].key} : undefined} workTask={simulationJobs.find(job=>job.agent===activeRobots[index])} onCommandReady={onCommandReady} onWorkComplete={onSimulationJobComplete} onComplete={(key) => onDispatchComplete([key])} onSelect={onSelect} selected={selected===activeRobots[index]} compact={compact} />)}
     {broadcastKey !== null && <DepartmentSignalBurst key={broadcastKey} signalKey={broadcastKey} />}
     {prioritySignalKey !== null && <DepartmentSignalBurst key={`priority-${prioritySignalKey}`} signalKey={prioritySignalKey} priority />}
-    <Hub selected={selected === "ceo"} onSelect={() => onSelect("ceo")} menuMode={compact} />
+    {!compact && <Hub selected={selected === "ceo"} onSelect={() => onSelect("ceo")} menuMode={false} />}
     {aiViewStage !== "off" && <AIProjection key="avp-ai-projection" stage={aiViewStage} actorPosition={aiActorPosition} actorYaw={aiActorYaw} />}
     <Lounge />
     <SideEngines />
