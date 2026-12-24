@@ -720,7 +720,7 @@ function findOfficePath(from:THREE.Vector3,to:THREE.Vector3){
 }
 // Agent stands at the former chair position, nudged slightly toward the workstation.
 const roomHome=(room:(typeof departments)[number])=>new THREE.Vector3(
-  room.position[0]-.45,.16,room.position[2]+(room.side==="north"?.55:-.65)
+  room.position[0]-.45,.16,room.position[2]+(room.side==="north"?.15:-.25)
 );
 const roomVisitPoint=(room:(typeof departments)[number],variant:number)=>new THREE.Vector3(
   room.position[0]+[-1.45,-.25,1.15,.75,-1.0,.2][variant%6],.16,
@@ -754,6 +754,7 @@ export const CLEANING_ZONE_COUNT=CLEANING_ZONES.length;
 
 function HallCourier({ index, color, label, task, workTask, commandSignalKey, cleaningJob, onCleaningEvent, onNavigationError, onCommandReady, onWorkComplete, warningCount, onComplete, onSelect, selected, compact }: { index: number; color: string; label: string; task?: { to: RoomId; key: number }; workTask?: { agent: RoomId; key: number; taskId: string }; commandSignalKey: number | null; cleaningJob:CleaningJob|null; onCleaningEvent:(event:CleaningEvent)=>void; onNavigationError:(event:NavigationEvent)=>void; onCommandReady: (agent:RoomId)=>void; onWorkComplete: (key: number, taskId: string) => void; warningCount: number; onComplete: (key: number) => void; onSelect: (agent:RoomId)=>void; selected: boolean; compact: boolean }) {
   const root=useRef<THREE.Group>(null);
+  const movementHold=useRef(true);
   const position=useRef(new THREE.Vector3());
   const route=useRef<THREE.Vector3[]>([]);
   const routeIndex=useRef(0);
@@ -956,13 +957,15 @@ function HallCourier({ index, color, label, task, workTask, commandSignalKey, cl
     }
   },[task?.key,task?.to,workTask?.key,commandSignalKey,cleaningJob?.cycleKey,cleaningJob?.agent,cleaningJob?.phase,cleaningJob?.zoneIndex,carryingVacuum,index,home,desk]);
 
-  useFrame(({clock})=>{
+  useFrame(({clock},delta)=>{
     if(!root.current)return;
     // TEMPORARY HOLD: suspend every autonomous route, handoff walk and leisure loop.
     // Keep each Agent anchored at its workstation until movement rules are reintroduced.
-    root.current.position.set(home.x, home.y + Math.abs(Math.sin(clock.getElapsedTime()*1.7+index))*.018, home.z);
-    root.current.rotation.y = room.side === "north" ? Math.PI : 0;
-    return;
+    if(movementHold.current){
+      root.current.position.set(home.x, home.y + Math.abs(Math.sin(clock.getElapsedTime()*1.7+index))*.018, home.z);
+      root.current.rotation.y = room.side === "north" ? Math.PI : 0;
+      return;
+    }
     const now=clock.getElapsedTime();
     const advanceCleaningRoute=(arrivalState:"pickupWait"|"zoneWait"|"dropWait"|"interruptedDropWait")=>{
       const target=route.current[routeIndex.current];
