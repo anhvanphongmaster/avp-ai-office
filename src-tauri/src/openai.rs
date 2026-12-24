@@ -6,6 +6,8 @@ use serde::Serialize;
 use serde_json::Value;
 use std::time::Duration;
 
+use crate::tasks::domain::{AgentPlan, RequiredCapability, MAX_PLAN_TASKS};
+
 const MODELS_ENDPOINT: &str = "https://api.openai.com/v1/models";
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(20);
 
@@ -114,6 +116,146 @@ pub fn test_connection() -> Result<ConnectionTest, String> {
         sample_models,
         checked_at_unix_ms,
     })
+}
+
+/// Uses OpenAI Structured Outputs to make CEO planning a validated, auditable
+/// operation. The planner returns assignments only; Core validates and persists
+/// them, and no subtask is dispatched until the Owner approves the plan.
+pub fn plan_owner_request(description: &str) -> Result<AgentPlan, String> {
+    const RESPONSES_ENDPOINT: &str = "https://api.openai.com/v1/responses";
+    const MODEL: &str = "gpt-6.3-astra";
+    const PLANNING_TIMEOUT: Duration = Duration::from_secs(90);
+
+    let request = description.trim();
+    if request.is_empty() || request.chars().count() > 20_000 {
+        return Err("Yêu cầu lập kế hoạch trống hoặc vượt quá 20000 ký tự.".to_owned());
+    }
+    let api_key = credential_store::read_api_key()?
+        .ok_or_else(|| "Chưa cấu hình OpenAI API Key trên PC2. CEO AI Planner không thể lập kế hoạch.".to_owned())?;
+
+    let schema = serde_json::json!({
+        "type": "object",
+        "properties": {
+            "title": { "type": "string" },
+            "summary": { "type": "string" },
+            "tasks": {
+                "type": "array",
+                "items": {
+                    "type": "object",
+                    "properties": {
+                        "title": { "type": "string" },
+                        "description": { "type": "string" },
+                        "agent_id": {
+                            "type": "string",
+                            "enum": ["research-data", "research", "content", "media", "customer", "technology", "social"]
+                        },
+                        "reason": { "type": "string" },
+                        "required_capability": {
+                            "type": "string",
+                            "enum": ["text_only", "local_files", "code_workspace", "windows_gui"]
+                        }
+                    },
+                    "required": ["title", "description", "agent_id", "reason", "required_capability"],
+                    "additionalProperties": false
+                }
+            }
+        },
+        "required": ["title", "summary", "tasks"],
+        "additionalProperties": false
+    });
+    let instructions = [
+        "You are the CEO / AI Director of AVP AI OFFICE.",
+        "Analyze the Owner request and create a concise execution plan with between 1 and 5 work items.",
+        "Assign each item to exactly one specialist Agent using only the allowed agent_id enum.",
+        "Use research for Quality Assurance / IPQC / defects / SOP; research-data for analysis and research; content for Excel education and written learning content; media for video/image/audio production; customer for client and project coordination; technology for software, code and automation; social for marketing and social channels.",
+        "Split work only when distinct specialist contributions are genuinely useful. Keep a simple request as one work item.",
+        "Order items in a sensible execution sequence. Each description must be independently actionable and state expected deliverables.",
+        "Set required_capability to text_only only when the Agent can complete the item using reasoning and text generation without accessing local files, a repository, another application, or the Windows desktop.",
+        "Use local_files when reading or writing local files is necessary; code_workspace when inspecting or editing a local code repository; windows_gui when operating a Windows application or its visible interface is required.",
+        "Never claim that a capability exists just because it is requested. The Core will keep unsupported capability tasks queued until the corresponding adapter is available.",
+        "Do not call tools, do not claim to have executed work, and do not create tasks yourself. Return only the JSON object required by the schema."
+    ].join(" ");
+    let body = serde_json::json!({
+        "model": MODEL,
+        "instructions": instructions,
+        "input": format!("Owner request:\n{request}"),
+        "text": {
+            "format": {
+                "type": "json_schema",
+                "name": "avp_ceo_agent_plan",
+                "strict": true,
+                "schema": schema
+            }
+        },
+        "max_output_tokens": 2600,
+        "store": false
+    });
+    let body = serde_json::to_string(&body)
+        .map_err(|error| format!("Không tạo được CEO planning request: {error}"))?;
+
+    let config = ureq::Agent::config_builder()
+        .timeout_global(Some(PLANNING_TIMEOUT))
+        .build();
+    let agent: ureq::Agent = config.into();
+    let mut response = agent
+        .post(RESPONSES_ENDPOINT)
+        .header("Authorization", format!("Bearer {api_key}"))
+        .header("Content-Type", "application/json")
+        .send(body)
+        .map_err(map_http_error)?;
+    let response_body = response
+        .body_mut()
+        .read_to_string()
+        .map_err(|error| format!("Không đọc được CEO planning response: {error}"))?;
+    let payload: Value = serde_json::from_str(&response_body)
+        .map_err(|_| "OpenAI trả về CEO planning response không đúng JSON.".to_owned())?;
+
+    if payload.get("status").and_then(Value::as_str) == Some("incomplete") {
+        let reason = payload
+            .get("incomplete_details")
+            .and_then(|value| value.get("reason"))
+            .and_then(Value::as_str)
+            .unwrap_or("unknown");
+        return Err(format!("CEO AI Planner trả kết quả chưa hoàn chỉnh ({reason}); chưa tạo task nào."));
+    }
+
+    let plan_text = extract_response_text(&payload)?;
+    let plan: AgentPlan = serde_json::from_str(&plan_text)
+        .map_err(|_| "CEO AI Planner trả về JSON không đúng cấu trúc AgentPlan.".to_owned())?;
+
+    if plan.title.trim().is_empty()
+        || plan.title.chars().count() > 160
+        || plan.summary.trim().is_empty()
+        || plan.summary.chars().count() > 4_000
+        || plan.tasks.is_empty()
+        || plan.tasks.len() > MAX_PLAN_TASKS
+    {
+        return Err("CEO AI Planner trả về kế hoạch không hợp lệ: cần tiêu đề, tóm tắt và từ 1 đến 5 task.".to_owned());
+    }
+
+    const ALLOWED_AGENTS: [&str; 7] = [
+        "research-data", "research", "content", "media", "customer", "technology", "social"
+    ];
+    for (index, item) in plan.tasks.iter().enumerate() {
+        if item.title.trim().is_empty()
+            || item.title.chars().count() > 160
+            || item.description.trim().is_empty()
+            || item.description.chars().count() > 6_000
+            || item.reason.trim().is_empty()
+            || item.reason.chars().count() > 1_000
+            || !ALLOWED_AGENTS.contains(&item.agent_id.as_str())
+        {
+            return Err(format!("CEO AI Planner trả về task số {} không hợp lệ.", index + 1));
+        }
+        match item.required_capability {
+            RequiredCapability::TextOnly
+            | RequiredCapability::LocalFiles
+            | RequiredCapability::CodeWorkspace
+            | RequiredCapability::WindowsGui => {}
+        }
+    }
+
+    Ok(plan)
 }
 
 /// Executes one text-only Agent turn through the Responses API.
