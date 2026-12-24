@@ -54,9 +54,15 @@ impl fmt::Display for MessageError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::InvalidJson(error) => write!(formatter, "invalid JSON message: {error}"),
-            Self::InvalidEnvelope => formatter.write_str("protocol message must be an object with exactly six fields"),
-            Self::MissingField(field) => write!(formatter, "protocol message is missing field {field}"),
-            Self::InvalidField(field) => write!(formatter, "protocol message field {field} is invalid"),
+            Self::InvalidEnvelope => {
+                formatter.write_str("protocol message must be an object with exactly six fields")
+            },
+            Self::MissingField(field) => {
+                write!(formatter, "protocol message is missing field {field}")
+            },
+            Self::InvalidField(field) => {
+                write!(formatter, "protocol message field {field} is invalid")
+            },
             Self::UnsupportedVersion(version) => {
                 write!(formatter, "unsupported protocol version {version}")
             }
@@ -101,7 +107,9 @@ impl MessageEnvelope {
         ];
 
         if object.len() != REQUIRED_FIELDS.len()
-            || REQUIRED_FIELDS.iter().any(|field| !object.contains_key(*field))
+            || REQUIRED_FIELDS
+                .iter()
+                .any(|field| !object.contains_key(*field))
         {
             return Err(MessageError::InvalidEnvelope);
         }
@@ -178,8 +186,8 @@ impl MessageEnvelope {
             "kind": self.kind,
             "payload": self.payload,
         });
-        let bytes =
-            serde_json::to_vec(&value).map_err(|error| MessageError::InvalidJson(error.to_string()))?;
+        let bytes = serde_json::to_vec(&value)
+            .map_err(|error| MessageError::InvalidJson(error.to_string()))?;
 
         if bytes.len() > MAX_FRAME_SIZE {
             return Err(MessageError::FrameTooLarge {
@@ -272,10 +280,7 @@ mod tests {
     #[test]
     fn rejects_unsupported_protocol_version() {
         let message = std::str::from_utf8(VALID_MESSAGE).unwrap();
-        let bytes = message.replace(
-            "\"protocol_version\": 1",
-            "\"protocol_version\": 2",
-        );
+        let bytes = message.replace("\"protocol_version\": 1", "\"protocol_version\": 2");
 
         assert!(matches!(
             MessageEnvelope::parse(bytes.as_bytes()),
@@ -374,7 +379,9 @@ mod tests {
 
     #[test]
     fn sequence_guard_does_not_wrap_after_u64_max() {
-        let mut guard = SequenceGuard { next: Some(u64::MAX) };
+        let mut guard = SequenceGuard {
+            next: Some(u64::MAX),
+        };
 
         assert!(guard.accept(u64::MAX).is_ok());
         assert_eq!(guard.accept(1), Err(MessageError::SequenceExhausted));
