@@ -229,7 +229,6 @@ export default function TaskServicePanel() {
             </div>}
             {current.status === "awaiting_review" && current.agent_id === "ceo" && currentPlan && <div className="task-actions">
               <button disabled={busy} onClick={() => void run(() => invoke<Task[]>("approve_ceo_plan", { taskId: current.id }), "Owner đã duyệt kế hoạch. Core đã tạo các task con và phân công Agent.")}>DUYỆT KẾ HOẠCH & TẠO {currentPlan.tasks.length} TASK</button>
-              <button disabled={busy} onClick={() => void run(() => invoke("apply_task_owner_decision", { taskId: current.id, decision: "request_revision" }), "Đã yêu cầu CEO lập lại kế hoạch.")}>YÊU CẦU SỬA KẾ HOẠCH</button>
               <button disabled={busy} onClick={() => void run(() => invoke("apply_task_owner_decision", { taskId: current.id, decision: "reject" }), "Đã từ chối kế hoạch CEO.")}>TỪ CHỐI</button>
             </div>}
             {current.status === "awaiting_review" && !(current.agent_id === "ceo" && currentPlan) && <div className="task-actions">
