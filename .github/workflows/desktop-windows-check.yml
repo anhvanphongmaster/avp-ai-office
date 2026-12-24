@@ -69,3 +69,6 @@ jobs:
 
       - name: Check Windows Desktop Tauri shell
         run: cargo check --locked --manifest-path src-tauri/Cargo.toml
+
+      - name: Test Rust Core status contract
+        run: cargo test --locked --manifest-path src-tauri/Cargo.toml
