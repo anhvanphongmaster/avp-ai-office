@@ -105,6 +105,7 @@ function LiveFpsMonitor() {
       if (detail) setSample(detail);
     };
     window.addEventListener("avp:fps-sample", receive);
+    fadeTimer.current = window.setTimeout(() => setDimmed(true), 3000);
     return () => {
       window.removeEventListener("avp:fps-sample", receive);
       if (hideTimer.current !== null) window.clearTimeout(hideTimer.current);
