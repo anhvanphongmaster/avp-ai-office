@@ -70,20 +70,20 @@ export default function DesktopUpdateControl() {
 
   const hasUpdate = available !== null;
   const label = installing
-    ? "ĐANG CÀI ĐẶT…"
+    ? "ĐANG CÀI"
     : checking
-      ? "ĐANG KIỂM TRA…"
+      ? "ĐANG KIỂM TRA"
       : hasUpdate
-        ? `CẬP NHẬT ${available.version}`
+        ? "CẬP NHẬT"
         : error
-          ? "UPDATER LỖI"
-          : "KIỂM TRA CẬP NHẬT";
+          ? "LỖI UPDATER"
+          : "KIỂM TRA";
   const title = hasUpdate
     ? `Có bản AVP AI OFFICE ${available.version}. Bấm để tải và thay bản hiện tại. ${available.notes ?? ""}`
     : error || "Kiểm tra bản phát hành mới trên GitHub.";
 
   return (
-    <div className="desktop-update-control">
+    <div className="desktop-update-control desktop-update-control--sidebar">
       <button
         type="button"
         className={`desktop-update-button ${hasUpdate ? "has-update" : ""} ${error ? "has-error" : ""}`}
@@ -93,7 +93,8 @@ export default function DesktopUpdateControl() {
         aria-label={hasUpdate ? `Cài bản cập nhật ${available.version}` : "Kiểm tra cập nhật AVP AI OFFICE"}
       >
         <i className="desktop-update-dot" aria-hidden="true" />
-        <span>{label}</span>
+        <span className="desktop-update-icon" aria-hidden="true">↻</span>
+        <span className="desktop-update-label">{label}</span>
       </button>
     </div>
   );
