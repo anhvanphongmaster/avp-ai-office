@@ -24,6 +24,7 @@ const MAX_STDERR_BYTES: usize = 1024 * 1024;
 pub struct ConnectionStatus {
     pub installed: bool,
     pub authenticated: bool,
+    pub workspace_ready: bool,
     pub version: Option<String>,
     pub workspace_path: String,
     pub authenticated_hint: &'static str,
@@ -74,24 +75,37 @@ pub fn ensure_workspace() -> Result<PathBuf, String> {
 }
 
 pub fn connection_status() -> ConnectionStatus {
-    let workspace = workspace_path()
+    let configured_workspace = workspace_path()
         .map(|path| path.display().to_string())
         .unwrap_or_else(|_| "(không xác định)".to_owned());
     match probe_version() {
         Ok(version) => match probe_authentication() {
-            Ok(()) => ConnectionStatus {
-                installed: true,
-                authenticated: true,
-                version: Some(version),
-                workspace_path: workspace,
-                authenticated_hint: "AUTHENTICATED",
-                error: None,
+            Ok(()) => match ensure_workspace() {
+                Ok(path) => ConnectionStatus {
+                    installed: true,
+                    authenticated: true,
+                    workspace_ready: true,
+                    version: Some(version),
+                    workspace_path: path.display().to_string(),
+                    authenticated_hint: "READY",
+                    error: None,
+                },
+                Err(error) => ConnectionStatus {
+                    installed: true,
+                    authenticated: true,
+                    workspace_ready: false,
+                    version: Some(version),
+                    workspace_path: configured_workspace,
+                    authenticated_hint: "WORKSPACE_NOT_READY",
+                    error: Some(error),
+                },
             },
             Err(error) => ConnectionStatus {
                 installed: true,
                 authenticated: false,
+                workspace_ready: false,
                 version: Some(version),
-                workspace_path: workspace,
+                workspace_path: configured_workspace,
                 authenticated_hint: "LOGIN_REQUIRED",
                 error: Some(error),
             },
@@ -99,8 +113,9 @@ pub fn connection_status() -> ConnectionStatus {
         Err(error) => ConnectionStatus {
             installed: false,
             authenticated: false,
+            workspace_ready: false,
             version: None,
-            workspace_path: workspace,
+            workspace_path: configured_workspace,
             authenticated_hint: "CLI_NOT_AVAILABLE",
             error: Some(error),
         },
@@ -108,7 +123,19 @@ pub fn connection_status() -> ConnectionStatus {
 }
 
 pub fn is_available() -> bool {
-    probe_version().is_ok() && probe_authentication().is_ok()
+    let status = connection_status();
+    status.installed && status.authenticated && status.workspace_ready
+}
+
+pub fn health_code() -> &'static str {
+    let status = connection_status();
+    if !status.installed {
+        "not_configured"
+    } else if status.authenticated && status.workspace_ready {
+        "ready"
+    } else {
+        "partial"
+    }
 }
 
 fn probe_authentication() -> Result<(), String> {
