@@ -1091,7 +1091,7 @@ function CameraRig({ selected, compact, aiViewStage, aiActorPosition, aiActorYaw
 }
 
 
-function OfficeScene({ selected, onSelect, onBackground, compact = false, aiViewStage = "off", onComputerSelect, computerFocus = null, onComputerFocusComplete = () => undefined, onComputerReturnComplete = () => undefined }: { selected: AreaId; onSelect: (id: string) => void; onBackground: () => void; compact?: boolean; aiViewStage?: AiViewStage; onComputerSelect: (station: number) => void; computerFocus?: number | null; onComputerFocusComplete?: () => void; onComputerReturnComplete?: () => void }) {
+function OfficeScene({ selected, onSelect, onBackground, compact = false, aiViewStage = "off", onComputerSelect, computerFocus = null, onComputerFocusComplete = () => undefined, onComputerReturnComplete = () => undefined }: { selected: AreaId; onSelect: (id: AreaId) => void; onBackground: () => void; compact?: boolean; aiViewStage?: AiViewStage; onComputerSelect: (station: number) => void; computerFocus?: number | null; onComputerFocusComplete?: () => void; onComputerReturnComplete?: () => void }) {
   return <Scene selected={selected} onSelect={onSelect} onBackground={onBackground} compact={compact} aiViewStage={aiViewStage} onComputerSelect={onComputerSelect} computerFocus={computerFocus} onComputerFocusComplete={onComputerFocusComplete} onComputerReturnComplete={onComputerReturnComplete} />;
 }
 
