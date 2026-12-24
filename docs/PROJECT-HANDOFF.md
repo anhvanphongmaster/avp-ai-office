@@ -135,7 +135,7 @@
 - Over-capacity tasks are held in bounded `waiting_capacity`, not admitted/running, and never silently auto-start.
 - Scheduler design: one global priority task; checkpoint-and-park rather than assumed process freeze; dependency-aware subtasks; per-agent locks; durable/idempotent handoffs; ETA range/confidence from measured data.
 - Web Codex: remote typed task intent through authenticated paired Desktop bridge; process and credentials remain Desktop-local. Pairing/bridge not implemented.
-- Native per-task create/update operations added; admission checks execute under the store mutex, overflow becomes `waiting_capacity`, React Desktop now diffs individual tasks, and full-snapshot save IPC is no longer registered. Update still accepts a complete task record; see latest checkpoint for remaining hardening.
+- Native per-task create/update operations added; admission checks execute under the store mutex, overflow becomes `waiting_capacity`, React Desktop now diffs individual tasks, and full-snapshot save IPC is no longer registered. Update still accepts a complete task record; further hardening remains.
 - Rust + React code changed in `src-tauri/src/task_store.rs`, `src-tauri/src/lib.rs`, and `src/App.tsx`. CI run `51056571426` targets predecessor `5b5ec140...`, not latest HEAD. No deployment.
 - Next: verify CI for latest HEAD; add Windows tests for atomic create/admission; narrow per-task update into field-specific intents; then implement the authenticated phone bridge.
 - Production main baseline: `295db636b717a45a99e3212aed110c97198e0b8f`; no production changes in this branch.
@@ -247,7 +247,7 @@
 3. Keep Web Normal routed only through the authenticated Desktop bridge; keep Codex blocked in Web at both UI and native dispatch layers.
 4. Continue the phone-first path: authenticated read-only health/state endpoints and Desktop-side pairing approval/session lifecycle on a feature branch. Do not enable remote task mutations until native task service and security tests pass.
 5. When the home laptop becomes available, validate Tailscale auto-start, loopback bridge, Tailscale Serve HTTPS and iPhone Safari pairing. No real connection is currently verified.
-6. Review Phase 1 DPAPI/recovery/migration and Phase 2 service design before merging Desktop changes. Create a new immutable checkpoint after each milestone.
+6. Review Phase 1 DPAPI/recovery/migration and Phase 2 service design before merging Desktop changes.
 
 ## Boss Core in-place capacity UI — 2026-12-22
 - Feature branch: `feature/boss-core-capacity-ui`.
