@@ -338,6 +338,80 @@ impl<R: TaskRepository> TaskService<R> {
         })
     }
 
+    /// Revises a CEO plan after explicit Owner feedback. The Owner decision,
+    /// new attempt and replacement plan are committed atomically; a failed
+    /// planning API request never mutates the reviewed plan.
+    pub fn revise_ceo_plan_task(
+        &self,
+        task_id: &str,
+        plan: AgentPlan,
+        attempt_id: impl Into<String>,
+    ) -> Result<Task, TaskServiceError> {
+        let attempt_id = attempt_id.into();
+        validate_agent_plan(&plan)?;
+        let plan_json = serde_json::to_string(&plan).map_err(|error| {
+            TaskServiceError::Repository(TaskRepositoryError::Storage(error.to_string()))
+        })?;
+
+        self.repository.transaction(|transaction| {
+            let tasks = transaction
+                .list_tasks()
+                .map_err(TaskServiceError::Repository)?;
+            if tasks
+                .iter()
+                .flat_map(|task| task.attempts())
+                .any(|attempt| attempt.id == attempt_id)
+            {
+                return Err(TaskServiceError::DuplicateAttemptId);
+            }
+            let mut task = transaction
+                .find_task(task_id)
+                .map_err(TaskServiceError::Repository)?
+                .ok_or_else(|| TaskServiceError::TaskNotFound(task_id.to_owned()))?;
+            if task.agent_id != "ceo" || task.status != TaskStatus::AwaitingReview {
+                return Err(TaskServiceError::InvalidAgentPlan(
+                    "chỉ kế hoạch CEO đang chờ Owner duyệt mới được yêu cầu sửa".to_owned(),
+                ));
+            }
+
+            task.apply_owner_decision(OwnerDecision::RequestRevision)?;
+            let task = persist_updated_task(transaction, task)?;
+            append_event(
+                transaction,
+                &task,
+                TaskEventKind::OwnerDecisionApplied {
+                    decision: OwnerDecision::RequestRevision,
+                },
+            )?;
+
+            let mut task = task;
+            task.start_revision_attempt(attempt_id.clone(), RuntimeKind::OpenAiApi, 0)?;
+            let task = persist_updated_task(transaction, task)?;
+            append_event(
+                transaction,
+                &task,
+                TaskEventKind::AttemptStarted {
+                    attempt_id: attempt_id.clone(),
+                    runtime: RuntimeKind::OpenAiApi,
+                },
+            )?;
+
+            let mut task = task;
+            task.mark_execution_succeeded()?;
+            task.execution_output = Some(plan_json.clone());
+            task.plan_title = Some(plan.title.clone());
+            task.plan_summary = Some(plan.summary.clone());
+            task.plan_total = Some(plan.tasks.len() as u8);
+            let task = persist_updated_task(transaction, task)?;
+            append_event(
+                transaction,
+                &task,
+                TaskEventKind::ExecutionSucceeded { attempt_id },
+            )?;
+            Ok(task)
+        })
+    }
+
     /// Converts an Owner-approved CEO plan into specialist tasks in one SQLite
     /// transaction. Unsupported capabilities remain queued with an explicit
     /// blocker; they are never silently run by a weaker runtime.
@@ -940,6 +1014,13 @@ fn validate_agent_plan(plan: &AgentPlan) -> Result<(), TaskServiceError> {
 }
 
 fn validate_planned_work_item(item: &PlannedWorkItem) -> Result<(), TaskServiceError> {
+    if item.required_capability == RequiredCapability::CodeWorkspace
+        && item.agent_id != "technology"
+    {
+        return Err(TaskServiceError::InvalidAgentPlan(
+            "Code Workspace chỉ được phân công cho Agent Web & Technology.".to_owned(),
+        ));
+    }
     if item.title.trim().is_empty()
         || item.title.chars().count() > 160
         || item.description.trim().is_empty()
@@ -1339,7 +1420,7 @@ mod tests {
         assert_eq!(events.len(), 2);
         assert_eq!(events[1].task_revision, 1);
         assert_eq!(
-            events[1].kind,
+            &events[1].kind,
             super::TaskEventKind::PriorityChanged {
                 priority: TaskPriority::High
             }
@@ -1922,13 +2003,58 @@ mod ceo_plan_tests {
             .unwrap()
             .contains("Báo cáo vận hành"));
         let events = service.list_events("ceo-plan-1").unwrap();
-        assert!(matches!(events[0].kind, TaskEventKind::Created));
+        assert!(matches!(&events[0].kind, TaskEventKind::Created));
         assert!(matches!(
-            events[1].kind,
+            &events[1].kind,
             TaskEventKind::AttemptStarted { .. }
         ));
         assert!(matches!(
-            events[2].kind,
+            &events[2].kind,
+            TaskEventKind::ExecutionSucceeded { .. }
+        ));
+    }
+
+    #[test]
+    fn owner_feedback_creates_a_new_ceo_plan_revision_and_preserves_attempt_history() {
+        let service = TaskService::new(SqliteTaskRepository::open_in_memory().unwrap());
+        service
+            .create_ceo_plan_task(
+                "ceo-revision-1",
+                "Tạo báo cáo vận hành",
+                plan(),
+                TaskPriority::High,
+                RuntimePreference::OpenAiApi,
+                "plan-attempt-initial",
+            )
+            .unwrap();
+
+        let mut revised = plan();
+        revised.title = "Báo cáo vận hành đã bổ sung QA".to_owned();
+        revised.summary = "Đã bổ sung bước kiểm tra chất lượng trước khi hoàn tất.".to_owned();
+        let task = service
+            .revise_ceo_plan_task("ceo-revision-1", revised, "plan-attempt-revision")
+            .unwrap();
+
+        assert_eq!(task.agent_id, "ceo");
+        assert_eq!(task.status, TaskStatus::AwaitingReview);
+        assert_eq!(
+            task.plan_title.as_deref(),
+            Some("Báo cáo vận hành đã bổ sung QA")
+        );
+        assert_eq!(task.attempts.len(), 2);
+        let output: AgentPlan =
+            serde_json::from_str(task.execution_output.as_deref().unwrap()).unwrap();
+        assert_eq!(output.title, "Báo cáo vận hành đã bổ sung QA");
+
+        let events = service.list_events("ceo-revision-1").unwrap();
+        assert!(events.iter().any(|event| matches!(
+            event.kind,
+            TaskEventKind::OwnerDecisionApplied {
+                decision: OwnerDecision::RequestRevision
+            }
+        )));
+        assert!(matches!(
+            &events.last().unwrap().kind,
             TaskEventKind::ExecutionSucceeded { .. }
         ));
     }
@@ -1986,9 +2112,16 @@ mod ceo_plan_tests {
         assert_eq!(plan_task.status, TaskStatus::Accepted);
         let events = service.list_events("ceo-plan-2").unwrap();
         assert!(matches!(
-            events.last().unwrap().kind,
+            &events.last().unwrap().kind,
             TaskEventKind::AgentPlanApproved { .. }
         ));
+    }
+
+    #[test]
+    fn rejects_code_workspace_assignment_to_any_agent_other_than_technology() {
+        let mut invalid = plan();
+        invalid.tasks[1].agent_id = "research".to_owned();
+        assert!(super::validate_agent_plan(&invalid).is_err());
     }
 
     #[test]

@@ -14,6 +14,7 @@ pub(crate) mod protocol;
 pub mod worker;
 
 // Core-owned task lifecycle, SQLite persistence, and append-only event history.
+mod codex;
 mod openai;
 mod permissions;
 mod tasks;
@@ -108,7 +109,10 @@ fn acquire_single_instance() -> Result<bool, String> {
 
 /// Returns the actual integration boundary currently available in this desktop build.
 /// Only a successful invocation proves that the frontend can reach the Tauri Core.
-fn desktop_health_snapshot(task_service_healthy: bool) -> [&'static str; 5] {
+fn desktop_health_snapshot(
+    task_service_healthy: bool,
+    codex_health: &'static str,
+) -> [&'static str; 5] {
     [
         "ready",
         worker::runtime::health_code(),
@@ -117,7 +121,7 @@ fn desktop_health_snapshot(task_service_healthy: bool) -> [&'static str; 5] {
         } else {
             "partial"
         },
-        "not_implemented",
+        codex_health,
         if openai::has_saved_api_key() {
             "partial"
         } else {
@@ -132,7 +136,7 @@ fn get_desktop_health(
 ) -> Vec<&'static str> {
     // A live SQLite read verifies the database and TaskService query path;
     // do not report ready merely because setup previously opened the file.
-    desktop_health_snapshot(service.list_tasks().is_ok()).to_vec()
+    desktop_health_snapshot(service.list_tasks().is_ok(), codex::health_code()).to_vec()
 }
 
 /// Restarts the Core-owned Worker and reconnects it to the persistent task service.
@@ -141,6 +145,11 @@ fn restart_execution_worker(
     service: State<'_, Arc<TaskService<SqliteTaskRepository>>>,
 ) -> Result<(), String> {
     worker::runtime::restart_core_worker_supervisor(Arc::clone(&service))
+}
+
+#[tauri::command]
+fn get_codex_connection_status() -> codex::ConnectionStatus {
+    codex::connection_status()
 }
 
 #[tauri::command]
@@ -294,6 +303,46 @@ async fn create_ceo_plan(
 }
 
 #[tauri::command]
+async fn revise_ceo_plan(
+    task_id: String,
+    feedback: String,
+    service: State<'_, Arc<TaskService<SqliteTaskRepository>>>,
+) -> Result<Task, String> {
+    let feedback = feedback.trim().to_owned();
+    if feedback.is_empty() || feedback.chars().count() > 4_000 {
+        return Err("Nhận xét sửa kế hoạch phải có từ 1 đến 4000 ký tự.".to_owned());
+    }
+    let parent = service
+        .list_tasks()
+        .map_err(|error| error.to_string())?
+        .into_iter()
+        .find(|task| task.id == task_id)
+        .ok_or_else(|| format!("Không tìm thấy kế hoạch {task_id}"))?;
+    if parent.agent_id != "ceo" || parent.status != crate::tasks::domain::TaskStatus::AwaitingReview
+    {
+        return Err("Chỉ kế hoạch CEO đang chờ Owner duyệt mới được sửa.".to_owned());
+    }
+    let previous_plan = parent
+        .execution_output
+        .as_deref()
+        .ok_or_else(|| "Kế hoạch CEO không có nội dung trước đó.".to_owned())?;
+    let planner_input = format!(
+        "YÊU CẦU GỐC CỦA OWNER:\n{}\n\nKẾ HOẠCH CEO TRƯỚC ĐÓ (JSON):\n{}\n\nPHẢN HỒI OWNER CẦN SỬA:\n{}\n\n         Hãy lập lại kế hoạch mới, xử lý trực tiếp phản hồi của Owner. Giữ phần đúng, sửa phần chưa đạt và không tự nhận đã thực thi task.",
+        parent.description,
+        previous_plan,
+        feedback
+    );
+    let plan =
+        tauri::async_runtime::spawn_blocking(move || openai::plan_owner_request(&planner_input))
+            .await
+            .map_err(|error| format!("Không khởi chạy được CEO revision: {error}"))??;
+
+    service
+        .revise_ceo_plan_task(&task_id, plan, new_plan_attempt_id())
+        .map_err(|error| error.to_string())
+}
+
+#[tauri::command]
 fn approve_ceo_plan(
     task_id: String,
     service: State<'_, Arc<TaskService<SqliteTaskRepository>>>,
@@ -428,18 +477,19 @@ mod tests {
 
     #[test]
     fn reports_sqlite_task_service_ready_only_after_a_successful_query() {
-        let healthy = desktop_health_snapshot(true);
+        let healthy = desktop_health_snapshot(true, "ready");
         assert_eq!(healthy[0], "ready");
         assert_eq!(healthy[2], "ready");
-        assert_eq!(healthy[3], "not_implemented");
+        assert_eq!(healthy[3], "ready");
 
-        let unhealthy = desktop_health_snapshot(false);
+        let unhealthy = desktop_health_snapshot(false, "not_configured");
         assert_eq!(unhealthy[2], "partial");
+        assert_eq!(unhealthy[3], "not_configured");
     }
 
     #[test]
     fn openai_status_reflects_whether_a_key_is_saved() {
-        let snapshot = desktop_health_snapshot(true);
+        let snapshot = desktop_health_snapshot(true, false);
         assert!(
             snapshot[4] == "partial" || snapshot[4] == "not_configured",
             "OpenAI status must reflect whether a key is saved"
@@ -494,11 +544,13 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             get_desktop_health,
+            get_codex_connection_status,
             get_runtime_snapshot,
             list_tasks,
             list_task_events,
             create_ceo_plan,
             approve_ceo_plan,
+            revise_ceo_plan,
             create_task,
             simulate_task_execution,
             assign_queued_task,

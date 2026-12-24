@@ -127,8 +127,8 @@ pub fn plan_owner_request(description: &str) -> Result<AgentPlan, String> {
     const PLANNING_TIMEOUT: Duration = Duration::from_secs(90);
 
     let request = description.trim();
-    if request.is_empty() || request.chars().count() > 20_000 {
-        return Err("Yêu cầu lập kế hoạch trống hoặc vượt quá 20000 ký tự.".to_owned());
+    if request.is_empty() || request.chars().count() > 80_000 {
+        return Err("Yêu cầu lập kế hoạch trống hoặc vượt quá 80000 ký tự.".to_owned());
     }
     let api_key = credential_store::read_api_key()?.ok_or_else(|| {
         "Chưa cấu hình OpenAI API Key trên PC2. CEO AI Planner không thể lập kế hoạch.".to_owned()
@@ -146,7 +146,7 @@ pub fn plan_owner_request(description: &str) -> Result<AgentPlan, String> {
                     "properties": {
                         "title": { "type": "string" },
                         "description": { "type": "string" },
-                        "agent_id": {
+                        "agentId": {
                             "type": "string",
                             "enum": ["research-data", "research", "content", "media", "customer", "technology", "social"]
                         },
@@ -156,7 +156,7 @@ pub fn plan_owner_request(description: &str) -> Result<AgentPlan, String> {
                             "enum": ["text_only", "local_files", "code_workspace", "windows_gui"]
                         }
                     },
-                    "required": ["title", "description", "agent_id", "reason", "requiredCapability"],
+                    "required": ["title", "description", "agentId", "reason", "requiredCapability"],
                     "additionalProperties": false
                 }
             }
@@ -167,12 +167,12 @@ pub fn plan_owner_request(description: &str) -> Result<AgentPlan, String> {
     let instructions = [
         "You are the CEO / AI Director of AVP AI OFFICE.",
         "Analyze the Owner request and create a concise execution plan with between 1 and 5 work items.",
-        "Assign each item to exactly one specialist Agent using only the allowed agent_id enum.",
+        "Assign each item to exactly one specialist Agent using only the allowed agentId enum.",
         "Use research for Quality Assurance / IPQC / defects / SOP; research-data for analysis and research; content for Excel education and written learning content; media for video/image/audio production; customer for client and project coordination; technology for software, code and automation; social for marketing and social channels.",
         "Split work only when distinct specialist contributions are genuinely useful. Keep a simple request as one work item.",
         "Order items in a sensible execution sequence. Each description must be independently actionable and state expected deliverables.",
         "Set required_capability to text_only only when the Agent can complete the item using reasoning and text generation without accessing local files, a repository, another application, or the Windows desktop.",
-        "Use local_files when reading or writing local files is necessary; code_workspace when inspecting or editing a local code repository; windows_gui when operating a Windows application or its visible interface is required.",
+        "Use local_files when reading or writing local files is necessary; code_workspace when inspecting or editing a local code repository; windows_gui when operating a Windows application or its visible interface is required. Code workspace tasks must be assigned to agent_id technology.",
         "Never claim that a capability exists just because it is requested. The Core will keep unsupported capability tasks queued until the corresponding adapter is available.",
         "Do not call tools, do not claim to have executed work, and do not create tasks yourself. Return only the JSON object required by the schema."
     ].join(" ");
@@ -265,8 +265,14 @@ pub fn plan_owner_request(description: &str) -> Result<AgentPlan, String> {
         match item.required_capability {
             RequiredCapability::TextOnly
             | RequiredCapability::LocalFiles
-            | RequiredCapability::CodeWorkspace
             | RequiredCapability::WindowsGui => {}
+            RequiredCapability::CodeWorkspace if item.agent_id == "technology" => {}
+            RequiredCapability::CodeWorkspace => {
+                return Err(format!(
+                    "CEO AI Planner phải giao Code Workspace cho Web & Technology (task {}).",
+                    index + 1
+                ));
+            }
         }
     }
 
@@ -565,5 +571,37 @@ mod response_text_tests {
     fn rejects_response_without_text_output() {
         let payload = json!({ "output": [] });
         assert!(extract_response_text(&payload).is_err());
+    }
+}
+
+#[cfg(test)]
+mod planner_schema_tests {
+    use crate::tasks::domain::{AgentPlan, RequiredCapability};
+
+    #[test]
+    fn structured_plan_uses_camel_case_agent_and_capability_fields() {
+        let raw = r#"{
+            "title": "Thiết kế module",
+            "summary": "Tạo kế hoạch code workspace.",
+            "tasks": [{
+                "title": "Sửa Rust Core",
+                "description": "Kiểm tra và sửa module task.",
+                "agentId": "technology",
+                "reason": "Cần thay đổi code repository.",
+                "requiredCapability": "code_workspace"
+            }]
+        }"#;
+        let plan: AgentPlan = serde_json::from_str(raw).unwrap();
+        assert_eq!(plan.tasks[0].agent_id, "technology");
+        assert_eq!(
+            plan.tasks[0].required_capability,
+            RequiredCapability::CodeWorkspace
+        );
+
+        let serialized = serde_json::to_value(&plan).unwrap();
+        let item = &serialized["tasks"][0];
+        assert_eq!(item["agentId"], "technology");
+        assert_eq!(item["requiredCapability"], "code_workspace");
+        assert!(item.get("agent_id").is_none());
     }
 }

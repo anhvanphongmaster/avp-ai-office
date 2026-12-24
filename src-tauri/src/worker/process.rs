@@ -239,7 +239,7 @@ fn run_control_loop(
                     .get("runtime")
                     .and_then(Value::as_str)
                     .ok_or_else(|| "Core execution runtime is missing".to_owned())?;
-                if runtime != "open_ai_api" {
+                if runtime != "open_ai_api" && runtime != "codex_local" {
                     return Err(format!("Worker does not support runtime: {runtime}"));
                 }
                 let agent_id = payload
@@ -257,25 +257,33 @@ fn run_control_loop(
                     .filter(|value| value.chars().count() <= 100_000)
                     .filter(|value| !value.trim().is_empty());
 
-                let (kind, result_payload) =
-                    match crate::openai::execute_task(agent_id, description, previous_output) {
-                        Ok(output) => (
-                            "ATTEMPT_RESULT",
-                            json!({
-                                "task_id": task_id,
-                                "attempt_id": attempt_id,
-                                "output": output
-                            }),
-                        ),
-                        Err(error) => (
-                            "ATTEMPT_FAILED",
-                            json!({
-                                "task_id": task_id,
-                                "attempt_id": attempt_id,
-                                "error_message": error.chars().take(8_000).collect::<String>()
-                            }),
-                        ),
-                    };
+                let execution_result = match runtime {
+                    "open_ai_api" => {
+                        crate::openai::execute_task(agent_id, description, previous_output)
+                    }
+                    "codex_local" => {
+                        crate::codex::execute_task(agent_id, description, previous_output)
+                    }
+                    _ => Err(format!("Worker does not support runtime: {runtime}")),
+                };
+                let (kind, result_payload) = match execution_result {
+                    Ok(output) => (
+                        "ATTEMPT_RESULT",
+                        json!({
+                            "task_id": task_id,
+                            "attempt_id": attempt_id,
+                            "output": output
+                        }),
+                    ),
+                    Err(error) => (
+                        "ATTEMPT_FAILED",
+                        json!({
+                            "task_id": task_id,
+                            "attempt_id": attempt_id,
+                            "error_message": error.chars().take(8_000).collect::<String>()
+                        }),
+                    ),
+                };
 
                 let response = message(
                     &format!(

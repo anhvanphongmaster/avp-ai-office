@@ -38,7 +38,7 @@ mod windows_runtime {
     use crate::{
         permissions::policy::{evaluate as evaluate_permission, Operation, PolicyDecision},
         tasks::{
-            domain::{RuntimeKind, RuntimePreference},
+            domain::{RequiredCapability, RuntimeKind, RuntimePreference},
             service::TaskService,
             sqlite::SqliteTaskRepository,
         },
@@ -63,7 +63,7 @@ mod windows_runtime {
     const HEARTBEAT_READ_TIMEOUT: Duration = Duration::from_secs(7);
     const SHUTDOWN_GRACE: Duration = Duration::from_secs(3);
     const HEARTBEAT_INTERVAL: Duration = Duration::from_secs(5);
-    const EXECUTION_RESPONSE_TIMEOUT: Duration = Duration::from_secs(130);
+    const EXECUTION_RESPONSE_TIMEOUT: Duration = Duration::from_secs(610);
 
     static ATTEMPT_ID_COUNTER: AtomicU64 = AtomicU64::new(1);
     static SHUTDOWN_REQUESTED: AtomicBool = AtomicBool::new(false);
@@ -396,6 +396,18 @@ mod windows_runtime {
             )? {
                 continue;
             }
+            if dispatch_next_codex_task(
+                task_service,
+                supervisor,
+                generation,
+                worker_pid,
+                &session_id,
+                &mut pipe,
+                &mut core_sequence,
+                &mut worker_sequence,
+            )? {
+                continue;
+            }
 
             // Keep heartbeat cadence without making application shutdown
             // wait for an uninterruptible sleep.
@@ -436,7 +448,9 @@ mod windows_runtime {
             .map_err(|error| error.to_string())?
             .into_iter()
             .find(|task| {
-                task.runtime_preference == RuntimePreference::OpenAiApi && !task.requires_gui
+                task.agent_id != "ceo"
+                    && task.runtime_preference == RuntimePreference::OpenAiApi
+                    && !task.requires_gui
             });
 
         let Some(task) = task else {
@@ -512,6 +526,151 @@ mod windows_runtime {
             Err(error) => {
                 let reason = if SHUTDOWN_REQUESTED.load(Ordering::Acquire) {
                     "Desktop shutdown interrupted the OpenAI task.".to_owned()
+                } else {
+                    format!("Worker did not return an execution result: {error}")
+                };
+                let _ = task_service.mark_execution_failed_with_error(&started.id, &reason);
+                return Err(reason);
+            }
+        };
+        pipe.verify_peer_process_id(worker_pid)
+            .map_err(|error| format!("revalidate Worker PID after task execution: {error}"))?;
+
+        let outcome = validate_attempt_result(
+            &response,
+            session_id,
+            *worker_sequence,
+            &started.id,
+            &attempt_id,
+        )?;
+        *worker_sequence = worker_sequence
+            .checked_add(1)
+            .ok_or_else(|| "Worker protocol sequence exhausted".to_owned())?;
+
+        match outcome {
+            Ok(output) => {
+                task_service
+                    .mark_execution_succeeded_with_output(&started.id, output)
+                    .map_err(|error| error.to_string())?;
+            }
+            Err(error_message) => {
+                task_service
+                    .mark_execution_failed_with_error(&started.id, error_message)
+                    .map_err(|error| error.to_string())?;
+            }
+        }
+
+        // A bounded model request can outlast the idle heartbeat lease. The
+        // authenticated result refreshes the lease before another dispatch.
+        supervisor
+            .record_heartbeat(generation, worker_pid, session_id, Instant::now())
+            .map_err(|error| error.to_string())?;
+        if !supervisor.can_dispatch_at(Instant::now()) {
+            return Err("Worker dispatch lease was not restored after task execution".to_owned());
+        }
+
+        Ok(true)
+    }
+
+    fn dispatch_next_codex_task(
+        task_service: &TaskService<SqliteTaskRepository>,
+        supervisor: &mut WorkerSupervisor,
+        generation: u64,
+        worker_pid: u32,
+        session_id: &str,
+        pipe: &mut PipeConnection,
+        core_sequence: &mut u64,
+        worker_sequence: &mut u64,
+    ) -> Result<bool, String> {
+        let task = task_service
+            .list_execution_candidates()
+            .map_err(|error| error.to_string())?
+            .into_iter()
+            .find(|task| {
+                task.agent_id == "technology"
+                    && task.runtime_preference == RuntimePreference::CodexLocal
+                    && !task.requires_gui
+                    && task.required_capability == Some(RequiredCapability::CodeWorkspace)
+            });
+
+        let Some(task) = task else {
+            return Ok(false);
+        };
+        if !crate::codex::is_available() {
+            return Ok(false);
+        }
+
+        // Codex is restricted to the Technology Agent and a writable AVP
+        // workspace. Both capability checks are enforced by Core before dispatch.
+        let policy_allowed = [
+            Operation::RunSandboxedTools,
+            Operation::WriteAssignedWorkspace,
+        ]
+        .into_iter()
+        .all(|operation| {
+            evaluate_permission(&task.agent_id, operation) == PolicyDecision::AllowedByRole
+        });
+        if !policy_allowed {
+            let reason = format!(
+                "Core Permission Policy denied Codex workspace execution for Agent '{}'.",
+                task.agent_id
+            );
+            let attempt_id = new_attempt_id();
+            let started = if task.status == crate::tasks::domain::TaskStatus::RevisionRequested {
+                task_service.start_revision_attempt(&task.id, attempt_id, RuntimeKind::CodexLocal)
+            } else {
+                task_service.start_attempt(&task.id, attempt_id, RuntimeKind::CodexLocal)
+            }
+            .map_err(|error| error.to_string())?;
+            task_service
+                .mark_execution_failed_with_error(&started.id, reason)
+                .map_err(|error| error.to_string())?;
+            return Ok(true);
+        }
+
+        let attempt_id = new_attempt_id();
+        let started = if task.status == crate::tasks::domain::TaskStatus::RevisionRequested {
+            task_service.start_revision_attempt(
+                &task.id,
+                attempt_id.clone(),
+                RuntimeKind::CodexLocal,
+            )
+        } else {
+            task_service.start_attempt(&task.id, attempt_id.clone(), RuntimeKind::CodexLocal)
+        }
+        .map_err(|error| error.to_string())?;
+
+        let request_sequence = *core_sequence;
+        let request = envelope(
+            session_id,
+            request_sequence,
+            "EXECUTE_ATTEMPT",
+            json!({
+                "task_id": started.id,
+                "attempt_id": attempt_id,
+                "runtime": "codex_local",
+                "agent_id": started.agent_id,
+                "description": started.description,
+                "previous_output": started.execution_output.as_deref().unwrap_or("")
+            }),
+        );
+        if let Err(error) = pipe.write_message(&request) {
+            let reason = format!("Could not send task to Worker: {error}");
+            let _ = task_service.mark_execution_failed_with_error(&started.id, &reason);
+            return Err(reason);
+        }
+        *core_sequence = core_sequence
+            .checked_add(1)
+            .ok_or_else(|| "Core protocol sequence exhausted".to_owned())?;
+
+        let response = match pipe
+            .read_message_timeout_with_cancel(EXECUTION_RESPONSE_TIMEOUT, || {
+                SHUTDOWN_REQUESTED.load(Ordering::Acquire)
+            }) {
+            Ok(response) => response,
+            Err(error) => {
+                let reason = if SHUTDOWN_REQUESTED.load(Ordering::Acquire) {
+                    "Desktop shutdown interrupted the Codex Local task.".to_owned()
                 } else {
                     format!("Worker did not return an execution result: {error}")
                 };

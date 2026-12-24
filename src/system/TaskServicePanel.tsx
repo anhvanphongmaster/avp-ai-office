@@ -13,7 +13,7 @@ type Task = {
   plan_summary?: string | null;
   plan_step?: number | null;
   plan_total?: number | null;
-  requiredCapability?: "text_only" | "local_files" | "code_workspace" | "windows_gui" | null;
+  required_capability?: "text_only" | "local_files" | "code_workspace" | "windows_gui" | null;
   blocked_reason?: string | null;
   agent_id: string;
   routing_reason?: string | null;
@@ -26,13 +26,21 @@ type Task = {
   status: string;
   attempts: { id: string; runtime: string; status: string; error_message?: string | null }[];
 };
+type CodexStatus = {
+  installed: boolean;
+  authenticated: boolean;
+  workspaceReady: boolean;
+  version: string | null;
+  workspacePath: string;
+  error: string | null;
+};
 type AgentPlanPreview = {
   title: string;
   summary: string;
   tasks: {
     title: string;
     description: string;
-    agent_id: string;
+    agentId: string;
     reason: string;
     requiredCapability: "text_only" | "local_files" | "code_workspace" | "windows_gui";
   }[];
@@ -60,12 +68,14 @@ export default function TaskServicePanel() {
   const [events, setEvents] = useState<TaskEvent[]>([]);
   const [selected, setSelected] = useState("");
   const [description, setDescription] = useState("");
+  const [revisionFeedback, setRevisionFeedback] = useState("");
   const [priority, setPriority] = useState<Priority>("normal");
   const [runtimePreference, setRuntimePreference] = useState<Task["runtime_preference"]>("open_ai_api");
   const [requiresGui, setRequiresGui] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [codexStatus, setCodexStatus] = useState<CodexStatus | null>(null);
 
   const refresh = useCallback(async (taskId = selected) => {
     if (!desktop) return;
@@ -80,6 +90,26 @@ export default function TaskServicePanel() {
     if (!desktop) return;
     void refresh().catch((reason) => setError(String(reason)));
   }, [desktop, refresh]);
+
+  useEffect(() => {
+    if (!desktop) return;
+    let active = true;
+    const refreshCodexStatus = () => {
+      void invoke<CodexStatus>("get_codex_connection_status")
+        .then((status) => {
+          if (active) setCodexStatus(status);
+        })
+        .catch(() => {
+          if (active) setCodexStatus(null);
+        });
+    };
+    refreshCodexStatus();
+    const timer = window.setInterval(refreshCodexStatus, 15_000);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+    };
+  }, [desktop]);
 
   const run = async (operation: () => Promise<unknown>, success: string, taskId = selected): Promise<boolean> => {
     setBusy(true);
@@ -197,13 +227,14 @@ export default function TaskServicePanel() {
             <p>Trạng thái: <strong>{STATUS[current.status] ?? current.status}</strong></p>{current.routing_reason && <p>Lý do phân tuyến: {current.routing_reason}</p>}
             <p>Execution attempts: {current.attempts.length}</p>
             {current.attempts.map((attempt) => <div className="task-attempt" key={attempt.id}><b>{attempt.id}</b><small>{attempt.runtime} · {attempt.status}</small>{attempt.error_message && <p>{attempt.error_message}</p>}</div>)}
-            {current.blocked_reason && <div className="task-service-error"><b>ĐANG CHỜ ADAPTER</b><p>{current.blocked_reason}</p></div>}
+            {current.blocked_reason && !(current.runtime_preference === "codex_local" && codexStatus?.workspaceReady) && <div className="task-service-error"><b>ĐANG CHỜ ADAPTER</b><p>{current.blocked_reason}</p></div>}
+            {current.runtime_preference === "codex_local" && codexStatus?.workspaceReady && <div className="task-service-notice"><b>CODEX LOCAL SẴN SÀNG</b><p>CLI đã đăng nhập; Core sẽ gửi task Web & Technology vào workspace-write sandbox: {codexStatus.workspacePath}</p></div>}
             {currentPlan && <section className="task-plan-preview">
               <b>CEO AI PLAN · {currentPlan.title}</b>
               <p>{currentPlan.summary}</p>
               <div className="task-plan-steps">
                 {currentPlan.tasks.map((item, index) => <article key={`${current.id}-step-${index}`}>
-                  <header><strong>{index + 1}. {item.title}</strong><span>{item.agent_id}</span></header>
+                  <header><strong>{index + 1}. {item.title}</strong><span>{item.agentId}</span></header>
                   <p>{item.description}</p>
                   <small>{item.reason}</small>
                   <em>{item.requiredCapability === "text_only" ? "TEXT-ONLY" : item.requiredCapability === "local_files" ? "LOCAL FILES" : item.requiredCapability === "code_workspace" ? "CODE WORKSPACE" : "WINDOWS GUI"}</em>
@@ -213,7 +244,7 @@ export default function TaskServicePanel() {
             </section>}
             {current.execution_output && !currentPlan && <section className="task-execution-output"><b>KẾT QUẢ AGENT · OWNER REVIEW</b><pre>{current.execution_output}</pre></section>}
             {current.status === "failed" && <div className="task-actions">
-              <button disabled={busy || current.runtime_preference !== "open_ai_api"} onClick={() => void run(() => invoke("retry_failed_task", { taskId: current.id }), "Đã đưa task trở lại hàng đợi. Kiểm tra API Key/Worker trước khi thử lại.")}>THỬ LẠI TASK</button>
+              <button disabled={busy} onClick={() => void run(() => invoke("retry_failed_task", { taskId: current.id }), "Đã đưa task trở lại hàng đợi. Core sẽ chỉ dispatch khi runtime đã chọn sẵn sàng.")}>THỬ LẠI TASK</button>
             </div>}
             {current.status === "queued" && current.runtime_preference === "simulation" && <div className="task-actions">
               <button disabled={busy} onClick={() => void run(() => invoke("simulate_task_execution", { taskId: current.id }), "Simulation đã hoàn tất. Đây là kết quả kiểm thử, không phải AI output.")}>CHẠY KIỂM THỬ SIMULATION</button>
@@ -222,11 +253,19 @@ export default function TaskServicePanel() {
               <button disabled={busy} onClick={() => void run(() => invoke("change_task_priority", { taskId: current.id, priority: current.priority === "high" ? "normal" : "high" }), "Đã cập nhật ưu tiên.")}>ĐỔI ƯU TIÊN</button>
               <button disabled={busy} onClick={() => void run(() => invoke("cancel_queued_task", { taskId: current.id }), "Đã hủy task đang chờ.")}>HỦY TASK</button>
             </div>}
-            {current.status === "awaiting_review" && current.agent_id === "ceo" && currentPlan && <div className="task-actions">
-              <button disabled={busy} onClick={() => void run(() => invoke<Task[]>("approve_ceo_plan", { taskId: current.id }), "Owner đã duyệt kế hoạch. Core đã tạo các task con và phân công Agent.")}>DUYỆT KẾ HOẠCH & TẠO {currentPlan.tasks.length} TASK</button>
-              <button disabled={busy} onClick={() => void run(() => invoke("apply_task_owner_decision", { taskId: current.id, decision: "request_revision" }), "Đã yêu cầu CEO lập lại kế hoạch.")}>YÊU CẦU SỬA KẾ HOẠCH</button>
-              <button disabled={busy} onClick={() => void run(() => invoke("apply_task_owner_decision", { taskId: current.id, decision: "reject" }), "Đã từ chối kế hoạch CEO.")}>TỪ CHỐI</button>
-            </div>}
+            {current.status === "awaiting_review" && current.agent_id === "ceo" && currentPlan && <>
+              <label className="task-plan-feedback-label">PHẢN HỒI / YÊU CẦU CEO SỬA KẾ HOẠCH
+                <textarea value={revisionFeedback} onChange={(event) => setRevisionFeedback(event.target.value)} maxLength={4000} placeholder="Ví dụ: Thiếu bước đối chiếu dữ liệu nguồn; giao QA kiểm tra trước khi tạo báo cáo..." />
+              </label>
+              <div className="task-actions">
+                <button disabled={busy} onClick={() => void run(() => invoke<Task[]>("approve_ceo_plan", { taskId: current.id }), "Owner đã duyệt kế hoạch. Core đã tạo các task con và phân công Agent.")}>DUYỆT KẾ HOẠCH & TẠO {currentPlan.tasks.length} TASK</button>
+                <button disabled={busy || !revisionFeedback.trim()} onClick={async () => {
+                  const ok = await run(() => invoke<Task>("revise_ceo_plan", { taskId: current.id, feedback: revisionFeedback }), "CEO đã lập lại kế hoạch theo phản hồi của Owner.");
+                  if (ok) setRevisionFeedback("");
+                }}>GỬI CEO SỬA KẾ HOẠCH</button>
+                <button disabled={busy} onClick={() => void run(() => invoke("apply_task_owner_decision", { taskId: current.id, decision: "reject" }), "Đã từ chối kế hoạch CEO.")}>TỪ CHỐI</button>
+              </div>
+            </>}
             {current.status === "awaiting_review" && !(current.agent_id === "ceo" && currentPlan) && <div className="task-actions">
               {(["accept", "request_revision", "reject"] as Decision[]).map((decision) => <button key={decision} disabled={busy} onClick={() => void run(() => invoke("apply_task_owner_decision", { taskId: current.id, decision }), "Đã lưu quyết định Owner.")}>{decision === "accept" ? "CHẤP NHẬN" : decision === "request_revision" ? "YÊU CẦU SỬA" : "TỪ CHỐI"}</button>)}
             </div>}
@@ -235,7 +274,7 @@ export default function TaskServicePanel() {
           </> : <p className="task-service-empty">Chọn một task để xem lịch sử.</p>}
         </div>
       </div>
-      <div className="task-dispatch-guard"><b>OPENAI TEXT-ONLY DISPATCH: ENABLED</b><span>Task chọn OpenAI API được gửi qua Worker đã xác thực, gọi Responses API và lưu kết quả vào SQLite để Owner duyệt. Codex Local, điều khiển GUI, công cụ file/app và Auto runtime policy chưa được bật.</span></div>
+      <div className="task-dispatch-guard"><b>RUNTIME BOUNDARIES</b><span>OpenAI API chạy task text-only. Codex Local chỉ chạy task Code Workspace của Agent Web & Technology trong workspace-write sandbox. File ngoài workspace, Tool Gateway dùng chung và Windows GUI Automation chưa được cấp.</span></div>
     </section>
   );
 }
