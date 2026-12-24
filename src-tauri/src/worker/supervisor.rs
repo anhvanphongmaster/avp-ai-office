@@ -114,7 +114,7 @@ impl WorkerSupervisor {
     /// Begins one process-start attempt. The initial start is not counted as
     /// a restart; later starts are bounded by MAX_RESTARTS.
     pub fn begin_start(&mut self) -> Result<u64, SupervisorError> {
-        match self.state {
+        match &self.state {
             WorkerState::Dormant => {}
             WorkerState::Degraded { .. } | WorkerState::Stopped => {
                 if self.restart_count >= MAX_RESTARTS {
@@ -152,7 +152,7 @@ impl WorkerSupervisor {
         if process_id == 0 {
             return Err(SupervisorError::InvalidProcessId);
         }
-        if !matches!(self.state, WorkerState::Starting { .. }) {
+        if !matches!(&self.state, WorkerState::Starting { .. }) {
             return Err(self.invalid_transition("record process spawn"));
         }
 
@@ -173,8 +173,8 @@ impl WorkerSupervisor {
         now: Instant,
     ) -> Result<(), SupervisorError> {
         self.check_generation(generation)?;
-        let expected_process_id = match self.state {
-            WorkerState::AwaitingHandshake { process_id, .. } => process_id,
+        let expected_process_id = match &self.state {
+            WorkerState::AwaitingHandshake { process_id, .. } => *process_id,
             _ => return Err(self.invalid_transition("accept handshake")),
         };
 
@@ -251,7 +251,7 @@ impl WorkerSupervisor {
         reason: impl Into<String>,
     ) -> Result<(), SupervisorError> {
         self.check_generation(generation)?;
-        if matches!(self.state, WorkerState::Stopping { .. } | WorkerState::Stopped) {
+        if matches!(&self.state, WorkerState::Stopping { .. } | WorkerState::Stopped) {
             return Err(self.invalid_transition("record failure"));
         }
 
@@ -270,7 +270,7 @@ impl WorkerSupervisor {
     }
 
     pub fn begin_shutdown(&mut self) -> Result<(), SupervisorError> {
-        if matches!(self.state, WorkerState::Dormant | WorkerState::Stopped) {
+        if matches!(&self.state, WorkerState::Dormant | WorkerState::Stopped) {
             return Err(self.invalid_transition("begin shutdown"));
         }
 
@@ -282,7 +282,7 @@ impl WorkerSupervisor {
     }
 
     pub fn shutdown_complete(&mut self) -> Result<(), SupervisorError> {
-        if !matches!(self.state, WorkerState::Stopping { .. }) {
+        if !matches!(&self.state, WorkerState::Stopping { .. }) {
             return Err(self.invalid_transition("complete shutdown"));
         }
 
@@ -291,7 +291,7 @@ impl WorkerSupervisor {
     }
 
     pub fn can_dispatch_at(&self, now: Instant) -> bool {
-        matches!(self.state, WorkerState::Ready { .. })
+        matches!(&self.state, WorkerState::Ready { .. })
             && self
                 .last_heartbeat
                 .is_some_and(|last| now.saturating_duration_since(last) <= self.heartbeat_timeout)
