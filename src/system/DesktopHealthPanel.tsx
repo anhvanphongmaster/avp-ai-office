@@ -113,7 +113,7 @@ function CodexConnectionPanel() {
           <p><b>Đăng nhập:</b> {status?.authenticated ? "Đã xác thực" : status?.installed ? "Chưa xác thực" : "Chưa phát hiện CLI"}</p>
           <p><b>Workspace:</b> {status?.workspaceReady ? "Đã chuẩn bị Git workspace" : "Chưa sẵn sàng"}</p>
           <p><b>Workspace:</b> <code>{status?.workspacePath ?? "Đang kiểm tra…"}</code></p>
-          <p className="codex-auth-note">{status?.authenticated ? "Codex CLI đã đăng nhập. Task Code Workspace chỉ được thực thi trong thư mục workspace bên dưới, bằng sandbox workspace-write." : "Trên PC2, chạy codex login trong PowerShell rồi bấm kiểm tra lại. AVP không đọc, sao chép hoặc lưu auth.json của Codex."}</p>
+          <p className="codex-auth-note">{!status?.installed ? "Cài Codex CLI trên PC2, thêm lệnh codex vào PATH, sau đó bấm kiểm tra lại. AVP không tự tải hoặc cài Codex." : status.authenticated ? "Codex CLI đã đăng nhập. Task Code Workspace chỉ được thực thi trong thư mục workspace bên dưới, bằng sandbox workspace-write." : "Trên PC2, chạy codex login trong PowerShell rồi bấm kiểm tra lại. AVP không đọc, sao chép hoặc lưu auth.json của Codex."}</p>
           {error && <p className="codex-connection-error" role="status">{error}</p>}
           <button type="button" onClick={() => void refresh()} disabled={checking}>
             {checking ? "ĐANG KIỂM TRA…" : "KIỂM TRA CODEX CLI"}
