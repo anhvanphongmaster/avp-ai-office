@@ -338,6 +338,80 @@ impl<R: TaskRepository> TaskService<R> {
         })
     }
 
+    /// Revises a CEO plan after explicit Owner feedback. The Owner decision,
+    /// new attempt and replacement plan are committed atomically; a failed
+    /// planning API request never mutates the reviewed plan.
+    pub fn revise_ceo_plan_task(
+        &self,
+        task_id: &str,
+        plan: AgentPlan,
+        attempt_id: impl Into<String>,
+    ) -> Result<Task, TaskServiceError> {
+        let attempt_id = attempt_id.into();
+        validate_agent_plan(&plan)?;
+        let plan_json = serde_json::to_string(&plan).map_err(|error| {
+            TaskServiceError::Repository(TaskRepositoryError::Storage(error.to_string()))
+        })?;
+
+        self.repository.transaction(|transaction| {
+            let tasks = transaction
+                .list_tasks()
+                .map_err(TaskServiceError::Repository)?;
+            if tasks
+                .iter()
+                .flat_map(|task| task.attempts())
+                .any(|attempt| attempt.id == attempt_id)
+            {
+                return Err(TaskServiceError::DuplicateAttemptId);
+            }
+            let mut task = transaction
+                .find_task(task_id)
+                .map_err(TaskServiceError::Repository)?
+                .ok_or_else(|| TaskServiceError::TaskNotFound(task_id.to_owned()))?;
+            if task.agent_id != "ceo" || task.status != TaskStatus::AwaitingReview {
+                return Err(TaskServiceError::InvalidAgentPlan(
+                    "chỉ kế hoạch CEO đang chờ Owner duyệt mới được yêu cầu sửa".to_owned(),
+                ));
+            }
+
+            task.apply_owner_decision(OwnerDecision::RequestRevision)?;
+            let task = persist_updated_task(transaction, task)?;
+            append_event(
+                transaction,
+                &task,
+                TaskEventKind::OwnerDecisionApplied {
+                    decision: OwnerDecision::RequestRevision,
+                },
+            )?;
+
+            let mut task = task;
+            task.start_revision_attempt(attempt_id.clone(), RuntimeKind::OpenAiApi, 0)?;
+            let task = persist_updated_task(transaction, task)?;
+            append_event(
+                transaction,
+                &task,
+                TaskEventKind::AttemptStarted {
+                    attempt_id: attempt_id.clone(),
+                    runtime: RuntimeKind::OpenAiApi,
+                },
+            )?;
+
+            let mut task = task;
+            task.mark_execution_succeeded()?;
+            task.execution_output = Some(plan_json.clone());
+            task.plan_title = Some(plan.title.clone());
+            task.plan_summary = Some(plan.summary.clone());
+            task.plan_total = Some(plan.tasks.len() as u8);
+            let task = persist_updated_task(transaction, task)?;
+            append_event(
+                transaction,
+                &task,
+                TaskEventKind::ExecutionSucceeded { attempt_id },
+            )?;
+            Ok(task)
+        })
+    }
+
     /// Converts an Owner-approved CEO plan into specialist tasks in one SQLite
     /// transaction. Unsupported capabilities remain queued with an explicit
     /// blocker; they are never silently run by a weaker runtime.
