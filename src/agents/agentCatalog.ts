@@ -1,5 +1,5 @@
 export type RoomId = "research" | "content" | "media" | "customer" | "technology" | "social";
-export type AreaId = RoomId | "ceo" | null;
+export type AreaId = RoomId | "ceo" | "boss-core" | null;
 export type RoomSide = "north" | "south";
 
 export type DepartmentDefinition = {
