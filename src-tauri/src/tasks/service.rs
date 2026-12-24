@@ -1,3 +1,4 @@
+use serde::{Deserialize, Serialize};
 use super::domain::{
     compare_queue_order, validate_admission, OwnerDecision, RuntimeKind, Task, TaskDomainError,
     TaskPriority, TaskStatus,
@@ -21,7 +22,8 @@ impl fmt::Display for TaskRepositoryError {
 
 impl std::error::Error for TaskRepositoryError {}
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "type", rename_all = "snake_case")]
 pub enum TaskEventKind {
     Created,
     PriorityChanged {
@@ -43,7 +45,7 @@ pub enum TaskEventKind {
     Cancelled,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct TaskEvent {
     pub task_id: String,
     pub task_revision: u64,
