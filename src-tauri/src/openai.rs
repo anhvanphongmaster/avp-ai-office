@@ -130,8 +130,9 @@ pub fn plan_owner_request(description: &str) -> Result<AgentPlan, String> {
     if request.is_empty() || request.chars().count() > 20_000 {
         return Err("Yêu cầu lập kế hoạch trống hoặc vượt quá 20000 ký tự.".to_owned());
     }
-    let api_key = credential_store::read_api_key()?
-        .ok_or_else(|| "Chưa cấu hình OpenAI API Key trên PC2. CEO AI Planner không thể lập kế hoạch.".to_owned())?;
+    let api_key = credential_store::read_api_key()?.ok_or_else(|| {
+        "Chưa cấu hình OpenAI API Key trên PC2. CEO AI Planner không thể lập kế hoạch.".to_owned()
+    })?;
 
     let schema = serde_json::json!({
         "type": "object",
@@ -216,7 +217,9 @@ pub fn plan_owner_request(description: &str) -> Result<AgentPlan, String> {
             .and_then(|value| value.get("reason"))
             .and_then(Value::as_str)
             .unwrap_or("unknown");
-        return Err(format!("CEO AI Planner trả kết quả chưa hoàn chỉnh ({reason}); chưa tạo task nào."));
+        return Err(format!(
+            "CEO AI Planner trả kết quả chưa hoàn chỉnh ({reason}); chưa tạo task nào."
+        ));
     }
 
     let plan_text = extract_response_text(&payload)?;
@@ -230,11 +233,20 @@ pub fn plan_owner_request(description: &str) -> Result<AgentPlan, String> {
         || plan.tasks.is_empty()
         || plan.tasks.len() > MAX_PLAN_TASKS
     {
-        return Err("CEO AI Planner trả về kế hoạch không hợp lệ: cần tiêu đề, tóm tắt và từ 1 đến 5 task.".to_owned());
+        return Err(
+            "CEO AI Planner trả về kế hoạch không hợp lệ: cần tiêu đề, tóm tắt và từ 1 đến 5 task."
+                .to_owned(),
+        );
     }
 
     const ALLOWED_AGENTS: [&str; 7] = [
-        "research-data", "research", "content", "media", "customer", "technology", "social"
+        "research-data",
+        "research",
+        "content",
+        "media",
+        "customer",
+        "technology",
+        "social",
     ];
     for (index, item) in plan.tasks.iter().enumerate() {
         if item.title.trim().is_empty()
@@ -245,7 +257,10 @@ pub fn plan_owner_request(description: &str) -> Result<AgentPlan, String> {
             || item.reason.chars().count() > 1_000
             || !ALLOWED_AGENTS.contains(&item.agent_id.as_str())
         {
-            return Err(format!("CEO AI Planner trả về task số {} không hợp lệ.", index + 1));
+            return Err(format!(
+                "CEO AI Planner trả về task số {} không hợp lệ.",
+                index + 1
+            ));
         }
         match item.required_capability {
             RequiredCapability::TextOnly
