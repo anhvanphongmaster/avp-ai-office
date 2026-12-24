@@ -73,8 +73,8 @@ impl WorkerLaunchArgs {
 }
 
 /// Entry point used by the desktop executable's private Worker mode.
-/// The Worker has no task execution handler in this slice; it only authenticates
-/// the Core control channel and answers health/shutdown messages.
+/// The Worker authenticates the Core control channel and executes only explicitly
+/// dispatched, text-only OpenAI tasks. It has no app, file, browser, or GUI tools.
 pub fn run_worker_process(args: &[OsString]) -> i32 {
     match run_worker(args) {
         Ok(()) => 0,
