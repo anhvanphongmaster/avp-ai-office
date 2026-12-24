@@ -3,7 +3,7 @@ import { Html, RoundedBox } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { AGENT_DEFINITIONS, departments, type AgentDefinition, type AreaId, type RoomId } from "./agentCatalog";
-import { buildAgentRoute, chooseWorkRoom, getAgentModeLabel, type AgentMode, type Point3 } from "./agentSimulation";
+import { buildAgentRoute, chooseWorkRoom, getAgentModeLabel, type AgentLocation, type AgentMode, type Point3 } from "./agentSimulation";
 
 type AgentSystemProps = {
   selected: AreaId;
@@ -40,12 +40,13 @@ function AgentActor({
   const leftLeg = useRef<THREE.Group>(null);
   const rightLeg = useRef<THREE.Group>(null);
   const random = useRef(seededRandom(7919 + index * 104729));
-  const currentRoom = useRef<RoomId | null>(definition.roomId ?? null);
-  const destinationRoom = useRef<RoomId | null>(definition.roomId ?? null);
+  const currentRoom = useRef<AgentLocation>(definition.roomId ?? "research");
+  const destinationRoom = useRef<AgentLocation>(definition.roomId ?? "research");
   const route = useRef<THREE.Vector3[]>([]);
   const routeIndex = useRef(0);
   const tripNumber = useRef(0);
   const returningHome = useRef(false);
+  const breakAtLounge = useRef(false);
   const timer = useRef(definition.kind === "department" ? 1.5 + index * 0.55 : 0);
   const [mode, setMode] = useState<AgentMode>(definition.kind === "cockpit" ? "STATIONED" : "IDLE");
   const modeRef = useRef<AgentMode>(definition.kind === "cockpit" ? "STATIONED" : "IDLE");
@@ -56,8 +57,8 @@ function AgentActor({
     setMode(next);
   };
 
-  const startRoute = (roomId: RoomId, destination: Point3, isReturn: boolean) => {
-    if (!root.current || !currentRoom.current) return;
+  const startRoute = (roomId: AgentLocation, destination: Point3, isReturn: boolean) => {
+    if (!root.current) return;
     destinationRoom.current = roomId;
     returningHome.current = isReturn;
     route.current = buildAgentRoute(currentRoom.current, roomId, destination).map(
@@ -103,9 +104,18 @@ function AgentActor({
     }
 
     const activeMode = modeRef.current;
-    if (activeMode === "IDLE" || activeMode === "BREAK") {
+    if (activeMode === "IDLE") {
       timer.current -= dt;
       if (timer.current <= 0) startWorkTrip();
+    } else if (activeMode === "BREAK") {
+      timer.current -= dt;
+      if (timer.current <= 0) {
+        if (currentRoom.current === "lounge") startReturnHome();
+        else {
+          changeMode("IDLE");
+          timer.current = 1.8 + random.current() * 2.2;
+        }
+      }
     } else if (activeMode === "MOVING") {
       const waypoint = route.current[routeIndex.current];
       if (waypoint) {
@@ -134,8 +144,20 @@ function AgentActor({
       if (timer.current <= 0) {
         if (returningHome.current) {
           returningHome.current = false;
+          if (breakAtLounge.current) {
+            breakAtLounge.current = false;
+            changeMode("BREAK");
+            timer.current = 2.5 + random.current() * 2.5;
+          } else if (random.current() < 0.55) {
+            breakAtLounge.current = true;
+            startRoute("lounge", [13.25, 0.48, -0.5], false);
+          } else {
+            changeMode("BREAK");
+            timer.current = 2.5 + random.current() * 2.5;
+          }
+        } else if (destinationRoom.current === "lounge") {
           changeMode("BREAK");
-          timer.current = 3.5 + random.current() * 3.5;
+          timer.current = 6 + random.current() * 5;
         } else {
           changeMode("WORKING");
           timer.current = 6 + random.current() * 5;
