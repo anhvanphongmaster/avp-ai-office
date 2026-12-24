@@ -620,6 +620,16 @@ pub fn stop_core_worker_supervisor() {
 pub fn stop_core_worker_supervisor() {}
 
 #[cfg(windows)]
+pub fn restart_core_worker_supervisor() -> Result<(), String> {
+    windows_runtime::restart_core_worker_supervisor()
+}
+
+#[cfg(not(windows))]
+pub fn restart_core_worker_supervisor() -> Result<(), String> {
+    Err("Execution Worker restart is available only in the Windows desktop app".to_owned())
+}
+
+#[cfg(windows)]
 pub fn run_worker_process(args: &[std::ffi::OsString]) -> i32 {
     windows_runtime::run_worker_process(args)
 }
