@@ -3,15 +3,14 @@ import { isTauri } from "@tauri-apps/api/core";
 import OfficeScene, { departments, type AreaId } from "./office/OfficeScene";
 import ReportsWorkspace from "./ReportsWorkspace";
 
-type TaskMode = "simulation" | "codex" | "archived";
+type TaskMode = "archived";
 type AiViewStage = "off" | "revealing" | "settling" | "entering" | "active" | "despawning";
 type TaskStatus = "queued" | "running" | "completed" | "failed" | "cancelled";
 const normalizeStoredTasks = (value: unknown): BossTask[] => {
  if (!Array.isArray(value)) return [];
  return value.filter((item): item is Record<string, unknown> => Boolean(item) && typeof item === "object" && typeof (item as Record<string, unknown>).id === "string").map(item => {
-  const retired = item.mode === "normal" || item.mode === "local" || !["simulation","codex","archived"].includes(String(item.mode));
-  if (item.mode === "archived" && item.status === "queued") return item as unknown as BossTask;
-  if (!retired && item.mode !== "archived") return item as unknown as BossTask;
+  const isNewDraft = String(item.id).startsWith("draft-") && item.mode === "archived" && item.status === "queued";
+  if (isNewDraft) return item as unknown as BossTask;
   const done = ["completed","failed","cancelled"].includes(String(item.status));
   const { bossAnalysis, selectedAgents, workflowPlan, ...history } = item;
   return {...history,mode:"archived",status:done?item.status as TaskStatus:"cancelled"} as unknown as BossTask;
