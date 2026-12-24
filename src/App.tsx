@@ -147,11 +147,6 @@ export default function App() {
     return () => document.removeEventListener("pointerdown", dismissOnOutside);
   }, [selected]);
 
-  const [dispatches] = useState<{ from: RoomId; to: RoomId; key: number }[]>([]);
-  const [simulationJobs] = useState<{ agent: RoomId; key: number; taskId: string }[]>([]);
-  const [workstationReadyTaskId, setWorkstationReadyTaskId] = useState<string | null>(null);
-  const [broadcastKey, setBroadcastKey] = useState<number | null>(null);
-  const [prioritySignalKey, setPrioritySignalKey] = useState<number | null>(null);
   const [agentBrain, setAgentBrain] = useState<AgentBrain>(() => { try { return JSON.parse(window.localStorage.getItem("avp-agent-brain-v1") || "{}") as AgentBrain; } catch { return {} as AgentBrain; } });
   const [codexThread, setCodexThread] = useState<string | null>(null);
   const [codexBusy, setCodexBusy] = useState(false);
@@ -170,8 +165,8 @@ export default function App() {
   const [tasks, setTasks] = useState<BossTask[]>(() => {
     try { return normalizeStoredTasks(JSON.parse(window.localStorage.getItem("avp-boss-tasks-v1") || "[]")); } catch { return []; }
   });
-  const [simulationEnabled, setSimulationEnabled] = useState(() => tasks.some(task=>task.mode==="simulation"&&(task.status==="queued"||task.status==="running")));
-  const [simulationStep] = useState(0);
+  const [simulationEnabled] = useState(false);
+  const simulationStep = 0;
   const simulationStages = [
     { agent: "CEO", action: "Tiếp nhận yêu cầu và quyết định hướng xử lý", task: "CEO đang phân tích mục tiêu và chuẩn bị điều phối." },
     { agent: "EXECUTIVE & PLANNING", action: "Lập kế hoạch và phân công", task: "Executive & Planning đang chia đầu việc và xác định ưu tiên." },
@@ -180,7 +175,7 @@ export default function App() {
     { agent: "MEDIA PRODUCTION", action: "Sản xuất voice và video", task: "Media Production đang thu voice, quay màn hình và dựng video." },
     { agent: "QUALITY ASSURANCE", action: "Kiểm tra và nghiệm thu", task: "Quality Assurance đang đối chiếu yêu cầu và kiểm tra đầu ra." }
   ];
-  const [simulationLogs, setSimulationLogs] = useState<{time:string;agent:string;action:string}[]>([]);
+  const simulationLogs: {time:string;agent:string;action:string}[] = [];
   useEffect(() => { window.localStorage.setItem("avp-boss-tasks-v1", JSON.stringify(tasks)); }, [tasks]);
   useEffect(() => { window.localStorage.setItem("avp-agent-brain-v1", JSON.stringify(agentBrain)); }, [agentBrain]);
   const activeTasks=tasks.filter((task)=>task.status==="queued"||task.status==="running").sort((x,y)=>Number(y.priority)-Number(x.priority)||x.createdAt.localeCompare(y.createdAt));
@@ -243,7 +238,7 @@ export default function App() {
     }, 4000);
     return () => window.clearTimeout(fallback);
   }, [computer, computerStage]);
-  const [testPrompt, setTestPrompt] = useState("Tóm tắt mục tiêu và các phòng ban AVP AI Office từ ngữ cảnh hiện tại. Chỉ trả lời trong app, không sửa file.");
+  const testPrompt = "";
   const [bossReportPeriod, setBossReportPeriod] = useState<"day" | "week" | "month">("day");
   useEffect(() => {
     if (!isTauri()) return;
@@ -308,99 +303,15 @@ export default function App() {
   return (
     <main className={`office-app ${compact ? "compact-mode" : "expanded-mode"}`}>
       <OfficeScene
-        prioritySignalKey={prioritySignalKey}
-        cleaningJob={cleaningJob}
-        onCleaningEvent={(event:CleaningEvent)=>{
-          if(event.type==="picked"){
-            setCleaningHeld(true);
-            setCleaningHolder(event.agent);
-            setCleaningJob(current=>current&&current.cycleKey===event.cycleKey?{...current,phase:"sweeping",zoneIndex:0}:current);
-            return;
-          }
-          if(event.type==="zone-complete"){
-            setCleaningJob(current=>{
-              if(!current||current.cycleKey!==event.cycleKey)return current;
-              const nextZone=(event.zoneIndex??current.zoneIndex)+1;
-              return nextZone>=CLEANING_ZONE_COUNT?{...current,phase:"returning"}:{...current,zoneIndex:nextZone};
-            });
-            return;
-          }
-          if(event.type==="returned"){
-            setCleaningHeld(false);
-            setCleaningHolder(null);
-            const nextIndex=(cleaningOrderIndex+1)%CLEANING_ORDER.length;
-            setCleaningOrderIndex(nextIndex);
-            setCleaningJob(null);
-            if(activeTasks.length===0) startCleaningTurn(nextIndex);
-            return;
-          }
-          if(event.type==="interrupted-return"){
-            setCleaningHeld(false);
-            setCleaningHolder(null);
-            setCleaningJob(null);
-            if(pendingCleaningStart && activeTasks.length===0) startCleaningTurn(cleaningOrderIndex);
-          }
-        }}
-        onNavigationError={(event:NavigationEvent)=>{
-          const message=`NAVIGATION ERROR · ${event.agent} · ${event.reason} · from [${event.from.map(v=>v.toFixed(2)).join(", ")}] to [${event.to.map(v=>v.toFixed(2)).join(", ")}]`;
-          const blockedJob=simulationJobs.find(job=>job.agent===event.agent);
-          if(blockedJob){
-            setTasks(current=>current.map(task=>task.id===blockedJob.taskId?{...task,status:"failed",bossAnalysis:message}:task));
-            setSimulationJobs(current=>current.filter(job=>job.key!==blockedJob.key));
-          }
-          setTaskError(message);
-          setLastCodexEvent(message);
-          setSimulationLogs(logs=>[...logs,{time:new Date().toLocaleTimeString("vi-VN",{hour12:false}),agent:event.agent.toUpperCase(),action:message}].slice(-30));
-        }}
         selected={selected}
-        onSelect={(id) => {
-          setSelected(id);
-          const room=departments.find(item=>item.id===id);
-          if(room && "speechSynthesis" in window){
-            const job=simulationJobs.find(item=>item.agent===room.id);
-            const task=job?tasks.find(item=>item.id===job.taskId):undefined;
-            const line=task? `Tôi là ${room.title}. Tôi đang xử lý nhiệm vụ ${task.title}. ${task.summary}` : `Tôi là ${room.title}. Hiện tại tôi ${activeTasks.length?"đang chờ Boss phân công":"đang sẵn sàng nhận nhiệm vụ"}.`;
-            window.speechSynthesis.cancel();
-            const utterance=new SpeechSynthesisUtterance(line);utterance.lang="vi-VN";utterance.rate=.96;
-            window.speechSynthesis.speak(utterance);
-          }
-        }}
+        onSelect={setSelected}
         onBackground={() => setSelected(null)}
-        dispatches={dispatches}
-        onDispatchComplete={(keys) => setDispatches(items=>items.filter(item=>!keys.includes(item.key)))}
-        simulationJobs={simulationJobs}
-        onCommandReady={(agent)=>{
-          setSimulationLogs(logs=>[...logs,{time:new Date().toLocaleTimeString("vi-VN",{hour12:false}),agent:agent.toUpperCase(),action:"Đã về workstation và hoàn tất chu kỳ chờ 3 giây."}].slice(-30));
-          const simulationJob=simulationJobs.find(job=>job.agent===agent);
-          if(simulationJob)setTasks(current=>current.map(task=>task.id===simulationJob.taskId&&task.status==="queued"?{...task,status:"running"}:task));
-          const pending=activeTasks.find(task=>task.status==="queued"&&task.mode==="codex");
-          if(pending)setWorkstationReadyTaskId(current=>current??pending.id);
-        }}
-        onSimulationJobComplete={(key,taskId)=>{
-          const finishedJob=simulationJobs.find(job=>job.key===key);
-          setSimulationJobs(items=>items.filter(item=>item.key!==key));
-          const currentTask=tasks.find(task=>task.id===taskId);
-          if(!finishedJob||!currentTask||currentTask.status==="cancelled")return;
-          const workflow=(currentTask.selectedAgents??[]) as RoomId[];
-          const nextIndex=workflow.indexOf(finishedJob.agent)+1;
-          const queuedPriority=tasks.some(task=>task.id!==taskId&&task.priority&&task.status==="queued");
-          if(queuedPriority){
-            setTasks(items=>items.map(task=>task.id===taskId?{...task,status:"queued",progress:nextIndex}:task));
-          }else if(nextIndex<workflow.length){
-            const nextAgent=workflow[nextIndex];
-            setTasks(items=>items.map(task=>task.id===taskId?{...task,status:"running",progress:nextIndex}:task));
-            setSimulationJobs(items=>[...items,{agent:nextAgent,key:Date.now()+Math.floor(Math.random()*1000),taskId}]);
-          }else{
-            setTasks(items=>items.map(task=>task.id===taskId?{...task,status:"completed",progress:workflow.length,completedAt:new Date().toISOString()}:task));
-          }
-        }}
         compact={compact}
         onComputerSelect={(station) => {setComputer(station);setComputerStage("zooming");}}
         aiViewStage={aiViewStage}
         computerFocus={computerStage==="zooming"||computerStage==="screen"?computer:null}
         onComputerFocusComplete={()=>setComputerStage(stage=>stage==="zooming"?"screen":stage)}
         onComputerReturnComplete={()=>{setComputer(null);setComputerStage(null);}}
-        broadcastKey={broadcastKey}
       />
       <button className={`office-menu-button ${compact ? "menu-open" : ""} ${selected ? "detail-active" : ""}`} onClick={() => { if (aiViewStage !== "off") setAiViewStage("despawning"); setCompact((value) => !value); setSelected(null); setPage("office"); }} aria-pressed={compact} aria-label={compact ? "Đóng menu, trở về văn phòng" : "Mở menu văn phòng"}><span className="menu-button-icon">{compact ? "×" : "☰"}</span><span>{compact ? "ĐÓNG MENU" : "MENU"}</span></button>
       {!compact && <button className={`ai-view-toggle ${aiViewStage !== "off" ? "is-active" : ""}`} onClick={() => { if (aiViewStage === "off") { setSelected(null); setComputer(null); setComputerStage(null); setPage("office"); setCompact(false); setAiViewStage("revealing"); } else if (aiViewStage !== "despawning") { setAiViewStage("despawning"); } }} aria-label={aiViewStage === "off" ? "Triệu hồi AI và vào góc nhìn thứ nhất" : "Giải tán AI và trở về góc nhìn văn phòng"} title={aiViewStage === "off" ? "Góc nhìn AI" : "Thoát góc nhìn AI"}><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 5.5c-8.2 0-14 5.9-14 14.1v7.1c0 2.1 1.1 4.1 2.9 5.2l3.3 2.1 1.4 6.1h13l1.4-6.1 3.3-2.1c1.8-1.1 2.9-3.1 2.9-5.2v-7.1C38 11.4 32.2 5.5 24 5.5Z" fill="#05080d" stroke="currentColor" strokeWidth="1.8"/><path d="M16 21.5h5m6 0h5M20 29h8M24 2v4" fill="none" stroke="#ff4358" strokeWidth="2.5" strokeLinecap="round"/><path d="m12 16-4 2m28-2 4 2M14 35l-3 3m23-3 3 3" stroke="#ff4358" strokeWidth="1.8" strokeLinecap="round"/></svg></button>}
@@ -520,7 +431,7 @@ export default function App() {
               <section><small>VỊ TRÍ HIỆN TẠI</small><b>{location}</b></section>
               <section><small>ĐIỂM ĐẾN TIẾP THEO</small><b>{destination}</b></section>
             </div>
-            <div className="agent-work-policy"><b>NGUYÊN TẮC DI CHUYỂN</b><p>Agent chỉ rời workstation khi được giao bàn giao tài liệu, nhận tài liệu cần sửa hoặc chuyển sang phòng liên quan. Khi không còn nhiệm vụ, Agent mới được về khu giải trí. Không tự ý bỏ dở nhiệm vụ đang làm.</p><small>{activeTask?.mode === "codex" ? "CODEX: trạng thái thực tế cần được xác nhận từ runtime; không dùng tiến độ giả lập." : activeTask ? "LOCAL SIMULATION · trạng thái minh họa theo từng giai đoạn." : "ĐANG Ở TRẠNG THÁI CHỜ."}</small></div>
+    
           </div>;
         })()}
         {selected === "ceo" && <div className="boss-console">
