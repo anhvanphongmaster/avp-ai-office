@@ -294,6 +294,46 @@ async fn create_ceo_plan(
 }
 
 #[tauri::command]
+async fn revise_ceo_plan(
+    task_id: String,
+    feedback: String,
+    service: State<'_, Arc<TaskService<SqliteTaskRepository>>>,
+) -> Result<Task, String> {
+    let feedback = feedback.trim().to_owned();
+    if feedback.is_empty() || feedback.chars().count() > 4_000 {
+        return Err("Nhận xét sửa kế hoạch phải có từ 1 đến 4000 ký tự.".to_owned());
+    }
+    let parent = service
+        .list_tasks()
+        .map_err(|error| error.to_string())?
+        .into_iter()
+        .find(|task| task.id == task_id)
+        .ok_or_else(|| format!("Không tìm thấy kế hoạch {task_id}"))?;
+    if parent.agent_id != "ceo" || parent.status != crate::tasks::domain::TaskStatus::AwaitingReview {
+        return Err("Chỉ kế hoạch CEO đang chờ Owner duyệt mới được sửa.".to_owned());
+    }
+    let previous_plan = parent
+        .execution_output
+        .as_deref()
+        .ok_or_else(|| "Kế hoạch CEO không có nội dung trước đó.".to_owned())?;
+    let planner_input = format!(
+        "YÊU CẦU GỐC CỦA OWNER:\n{}\n\nKẾ HOẠCH CEO TRƯỚC ĐÓ (JSON):\n{}\n\nPHẢN HỒI OWNER CẦN SỬA:\n{}\n\n         Hãy lập lại kế hoạch mới, xử lý trực tiếp phản hồi của Owner. Giữ phần đúng, sửa phần chưa đạt và không tự nhận đã thực thi task.",
+        parent.description,
+        previous_plan,
+        feedback
+    );
+    let plan = tauri::async_runtime::spawn_blocking(move || {
+        openai::plan_owner_request(&planner_input)
+    })
+    .await
+    .map_err(|error| format!("Không khởi chạy được CEO revision: {error}"))??;
+
+    service
+        .revise_ceo_plan_task(&task_id, plan, new_plan_attempt_id())
+        .map_err(|error| error.to_string())
+}
+
+#[tauri::command]
 fn approve_ceo_plan(
     task_id: String,
     service: State<'_, Arc<TaskService<SqliteTaskRepository>>>,
@@ -499,6 +539,7 @@ pub fn run() {
             list_task_events,
             create_ceo_plan,
             approve_ceo_plan,
+            revise_ceo_plan,
             create_task,
             simulate_task_execution,
             assign_queued_task,
