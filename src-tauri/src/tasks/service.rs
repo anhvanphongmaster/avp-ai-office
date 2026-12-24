@@ -26,7 +26,10 @@ impl std::error::Error for TaskRepositoryError {}
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum TaskEventKind {
     Created,
-    AgentAssigned { from_agent_id: String, to_agent_id: String },
+    AgentAssigned {
+        from_agent_id: String,
+        to_agent_id: String,
+    },
     PriorityChanged {
         priority: TaskPriority,
     },
@@ -330,7 +333,10 @@ impl<R: TaskRepository> TaskService<R> {
             append_event(
                 transaction,
                 &task,
-                TaskEventKind::AgentAssigned { from_agent_id, to_agent_id: agent_id },
+                TaskEventKind::AgentAssigned {
+                    from_agent_id,
+                    to_agent_id: agent_id,
+                },
             )?;
             Ok(task)
         })
@@ -588,8 +594,18 @@ mod tests {
     #[test]
     fn queued_assignment_persists_revisioned_event() {
         let service = service();
-        service.create_task("task-assign", "Research topic", "ceo", TaskPriority::Normal, false).unwrap();
-        let assigned = service.assign_agent("task-assign", "research-data").unwrap();
+        service
+            .create_task(
+                "task-assign",
+                "Research topic",
+                "ceo",
+                TaskPriority::Normal,
+                false,
+            )
+            .unwrap();
+        let assigned = service
+            .assign_agent("task-assign", "research-data")
+            .unwrap();
         assert_eq!(assigned.agent_id, "research-data");
         assert_eq!(assigned.revision, 1);
         let events = service.list_events("task-assign").unwrap();
