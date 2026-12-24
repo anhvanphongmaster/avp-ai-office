@@ -127,8 +127,7 @@ fn get_desktop_health() -> Vec<&'static str> {
     desktop_health_snapshot().to_vec()
 }
 
-/// Restarts only the Core-owned Worker control process. This does not enable
-/// task dispatch or change runtime/permission policy.
+/// Restarts the Core-owned Worker and reconnects it to the persistent task service.
 #[tauri::command]
 fn restart_execution_worker(
     service: State<'_, Arc<TaskService<SqliteTaskRepository>>>,
@@ -234,8 +233,14 @@ fn get_runtime_snapshot() -> RuntimeSnapshot {
         core: "ready",
         worker_control: worker,
         task_storage: "sqlite_ready",
-        task_execution: "disabled",
-        task_execution_reason: "Worker currently authenticates and monitors its control channel only; EXECUTE_ATTEMPT dispatch and runtime adapters are not yet implemented.",
+        task_execution: if worker == "ready" && openai::has_saved_api_key() {
+            "openai_text_only_ready"
+        } else if worker == "ready" {
+            "openai_key_not_configured"
+        } else {
+            "worker_not_ready"
+        },
+        task_execution_reason: "OpenAI text-only tasks are dispatched through the isolated Worker when the API key and Worker are ready. Codex Local, tools, file/app control and GUI execution are not implemented.",
     }
 }
 
