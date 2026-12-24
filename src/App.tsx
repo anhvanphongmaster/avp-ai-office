@@ -12,7 +12,10 @@ const normalizeStoredTasks = (value: unknown): BossTask[] => {
   const isNewDraft = String(item.id).startsWith("draft-") && item.mode === "archived" && item.status === "queued";
   if (isNewDraft) return item as unknown as BossTask;
   const done = ["completed","failed","cancelled"].includes(String(item.status));
-  const { bossAnalysis, selectedAgents, workflowPlan, ...history } = item;
+  const history = {...item};
+  delete history.bossAnalysis;
+  delete history.selectedAgents;
+  delete history.workflowPlan;
   return {...history,mode:"archived",status:done?item.status as TaskStatus:"cancelled"} as unknown as BossTask;
  });
 };
