@@ -206,10 +206,10 @@ mod windows_runtime {
                 Instant::now(),
             )
             .map_err(|error| error.to_string())?;
-        set_health("ready");
 
         let mut core_sequence = 3_u64;
         let mut worker_sequence = 4_u64;
+        let mut first_heartbeat_confirmed = false;
         loop {
             if SHUTDOWN_REQUESTED.load(Ordering::Acquire) {
                 supervisor
@@ -290,6 +290,10 @@ mod windows_runtime {
 
             if !supervisor.can_dispatch_at(Instant::now()) {
                 return Err("Worker heartbeat expired; dispatch gate closed".to_owned());
+            }
+            if !first_heartbeat_confirmed {
+                first_heartbeat_confirmed = true;
+                set_health("ready");
             }
 
             // The first functional slice deliberately keeps task execution
