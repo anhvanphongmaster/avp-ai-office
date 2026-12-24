@@ -1,3 +1,5 @@
+> **HISTORICAL AUDIT — NOT CURRENT CONFIGURATION.** This document records the state and design proposals as of 2026-12-22. It is retained for historical traceability only. AVP AI OFFICE is now maintained as a UI-only workspace; do not use the Codex bridge, Task Store, task routing, runtime, or workflow descriptions below as active requirements or Agent instructions.
+
 # AVP AI OFFICE — Full Web Interaction Audit
 
 - Date: 2026-12-22 (Asia/Ho_Chi_Minh)

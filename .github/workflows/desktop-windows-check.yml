@@ -61,5 +61,5 @@ jobs:
       - name: Check Rust formatting
         run: cargo fmt --manifest-path src-tauri/Cargo.toml -- --check
 
-      - name: Run Windows Desktop Task Store tests
-        run: cargo test --locked --manifest-path src-tauri/Cargo.toml
+      - name: Check Windows Desktop Tauri shell
+        run: cargo check --locked --manifest-path src-tauri/Cargo.toml

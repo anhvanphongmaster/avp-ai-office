@@ -3,33 +3,7 @@ import { isTauri } from "@tauri-apps/api/core";
 import OfficeScene, { departments, type AreaId } from "./office/OfficeScene";
 import ReportsWorkspace from "./ReportsWorkspace";
 
-type TaskMode = "archived";
 type AiViewStage = "off" | "revealing" | "settling" | "entering" | "active" | "despawning";
-type TaskStatus = "queued" | "running" | "completed" | "failed" | "cancelled";
-const normalizeStoredTasks = (value: unknown): BossTask[] => {
- if (!Array.isArray(value)) return [];
- return value.filter((item): item is Record<string, unknown> => Boolean(item) && typeof item === "object" && typeof (item as Record<string, unknown>).id === "string").map(item => {
-  const isNewDraft = String(item.id).startsWith("draft-") && item.mode === "archived" && item.status === "queued";
-  if (isNewDraft) return item as unknown as BossTask;
-  const done = ["completed","failed","cancelled"].includes(String(item.status));
-  const history = {...item};
-  delete history.bossAnalysis;
-  delete history.selectedAgents;
-  delete history.workflowPlan;
-  return {...history,mode:"archived",status:done?item.status as TaskStatus:"cancelled"} as unknown as BossTask;
- });
-};
-type BossTask = { id:string; title:string; prompt:string; mode:TaskMode; status:TaskStatus; priority:boolean; createdAt:string; completedAt?:string; progress:number; summary:string };
-const taskTitleFromPrompt = (prompt:string) => {
-  const clean=prompt.replace(/\s+/g," ").trim();
-  const first=(clean.split(/[.!?\n]/)[0] || clean).trim();
-  return (first.length>58 ? first.slice(0,55).trimEnd()+"…" : first) || "Nhiệm vụ mới";
-};
-const taskSummaryFromPrompt = (prompt:string) => {
-  const clean=prompt.replace(/\s+/g," ").trim();
-  return clean.length>180 ? clean.slice(0,177).trimEnd()+"…" : clean;
-};
-const localDayKey = (date:string) => { const d=new Date(date); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`; };
 
 function AiMobileControls() {
   const movePointer = useRef<number | null>(null);
@@ -148,47 +122,12 @@ export default function App() {
 
 
 
-  const codexThread: string | null = null;
-  const codexError = "";
-  const [lastCodexEvent, setLastCodexEvent] = useState("");
   const [page, setPage] = useState<"office" | "reports" | "knowledge">("office");
   const [compact, setCompact] = useState(false);
   const [adminSection, setAdminSection] = useState<"training" | "agents" | "workflow" | "tasks" | "reports" | "knowledge" | "history" | null>(null);
   const [taskDraft, setTaskDraft] = useState("");
-  const [taskError, setTaskError] = useState("");
-  const [cancelConfirmTaskId, setCancelConfirmTaskId] = useState<string | null>(null);
-  const [tasks, setTasks] = useState<BossTask[]>(() => {
-    try { return normalizeStoredTasks(JSON.parse(window.localStorage.getItem("avp-boss-tasks-v1") || "[]")); } catch { return []; }
-  });
-  const simulationEnabled = false;
-  const simulationLogs: {time:string;agent:string;action:string}[] = [];
-  useEffect(() => { window.localStorage.removeItem("avp-agent-brain-v1"); }, []);
-  useEffect(() => { window.localStorage.setItem("avp-boss-tasks-v1", JSON.stringify(tasks)); }, [tasks]);
-  const activeTasks=tasks.filter((task)=>task.status==="queued"||task.status==="running").sort((x,y)=>Number(y.priority)-Number(x.priority)||x.createdAt.localeCompare(y.createdAt));
-  // Agent execution and automatic cleaning are disabled while the interface is being rebuilt.
-  const todayTasks=tasks.filter((task)=>(task.status==="completed"||task.status==="cancelled")&&localDayKey(task.completedAt??task.createdAt)===localDayKey(new Date().toISOString())).sort((x,y)=>(y.completedAt||"").localeCompare(x.completedAt||""));
-  const addBossTask = async () => {
-    const prompt=taskDraft.trim();
-    if(!prompt){setTaskError("Hãy nhập yêu cầu trước khi lưu.");return;}
-    if(activeTasks.length>=5){setTaskError("Danh sách đã đủ 5 mục.");return;}
-    const task:BossTask={id:`draft-${Date.now()}`,title:taskTitleFromPrompt(prompt),prompt,mode:"archived",status:"queued",priority:false,createdAt:new Date().toISOString(),progress:0,summary:taskSummaryFromPrompt(prompt)};
-    setTasks(current=>[...current,task]);
-    setTaskDraft("");setTaskError("");setSelected(null);
-    setLastCodexEvent("Đã lưu yêu cầu dưới dạng bản nháp. Agent chưa được kích hoạt.");
-  };
-  const cancelTask = (id:string) => {
-    const target=tasks.find(task=>task.id===id);
-    if(!target || ["completed","failed","cancelled"].includes(target.status)) return;
-    setCancelConfirmTaskId(id);
-  };
-  const confirmCancelTask = () => {
-    const id=cancelConfirmTaskId;
-    setTasks(current=>current.map(task=>task.id===id?{...task,status:"cancelled"}:task));
-    setCancelConfirmTaskId(null);
-  };
-  const prioritizeTask = (id:string) => {
-    setTasks(current=>current.map(task=>({...task,priority:task.id===id})));
-  };
+  const [bossReportPeriod, setBossReportPeriod] = useState<"day" | "week" | "month">("day");
+  useEffect(() => { try { localStorage.removeItem("avp-agent-brain-v1"); localStorage.removeItem("avp-boss-tasks-v1"); } catch { /* Restricted storage is optional. */ } }, []);
 
   const [computer, setComputer] = useState<number | null>(null);
   const [computerStage, setComputerStage] = useState<"zooming" | "screen" | "returning" | null>(null);
@@ -217,7 +156,7 @@ export default function App() {
     return () => window.clearTimeout(fallback);
   }, [computer, computerStage]);
 
-  const [bossReportPeriod, setBossReportPeriod] = useState<"day" | "week" | "month">("day");
+
   const selectedRoom = departments.find((room) => room.id === selected);
   const title = selectedRoom?.title ?? (selected === "ceo" ? "CEO · AI Director" : "Văn phòng AVP");
   const subtitle = selectedRoom?.locked
@@ -226,7 +165,7 @@ export default function App() {
           ? `Phòng ${selectedRoom.title} · mô hình robot minh họa`
         : selected === "ceo"
           ? "Khu vực giao diện quản lý"
-          : "Toàn cảnh · các Agent đang ở chế độ giao diện";
+          : "Toàn cảnh · giao diện văn phòng tĩnh";
 
   return (
     <main className={`office-app ${compact ? "compact-mode" : "expanded-mode"}`}>
@@ -247,7 +186,7 @@ export default function App() {
       <header className="topbar">
         <div className="brand"><span className="brand-icon">AVP</span><div><small>ANH VĂN PHÒNG</small><strong>AI OFFICE</strong></div></div>
         
-        {isTauri() && <div className="top-actions"><div className="live-state"><i /> {codexThread ? "CODEX · ĐÃ KẾT NỐI" : "AGENT RUNTIME · TẠM NGỪNG"}</div><button className="connect-button" disabled>{ "RUNTIME TẠM NGỪNG" }</button></div>}
+        {isTauri() && <div className="top-actions"><div className="live-state"><i /> AGENT RUNTIME · CHƯA KẾT NỐI</div><button className="connect-button" disabled>CHƯA KẾT NỐI</button></div>}
       </header>
       {page === "office" && compact && <aside className="admin-sidebar" aria-label="Quản trị AVP AI Office">
         <nav className="admin-sidebar-rail" aria-label="Danh mục quản trị">
@@ -259,47 +198,26 @@ export default function App() {
             ["tasks","▤","Nhiệm vụ","TASKS"],
             ["reports","▥","Báo cáo","REPORTS"],
             ["knowledge","▣","Kho tri thức","KNOWLEDGE"],
-            ["history","◷","Lịch sử hôm nay","HISTORY"]
+            ["history","◷","Lịch sử","HISTORY"]
           ] as const).map(([id,icon,label,tag])=><button key={id} className={adminSection===id?"active":""} onClick={()=>setAdminSection((current)=>current===id?null:id)} aria-label={label} aria-pressed={adminSection===id}><span className="admin-nav-icon">{icon}</span><span className="admin-nav-label">{label}</span><small>{tag}</small></button>)}
         </nav>
         {adminSection && <div className="avp-dialog-backdrop admin-dialog-backdrop" onMouseDown={(event)=>{if(event.target===event.currentTarget)setAdminSection(null);}}><section className="avp-dialog admin-dialog admin-sidebar-content">
-          <header className="admin-content-header"><div><small>AVP · CONTROL CENTER</small><h2>{{training:"ĐÀO TẠO AGENT",agents:"DANH SÁCH AGENT",workflow:"ĐIỀU PHỐI QUY TRÌNH",tasks:"QUẢN LÝ NHIỆM VỤ",reports:"BÁO CÁO",knowledge:"KHO TRI THỨC",history:"LỊCH SỬ NHIỆM VỤ HÔM NAY"}[adminSection]}</h2></div></header>
+          <header className="admin-content-header"><div><small>AVP · CONTROL CENTER</small><h2>{{training:"ĐÀO TẠO AGENT",agents:"DANH SÁCH AGENT",workflow:"THIẾT KẾ QUY TRÌNH",tasks:"QUẢN LÝ NHIỆM VỤ",reports:"BÁO CÁO",knowledge:"KHO TRI THỨC",history:"LỊCH SỬ NHIỆM VỤ"}[adminSection]}</h2></div></header>
           {adminSection==="training" && <div className="admin-content-body"><p className="admin-section-intro">Quản lý năng lực và quy tắc làm việc của từng Agent.</p><article className="admin-feature-card"><b>THƯ VIỆN KỸ NĂNG</b><span>Kiến thức · SOP · Quy trình chuyên môn</span><small>KHUNG GIAO DIỆN · CHƯA KẾT NỐI</small></article><article className="admin-feature-card"><b>ĐÁNH GIÁ NĂNG LỰC</b><span>Bài kiểm tra · Kết quả · Lịch sử đào tạo</span><small>KHUNG GIAO DIỆN · CHƯA KẾT NỐI</small></article><article className="admin-feature-card"><b>QUY TẮC VÀ PHẠM VI</b><span>Vai trò · Quyền hạn · Tiêu chuẩn đầu ra</span><small>KHUNG GIAO DIỆN · CHƯA KẾT NỐI</small></article></div>}
-          {adminSection==="agents" && <div className="admin-content-body"><p className="admin-section-intro">Danh sách các Agent được khai báo trong giao diện.</p><div className="admin-agent-list"><article><i/><div><b>Executive & Planning</b><span>Buồng lái · kế hoạch và điều phối</span></div><small>COCKPIT</small></article><article><i className={codexThread?"online":""}/><div><b>CEO / AI Director</b><span>Buồng lái · chỉ huy trung tâm</span></div><small>{codexThread?"CONNECTED":"LOCAL"}</small></article><article><i/><div><b>Research & Data</b><span>Buồng lái · nghiên cứu và phân tích</span></div><small>COCKPIT</small></article>{departments.map(agent=><article key={agent.id}><i className={agent.locked?"locked":""}/><div><b>{agent.title}</b><span>{agent.locked?"Phòng dự trữ":"Agent · Phòng chuyên môn"}</span></div><small>{agent.locked?"LOCKED":"UNTRAINED"}</small></article>)}</div></div>}
+          {adminSection==="agents" && <div className="admin-content-body"><p className="admin-section-intro">Danh sách các Agent được khai báo trong giao diện.</p><div className="admin-agent-list"><article><i/><div><b>Executive & Planning</b><span>Buồng lái · kế hoạch và điều phối</span></div><small>COCKPIT</small></article><article><i/><div><b>CEO / AI Director</b><span>Buồng lái · chỉ huy trung tâm</span></div><small>{"UNCONFIGURED"}</small></article><article><i/><div><b>Research & Data</b><span>Buồng lái · nghiên cứu và phân tích</span></div><small>COCKPIT</small></article>{departments.map(agent=><article key={agent.id}><i className={agent.locked?"locked":""}/><div><b>{agent.title}</b><span>{agent.locked?"Phòng dự trữ":"Agent · Phòng chuyên môn"}</span></div><small>{agent.locked?"LOCKED":"UNTRAINED"}</small></article>)}</div></div>}
           {adminSection==="workflow" && <div className="admin-content-body"><p className="admin-section-intro">Chưa có workflow vận hành được thiết lập.</p><div className="admin-empty-state"><span>◇</span><b>CHỜ ĐÀO TẠO AGENT</b><small>Khu vực này chỉ là giao diện quản lý. Không có quy trình cũ nào được áp dụng.</small></div></div>}
-          {adminSection==="tasks" && <div className="admin-content-body"><p className="admin-section-intro">Tối đa 5 yêu cầu nháp. Lưu tại đây không kích hoạt Agent hoặc runtime.</p>{activeTasks.length===0?<div className="admin-empty-state"><span>▤</span><b>Chưa có nhiệm vụ trong hàng đợi</b><small>Mở bàn Boss để lưu yêu cầu nháp.</small></div>:<div className="boss-task-list">{activeTasks.map((task,index)=><article className={task.priority?"priority":""} key={task.id}><div className="boss-task-top"><b>{String(index+1).padStart(2,"0")} · {task.title}</b><span>{task.status==="running"?"ĐANG CHẠY":"BẢN NHÁP · CHƯA THỰC THI"}</span></div><p>{task.summary}</p><small>{task.mode.toUpperCase()} · {new Date(task.createdAt).toLocaleTimeString("vi-VN",{hour12:false})}</small><div style={{display:"flex",gap:8,marginTop:8}}>{!task.priority&&<button onClick={()=>prioritizeTask(task.id)}>↑ ƯU TIÊN</button>}<button onClick={()=>cancelTask(task.id)} style={{border:"1px solid rgba(255,105,105,.45)",color:"#ff9b9b",background:"rgba(130,35,42,.16)",borderRadius:8,padding:"6px 10px",fontWeight:800,cursor:"pointer"}}>✕ HUỶ</button></div></article>)}</div>}</div>}
-          {adminSection==="reports" && <div className="admin-content-body"><p className="admin-section-intro">Tổng hợp hiệu suất và chất lượng hoạt động của Agent.</p><div className="admin-metric-grid"><article><small>TỔNG AGENT</small><b>{departments.length+3}</b></article><article><small>CODEX</small><b>{"OFF"}</b></article><article><small>NHIỆM VỤ</small><b>—</b></article><article><small>HOÀN THÀNH</small><b>—</b></article></div><small className="admin-not-live">CHƯA CÓ DỮ LIỆU HIỆU SUẤT THỰC TẾ</small></div>}
-          {adminSection==="knowledge" && <div className="admin-content-body"><p className="admin-section-intro">Thư viện tri thức cục bộ sẽ được nối với các Agent cài trên máy thông qua Codex runtime.</p><div className="admin-empty-state"><span>◇</span><b>CHƯA KẾT NỐI THƯ VIỆN LOCAL</b><small>Hiện tại văn phòng chỉ chạy mô phỏng giao diện. Việc đọc tài liệu và sử dụng kỹ năng do các Agent local đảm nhiệm khi được kết nối.</small></div></div>}
-          {adminSection==="history" && <div className="admin-content-body"><p className="admin-section-intro">Các nhiệm vụ hoàn thành trong ngày hôm nay · {todayTasks.length} nhiệm vụ.</p>{todayTasks.length===0?<div className="admin-empty-state"><span>◷</span><b>Chưa có nhiệm vụ hoàn thành hôm nay</b><small>Kết quả hoàn thành sẽ được lưu tại đây trên thiết bị này.</small></div>:<div className="boss-task-list">{todayTasks.map((task)=><article key={task.id}><div className="boss-task-top"><b>{task.title}</b><span>{task.status==="cancelled"?"ĐÃ HUỶ":"HOÀN THÀNH"}</span></div><p>{task.summary}</p><small>{task.mode.toUpperCase()} · {new Date(task.completedAt??task.createdAt).toLocaleTimeString("vi-VN",{hour12:false})}</small></article>)}</div>}</div>}<footer className="admin-content-footer">AVP AI OFFICE <span>ADMIN WORKSPACE</span></footer>
+          {adminSection==="tasks" && <div className="admin-content-body"><p className="admin-section-intro">Khu vực quản lý nhiệm vụ được giữ lại ở dạng giao diện.</p><div className="admin-empty-state"><span>▤</span><b>CHƯA KẾT NỐI TASK SERVICE</b><small>Không có hàng đợi hoặc tiến trình Agent nào đang chạy. Phần chức năng sẽ được xây dựng sau khi hoàn tất đào tạo và quy tắc vận hành.</small></div></div>}
+          {adminSection==="reports" && <div className="admin-content-body"><p className="admin-section-intro">Khu vực báo cáo được giữ lại để kết nối nguồn dữ liệu sau này.</p><div className="admin-metric-grid"><article><small>AGENT ĐƯỢC KHAI BÁO</small><b>{departments.length+3}</b></article><article><small>RUNTIME</small><b>—</b></article><article><small>NHIỆM VỤ</small><b>—</b></article><article><small>KẾT QUẢ</small><b>—</b></article></div><small className="admin-not-live">CHƯA KẾT NỐI NGUỒN DỮ LIỆU · KHÔNG CÓ SỐ LIỆU THỰC TẾ</small></div>}
+          {adminSection==="knowledge" && <div className="admin-content-body"><p className="admin-section-intro">Khu vực kho tri thức được giữ lại dưới dạng giao diện, chưa đọc hoặc cung cấp dữ liệu cho Agent.</p><div className="admin-empty-state"><span>◇</span><b>CHƯA KẾT NỐI THƯ VIỆN LOCAL</b><small>Chưa có nguồn dữ liệu, quyền truy cập hoặc Agent runtime nào được kết nối.</small></div></div>}
+          {adminSection==="history" && <div className="admin-content-body"><p className="admin-section-intro">Lịch sử sẽ hiển thị khi có task service và nguồn sự kiện thực tế.</p><div className="admin-empty-state"><span>◷</span><b>CHƯA CÓ DỮ LIỆU LỊCH SỬ</b><small>Không sử dụng dữ liệu demo hoặc trạng thái hoàn thành giả.</small></div></div>}<footer className="admin-content-footer">AVP AI OFFICE <span>ADMIN WORKSPACE</span></footer>
         </section></div>}
       </aside>}
-      {page === "office" && compact && <aside className="live-operations-panel" aria-label="Giám sát hoạt động Agent">
-        <header className="live-operations-header">
-          <div><span className="live-operations-kicker">AVP · LIVE OPERATIONS</span><h2>GIÁM SÁT HOẠT ĐỘNG</h2></div>
-          <span className="live-mode-indicator"><i/> LOCAL</span>
-        </header>
-        <section className="primary-task">
-          <div className="terminal-section-label"><i/> ĐANG THỰC HIỆN · NHIỆM VỤ CHÍNH</div>
-          <strong>{activeTasks.find((task)=>task.status==="running")?.title || (lastCodexEvent ? "CHƯA CÓ RUNTIME ĐANG HOẠT ĐỘNG" : "CHƯA CÓ NHIỆM VỤ ĐƯỢC THỰC THI")}</strong>
-          <p>{activeTasks.find((task)=>task.status==="running")?.summary || (lastCodexEvent || "Đây là khu vực giao diện. Runtime Agent chưa được kích hoạt.")}</p>
-        </section>
-        <section className="live-activity-section">
-          <div className="terminal-section-label"><i/> HOẠT ĐỘNG TRỰC TIẾP <span>LIVE LOG</span></div>
-          <div className="live-code-log" role="log" aria-live="polite">
-            <div className="log-line system"><time>--:--:--</time><b>[SYSTEM]</b><span>▸ Runtime đang tạm ngừng · giao diện hiển thị tĩnh</span></div>
-            {simulationEnabled && simulationLogs.map((item,index)=><div className="log-line" key={`sim-${index}`}><time>{item.time}</time><b>[{item.agent}]</b><span>▸ {item.action}</span></div>)}
-            {lastCodexEvent && <div className="log-line"><time>{new Date().toLocaleTimeString("vi-VN",{hour12:false})}</time><b>[CODEX]</b><span>▸ {lastCodexEvent}</span></div>}
-            
-          </div>
-        </section>
-        <section className="live-agent-status">
-          <div className="terminal-section-label"><i/> TRẠNG THÁI AGENT <span>{(departments.length+3).toString().padStart(2,"0")} UNITS</span></div>
-          <div className="live-agent-list">{departments.map((agent)=> {
-            const active=false;
-            return <div className="live-agent-row" key={agent.id}><i className={active?"busy":""}/><b>{agent.title}</b><span>{"CHƯA KÍCH HOẠT"}</span></div>;
-          })}</div>
-        </section>
-        <footer className="live-operations-footer"><span>● {simulationEnabled?"SIMULATION RUNNING":"RUNTIME STOPPED"}</span><span>{simulationEnabled?"DEMO EVENTS":"STATIC INTERFACE"}</span></footer>
+      {page === "office" && compact && <aside className="live-operations-panel" aria-label="Trạng thái kết nối">
+        <header className="live-operations-header"><div><span className="live-operations-kicker">AVP · WORKSPACE STATUS</span><h2>TRẠNG THÁI HỆ THỐNG</h2></div><span className="live-mode-indicator"><i/> OFFLINE</span></header>
+        <section className="primary-task"><div className="terminal-section-label"><i/> AGENT RUNTIME</div><strong>CHƯA KẾT NỐI</strong><p>Đây là giao diện văn phòng. Chưa có Agent nào được kích hoạt hoặc thực thi nhiệm vụ.</p></section>
+        <section className="live-activity-section"><div className="terminal-section-label"><i/> NHẬT KÝ HỆ THỐNG <span>NO DATA</span></div><div className="live-code-log" role="log"><div className="log-line system"><time>—</time><b>[SYSTEM]</b><span>▸ Đang chờ cấu hình runtime và nguồn sự kiện.</span></div></div></section>
+        <section className="live-agent-status"><div className="terminal-section-label"><i/> DANH SÁCH AGENT <span>{(departments.length+3).toString().padStart(2,"0")} UNITS</span></div><div className="live-agent-list">{[{id:"executive",title:"Executive & Planning"},{id:"ceo",title:"CEO / AI Director"},{id:"research-data",title:"Research & Data"},...departments].map(agent=><div className="live-agent-row" key={agent.id}><i/><b>{agent.title}</b><span>UNCONFIGURED</span></div>)}</div></section>
+        <footer className="live-operations-footer"><span>● RUNTIME OFFLINE</span><span>UI ONLY · NO EXECUTION</span></footer>
       </aside>}
       {page === "office" && <><div className="view-caption"><span className="caption-orbit">◌</span><div><strong>{selected ? "ĐANG XEM KHU VỰC" : "TOÀN CẢNH VĂN PHÒNG"}</strong><small>Kéo để xoay · Lăn chuột để thu phóng</small></div></div>
       <div className="workflow-path"><small>AVP AI OFFICE</small><span className="signal-led" /><b>WORKSPACE · GIAO DIỆN</b></div>
@@ -319,34 +237,32 @@ export default function App() {
         </div>}
 
         {selected === "ceo" && <div className="boss-console">
-          <div className="boss-identity"><span className="boss-core-icon">✦</span><div><b>AVP · OWNER WORKSPACE</b><small>CEO · GIAO DIỆN</small></div><i className={codexThread ? "connected" : ""}>AGENT RUNTIME · TẠM NGỪNG</i></div>
-          <div className="boss-command boss-task-composer"><label>TẠO NHIỆM VỤ MỚI <span className="boss-capacity-total">{activeTasks.length}/5 YÊU CẦU NHÁP</span></label><textarea value={taskDraft} onChange={e=>setTaskDraft(e.target.value)} placeholder="Nhập yêu cầu để lưu thành bản nháp. Chưa kích hoạt Agent."/><div className="boss-capacity-bars"><div><span>TRẠNG THÁI</span><b>NHÁP</b><small>Chưa gửi tới Agent hoặc runtime.</small></div></div><button className="task-start-button" onClick={()=>void addBossTask()} disabled={activeTasks.length>=5}>LƯU YÊU CẦU NHÁP</button>{taskError&&<small className="boss-error">{taskError}</small>}</div><div className="boss-queue-preview"><div className="boss-section-title"><b>HÀNG ĐỢI NHIỆM VỤ</b><span>{activeTasks.length}/5 · CHƯA THỰC THI</span></div>{activeTasks.length===0?<div className="boss-empty">Chưa có yêu cầu nháp. Giới hạn lưu: tối đa 5 mục.</div>:activeTasks.map((task,index)=><article className={task.priority?"priority":""} key={task.id}><div><b>{index+1}. {task.title}</b><small>{task.mode.toUpperCase()} · {task.status==="running"?"ĐANG CHẠY":"BẢN NHÁP"}</small></div><div style={{display:"flex",gap:8,marginTop:8}}>{!task.priority&&<button onClick={()=>prioritizeTask(task.id)}>↑ ƯU TIÊN</button>}<button onClick={()=>cancelTask(task.id)} style={{border:"1px solid rgba(255,105,105,.45)",color:"#ff9b9b",background:"rgba(130,35,42,.16)",borderRadius:8,padding:"6px 10px",fontWeight:800,cursor:"pointer"}}>✕ HUỶ</button></div></article>)}</div><div className="boss-history-link"><button onClick={()=>{setAdminSection("history");setCompact(true);setSelected(null);}}>XEM LỊCH SỬ HOÀN THÀNH HÔM NAY · {todayTasks.length} ↗</button></div>
-          <div className="boss-summary"><div><small>AGENT</small><b>{(departments.length+3).toString().padStart(2, "0")}</b><span>Được khai báo trong hệ thống</span></div><div><small>ĐANG CHẠY</small><b>—</b><span>Chờ dữ liệu</span></div><div><small>CHỜ DUYỆT</small><b>—</b><span>Chưa đồng bộ</span></div></div>
-          <div className="boss-report"><div className="boss-section-title"><b>BÁO CÁO ĐIỀU HÀNH</b><span>DAY / WEEK / MONTH</span></div><div className="boss-report-tabs"><button className={bossReportPeriod==="day"?"active":""} onClick={()=>setBossReportPeriod("day")}>NGÀY</button><button className={bossReportPeriod==="week"?"active":""} onClick={()=>setBossReportPeriod("week")}>TUẦN</button><button className={bossReportPeriod==="month"?"active":""} onClick={()=>setBossReportPeriod("month")}>THÁNG</button></div><div className="boss-report-grid"><article><small>CÔNG VIỆC</small><b>—</b></article><article><small>HOÀN THÀNH</small><b>—</b></article><article><small>ĐÚNG HẠN</small><b>—</b></article><article><small>CẦN CAN THIỆP</small><b>—</b></article></div><div className="boss-report-note">Báo cáo sẽ hiển thị khi có dữ liệu nhiệm vụ và kết quả thực tế từ các agent.</div></div>
-          <div className="boss-inbox"><div className="boss-section-title"><b>KẾT QUẢ TRÌNH BOSS</b><span>INBOX</span></div><div className="boss-empty">Chưa có báo cáo nào được agent gửi về.</div><div className="boss-approval"><span>HÀNG ĐỢI DUYỆT</span><b>0</b><span>YÊU CẦU CẦN QUYẾT ĐỊNH</span></div></div>
+          <div className="boss-identity"><span className="boss-core-icon">✦</span><div><b>AVP · OWNER WORKSPACE</b><small>CEO · GIAO DIỆN</small></div><i>RUNTIME · CHƯA KẾT NỐI</i></div>
+          <div className="boss-command boss-task-composer"><label>SOẠN YÊU CẦU <span className="boss-capacity-total">GIAO DIỆN · CHƯA KẾT NỐI</span></label><textarea value={taskDraft} onChange={event=>setTaskDraft(event.target.value)} placeholder="Nhập yêu cầu tại đây. Nội dung chưa được lưu hoặc gửi tới Agent."/><div className="boss-capacity-bars"><div><span>TRẠNG THÁI</span><b>CHƯA KẾT NỐI</b><small>Không có xử lý phía sau hoặc thực thi tự động.</small></div></div><button className="task-start-button" disabled>CHƯA KẾT NỐI RUNTIME</button></div>
+          <div className="boss-queue-preview"><div className="boss-section-title"><b>HÀNG ĐỢI NHIỆM VỤ</b><span>CHƯA KẾT NỐI</span></div><div className="boss-empty">Khu vực hiển thị hàng đợi sau khi hoàn tất thiết kế quy tắc Agent và task service.</div></div>
+          <div className="boss-summary"><div><small>AGENT</small><b>{(departments.length+3).toString().padStart(2, "0")}</b><span>Đơn vị được khai báo trong giao diện</span></div><div><small>ĐANG CHẠY</small><b>—</b><span>Chưa có runtime</span></div><div><small>CHỜ DUYỆT</small><b>—</b><span>Chưa có dữ liệu</span></div></div>
+          <div className="boss-report"><div className="boss-section-title"><b>BÁO CÁO ĐIỀU HÀNH</b><span>DAY / WEEK / MONTH</span></div><div className="boss-report-tabs"><button className={bossReportPeriod==="day"?"active":""} onClick={()=>setBossReportPeriod("day")}>NGÀY</button><button className={bossReportPeriod==="week"?"active":""} onClick={()=>setBossReportPeriod("week")}>TUẦN</button><button className={bossReportPeriod==="month"?"active":""} onClick={()=>setBossReportPeriod("month")}>THÁNG</button></div><div className="boss-report-grid"><article><small>CÔNG VIỆC</small><b>—</b></article><article><small>HOÀN THÀNH</small><b>—</b></article><article><small>ĐÚNG HẠN</small><b>—</b></article><article><small>CẦN CAN THIỆP</small><b>—</b></article></div><div className="boss-report-note">Báo cáo chưa có dữ liệu vì hệ thống chưa kết nối.</div></div>
+          <div className="boss-inbox"><div className="boss-section-title"><b>KẾT QUẢ TRÌNH BOSS</b><span>INBOX</span></div><div className="boss-empty">Chưa có kết quả hoặc báo cáo từ Agent.</div><div className="boss-approval"><span>HÀNG ĐỢI DUYỆT</span><b>—</b><span>CHƯA KẾT NỐI</span></div></div>
         </div>}
-        
         <div className="panel-divider" />
         <div className="panel-foot"><span className="foot-spark">✦</span> AVP AI OFFICE <small>· 3D OFFICE</small></div>
       </aside>
-      <footer className="statusbar"><span><i /> {departments.length+3} AGENT ĐƯỢC KHAI BÁO</span><b /> <span>AGENT RUNTIME · TẠM NGỪNG</span><b /> <span>KHÔNG CÓ RUNTIME ĐƯỢC KÍCH HOẠT</span><small>AVP · WORKSPACE</small></footer>
+      <footer className="statusbar"><span><i /> {departments.length+3} AGENT ĐƯỢC KHAI BÁO</span><b /> <span>AGENT RUNTIME · CHƯA KẾT NỐI</span><b /> <span>KHÔNG CÓ RUNTIME ĐƯỢC KÍCH HOẠT</span><small>AVP · WORKSPACE</small></footer>
       </>}
-      {compact && page === "office" && <section className="compact-dashboard" aria-label="Dashboard quản trị"><div className="compact-dashboard-heading"><span>AVP · OPERATIONS</span><strong>Dashboard văn phòng</strong><small>Không gian quản trị · runtime đang tạm ngừng</small></div><article><small>AGENT</small><b>{(departments.length+3).toString().padStart(2, "0")}</b><span>Được khai báo trong hệ thống</span></article><article><small>ĐẦU MỐI</small><b>01</b><span>CEO · giao diện</span></article><article><small>KHU VỰC</small><b>06</b><span>Phòng chuyên môn</span></article><article><small>KẾT NỐI</small><b>{codexThread ? "ON" : "LOCAL"}</b><span>{codexThread ? "Codex đã kết nối" : "Chưa kết nối Codex"}</span></article></section>}
+      {compact && page === "office" && <section className="compact-dashboard" aria-label="Dashboard quản trị"><div className="compact-dashboard-heading"><span>AVP · WORKSPACE</span><strong>Dashboard văn phòng</strong><small>Chế độ giao diện · chưa kết nối runtime</small></div><article><small>AGENT</small><b>{(departments.length+3).toString().padStart(2, "0")}</b><span>Đơn vị được khai báo</span></article><article><small>ĐẦU MỐI</small><b>01</b><span>CEO · giao diện</span></article><article><small>KHU VỰC</small><b>{departments.length.toString().padStart(2,"0")}</b><span>Phòng chuyên môn</span></article><article><small>KẾT NỐI</small><b>—</b><span>Chưa kết nối runtime</span></article></section>}
       {page !== "office" && <div className="avp-dialog-backdrop workspace-dialog-backdrop" onMouseDown={(event)=>{if(event.target===event.currentTarget)setPage("office");}}><div className="avp-dialog workspace-dialog"><ReportsWorkspace page={page} /></div></div>}
-      {cancelConfirmTaskId && <div className="avp-dialog-backdrop" onMouseDown={(event)=>{if(event.target===event.currentTarget)setCancelConfirmTaskId(null);}}><section className="avp-dialog avp-confirm-dialog" role="dialog" aria-modal="true" aria-label="Xác nhận huỷ nhiệm vụ"><div><small>AVP · BOSS AI</small><h2>HUỶ NHIỆM VỤ?</h2><p>{tasks.find(task=>task.id===cancelConfirmTaskId)?.title}</p><span>Yêu cầu huỷ sẽ được ghi nhận trong hàng đợi.</span></div><button onClick={confirmCancelTask}>XÁC NHẬN HUỶ</button></section></div>}
       {computerStage === "screen" && computer !== null && <div className="avp-dialog-backdrop terminal-dialog-backdrop" onMouseDown={(event)=>{if(event.target===event.currentTarget)setComputerStage("returning");}}><section className="terminal-screen" role="dialog" aria-modal="true" aria-label={`Màn hình máy tính ${computer+1}`}>
-        <header className="terminal-top"><div className="terminal-brand"><b>AVP</b><span>AI OFFICE <small>COMMAND CENTER</small></span></div><div className="terminal-head-title">{["GIÁM SÁT & ĐIỀU PHỐI","KINH DOANH & NỘI DUNG","KIỂM ĐỊNH ĐẦU VÀO / ĐẦU RA"][computer]}</div><div className="terminal-head-right"><i/> SYSTEM ONLINE </div></header>
+        <header className="terminal-top"><div className="terminal-brand"><b>AVP</b><span>AI OFFICE <small>COMMAND CENTER</small></span></div><div className="terminal-head-title">{["GIÁM SÁT & ĐIỀU PHỐI","KINH DOANH & NỘI DUNG","KIỂM ĐỊNH ĐẦU VÀO / ĐẦU RA"][computer]}</div><div className="terminal-head-right"><i/> SYSTEM OFFLINE </div></header>
         <nav className="terminal-switch">{["01 · OPERATIONS","02 · BUSINESS","03 · QUALITY"].map((label,i)=><button key={label} className={computer===i?"selected":""} onClick={()=>{setComputer(i);setComputerStage("zooming");}}>{label}</button>)}</nav>
         {computer===0 && <div className="terminal-content">
-          <div className="terminal-metrics">{[["ĐANG LÀM","6","var(--term-green)"],["NHIỆM VỤ HÔM NAY","4","var(--term-cyan)"],["HOÀN THÀNH","0","var(--term-green)"],["CÔNG CỤ","3","var(--term-white)"]].map(x=><article key={x[0]}><small>{x[0]}</small><strong style={{color:x[2]}}>{x[1]}</strong></article>)}</div>
-          <div className="terminal-columns"><section className="terminal-panel"><h2>NHIỆM VỤ ĐANG XỬ LÝ</h2><div className="terminal-list">{[["Kiểm soát lại báo cáo","ĐANG LÀM","7s"],["Chuẩn bị báo cáo tuần","ĐANG LÀM","9s"],["Cập nhật quy định ATTT mới","ĐANG LÀM","11s"],["Điều phối: Soạn báo cáo tuần về an toàn thông tin","ĐANG LÀM","19s"],["Kiểm tra dữ liệu đầu vào","CHƯA LÀM","—"],["Tổng hợp kết quả các agent","CHỜ DUYỆT","—"]].map(x=><div className="terminal-task" key={x[0]}><span>{x[0]}</span><b className={x[1]==="CHƯA LÀM"?"pending":x[1]==="CHỜ DUYỆT"?"review":""}>{x[1]}</b><time>{x[2]}</time></div>)}</div><h2 className="terminal-subhead">LỊCH SỬ LỖI / LÀM LẠI / CHỜ DUYỆT</h2><div className="terminal-list compact-list">{[["Video Excel 08 · Sai bước 2, đã giao làm lại","LÀM LẠI"],["Báo cáo tuần · Agent đã gửi lại lần 2","CHỜ DUYỆT"],["Dữ liệu KPI · Đã báo cáo CEO, chờ xác nhận","ĐÃ BÁO CÁO"]].map(x=><div className="terminal-task" key={x[0]}><span>{x[0]}</span><b className="review">{x[1]}</b></div>)}</div></section>
-          <section className="terminal-panel terminal-activity"><h2>HOẠT ĐỘNG TRỰC TIẾP</h2><div className="terminal-log">{[["02:59:02","Kiểm định ATTT","Bắt đầu kiểm tra đầu ra"],["02:59:02","Điều phối","Giao cho Content Agent: soạn báo cáo"],["02:59:00","Hồ sơ","Bắt đầu: tổng hợp tài liệu"],["02:58:59","Pháp lý ATTT","Kiểm tra quy định mới"],["02:58:58","Điều phối","Giao cho QC: rà soát dữ liệu"],["02:58:56","Điều phối","Đọc yêu cầu và phân rã nhiệm vụ"],["02:58:50","Chính","Giao cho Điều phối xử lý báo cáo"],["02:58:48","Chính","Đọc thư mục dữ liệu đầu vào"]].map((x,i)=><div key={i}><time>{x[0]}</time><b>[{x[1]}]</b><span> ▸ {x[2]}</span></div>)}</div><h2 className="terminal-subhead">AGENT ĐANG HOẠT ĐỘNG</h2><div className="terminal-agent-strip">{[{ label: "CEO / AI Director", active: Boolean(codexThread) }, ...departments.map((agent) => ({ label: agent.title, active: false }))].map((agent) => <span key={agent.label}><i className={agent.active ? "active" : ""}/>{agent.label}</span>)}</div></section></div>
+          <div className="terminal-metrics">{["TASK QUEUE","AGENTS","RUNTIME","EVENTS"].map(label=><article key={label}><small>{label}</small><strong>—</strong></article>)}</div>
+          <div className="terminal-columns"><section className="terminal-panel"><h2>HÀNG ĐỢI NHIỆM VỤ</h2><div className="terminal-list"><div className="terminal-task"><span>Chưa có nguồn dữ liệu nhiệm vụ.</span><b className="pending">OFFLINE</b><time>—</time></div></div><h2 className="terminal-subhead">LỊCH SỬ HỆ THỐNG</h2><div className="terminal-list compact-list"><div className="terminal-task"><span>Nhật ký sẽ hiển thị khi có runtime và nguồn sự kiện.</span><b className="review">NO DATA</b></div></div></section><section className="terminal-panel terminal-activity"><h2>HOẠT ĐỘNG HỆ THỐNG</h2><div className="terminal-log"><div><time>—</time><b>[SYSTEM]</b><span> ▸ Chưa kết nối runtime.</span></div></div><h2 className="terminal-subhead">DANH SÁCH AGENT</h2><div className="terminal-agent-strip"><span><i/>Agent directory · chưa kích hoạt</span></div></section></div>
         </div>}
-        {computer===1 && <div className="terminal-content"><div className="terminal-metrics">{[["CÔNG VIỆC","18","var(--term-cyan)"],["EMAIL PHẢN HỒI","7","var(--term-green)"],["TIN NHẮN ZALO","12","var(--term-cyan)"],["VIDEO CHỜ ĐĂNG","2","var(--term-white)"]].map(x=><article key={x[0]}><small>{x[0]}</small><strong style={{color:x[2]}}>{x[1]}</strong></article>)}</div><div className="terminal-columns"><section className="terminal-panel"><h2>PHẢN HỒI KHÁCH HÀNG</h2>{[["EMAIL","Khách hỏi về khóa học Excel","Đã soạn phản hồi · chờ duyệt"],["ZALO","Tin nhắn hỏi lịch học","Đã phân loại · cần phản hồi"],["EMAIL","Hỗ trợ file thực hành","Đã phản hồi · chờ xác nhận"],["ZALO","Khách hỏi video Power Query","Đã chuyển Content Agent"]].map(x=><div className="terminal-message" key={x[1]}><b>{x[0]}</b><span>{x[1]}<small>{x[2]}</small></span></div>)}</section><section className="terminal-panel"><h2>KẾ HOẠCH NỘI DUNG EXCEL</h2><article className="terminal-content-card"><small>VIDEO 09 · DỰ KIẾN</small><h3>Power Query: Tự động làm sạch dữ liệu lỗi</h3><p>Kênh: TikTok Anh Văn Phòng · YouTube</p><p>Nhận diện lỗi, chuẩn hóa kiểu dữ liệu, xử lý ô trống và kiểm tra kết quả.</p><b>CHỜ DUYỆT KỊCH BẢN</b></article><article className="terminal-content-card"><small>VIDEO 10 · BACKLOG</small><h3>Gộp nhiều file Excel tự động</h3><p>YouTube · TikTok bản rút gọn</p><b>ĐANG LÊN Ý TƯỞNG</b></article></section></div></div>}
-        {computer===2 && <div className="terminal-content"><div className="terminal-metrics">{[["ĐẦU VÀO","6","var(--term-cyan)"],["ĐÃ KIỂM TRA","4","var(--term-green)"],["CẦN SỬA","1","var(--term-red)"],["ĐẦU RA ĐẠT","3","var(--term-white)"]].map(x=><article key={x[0]}><small>{x[0]}</small><strong style={{color:x[2]}}>{x[1]}</strong></article>)}</div><div className="terminal-columns"><section className="terminal-panel"><h2>KIỂM TRA ĐẦU VÀO</h2>{[["Yêu cầu video Excel","Đủ mục tiêu · thiếu thời lượng","ĐANG KIỂM TRA"],["Dữ liệu KPI tuần","Đủ cột · kiểu dữ liệu hợp lệ","ĐẠT"],["Phản hồi khách hàng","Thiếu mã hội thoại","CẦN BỔ SUNG"],["Nguồn nghiên cứu","Đã đối chiếu nguồn","ĐẠT"]].map(x=><div className="terminal-task" key={x[0]}><span>{x[0]}<small>{x[1]}</small></span><b>{x[2]}</b></div>)}</section><section className="terminal-panel"><h2>KẾT QUẢ TỪ CÁC AGENT</h2>{[["Research Agent","Báo cáo nguồn và trích dẫn","ĐẠT"],["Content Agent","Kịch bản video bản nháp","CHỜ DUYỆT"],["Media Agent","Video preview 00:42","CẦN SỬA"],["Social Agent","Lịch đăng dự kiến","CHỜ DUYỆT"]].map(x=><div className="terminal-task" key={x[0]}><span>{x[0]}<small>{x[1]}</small></span><b>{x[2]}</b></div>)}</section></div><section className="terminal-panel terminal-final-check"><h2>ĐỐI CHIẾU YÊU CẦU VÀ KẾT QUẢ ĐẦU RA</h2>{[["Đúng nội dung","Yêu cầu 5 ý chính","Kết quả 5/5","ĐẠT"],["Độ chính xác","Có nguồn đối chiếu","4 nguồn demo","ĐẠT"],["Định dạng bàn giao","Video + mô tả","Thiếu mô tả","CHƯA ĐẠT"]].map(x=><div className="terminal-task" key={x[0]}><span>{x[0]} · {x[1]} · {x[2]}</span><b>{x[3]}</b></div>)}</section></div>}
-        <footer className="terminal-footer">AVP AI OFFICE · WORKSTATION 0{computer+1} <span>DEMO DATA · CHƯA KẾT NỐI NGUỒN THỰC</span></footer>
+        {computer===1 && <div className="terminal-content"><div className="terminal-metrics">{["INBOX","PROJECTS","CONTENT","APPROVAL"].map(label=><article key={label}><small>{label}</small><strong>—</strong></article>)}</div><div className="terminal-columns"><section className="terminal-panel"><h2>PHẢN HỒI & KHÁCH HÀNG</h2><div className="terminal-message"><b>INBOX</b><span>Chưa có dữ liệu hội thoại.<small>Chưa kết nối nguồn khách hàng.</small></span></div></section><section className="terminal-panel"><h2>KẾ HOẠCH NỘI DUNG</h2><article className="terminal-content-card"><small>CONTENT WORKSPACE</small><h3>Chưa có nội dung</h3><p>Khu vực để quản lý nội dung và dự án sau khi kết nối nguồn dữ liệu.</p><b>CHƯA KẾT NỐI</b></article></section></div></div>}
+        {computer===2 && <div className="terminal-content"><div className="terminal-metrics">{["INPUT","CHECKS","ISSUES","OUTPUT"].map(label=><article key={label}><small>{label}</small><strong>—</strong></article>)}</div><div className="terminal-columns"><section className="terminal-panel"><h2>KIỂM TRA ĐẦU VÀO</h2><div className="terminal-task"><span>Chưa có dữ liệu đầu vào.</span><b className="pending">NO DATA</b></div></section><section className="terminal-panel"><h2>KIỂM TRA ĐẦU RA</h2><div className="terminal-task"><span>Chưa có kết quả để đối chiếu.</span><b className="pending">NO DATA</b></div></section></div><section className="terminal-panel terminal-final-check"><h2>ĐỐI CHIẾU YÊU CẦU VÀ KẾT QUẢ</h2><div className="terminal-task"><span>Tiêu chí kiểm định sẽ được cấu hình sau.</span><b className="pending">NOT CONFIGURED</b></div></section></div>}
+        <footer className="terminal-footer">AVP AI OFFICE · WORKSTATION 0{computer+1} <span>UI ONLY · NO DATA SOURCE CONNECTED</span></footer>
       </section></div>}
-      {codexError && <div className="connection-error">{codexError}</div>}
+      
 
     </main>
   );

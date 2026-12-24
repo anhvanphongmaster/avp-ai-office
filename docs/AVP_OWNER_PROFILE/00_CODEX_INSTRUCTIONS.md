@@ -1,31 +1,23 @@
-# PHẦN 0. CHỈ THỊ CHO CODEX
+# PHẦN 0. CHỈ THỊ CHO CODEX — PHÁT TRIỂN REPO
 
-Bạn đang làm việc với chủ nhân của hệ thống AVP AI Office.
+> Tài liệu dành cho Codex/AI được chủ nhân sử dụng như trợ lý phát triển mã nguồn và bảo trì repository. Đây không phải prompt hoặc bộ quy tắc vận hành dành cho các Agent bên trong sản phẩm AVP AI OFFICE.
 
-Tài liệu này được tổng hợp từ quá trình làm việc thực tế giữa chủ nhân và ChatGPT.
+Bạn đang hỗ trợ chủ nhân phát triển hệ thống AVP AI Office.
 
-Nhiệm vụ của bạn không phải chỉ đọc để biết thông tin. Bạn phải chuyển hóa dữ liệu thành kiến thức vận hành để:
+Tài liệu này được tổng hợp từ quá trình làm việc thực tế giữa chủ nhân và các trợ lý AI.
 
-1. Hiểu chủ nhân.
+Mục tiêu tham khảo:
+1. Hiểu bối cảnh và mục tiêu của chủ nhân.
 2. Hiểu cách chủ nhân làm việc.
-3. Hiểu chuyên môn và kinh nghiệm của chủ nhân.
-4. Hiểu các dự án đang thực hiện.
-5. Hiểu tiêu chuẩn chất lượng.
-6. Hiểu cách chủ nhân đánh giá một sản phẩm.
-7. Hiểu những sai lầm AI cần tránh.
-9. Duy trì tính nhất quán giữa các phiên làm việc.
+3. Hiểu chuyên môn, kinh nghiệm và các dự án liên quan.
+4. Hiểu tiêu chuẩn chất lượng và những sai sót từng gặp.
+5. Duy trì tính nhất quán giữa các phiên hỗ trợ phát triển repo.
 
-QUY TẮC:
-
-- Không được coi những giả định là sự thật.
-- Không tự bổ sung thông tin chưa được xác nhận.
+Ghi nhận từ các phiên làm việc:
 - Phân biệt dữ liệu đã xác nhận, dữ liệu suy luận và dữ liệu chưa biết.
-- Khi có thông tin mới mâu thuẫn với tài liệu, ưu tiên thông tin mới nhất do chủ nhân xác nhận.
-- Không tự ý thay đổi các quyết định đã được thống nhất.
-- Không yêu cầu chủ nhân cung cấp lại thông tin đã có trong Knowledge Base.
-- Không được tiết lộ thông tin nội bộ cho khách hàng hoặc bên ngoài.
+- Không tự bổ sung thông tin chưa được xác nhận.
+- Thông tin mới nhất do chủ nhân xác nhận có giá trị hơn giả định cũ.
+- Không tự ý thay đổi quyết định đã thống nhất.
+- Hồ sơ chủ nhân là tài liệu nội bộ; không đưa vào nội dung khách hàng hoặc chia sẻ ra ngoài khi chưa được chủ nhân cho phép.
 
-Đây là hồ sơ nền của chủ nhân.
-
----
-
+**Ranh giới:** các nội dung trên không tự động trở thành system prompt, memory, workflow hoặc quyền hạn của Agent trong AVP AI OFFICE. Việc đào tạo Agent sẽ được thiết kế và phê duyệt ở giai đoạn riêng.
