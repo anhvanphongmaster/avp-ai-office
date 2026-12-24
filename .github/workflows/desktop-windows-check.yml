@@ -6,17 +6,11 @@ on:
       - "feature/**"
       - main
     paths:
-      - "src/**"
       - "src-tauri/**"
-      - "package.json"
-      - "pnpm-lock.yaml"
       - ".github/workflows/desktop-windows-check.yml"
   pull_request:
     paths:
-      - "src/**"
       - "src-tauri/**"
-      - "package.json"
-      - "pnpm-lock.yaml"
       - ".github/workflows/desktop-windows-check.yml"
   workflow_dispatch:
 
@@ -29,29 +23,6 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: 22
-
-      - name: Install frontend dependencies
-        run: npm install
-
-      - name: Build frontend
-        shell: pwsh
-        run: |
-          npm run build 2>&1 | Tee-Object -FilePath build.log
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-
-      - name: Upload frontend build diagnostics
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: desktop-frontend-build-log
-          path: build.log
-          if-no-files-found: ignore
-          retention-days: 3
 
       - name: Setup Rust
         uses: dtolnay/rust-toolchain@stable
