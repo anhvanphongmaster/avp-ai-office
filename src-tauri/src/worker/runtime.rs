@@ -231,7 +231,7 @@ mod windows_runtime {
         }
 
         supervisor
-            .handshake_accepted(generation, worker_pid, session_id.clone(), Instant::now())
+            .handshake_accepted(generation, worker_pid, session_id.clone())
             .map_err(|error| error.to_string())?;
 
         let mut core_sequence = 3_u64;
