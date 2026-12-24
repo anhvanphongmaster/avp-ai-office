@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useRef } from "react";
+import { memo, useEffect, useMemo, useRef, useState } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
-import { Html, OrbitControls, RoundedBox } from "@react-three/drei";
+import { Html, OrbitControls, PerformanceMonitor, RoundedBox } from "@react-three/drei";
 import * as THREE from "three";
 import AgentSystem from "../agents/AgentSystem";
 import { departments, type AreaId, type RoomId } from "../agents/agentCatalog";
@@ -814,17 +814,33 @@ function OfficeFloor() {
   </group>;
 }
 
-function Scene({ selected, onSelect, onBackground, compact, aiViewStage, onComputerSelect, computerFocus, onComputerFocusComplete, onComputerReturnComplete }: { selected: AreaId; onSelect: (id: AreaId) => void; onBackground: () => void; compact: boolean; aiViewStage: AiViewStage; onComputerSelect: (station: number) => void; computerFocus: number | null; onComputerFocusComplete: () => void; onComputerReturnComplete: () => void }) {
+function FrameRateLimiter({ fps }: { fps: number }) {
+  const invalidate = useThree((state) => state.invalidate);
+  useEffect(() => {
+    const timer = window.setInterval(invalidate, 1000 / fps);
+    return () => window.clearInterval(timer);
+  }, [fps, invalidate]);
+  return null;
+}
+
+function Scene({ selected, onSelect, onBackground, compact, aiViewStage, onComputerSelect, computerFocus, onComputerFocusComplete, onComputerReturnComplete, fps }: { selected: AreaId; onSelect: (id: AreaId) => void; onBackground: () => void; compact: boolean; aiViewStage: AiViewStage; onComputerSelect: (station: number) => void; computerFocus: number | null; onComputerFocusComplete: () => void; onComputerReturnComplete: () => void; fps: number }) {
   const aiActorPosition = useRef(new THREE.Vector3(0, 0, 1.98));
   const aiActorYaw = useRef(0);
+  // Render at 1x by default and lower resolution automatically on slower devices.
+  const [renderDpr, setRenderDpr] = useState(1);
   return <Canvas
-    // Keep the 3D office responsive on integrated GPUs and laptop displays.
+    frameloop="demand"
     shadows={false}
-    dpr={[1, 1.2]}
+    dpr={renderDpr}
     camera={{ position: [20, 21, 23], fov: 38, near: 0.1, far: 260 }}
     gl={{ antialias: true, powerPreference: "high-performance", toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: 1.08 }}
     onPointerMissed={onBackground}
   >
+    <FrameRateLimiter fps={fps} />
+    <PerformanceMonitor
+      onChange={({ factor }) => setRenderDpr(0.78 + factor * 0.22)}
+      onFallback={() => setRenderDpr(0.78)}
+    />
     <color attach="background" args={["#020812"]} />
     <fog attach="fog" args={["#071522", 125, 220]} />
     <GalaxyBackdrop />
@@ -858,6 +874,15 @@ function CameraRig({ selected, compact, aiViewStage, aiActorPosition, aiActorYaw
   const pressedKeys = useRef(new Set<string>());
   const mobileInput = useRef({ x: 0, y: 0 });
   const menuOrbitOffset = useRef(new THREE.Vector3());
+  // Reuse scratch objects in the first-person frame loop to avoid per-frame garbage.
+  const yawAxis = useRef(new THREE.Vector3(0, 1, 0));
+  const eyeOffset = useRef(new THREE.Vector3());
+  const firstPersonTarget = useRef(new THREE.Vector3());
+  const desiredRotation = useRef(new THREE.Quaternion());
+  const desiredEuler = useRef(new THREE.Euler(0, 0, 0, "YXZ"));
+  const moveDirection = useRef(new THREE.Vector3());
+  const moveForward = useRef(new THREE.Vector3());
+  const moveRight = useRef(new THREE.Vector3());
   const menuOrbitAngle = useRef(0);
   const menuOrbitStarted = useRef(false);
   const destinations = useMemo(() => new Map<AreaId, [THREE.Vector3, THREE.Vector3]>([
@@ -980,12 +1005,13 @@ function CameraRig({ selected, compact, aiViewStage, aiActorPosition, aiActorYaw
 
     if (aiViewStage === "entering") {
       controls.enabled = false;
-      const eyeOffset = new THREE.Vector3(0, 1.68, -0.44).applyAxisAngle(new THREE.Vector3(0, 1, 0), aiActorYaw.current);
-      const firstPersonTarget = aiActorPosition.current.clone().add(eyeOffset);
+      eyeOffset.current.set(0, 1.68, -0.44).applyAxisAngle(yawAxis.current, aiActorYaw.current);
+      firstPersonTarget.current.copy(aiActorPosition.current).add(eyeOffset.current);
       if (camera instanceof THREE.PerspectiveCamera && camera.fov !== 72) { camera.fov = 72; camera.updateProjectionMatrix(); }
-      camera.position.lerp(firstPersonTarget, 1 - Math.exp(-delta * 2.7));
-      const desiredRotation = new THREE.Quaternion().setFromEuler(new THREE.Euler(pitch.current, aiActorYaw.current, 0, "YXZ"));
-      camera.quaternion.slerp(desiredRotation, 1 - Math.exp(-delta * 2.4));
+      camera.position.lerp(firstPersonTarget.current, 1 - Math.exp(-delta * 2.7));
+      desiredEuler.current.set(pitch.current, aiActorYaw.current, 0, "YXZ");
+      desiredRotation.current.setFromEuler(desiredEuler.current);
+      camera.quaternion.slerp(desiredRotation.current, 1 - Math.exp(-delta * 2.4));
       return;
     }
 
@@ -993,9 +1019,9 @@ function CameraRig({ selected, compact, aiViewStage, aiActorPosition, aiActorYaw
       controls.enabled = false;
       if (camera instanceof THREE.PerspectiveCamera && camera.fov !== 72) { camera.fov = 72; camera.updateProjectionMatrix(); }
       const keys = pressedKeys.current;
-      const direction = new THREE.Vector3();
-      const forward = new THREE.Vector3(0, 0, -1).applyAxisAngle(new THREE.Vector3(0, 1, 0), aiActorYaw.current);
-      const right = new THREE.Vector3(1, 0, 0).applyAxisAngle(new THREE.Vector3(0, 1, 0), aiActorYaw.current);
+      const direction = moveDirection.current.set(0, 0, 0);
+      const forward = moveForward.current.set(0, 0, -1).applyAxisAngle(yawAxis.current, aiActorYaw.current);
+      const right = moveRight.current.set(1, 0, 0).applyAxisAngle(yawAxis.current, aiActorYaw.current);
       if (keys.has("w") || keys.has("arrowup")) direction.add(forward);
       if (keys.has("s") || keys.has("arrowdown")) direction.sub(forward);
       if (keys.has("d") || keys.has("arrowright")) direction.add(right);
@@ -1020,8 +1046,8 @@ function CameraRig({ selected, compact, aiViewStage, aiActorPosition, aiActorYaw
         if (!collidesWithRoomWall(nextX, current.z)) current.x = nextX;
         if (!collidesWithRoomWall(current.x, nextZ)) current.z = nextZ;
       }
-      const eyeOffset = new THREE.Vector3(0, 1.68, -0.44).applyAxisAngle(new THREE.Vector3(0, 1, 0), aiActorYaw.current);
-      camera.position.copy(aiActorPosition.current).add(eyeOffset);
+      eyeOffset.current.set(0, 1.68, -0.44).applyAxisAngle(yawAxis.current, aiActorYaw.current);
+      camera.position.copy(aiActorPosition.current).add(eyeOffset.current);
       camera.rotation.order = "YXZ";
       camera.rotation.set(pitch.current, aiActorYaw.current, 0);
       return;
@@ -1086,6 +1112,9 @@ function CameraRig({ selected, compact, aiViewStage, aiActorPosition, aiActorYaw
 }
 
 
-export default function OfficeScene({ selected, onSelect, onBackground, compact = false, aiViewStage = "off", onComputerSelect, computerFocus = null, onComputerFocusComplete = () => undefined, onComputerReturnComplete = () => undefined }: { selected: AreaId; onSelect: (id: AreaId) => void; onBackground: () => void; compact?: boolean; aiViewStage?: AiViewStage; onComputerSelect: (station: number) => void; computerFocus?: number | null; onComputerFocusComplete?: () => void; onComputerReturnComplete?: () => void }) {
-  return <Scene selected={selected} onSelect={onSelect} onBackground={onBackground} compact={compact} aiViewStage={aiViewStage} onComputerSelect={onComputerSelect} computerFocus={computerFocus} onComputerFocusComplete={onComputerFocusComplete} onComputerReturnComplete={onComputerReturnComplete} />;
+function OfficeScene({ selected, onSelect, onBackground, compact = false, aiViewStage = "off", onComputerSelect, computerFocus = null, onComputerFocusComplete = () => undefined, onComputerReturnComplete = () => undefined, fps = 60 }: { selected: AreaId; onSelect: (id: AreaId) => void; onBackground: () => void; compact?: boolean; aiViewStage?: AiViewStage; onComputerSelect: (station: number) => void; computerFocus?: number | null; onComputerFocusComplete?: () => void; onComputerReturnComplete?: () => void; fps?: number }) {
+  return <Scene selected={selected} onSelect={onSelect} onBackground={onBackground} compact={compact} aiViewStage={aiViewStage} onComputerSelect={onComputerSelect} computerFocus={computerFocus} onComputerFocusComplete={onComputerFocusComplete} onComputerReturnComplete={onComputerReturnComplete} fps={fps} />;
 }
+
+// Typing or changing non-scene UI state must not reconcile the entire 3D scene.
+export default memo(OfficeScene);

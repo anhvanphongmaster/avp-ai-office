@@ -1,4 +1,4 @@
-import { useRef } from "react";
+import { memo, useCallback, useRef } from "react";
 import { Html, RoundedBox } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
@@ -12,23 +12,30 @@ type AgentSystemProps = {
   compact: boolean;
 };
 
-function AgentActor({
+const AgentActor = memo(function AgentActor({
   definition,
   index,
   selected,
   compact,
-  onClick,
+  onSelect,
+  onComputerSelect,
 }: {
   definition: AgentDefinition;
   index: number;
   selected: boolean;
   compact: boolean;
-  onClick: () => void;
+  onSelect: (id: AreaId) => void;
+  onComputerSelect: (station: number) => void;
 }) {
   const root = useRef<THREE.Group>(null);
   const head = useRef<THREE.Group>(null);
   const leftArm = useRef<THREE.Group>(null);
   const rightArm = useRef<THREE.Group>(null);
+
+  const handleClick = useCallback(() => {
+    if (definition.computerStation !== undefined) onComputerSelect(definition.computerStation);
+    else if (definition.roomId) onSelect(definition.roomId);
+  }, [definition, onComputerSelect, onSelect]);
 
   const initialYaw = definition.kind === "cockpit"
     ? -Math.PI / 2
@@ -53,7 +60,7 @@ function AgentActor({
       position={definition.homePosition}
       rotation={[0, initialYaw, 0]}
       scale={definition.ceo ? 1.42 : 1.12}
-      onClick={(event) => { event.stopPropagation(); onClick(); }}
+      onClick={(event) => { event.stopPropagation(); handleClick(); }}
     >
       {/* One authored torso shell and one chest plate: no duplicate white armor underneath. */}
       <mesh position={[0, 0.18, 0]} castShadow>
@@ -132,7 +139,7 @@ function AgentActor({
           </RoundedBox>
         </group>
       ))}
-      <mesh position={[0, 0.57, 0.08]} onClick={(event) => { event.stopPropagation(); onClick(); }}>
+      <mesh position={[0, 0.57, 0.08]} onClick={(event) => { event.stopPropagation(); handleClick(); }}>
         <sphereGeometry args={[0.43, 20, 16]} />
         <meshBasicMaterial transparent opacity={0} depthWrite={false} />
       </mesh>
@@ -147,9 +154,9 @@ function AgentActor({
       )}
     </group>
   );
-}
+});
 
-export default function AgentSystem({ selected, onSelect, onComputerSelect, compact }: AgentSystemProps) {
+function AgentSystem({ selected, onSelect, onComputerSelect, compact }: AgentSystemProps) {
   return (
     <>
       {AGENT_DEFINITIONS.map((definition, index) => (
@@ -159,12 +166,12 @@ export default function AgentSystem({ selected, onSelect, onComputerSelect, comp
           index={index}
           selected={definition.roomId ? selected === definition.roomId : false}
           compact={compact}
-          onClick={() => {
-            if (definition.computerStation !== undefined) onComputerSelect(definition.computerStation);
-            else if (definition.roomId) onSelect(definition.roomId);
-          }}
+          onSelect={onSelect}
+          onComputerSelect={onComputerSelect}
         />
       ))}
     </>
   );
 }
+
+export default memo(AgentSystem);

@@ -557,3 +557,13 @@
 .agent-policy-note{margin-top:10px;padding:9px;border-left:2px solid #d6ad65;background:#332b1b55;color:#c9bd9e;font-size:8px;line-height:1.55}
 .agent-policy-note b{color:#f0d69c}
 @media(max-width:720px){.agent-detail-grid{grid-template-columns:1fr}.agent-preview-canvas{height:245px}.agent-permissions-column{padding:10px}.admin-dialog{max-height:88vh}.admin-content-body{overflow-y:auto}}
+
+
+/* FPS preference in the admin rail */
+.fps-setting-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:14px 0}
+.fps-setting-option{min-height:76px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;border:1px solid #6edcc43b;border-radius:10px;background:#102b38a8;color:#a6c2c4;cursor:pointer;transition:background .16s,border-color .16s,color .16s}
+.fps-setting-option b{font-size:22px;line-height:1.15;color:#d9eee8}.fps-setting-option span{font-size:8px;letter-spacing:1.8px;color:#79bcb0}
+.fps-setting-option:hover,.fps-setting-option.active{border-color:#79e2cb;background:linear-gradient(145deg,#17483fbd,#123449bd);color:#e4fff4;box-shadow:inset 0 0 0 1px #79e2cb22,0 0 14px #64d8bc16}
+.fps-setting-current{display:flex;align-items:center;justify-content:space-between;padding:10px 11px;border:1px solid #75cdb32a;border-radius:8px;background:#0b222d}
+.fps-setting-current span{font-size:8px;letter-spacing:1.2px;color:#78cbbb}.fps-setting-current strong{font-size:11px;color:#caffec}
+.fps-setting-note{font-size:9px;line-height:1.6;color:#8da9ad;margin:12px 1px 0}

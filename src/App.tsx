@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { isTauri } from "@tauri-apps/api/core";
 import OfficeScene, { type AreaId } from "./office/OfficeScene";
 import { AGENT_DEFINITIONS, departments } from "./agents/agentCatalog";
@@ -75,6 +75,9 @@ function AiMobileControls() {
   </>;
 }
 
+type RenderFps = 30 | 60 | 90 | 120;
+const FPS_OPTIONS: RenderFps[] = [30, 60, 90, 120];
+
 export default function App() {
   useEffect(() => {
     // Keep every 2D interface surface at a fixed browser scale.
@@ -102,6 +105,18 @@ export default function App() {
     };
   }, []);
 
+  const [renderFps, setRenderFps] = useState<RenderFps>(() => {
+    try {
+      const stored = Number(window.localStorage.getItem("avp-render-fps"));
+      return FPS_OPTIONS.includes(stored as RenderFps) ? stored as RenderFps : 60;
+    } catch {
+      return 60;
+    }
+  });
+  useEffect(() => {
+    try { window.localStorage.setItem("avp-render-fps", String(renderFps)); } catch { /* Storage may be unavailable in restricted contexts. */ }
+  }, [renderFps]);
+
   const [selected, setSelected] = useState<AreaId>(null);
   useEffect(() => {
     if (!selected) return;
@@ -127,7 +142,7 @@ export default function App() {
 
   const [page, setPage] = useState<"office" | "reports" | "knowledge">("office");
   const [compact, setCompact] = useState(false);
-  const [adminSection, setAdminSection] = useState<"training" | "agents" | "workflow" | "tasks" | "reports" | "knowledge" | "history" | null>(null);
+  const [adminSection, setAdminSection] = useState<"training" | "agents" | "workflow" | "tasks" | "reports" | "knowledge" | "history" | "performance" | null>(null);
   const [selectedAdminAgentId, setSelectedAdminAgentId] = useState<string | null>(null);
   const selectedAdminAgent = AGENT_DEFINITIONS.find(agent => agent.id === selectedAdminAgentId) ?? null;
   const [taskDraft, setTaskDraft] = useState("");
@@ -163,6 +178,21 @@ export default function App() {
   }, [computer, computerStage]);
 
 
+  // Keep the expensive WebGL scene isolated from unrelated UI state updates
+  // such as typing into the CEO draft or switching report periods.
+  const handleSceneBackground = useCallback(() => setSelected(null), []);
+  const handleComputerSelect = useCallback((station: number) => {
+    setComputer(station);
+    setComputerStage("zooming");
+  }, []);
+  const handleComputerFocusComplete = useCallback(() => {
+    setComputerStage(stage => stage === "zooming" ? "screen" : stage);
+  }, []);
+  const handleComputerReturnComplete = useCallback(() => {
+    setComputer(null);
+    setComputerStage(null);
+  }, []);
+
   const selectedRoom = departments.find((room) => room.id === selected);
   const title = selectedRoom?.title ?? (selected === "ceo" ? "CEO · AI Director" : "Văn phòng AVP");
   const subtitle = selectedRoom?.locked
@@ -178,13 +208,14 @@ export default function App() {
       <OfficeScene
         selected={selected}
         onSelect={setSelected}
-        onBackground={() => setSelected(null)}
+        fps={renderFps}
+        onBackground={handleSceneBackground}
         compact={compact}
-        onComputerSelect={(station) => {setComputer(station);setComputerStage("zooming");}}
+        onComputerSelect={handleComputerSelect}
         aiViewStage={aiViewStage}
         computerFocus={computerStage==="zooming"||computerStage==="screen"?computer:null}
-        onComputerFocusComplete={()=>setComputerStage(stage=>stage==="zooming"?"screen":stage)}
-        onComputerReturnComplete={()=>{setComputer(null);setComputerStage(null);}}
+        onComputerFocusComplete={handleComputerFocusComplete}
+        onComputerReturnComplete={handleComputerReturnComplete}
       />
       <button className={`office-menu-button ${compact ? "menu-open" : ""} ${selected ? "detail-active" : ""}`} onClick={() => { if (aiViewStage !== "off") setAiViewStage("despawning"); setCompact((value) => !value); setSelected(null); setPage("office"); }} aria-pressed={compact} aria-label={compact ? "Đóng menu, trở về văn phòng" : "Mở menu văn phòng"}><span className="menu-button-icon">{compact ? "×" : "☰"}</span><span>{compact ? "ĐÓNG MENU" : "MENU"}</span></button>
       {!compact && <button className={`ai-view-toggle ${aiViewStage !== "off" ? "is-active" : ""}`} onClick={() => { if (aiViewStage === "off") { setSelected(null); setComputer(null); setComputerStage(null); setPage("office"); setCompact(false); setAiViewStage("revealing"); } else if (aiViewStage !== "despawning") { setAiViewStage("despawning"); } }} aria-label={aiViewStage === "off" ? "Triệu hồi AI và vào góc nhìn thứ nhất" : "Giải tán AI và trở về góc nhìn văn phòng"} title={aiViewStage === "off" ? "Góc nhìn AI" : "Thoát góc nhìn AI"}><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 5.5c-8.2 0-14 5.9-14 14.1v7.1c0 2.1 1.1 4.1 2.9 5.2l3.3 2.1 1.4 6.1h13l1.4-6.1 3.3-2.1c1.8-1.1 2.9-3.1 2.9-5.2v-7.1C38 11.4 32.2 5.5 24 5.5Z" fill="#05080d" stroke="currentColor" strokeWidth="1.8"/><path d="M16 21.5h5m6 0h5M20 29h8M24 2v4" fill="none" stroke="#ff4358" strokeWidth="2.5" strokeLinecap="round"/><path d="m12 16-4 2m28-2 4 2M14 35l-3 3m23-3 3 3" stroke="#ff4358" strokeWidth="1.8" strokeLinecap="round"/></svg></button>}
@@ -204,18 +235,29 @@ export default function App() {
             ["tasks","▤","Nhiệm vụ","TASKS"],
             ["reports","▥","Báo cáo","REPORTS"],
             ["knowledge","▣","Kho tri thức","KNOWLEDGE"],
-            ["history","◷","Lịch sử","HISTORY"]
+            ["history","◷","Lịch sử","HISTORY"],
+            ["performance","◴","Cài đặt FPS","PERF"]
           ] as const).map(([id,icon,label,tag])=><button key={id} className={adminSection===id?"active":""} onClick={()=>setAdminSection((current)=>current===id?null:id)} aria-label={label} aria-pressed={adminSection===id}><span className="admin-nav-icon">{icon}</span><span className="admin-nav-label">{label}</span><small>{tag}</small></button>)}
         </nav>
         {adminSection && <div className="avp-dialog-backdrop admin-dialog-backdrop" onMouseDown={(event)=>{if(event.target===event.currentTarget)setAdminSection(null);}}><section className="avp-dialog admin-dialog admin-sidebar-content">
-          <header className="admin-content-header"><div><small>AVP · CONTROL CENTER</small><h2>{{training:"ĐÀO TẠO AGENT",agents:"DANH SÁCH AGENT",workflow:"THIẾT KẾ QUY TRÌNH",tasks:"QUẢN LÝ NHIỆM VỤ",reports:"BÁO CÁO",knowledge:"KHO TRI THỨC",history:"LỊCH SỬ NHIỆM VỤ"}[adminSection]}</h2></div></header>
+          <header className="admin-content-header"><div><small>AVP · CONTROL CENTER</small><h2>{{training:"ĐÀO TẠO AGENT",agents:"DANH SÁCH AGENT",workflow:"THIẾT KẾ QUY TRÌNH",tasks:"QUẢN LÝ NHIỆM VỤ",reports:"BÁO CÁO",knowledge:"KHO TRI THỨC",history:"LỊCH SỬ NHIỆM VỤ",performance:"CÀI ĐẶT HIỆU NĂNG"}[adminSection]}</h2></div></header>
           {adminSection==="training" && <div className="admin-content-body"><p className="admin-section-intro">Quản lý năng lực và quy tắc làm việc của từng Agent.</p><article className="admin-feature-card"><b>THƯ VIỆN KỸ NĂNG</b><span>Kiến thức · SOP · Quy trình chuyên môn</span><small>KHUNG GIAO DIỆN · CHƯA KẾT NỐI</small></article><article className="admin-feature-card"><b>ĐÁNH GIÁ NĂNG LỰC</b><span>Bài kiểm tra · Kết quả · Lịch sử đào tạo</span><small>KHUNG GIAO DIỆN · CHƯA KẾT NỐI</small></article><article className="admin-feature-card"><b>QUY TẮC VÀ PHẠM VI</b><span>Vai trò · Quyền hạn · Tiêu chuẩn đầu ra</span><small>KHUNG GIAO DIỆN · CHƯA KẾT NỐI</small></article></div>}
           {adminSection==="agents" && <div className="admin-content-body">{selectedAdminAgent ? <div className="agent-detail-view"><button className="agent-detail-back" onClick={()=>setSelectedAdminAgentId(null)}>← DANH SÁCH AGENT</button><div className="agent-detail-grid"><section className="agent-preview-column"><div className="agent-detail-overline">AGENT MODEL · LIVE PREVIEW</div><AgentPreview color={selectedAdminAgent.color}/><h3>{selectedAdminAgent.role}</h3><p>{selectedAdminAgent.summary}</p><span className="agent-detail-kind">{selectedAdminAgent.kind==="cockpit"?"COCKPIT AGENT":"DEPARTMENT AGENT"}</span></section><section className="agent-permissions-column"><div className="agent-detail-overline">ACCESS CONTROL · ROLE PROFILE</div><h3>PHÂN QUYỀN</h3><p className="agent-permission-intro">Phạm vi quyền được khai báo theo vai trò của Agent. Quyền nhạy cảm luôn phải có Owner phê duyệt.</p><div className="agent-permission-group allowed"><header><i/> ĐƯỢC PHÉP THEO VAI TRÒ</header><ul>{getAgentPermissionProfile(selectedAdminAgent).allowed.map(item=><li key={item}>{item}</li>)}</ul></div><div className="agent-permission-group approval"><header><i/> CẦN OWNER PHÊ DUYỆT</header><ul>{getAgentPermissionProfile(selectedAdminAgent).approval.map(item=><li key={item}>{item}</li>)}</ul></div><div className="agent-permission-group denied"><header><i/> BỊ CẤM</header><ul>{getAgentPermissionProfile(selectedAdminAgent).denied.map(item=><li key={item}>{item}</li>)}</ul></div><div className="agent-policy-note">CHÍNH SÁCH: quyền thường theo vai trò · quyền nhạy cảm cần Owner duyệt · Agent không thể tự nâng quyền hoặc sửa Root Policy. <b>Đây là hồ sơ quyền hiển thị; enforcement runtime chưa kết nối.</b></div></section></div></div> : <><p className="admin-section-intro">Chọn một Agent để xem mô hình 3D xoay 360° và hồ sơ phân quyền riêng.</p><div className="admin-agent-list">{AGENT_DEFINITIONS.map(agent=><button type="button" className="admin-agent-select" key={agent.id} onClick={()=>setSelectedAdminAgentId(agent.id)}><i/><div><b>{agent.role}</b><span>{agent.summary}</span></div><small>{agent.kind==="cockpit"?"COCKPIT":"DEPARTMENT"}</small><strong>›</strong></button>)}</div></>}</div>}
           {adminSection==="workflow" && <div className="admin-content-body"><p className="admin-section-intro">Chưa có workflow vận hành được thiết lập.</p><div className="admin-empty-state"><span>◇</span><b>CHỜ ĐÀO TẠO AGENT</b><small>Khu vực này chỉ là giao diện quản lý. Không có quy trình cũ nào được áp dụng.</small></div></div>}
           {adminSection==="tasks" && <div className="admin-content-body"><p className="admin-section-intro">Khu vực này sẽ hiển thị hàng đợi từ Task Service sau khi kết nối nguồn dữ liệu có thẩm quyền.</p><div className="admin-empty-state"><span>▤</span><b>TASK SERVICE CHƯA KẾT NỐI</b><small>Không có hàng đợi cục bộ hoặc trạng thái nhiệm vụ giả. Bản nháp trong giao diện CEO chưa được gửi đi.</small></div><small className="admin-not-live">NO TASK STORE · NO DISPATCHER · NO EXECUTION</small></div>}
           {adminSection==="reports" && <div className="admin-content-body"><p className="admin-section-intro">Khu vực báo cáo được giữ lại để kết nối nguồn dữ liệu sau này.</p><div className="admin-metric-grid"><article><small>AGENT ĐƯỢC KHAI BÁO</small><b>{AGENT_DEFINITIONS.length}</b></article><article><small>RUNTIME</small><b>—</b></article><article><small>NHIỆM VỤ</small><b>—</b></article><article><small>KẾT QUẢ</small><b>—</b></article></div><small className="admin-not-live">CHƯA KẾT NỐI NGUỒN DỮ LIỆU · KHÔNG CÓ SỐ LIỆU THỰC TẾ</small></div>}
           {adminSection==="knowledge" && <div className="admin-content-body"><p className="admin-section-intro">Khu vực kho tri thức được giữ lại dưới dạng giao diện, chưa đọc hoặc cung cấp dữ liệu cho Agent.</p><div className="admin-empty-state"><span>◇</span><b>CHƯA KẾT NỐI THƯ VIỆN LOCAL</b><small>Chưa có nguồn dữ liệu, quyền truy cập hoặc Agent runtime nào được kết nối.</small></div></div>}
-          {adminSection==="history" && <div className="admin-content-body"><p className="admin-section-intro">Lịch sử sẽ hiển thị khi có task service và nguồn sự kiện thực tế.</p><div className="admin-empty-state"><span>◷</span><b>CHƯA CÓ DỮ LIỆU LỊCH SỬ</b><small>Không sử dụng dữ liệu demo hoặc trạng thái hoàn thành giả.</small></div></div>}<footer className="admin-content-footer">AVP AI OFFICE <span>ADMIN WORKSPACE</span></footer>
+          {adminSection==="history" && <div className="admin-content-body"><p className="admin-section-intro">Lịch sử sẽ hiển thị khi có task service và nguồn sự kiện thực tế.</p><div className="admin-empty-state"><span>◷</span><b>CHƯA CÓ DỮ LIỆU LỊCH SỬ</b><small>Không sử dụng dữ liệu demo hoặc trạng thái hoàn thành giả.</small></div></div>}
+          {adminSection==="performance" && <div className="admin-content-body">
+            <p className="admin-section-intro">Chọn giới hạn tốc độ khung hình tối đa cho không gian 3D. Thay đổi được lưu tự động trên thiết bị này.</p>
+            <div className="fps-setting-grid" role="group" aria-label="Giới hạn FPS">
+              {FPS_OPTIONS.map(fps => <button type="button" key={fps} className={renderFps===fps?"fps-setting-option active":"fps-setting-option"} onClick={()=>setRenderFps(fps)} aria-pressed={renderFps===fps}>
+                <b>{fps}</b><span>FPS</span>
+              </button>)}
+            </div>
+            <div className="fps-setting-current"><span>ĐANG CHỌN</span><strong>{renderFps} FPS</strong></div>
+            <p className="fps-setting-note">Đây là mức giới hạn tối đa, không phải cam kết FPS thực tế. Tốc độ hiển thị còn phụ thuộc màn hình, GPU và độ phức tạp của cảnh 3D. Mức 90 / 120 FPS chỉ có tác dụng khi thiết bị hỗ trợ.</p>
+          </div>}<footer className="admin-content-footer">AVP AI OFFICE <span>ADMIN WORKSPACE</span></footer>
         </section></div>}
       </aside>}
       {page === "office" && compact && <aside className="live-operations-panel" aria-label="Trạng thái kết nối">
