@@ -9,6 +9,7 @@ use std::{
     io::{Read, Write},
     path::PathBuf,
     process::{Command, Stdio},
+    sync::{Mutex, OnceLock},
     thread,
     time::{Duration, Instant},
 };
@@ -17,6 +18,9 @@ const CODEX_TIMEOUT: Duration = Duration::from_secs(600);
 const MAX_PROMPT_CHARS: usize = 20_000;
 const MAX_OUTPUT_BYTES: usize = 8 * 1024 * 1024;
 const MAX_STDERR_BYTES: usize = 1024 * 1024;
+const AVAILABILITY_CACHE_TTL: Duration = Duration::from_secs(30);
+
+static AVAILABILITY_CACHE: OnceLock<Mutex<Option<(Instant, bool)>>> = OnceLock::new();
 
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -107,7 +111,16 @@ pub fn connection_status() -> ConnectionStatus {
 }
 
 pub fn is_available() -> bool {
-    probe_version().is_ok() && probe_authentication().is_ok()
+    let cache = AVAILABILITY_CACHE.get_or_init(|| Mutex::new(None));
+    let mut cached = cache.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+    if let Some((checked_at, available)) = *cached {
+        if checked_at.elapsed() < AVAILABILITY_CACHE_TTL {
+            return available;
+        }
+    }
+    let available = probe_version().is_ok() && probe_authentication().is_ok();
+    *cached = Some((Instant::now(), available));
+    available
 }
 
 fn probe_version() -> Result<String, String> {
