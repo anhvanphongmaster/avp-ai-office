@@ -863,6 +863,15 @@ function CameraRig({ selected, compact, aiViewStage, aiActorPosition, aiActorYaw
   const pressedKeys = useRef(new Set<string>());
   const mobileInput = useRef({ x: 0, y: 0 });
   const menuOrbitOffset = useRef(new THREE.Vector3());
+  // Reuse scratch objects in the first-person frame loop to avoid per-frame garbage.
+  const yawAxis = useRef(new THREE.Vector3(0, 1, 0));
+  const eyeOffset = useRef(new THREE.Vector3());
+  const firstPersonTarget = useRef(new THREE.Vector3());
+  const desiredRotation = useRef(new THREE.Quaternion());
+  const desiredEuler = useRef(new THREE.Euler(0, 0, 0, "YXZ"));
+  const moveDirection = useRef(new THREE.Vector3());
+  const moveForward = useRef(new THREE.Vector3());
+  const moveRight = useRef(new THREE.Vector3());
   const menuOrbitAngle = useRef(0);
   const menuOrbitStarted = useRef(false);
   const destinations = useMemo(() => new Map<AreaId, [THREE.Vector3, THREE.Vector3]>([
@@ -985,12 +994,13 @@ function CameraRig({ selected, compact, aiViewStage, aiActorPosition, aiActorYaw
 
     if (aiViewStage === "entering") {
       controls.enabled = false;
-      const eyeOffset = new THREE.Vector3(0, 1.68, -0.44).applyAxisAngle(new THREE.Vector3(0, 1, 0), aiActorYaw.current);
-      const firstPersonTarget = aiActorPosition.current.clone().add(eyeOffset);
+      eyeOffset.current.set(0, 1.68, -0.44).applyAxisAngle(yawAxis.current, aiActorYaw.current);
+      firstPersonTarget.current.copy(aiActorPosition.current).add(eyeOffset.current);
       if (camera instanceof THREE.PerspectiveCamera && camera.fov !== 72) { camera.fov = 72; camera.updateProjectionMatrix(); }
-      camera.position.lerp(firstPersonTarget, 1 - Math.exp(-delta * 2.7));
-      const desiredRotation = new THREE.Quaternion().setFromEuler(new THREE.Euler(pitch.current, aiActorYaw.current, 0, "YXZ"));
-      camera.quaternion.slerp(desiredRotation, 1 - Math.exp(-delta * 2.4));
+      camera.position.lerp(firstPersonTarget.current, 1 - Math.exp(-delta * 2.7));
+      desiredEuler.current.set(pitch.current, aiActorYaw.current, 0, "YXZ");
+      desiredRotation.current.setFromEuler(desiredEuler.current);
+      camera.quaternion.slerp(desiredRotation.current, 1 - Math.exp(-delta * 2.4));
       return;
     }
 
@@ -998,9 +1008,9 @@ function CameraRig({ selected, compact, aiViewStage, aiActorPosition, aiActorYaw
       controls.enabled = false;
       if (camera instanceof THREE.PerspectiveCamera && camera.fov !== 72) { camera.fov = 72; camera.updateProjectionMatrix(); }
       const keys = pressedKeys.current;
-      const direction = new THREE.Vector3();
-      const forward = new THREE.Vector3(0, 0, -1).applyAxisAngle(new THREE.Vector3(0, 1, 0), aiActorYaw.current);
-      const right = new THREE.Vector3(1, 0, 0).applyAxisAngle(new THREE.Vector3(0, 1, 0), aiActorYaw.current);
+      const direction = moveDirection.current.set(0, 0, 0);
+      const forward = moveForward.current.set(0, 0, -1).applyAxisAngle(yawAxis.current, aiActorYaw.current);
+      const right = moveRight.current.set(1, 0, 0).applyAxisAngle(yawAxis.current, aiActorYaw.current);
       if (keys.has("w") || keys.has("arrowup")) direction.add(forward);
       if (keys.has("s") || keys.has("arrowdown")) direction.sub(forward);
       if (keys.has("d") || keys.has("arrowright")) direction.add(right);
@@ -1025,8 +1035,8 @@ function CameraRig({ selected, compact, aiViewStage, aiActorPosition, aiActorYaw
         if (!collidesWithRoomWall(nextX, current.z)) current.x = nextX;
         if (!collidesWithRoomWall(current.x, nextZ)) current.z = nextZ;
       }
-      const eyeOffset = new THREE.Vector3(0, 1.68, -0.44).applyAxisAngle(new THREE.Vector3(0, 1, 0), aiActorYaw.current);
-      camera.position.copy(aiActorPosition.current).add(eyeOffset);
+      eyeOffset.current.set(0, 1.68, -0.44).applyAxisAngle(yawAxis.current, aiActorYaw.current);
+      camera.position.copy(aiActorPosition.current).add(eyeOffset.current);
       camera.rotation.order = "YXZ";
       camera.rotation.set(pitch.current, aiActorYaw.current, 0);
       return;
