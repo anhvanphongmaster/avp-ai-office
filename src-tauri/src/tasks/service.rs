@@ -1,8 +1,8 @@
-use serde::{Deserialize, Serialize};
 use super::domain::{
     compare_queue_order, validate_admission, OwnerDecision, RuntimeKind, Task, TaskDomainError,
     TaskPriority, TaskStatus,
 };
+use serde::{Deserialize, Serialize};
 use std::fmt;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -356,7 +356,10 @@ impl<R: TaskRepository> TaskService<R> {
                 if let Some(attempt) = task.attempts.last_mut() {
                     attempt.error_message = error_message.clone();
                 }
-                TaskEventKind::ExecutionFailed { attempt_id, error_message }
+                TaskEventKind::ExecutionFailed {
+                    attempt_id,
+                    error_message,
+                }
             };
 
             let task = persist_updated_task(transaction, task)?;
